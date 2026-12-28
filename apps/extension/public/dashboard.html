@@ -403,6 +403,70 @@
       box-shadow: var(--shadow-float);
       font-family: var(--font-mono);
       font-size: 11px;
+      transform-origin: right center;
+      transition: opacity 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+    .preview-bar:hover {
+      opacity: 1 !important;
+      background: var(--bg-panel) !important;
+      border-color: rgba(var(--accent-rgb), 0.42) !important;
+      box-shadow: var(--shadow-float) !important;
+    }
+    .preview-bar[data-density="compact"] {
+      padding: 4px 8px;
+      gap: 4px;
+      font-size: 10px;
+    }
+    .preview-bar[data-density="compact"] .preview-tag {
+      display: none;
+    }
+    .preview-bar[data-transparent-bg="true"] {
+      background: transparent;
+      border-color: rgba(var(--accent-rgb), 0.22);
+      box-shadow: none;
+    }
+    .preview-bar[data-density="stealth"] {
+      padding: 3px 7px;
+      gap: 5px;
+      font-size: 10px;
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+    }
+    .preview-bar[data-density="stealth"] .preview-tag,
+    .preview-bar[data-density="stealth"] .preview-secondary {
+      display: none;
+    }
+    .preview-bar[data-density="stealth"]:hover .preview-secondary {
+      display: inline-flex;
+    }
+    .preview-bar[data-quiet-dot="true"] .preview-tag,
+    .preview-bar[data-quiet-dot="true"] .preview-btn-pill,
+    .preview-bar[data-quiet-dot="true"] .preview-btn-ghost {
+      display: none;
+    }
+    .preview-bar[data-quiet-dot="true"]:hover .preview-btn-pill,
+    .preview-bar[data-quiet-dot="true"]:hover .preview-btn-ghost {
+      display: inline-flex;
+    }
+    .range-control {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 240px;
+    }
+    .range-control input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .range-readout {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 40px;
+      text-align: right;
     }
 
     .preview-tag {
@@ -735,13 +799,14 @@
                 <div class="preview-sentence">
                   We <span class="preview-typo">shoudl</span> ship this update <span class="preview-grammar">sooner then</span> expected so everyone gets local-first grammar checks.
                 </div>
-                <div class="preview-bar">
+                <div class="preview-bar" id="live-preview-bar" data-density="standard" data-transparent-bg="false" data-quiet-dot="false">
                   <span class="pulse-led"></span>
-                  <span style="color: var(--text-secondary);">1 typo · 1 grammar</span>
+                  <span id="live-preview-counts" style="color: var(--text-secondary);">1 typo · 1 grammar</span>
                   <span class="preview-tag">WebGPU</span>
                   <span class="preview-btn-pill">Fix Safe (2)</span>
-                  <span class="preview-btn-ghost">Fast</span>
-                  <span class="preview-btn-ghost">✨ Smart Fix</span>
+                  <span class="preview-btn-ghost preview-secondary">Fast</span>
+                  <span class="preview-btn-ghost preview-secondary">✨ Smart Fix</span>
+                  <span class="preview-btn-ghost" title="Eyeball Quick-Hide (Alt+Shift+H)">👁</span>
                 </div>
               </div>
             </div>
@@ -777,6 +842,85 @@
                   <option value="above">Above Editor</option>
                   <option value="auto">Auto Flip</option>
                 </select>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>HUD Density &amp; Stealth Style</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Standard shows all controls. Compact trims padding and hides secondary badges. Stealth (Ghost) renders a tiny frameless transparent micro-pill that fades in smoothly only when hovered.">?</span>
+                  </span>
+                  <div class="muted">Pick Standard, Compact, or near-invisible Stealth (Ghost) HUD</div>
+                </div>
+                <select id="appearance-hud-density" style="width: 240px;">
+                  <option value="standard">Standard (Full Pill)</option>
+                  <option value="compact">Compact (Slim)</option>
+                  <option value="stealth">Stealth (Ghost Micro-Pill)</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>HUD Scale</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Resizes the floating grammar pill from 75% (tiny) to 110% (large) without altering webpage zoom.">?</span>
+                  </span>
+                  <div class="muted">Adjust floating pill size (75%–110%)</div>
+                </div>
+                <div class="range-control">
+                  <input type="range" id="appearance-hud-scale" min="75" max="110" step="5" value="100" aria-label="HUD Scale" />
+                  <span class="range-readout" id="appearance-hud-scale-val">100%</span>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Idle Opacity</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Sets how translucent the floating pill stays at rest (15%–100%). Hovering or opening menus always restores 100% crispness.">?</span>
+                  </span>
+                  <div class="muted">Fade pill when idle; snaps to 100% on hover</div>
+                </div>
+                <div class="range-control">
+                  <input type="range" id="appearance-hud-opacity" min="15" max="100" step="5" value="100" aria-label="HUD Idle Opacity" />
+                  <span class="range-readout" id="appearance-hud-opacity-val">100%</span>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Transparent Ghost Background</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Removes the opaque pill background and shadow at rest so controls blend seamlessly into compact forms until hovered.">?</span>
+                  </span>
+                  <div class="muted">Keep pill background invisible until hovered</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="appearance-hud-transparent" />
+                  <span></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Quiet Mode (Auto-Hide When Clean)</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Hides the floating HUD completely while your text is clean, surfacing only a tiny issue-count dot when a real typo or grammar issue is found. Tip: click 👁 or press Alt+Shift+H anytime to hide the entire overlay for the current page.">?</span>
+                  </span>
+                  <div class="muted">Stay invisible on clean prose; show a tiny dot only on issues</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="appearance-quiet-mode" />
+                  <span></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Smart Compact-Form Auto-Skip</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Stays dormant on single-line utility inputs like search boxes, filters, zip codes, and fields narrower than 120px. Press Alt+Shift+H inside any skipped field to summon AIM Grammar on demand.">?</span>
+                  </span>
+                  <div class="muted">Stay dormant on short utility fields (&lt;120px) unless summoned</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="appearance-autoskip-compact" />
+                  <span></span>
+                </label>
               </div>
               <div class="setting-row">
                 <div>

@@ -27,6 +27,7 @@ export interface OverlayCallbacks {
   onAddToDictionary: (word: string) => void;
   onDisableRule: (ruleId: string) => void;
   onToggleMode: (mode: CheckMode) => void;
+  onToggleHidden: () => void;
   onOpenSettings: (tab?: 'appearance' | 'tutor' | 'ai' | 'prefs') => void;
   onRequestRewrite: (preset: RewritePreset) => Promise<void>;
   onRequestAiExplain: (issue: GrammarIssue) => Promise<TutorExplanationResult>;
@@ -38,6 +39,7 @@ export interface OverlayRenderOptions {
   selectionLength?: number;
   localStatus?: LocalModelStatus;
   checking?: boolean;
+  overlayHidden?: boolean;
 }
 
 export class ShadowOverlay {
@@ -45,6 +47,7 @@ export class ShadowOverlay {
   private shadow: ShadowRoot;
   private underlinesLayer: HTMLDivElement;
   private barEl: HTMLDivElement;
+  private restorePipEl: HTMLButtonElement;
   private popoverEl: HTMLDivElement;
   private lookupEl: HTMLDivElement;
   private aiMenuEl: HTMLDivElement;
@@ -88,6 +91,18 @@ export class ShadowOverlay {
     this.barEl.className = 'ag-bar';
     this.barEl.style.display = 'none';
 
+    this.restorePipEl = document.createElement('button');
+    this.restorePipEl.type = 'button';
+    this.restorePipEl.className = 'ag-restore-pip';
+    this.restorePipEl.style.display = 'none';
+    this.restorePipEl.title = 'Show AIM Grammar overlay (Alt+Shift+H)';
+    this.restorePipEl.setAttribute('aria-label', 'Show AIM Grammar overlay');
+    this.restorePipEl.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.callbacks.onToggleHidden();
+    });
+
     this.popoverEl = document.createElement('div');
     this.popoverEl.className = 'ag-popover';
     this.popoverEl.style.display = 'none';
@@ -119,6 +134,7 @@ export class ShadowOverlay {
       style,
       this.underlinesLayer,
       this.barEl,
+      this.restorePipEl,
       this.popoverEl,
       this.lookupEl,
       this.aiMenuEl,
@@ -145,6 +161,7 @@ export class ShadowOverlay {
   hideAll(): void {
     this.underlinesLayer.innerHTML = '';
     this.barEl.style.display = 'none';
+    this.restorePipEl.style.display = 'none';
     this.closePopover();
     this.closeLookup();
     this.closeAiMenu();
@@ -409,6 +426,7 @@ export class ShadowOverlay {
     this.closePopover();
     this.closeAiMenu();
     this.barEl.style.display = 'none';
+    this.restorePipEl.style.display = 'none';
 
     if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
     this.toastEl.innerHTML = '';
@@ -439,6 +457,7 @@ export class ShadowOverlay {
   closeAiMenu(): void {
     this.aiMenuOpen = false;
     this.aiMenuEl.style.display = 'none';
+    this.barEl.setAttribute('data-menu-open', 'false');
   }
 
   render(
@@ -463,8 +482,28 @@ export class ShadowOverlay {
     const editorRect = editor.getBoundingClientRect();
     if (editorRect.width < 40 || editorRect.height < 18) {
       this.barEl.style.display = 'none';
+      this.restorePipEl.style.display = 'none';
       return;
     }
+
+    // 0. Ephemeral Eyeball Quick-Hide Mode (Alt+Shift+H) — collapse into unobtrusive corner re-show pip
+    if (options.overlayHidden) {
+      this.barEl.style.display = 'none';
+      this.closePopover();
+      this.closeLookup();
+      this.closeAiMenu();
+      const spellingCount = issues.filter((i) => i.safeForSpellingFix).length;
+      const dotClass =
+        spellingCount > 0 ? 'has-errors' : issues.length > 0 ? 'has-warnings' : '';
+      this.restorePipEl.innerHTML =
+        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>` +
+        (issues.length > 0
+          ? `<span class="ag-dot ${dotClass}" style="width:6px;height:6px;"></span><span>${issues.length}</span>`
+          : '');
+      this.restorePipEl.style.display = 'inline-flex';
+      return;
+    }
+    this.restorePipEl.style.display = 'none';
 
     // 1. Batched single-reflow measurement + thin 6px bottom hit rail (preserves native caret & drag-selection)
     const allRects = getAllSpanClientRects(
@@ -521,6 +560,33 @@ export class ShadowOverlay {
       return;
     }
 
+    const density = settings.hudDensity || 'standard';
+    const scalePct = Math.min(110, Math.max(75, settings.hudScale ?? 100));
+    const idleOpacityPct = Math.min(100, Math.max(15, settings.hudIdleOpacity ?? 100));
+    const transparentBg = Boolean(settings.hudTransparentBg || density === 'stealth');
+    const quietCleanHide =
+      Boolean(settings.quietMode) &&
+      issues.length === 0 &&
+      !this.aiRewriteBusy &&
+      !this.aiMenuOpen;
+    const quietDot =
+      Boolean(settings.quietMode) &&
+      issues.length > 0 &&
+      !this.aiRewriteBusy &&
+      !this.aiMenuOpen;
+
+    if (quietCleanHide) {
+      this.barEl.style.display = 'none';
+      return;
+    }
+
+    this.barEl.setAttribute('data-density', density);
+    this.barEl.setAttribute('data-transparent-bg', transparentBg ? 'true' : 'false');
+    this.barEl.setAttribute('data-quiet-dot', quietDot ? 'true' : 'false');
+    this.barEl.setAttribute('data-menu-open', this.aiMenuOpen ? 'true' : 'false');
+    this.barEl.style.setProperty('--ag-bar-scale', String(scalePct / 100));
+    this.barEl.style.setProperty('--ag-bar-idle-opacity', String(idleOpacityPct / 100));
+
     const spellingCount = issues.filter((i) => i.safeForSpellingFix).length;
     const safeCount = issues.filter((i) => i.safeForBulkFix).length;
     const grammarCount = issues.length - spellingCount;
@@ -531,7 +597,15 @@ export class ShadowOverlay {
 
     const counts = document.createElement('span');
     counts.className = 'ag-counts';
-    if (options.checking && issues.length === 0) {
+    if (quietDot) {
+      counts.textContent = String(issues.length);
+      counts.title = `${issues.length} issue${issues.length === 1 ? '' : 's'} — hover to fix`;
+    } else if (density === 'stealth' && issues.length === 0 && !options.checking) {
+      counts.textContent = '✓';
+      counts.title = 'Clean — hover for AIM Grammar controls';
+    } else if (density === 'stealth' && issues.length > 0) {
+      counts.textContent = String(issues.length);
+    } else if (options.checking && issues.length === 0) {
       counts.textContent = 'Checking…';
     } else if (issues.length === 0) {
       counts.textContent = 'Clean';
@@ -622,7 +696,7 @@ export class ShadowOverlay {
     }
 
     const modeBtn = document.createElement('button');
-    modeBtn.className = `ag-btn ${settings.mode === 'tutor' ? 'mode-tutor' : ''}`;
+    modeBtn.className = `ag-btn ag-secondary-ctrl ${settings.mode === 'tutor' ? 'mode-tutor' : ''}`;
     modeBtn.textContent = settings.mode === 'tutor' ? 'Tutor' : 'Fast';
     modeBtn.title = 'Switch between Fast Mode (hover fixes) and Tutor Mode (grammar lessons) (Alt+Shift+M)';
     modeBtn.addEventListener('mousedown', (e) => {
@@ -645,7 +719,7 @@ export class ShadowOverlay {
 
     if (aiAvailable) {
       const smartBtn = document.createElement('button');
-      smartBtn.className = 'ag-btn ai';
+      smartBtn.className = 'ag-btn ai ag-secondary-ctrl';
       smartBtn.disabled = this.aiRewriteBusy;
       const selSuffix = options.hasSelection ? ' (Selection)' : '';
       smartBtn.textContent = this.aiRewriteBusy ? 'Checking…' : `✨ Smart Fix${selSuffix}`;
@@ -669,7 +743,7 @@ export class ShadowOverlay {
     }
 
     const aiBtn = document.createElement('button');
-    aiBtn.className = 'ag-btn ai';
+    aiBtn.className = 'ag-btn ai ag-secondary-ctrl';
     aiBtn.disabled = this.aiRewriteBusy;
     if (this.aiRewriteBusy) {
       aiBtn.textContent = 'Working…';
@@ -699,8 +773,21 @@ export class ShadowOverlay {
     });
     this.barEl.appendChild(aiBtn);
 
+    const eyeBtn = document.createElement('button');
+    eyeBtn.className = 'ag-btn ag-eye-btn';
+    eyeBtn.innerHTML =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    eyeBtn.title = 'Hide overlay on this page (Alt+Shift+H)';
+    eyeBtn.setAttribute('aria-label', 'Hide AIM Grammar overlay');
+    eyeBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.callbacks.onToggleHidden();
+    });
+    this.barEl.appendChild(eyeBtn);
+
     const gearBtn = document.createElement('button');
-    gearBtn.className = 'ag-btn';
+    gearBtn.className = 'ag-btn ag-secondary-ctrl';
     gearBtn.innerHTML =
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
     gearBtn.title = 'Open AIM Grammar Settings, Themes & AI';
@@ -1013,6 +1100,7 @@ export class ShadowOverlay {
   private openAiMenu(settings: ContentScriptSettings): void {
     this.closePopover();
     this.aiMenuOpen = true;
+    this.barEl.setAttribute('data-menu-open', 'true');
     this.aiMenuEl.innerHTML = '';
 
     const caps = settings.ai.capabilities;

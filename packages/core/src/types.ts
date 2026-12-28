@@ -2,6 +2,8 @@ export type CheckMode = 'fast' | 'tutor';
 
 export type FloatingBarPosition = 'bottom' | 'above' | 'auto';
 
+export type HudDensity = 'standard' | 'compact' | 'stealth';
+
 export type LexiconPackId =
   | 'internet_slang'
   | 'gaming'
@@ -221,6 +223,12 @@ export interface UserSettings {
   syntaxMasking: boolean;
   showFloatingBadge: boolean;
   floatingBarPosition: FloatingBarPosition;
+  hudDensity: HudDensity;
+  hudScale: number;
+  hudIdleOpacity: number;
+  hudTransparentBg: boolean;
+  quietMode: boolean;
+  autoSkipCompactInputs: boolean;
   enabledLexiconPacks: LexiconPackId[];
   codeSwitchingShield: boolean;
   siteRegisters: Record<string, WritingRegister>;

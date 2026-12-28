@@ -17,7 +17,10 @@ class TestPageHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(
             b"""<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;justify-content:flex-end;background:#111;">
-            <div style="padding:12px;"><textarea id="t" rows="3" style="width:90%;font-size:15px;"></textarea></div>
+            <div style="padding:12px;display:flex;gap:8px;align-items:center;">
+              <input id="zip" name="zip" type="text" placeholder="ZIP" style="width:80px;font-size:14px;" />
+              <textarea id="t" rows="3" style="width:90%;font-size:15px;"></textarea>
+            </div>
             </body></html>"""
         )
 
@@ -99,6 +102,132 @@ def main():
                     "document.getElementById('aim-grammar-root').getAttribute('data-theme')"
                 )
                 assert tab_theme == "cyber", f"Expected live cyber theme sync, got: {tab_theme}"
+
+                # 5. #61 Eyeball Quick-Hide Toggle + Restore Pip + Alt+Shift+H (zero state loss)
+                ta.fill("")
+                ta.click()
+                ta.type("I shoudl verify eyeball hide toggle.")
+                page.wait_for_timeout(1400)
+
+                eye_visible = page.evaluate(
+                    "Boolean(document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-eye-btn'))"
+                )
+                assert eye_visible, "Expected Eyeball hide button on .ag-bar"
+
+                # Click Eyeball to collapse into corner restore pip
+                page.evaluate(
+                    "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-eye-btn').dispatchEvent(new MouseEvent('mousedown', {bubbles:true}))"
+                )
+                page.wait_for_timeout(250)
+                hidden_state = page.evaluate(
+                    """() => {
+                      const r = document.getElementById('aim-grammar-root').shadowRoot;
+                      return {
+                        barDisplay: r.querySelector('.ag-bar').style.display,
+                        pipDisplay: r.querySelector('.ag-restore-pip').style.display,
+                        underlines: r.querySelectorAll('.ag-underline').length,
+                      };
+                    }"""
+                )
+                assert hidden_state["barDisplay"] == "none", f"Bar did not hide: {hidden_state}"
+                assert hidden_state["pipDisplay"] == "inline-flex", f"Restore pip missing: {hidden_state}"
+                assert hidden_state["underlines"] == 0, f"Underlines not cleared when hidden: {hidden_state}"
+
+                # Click corner restore pip -> underlines & bar come back with zero state loss
+                page.evaluate(
+                    "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-restore-pip').dispatchEvent(new MouseEvent('mousedown', {bubbles:true}))"
+                )
+                page.wait_for_timeout(600)
+                restored_state = page.evaluate(
+                    """() => {
+                      const r = document.getElementById('aim-grammar-root').shadowRoot;
+                      return {
+                        barDisplay: r.querySelector('.ag-bar').style.display,
+                        pipDisplay: r.querySelector('.ag-restore-pip').style.display,
+                        underlines: r.querySelectorAll('.ag-underline').length,
+                      };
+                    }"""
+                )
+                assert restored_state["barDisplay"] == "flex", f"Bar did not restore: {restored_state}"
+                assert restored_state["pipDisplay"] == "none", f"Restore pip still shown: {restored_state}"
+                assert restored_state["underlines"] >= 1, f"Underlines lost on restore: {restored_state}"
+                assert ta.input_value() == "I shoudl verify eyeball hide toggle.", "Editor text mutated during hide/restore"
+
+                # Alt+Shift+H toggles hide and restore cleanly
+                page.keyboard.press("Alt+Shift+H")
+                page.wait_for_timeout(200)
+                assert page.evaluate(
+                    "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-restore-pip').style.display"
+                ) == "inline-flex", "Alt+Shift+H did not hide overlay"
+                page.keyboard.press("Alt+Shift+H")
+                page.wait_for_timeout(250)
+                assert page.evaluate(
+                    "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-bar').style.display"
+                ) == "flex", "Second Alt+Shift+H did not restore overlay"
+
+                # 6. #61 Stealth Density, Scale, Idle Opacity & Quiet Mode live sync from Dashboard
+                dash.select_option("#appearance-hud-density", "stealth")
+                dash.evaluate(
+                    """() => {
+                      const s = document.getElementById('appearance-hud-scale');
+                      s.value = '80';
+                      s.dispatchEvent(new Event('change', { bubbles: true }));
+                      const o = document.getElementById('appearance-hud-opacity');
+                      o.value = '35';
+                      o.dispatchEvent(new Event('change', { bubbles: true }));
+                    }"""
+                )
+                dash.locator("#appearance-quiet-mode").evaluate(
+                    "el => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); }"
+                )
+                dash.wait_for_timeout(500)
+
+                stealth_attrs = page.evaluate(
+                    """() => {
+                      const b = document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-bar');
+                      return {
+                        density: b.getAttribute('data-density'),
+                        transparent: b.getAttribute('data-transparent-bg'),
+                        quietDot: b.getAttribute('data-quiet-dot'),
+                        scale: b.style.getPropertyValue('--ag-bar-scale'),
+                        opacity: b.style.getPropertyValue('--ag-bar-idle-opacity'),
+                      };
+                    }"""
+                )
+                assert stealth_attrs["density"] == "stealth", f"Stealth sync failed: {stealth_attrs}"
+                assert stealth_attrs["transparent"] == "true", f"Transparent bg sync failed: {stealth_attrs}"
+                assert stealth_attrs["quietDot"] == "true", f"Quiet dot sync failed: {stealth_attrs}"
+                assert stealth_attrs["scale"] == "0.8", f"Scale sync failed: {stealth_attrs}"
+                assert stealth_attrs["opacity"] == "0.35", f"Opacity sync failed: {stealth_attrs}"
+
+                # Quiet mode auto-hides bar when text is clean
+                ta.fill("This sentence is completely clean.")
+                page.wait_for_timeout(1200)
+                quiet_clean_display = page.evaluate(
+                    "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-bar').style.display"
+                )
+                assert quiet_clean_display == "none", f"Quiet mode did not hide clean bar: {quiet_clean_display}"
+
+                # 7. #61 Smart Compact-Form Auto-Skip stays dormant on 80px ZIP input until Alt+Shift+H summons it
+                dash.locator("#appearance-quiet-mode").evaluate(
+                    "el => { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }"
+                )
+                dash.wait_for_timeout(300)
+                zip_input = page.locator("#zip")
+                zip_input.click()
+                zip_input.fill("shoudl")
+                page.wait_for_timeout(600)
+                skipped_bar = page.evaluate(
+                    "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-bar').style.display"
+                )
+                assert skipped_bar == "none", f"Expected compact ZIP field to stay dormant, got: {skipped_bar}"
+                # Press Alt+Shift+H to explicitly summon AIM Grammar on the compact input
+                page.keyboard.press("Alt+Shift+H")
+                page.wait_for_timeout(900)
+                summoned_bar = page.evaluate(
+                    "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-bar').style.display"
+                )
+                assert summoned_bar == "flex", f"Alt+Shift+H failed to summon on compact input: {summoned_bar}"
                 assert not page_errors, f"Page errors: {page_errors}"
 
                 with open(os.path.join(os.path.dirname(__file__), "..", "package.json"), "r", encoding="utf-8") as vf:

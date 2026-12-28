@@ -197,6 +197,148 @@ export const SHADOW_STYLES = `
   line-height: 1;
   user-select: none;
   color: var(--ag-text);
+  opacity: var(--ag-bar-idle-opacity, 1);
+  transform: scale(var(--ag-bar-scale, 1));
+  transform-origin: top left;
+  transition: opacity 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, padding 0.16s ease;
+}
+.ag-bar:hover,
+.ag-bar:focus-within,
+.ag-bar[data-menu-open="true"] {
+  opacity: 1;
+}
+
+.ag-bar[data-density="compact"] {
+  padding: 3px 6px;
+  gap: 4px;
+  font-size: 10.5px;
+}
+.ag-bar[data-density="compact"] .ag-counts {
+  font-size: 10px;
+}
+.ag-bar[data-density="compact"] .ag-btn {
+  padding: 3px 7px;
+  font-size: 10px;
+}
+.ag-bar[data-density="compact"] .ag-clarity-tag,
+.ag-bar[data-density="compact"] .ag-engine-tag {
+  display: none;
+}
+
+.ag-bar[data-transparent-bg="true"] {
+  background: transparent;
+  border-color: rgba(var(--ag-accent-rgb), 0.22);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ag-bar[data-transparent-bg="true"]:hover,
+.ag-bar[data-transparent-bg="true"]:focus-within,
+.ag-bar[data-transparent-bg="true"][data-menu-open="true"] {
+  background: var(--ag-panel);
+  border-color: var(--ag-border-accent);
+  box-shadow: var(--ag-shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.ag-bar[data-density="stealth"] {
+  padding: 2px 6px;
+  gap: 4px;
+  font-size: 10.5px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ag-bar[data-density="stealth"] .ag-counts {
+  font-size: 10px;
+}
+.ag-bar[data-density="stealth"] .ag-btn {
+  padding: 3px 6px;
+  font-size: 10px;
+}
+.ag-bar[data-density="stealth"] .ag-clarity-tag,
+.ag-bar[data-density="stealth"] .ag-engine-tag,
+.ag-bar[data-density="stealth"] .ag-secondary-ctrl {
+  display: none;
+}
+.ag-bar[data-density="stealth"]:hover,
+.ag-bar[data-density="stealth"]:focus-within,
+.ag-bar[data-density="stealth"][data-menu-open="true"] {
+  padding: 4px 7px;
+  background: var(--ag-panel);
+  border-color: var(--ag-border-accent);
+  box-shadow: var(--ag-shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.ag-bar[data-density="stealth"]:hover .ag-secondary-ctrl,
+.ag-bar[data-density="stealth"]:focus-within .ag-secondary-ctrl,
+.ag-bar[data-density="stealth"][data-menu-open="true"] .ag-secondary-ctrl {
+  display: inline-flex;
+}
+
+.ag-bar[data-quiet-dot="true"] {
+  padding: 4px 7px;
+  gap: 5px;
+}
+.ag-bar[data-quiet-dot="true"] .ag-btn,
+.ag-bar[data-quiet-dot="true"] .ag-clarity-tag,
+.ag-bar[data-quiet-dot="true"] .ag-engine-tag {
+  display: none;
+}
+.ag-bar[data-quiet-dot="true"]:hover,
+.ag-bar[data-quiet-dot="true"]:focus-within,
+.ag-bar[data-quiet-dot="true"][data-menu-open="true"] {
+  padding: 4px 8px;
+  background: var(--ag-panel);
+  border-color: var(--ag-border-accent);
+  box-shadow: var(--ag-shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.ag-bar[data-quiet-dot="true"]:hover .ag-btn,
+.ag-bar[data-quiet-dot="true"]:focus-within .ag-btn,
+.ag-bar[data-quiet-dot="true"][data-menu-open="true"] .ag-btn {
+  display: inline-flex;
+}
+
+.ag-eye-btn {
+  padding: 5px 6px;
+}
+
+.ag-restore-pip {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  pointer-events: auto;
+  display: none;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: var(--ag-panel);
+  border: 1px solid var(--ag-border);
+  color: var(--ag-text-secondary);
+  opacity: 0.45;
+  cursor: pointer;
+  font-family: var(--ag-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: opacity 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+.ag-restore-pip:hover,
+.ag-restore-pip:focus-visible {
+  opacity: 1;
+  border-color: var(--ag-border-accent);
+  color: var(--ag-accent);
+  transform: scale(1.04);
 }
 .ag-dot {
   width: 8px;

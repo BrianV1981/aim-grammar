@@ -16,6 +16,7 @@ import {
   type ColorTheme,
   type EnglishDialect,
   type FloatingBarPosition,
+  type HudDensity,
   type LexiconPackId,
   type LocalModelStatus,
   type MistakeLedger,
@@ -63,8 +64,8 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
   {
     id: 'displayPrefs',
     tab: 'appearance',
-    title: 'HUD & Workflow Display',
-    keywords: 'floating bar badge pill position bottom above auto hover moving fast mode tutor mode workflow display',
+    title: 'HUD & Workflow Display (Stealth, Scale, Quiet Mode)',
+    keywords: 'floating bar badge pill position bottom above auto hover moving fast mode tutor mode workflow display stealth minimalist ghost compact scale size opacity transparent quiet mode eyeball hide alt shift h short form skip',
   },
   {
     id: 'practiceDrill',
@@ -532,6 +533,27 @@ function syncProviderVisibility(provider: AIProviderType, model: string): void {
   }
 }
 
+function updateLiveHudPreview(
+  settings: Pick<
+    UserSettings,
+    'hudDensity' | 'hudScale' | 'hudIdleOpacity' | 'hudTransparentBg' | 'quietMode'
+  >,
+): void {
+  const bar = el<HTMLDivElement>('live-preview-bar');
+  const counts = el<HTMLSpanElement>('live-preview-counts');
+  if (!bar || !counts) return;
+
+  const density = settings.hudDensity || 'standard';
+  const transparentBg = Boolean(settings.hudTransparentBg || density === 'stealth');
+  const quietDot = Boolean(settings.quietMode);
+  bar.setAttribute('data-density', density);
+  bar.setAttribute('data-transparent-bg', transparentBg ? 'true' : 'false');
+  bar.setAttribute('data-quiet-dot', quietDot ? 'true' : 'false');
+  bar.style.transform = `scale(${(settings.hudScale ?? 100) / 100})`;
+  bar.style.opacity = String((settings.hudIdleOpacity ?? 100) / 100);
+  counts.textContent = quietDot || density === 'stealth' ? '2' : '1 typo · 1 grammar';
+}
+
 function renderSettings(settings: UserSettings): void {
   applyTheme(settings.theme);
   renderThemeSwatches(settings.theme);
@@ -551,6 +573,15 @@ function renderSettings(settings: UserSettings): void {
   el<HTMLInputElement>('pref-badge').checked = settings.showFloatingBadge;
   el<HTMLInputElement>('appearance-badge').checked = settings.showFloatingBadge;
   el<HTMLSelectElement>('appearance-bar-position').value = settings.floatingBarPosition;
+  el<HTMLSelectElement>('appearance-hud-density').value = settings.hudDensity;
+  el<HTMLInputElement>('appearance-hud-scale').value = String(settings.hudScale);
+  el<HTMLSpanElement>('appearance-hud-scale-val').textContent = `${settings.hudScale}%`;
+  el<HTMLInputElement>('appearance-hud-opacity').value = String(settings.hudIdleOpacity);
+  el<HTMLSpanElement>('appearance-hud-opacity-val').textContent = `${settings.hudIdleOpacity}%`;
+  el<HTMLInputElement>('appearance-hud-transparent').checked = settings.hudTransparentBg;
+  el<HTMLInputElement>('appearance-quiet-mode').checked = settings.quietMode;
+  el<HTMLInputElement>('appearance-autoskip-compact').checked = settings.autoSkipCompactInputs;
+  updateLiveHudPreview(settings);
   el<HTMLButtonElement>('appearance-mode-fast').className =
     settings.mode === 'fast' ? 'active' : '';
   el<HTMLButtonElement>('appearance-mode-tutor').className =
@@ -1065,6 +1096,106 @@ async function init(): Promise<void> {
       stateSettings = res.settings;
       renderSettings(stateSettings);
       showStickyToast(`PILL POSITION: ${floatingBarPosition.toUpperCase()} ✓`);
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLSelectElement>('appearance-hud-density').addEventListener('change', async (e) => {
+    try {
+      const hudDensity = (e.target as HTMLSelectElement).value as HudDensity;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { hudDensity },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(`HUD DENSITY: ${hudDensity.toUpperCase()} ✓`);
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLInputElement>('appearance-hud-scale').addEventListener('input', (e) => {
+    const val = Number((e.target as HTMLInputElement).value);
+    el<HTMLSpanElement>('appearance-hud-scale-val').textContent = `${val}%`;
+    if (stateSettings) updateLiveHudPreview({ ...stateSettings, hudScale: val });
+  });
+  el<HTMLInputElement>('appearance-hud-scale').addEventListener('change', async (e) => {
+    try {
+      const hudScale = Number((e.target as HTMLInputElement).value);
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { hudScale },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(`HUD SCALE: ${stateSettings.hudScale}% ✓`);
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLInputElement>('appearance-hud-opacity').addEventListener('input', (e) => {
+    const val = Number((e.target as HTMLInputElement).value);
+    el<HTMLSpanElement>('appearance-hud-opacity-val').textContent = `${val}%`;
+    if (stateSettings) updateLiveHudPreview({ ...stateSettings, hudIdleOpacity: val });
+  });
+  el<HTMLInputElement>('appearance-hud-opacity').addEventListener('change', async (e) => {
+    try {
+      const hudIdleOpacity = Number((e.target as HTMLInputElement).value);
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { hudIdleOpacity },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(`IDLE OPACITY: ${stateSettings.hudIdleOpacity}% ✓`);
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLInputElement>('appearance-hud-transparent').addEventListener('change', async (e) => {
+    try {
+      const hudTransparentBg = (e.target as HTMLInputElement).checked;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { hudTransparentBg },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(hudTransparentBg ? 'GHOST BG ON ✓' : 'GHOST BG OFF ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLInputElement>('appearance-quiet-mode').addEventListener('change', async (e) => {
+    try {
+      const quietMode = (e.target as HTMLInputElement).checked;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { quietMode },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(quietMode ? 'QUIET MODE ON ✓' : 'QUIET MODE OFF ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLInputElement>('appearance-autoskip-compact').addEventListener('change', async (e) => {
+    try {
+      const autoSkipCompactInputs = (e.target as HTMLInputElement).checked;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { autoSkipCompactInputs },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(autoSkipCompactInputs ? 'COMPACT AUTO-SKIP ON ✓' : 'COMPACT AUTO-SKIP OFF ✓');
     } catch {
       // ignore
     }

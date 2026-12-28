@@ -227,4 +227,57 @@ describe('EGM Audit Regressions (@aim-grammar/core)', () => {
     expect(above.floatingBarPosition).toBe('above');
     expect(toContentScriptSettings(above).floatingBarPosition).toBe('above');
   });
+
+  it('#61: validates, clamps, propagates, and round-trips Stealth HUD, scale, opacity, Quiet Mode, and compact auto-skip settings', () => {
+    expect(DEFAULT_SETTINGS.hudDensity).toBe('standard');
+    expect(DEFAULT_SETTINGS.hudScale).toBe(100);
+    expect(DEFAULT_SETTINGS.hudIdleOpacity).toBe(100);
+    expect(DEFAULT_SETTINGS.hudTransparentBg).toBe(false);
+    expect(DEFAULT_SETTINGS.quietMode).toBe(false);
+    expect(DEFAULT_SETTINGS.autoSkipCompactInputs).toBe(true);
+
+    const clamped = mergeSettings({
+      hudDensity: 'invalid-mode' as unknown as 'stealth',
+      hudScale: 40,
+      hudIdleOpacity: 200,
+      hudTransparentBg: true,
+      quietMode: true,
+      autoSkipCompactInputs: false,
+    });
+    expect(clamped.hudDensity).toBe('standard');
+    expect(clamped.hudScale).toBe(75);
+    expect(clamped.hudIdleOpacity).toBe(100);
+    expect(clamped.hudTransparentBg).toBe(true);
+    expect(clamped.quietMode).toBe(true);
+    expect(clamped.autoSkipCompactInputs).toBe(false);
+
+    const stealth = mergeSettings({
+      hudDensity: 'stealth',
+      hudScale: 85,
+      hudIdleOpacity: 25,
+      hudTransparentBg: true,
+      quietMode: true,
+      autoSkipCompactInputs: true,
+    });
+    expect(stealth.hudDensity).toBe('stealth');
+    expect(stealth.hudScale).toBe(85);
+    expect(stealth.hudIdleOpacity).toBe(25);
+
+    const safeTab = toContentScriptSettings(stealth);
+    expect(safeTab.hudDensity).toBe('stealth');
+    expect(safeTab.hudScale).toBe(85);
+    expect(safeTab.hudIdleOpacity).toBe(25);
+    expect(safeTab.hudTransparentBg).toBe(true);
+    expect(safeTab.quietMode).toBe(true);
+    expect(safeTab.autoSkipCompactInputs).toBe(true);
+
+    const backupJson = JSON.stringify(exportUserData(stealth, createEmptyLedger()));
+    const restored = importUserData(backupJson, DEFAULT_SETTINGS);
+    expect(restored.settings.hudDensity).toBe('stealth');
+    expect(restored.settings.hudScale).toBe(85);
+    expect(restored.settings.hudIdleOpacity).toBe(25);
+    expect(restored.settings.hudTransparentBg).toBe(true);
+    expect(restored.settings.quietMode).toBe(true);
+    expect(restored.settings.autoSkipCompactInputs).toBe(true);
+  });
 });

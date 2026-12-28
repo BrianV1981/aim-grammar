@@ -1,6 +1,6 @@
 [package]
 name = "aim-grammar-hud-core"
-version = "1.2.0"
+version = "1.2.1"
 description = "Pure-Rust state machine, clipboard-preserving session guard, and loopback egress firewall for AIM Grammar Desktop HUD"
 authors = ["BrianV1981"]
 edition = "2021"

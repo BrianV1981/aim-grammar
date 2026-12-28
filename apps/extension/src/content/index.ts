@@ -25,6 +25,7 @@ import {
   getEditorText,
   replaceEditorSelection,
   replaceEntireEditorText,
+  shouldAutoSkipCompactInput,
   type EditableElement,
   type InverseSpanPatch,
 } from './editorAdapter.js';
@@ -48,6 +49,8 @@ let lastHasSelection = false;
 let lintPending = false;
 let lintSeq = 0;
 let isComposing = false;
+let overlayHidden = false;
+const summonedEditors = new WeakSet<EditableElement>();
 
 interface UndoSnapshot {
   editor: EditableElement;
@@ -89,7 +92,41 @@ function renderOverlayForActive(): void {
     ...selMeta,
     localStatus,
     checking: lintPending,
+    overlayHidden,
   });
+}
+
+function getDeepActiveEditable(): EditableElement | null {
+  let deepActive: Element | null = document.activeElement;
+  while (deepActive && deepActive.shadowRoot?.activeElement) {
+    deepActive = deepActive.shadowRoot.activeElement;
+  }
+  return findEditableRoot(deepActive);
+}
+
+function isEditorAutoSkipped(el: EditableElement): boolean {
+  if (!settings.autoSkipCompactInputs) return false;
+  if (summonedEditors.has(el)) return false;
+  return shouldAutoSkipCompactInput(el);
+}
+
+function toggleOverlayHidden(): void {
+  if (!isEnabledOnCurrentSite()) return;
+  const focused = getDeepActiveEditable();
+  if (!overlayHidden && focused && isEditorAutoSkipped(focused)) {
+    summonedEditors.add(focused);
+    activeEditor = focused;
+    activeIssues = [];
+    scheduleLint(40);
+    renderOverlayForActive();
+    overlay.showToast('AIM Grammar summoned for this field.');
+    return;
+  }
+  overlayHidden = !overlayHidden;
+  if (!overlayHidden && activeEditor && activeEditor.isConnected) {
+    scheduleLint(40);
+  }
+  renderOverlayForActive();
 }
 
 function scheduleRafReposition(): void {
@@ -251,6 +288,10 @@ const overlay = new ShadowOverlay({
     }
   },
 
+  onToggleHidden: () => {
+    toggleOverlayHidden();
+  },
+
   onOpenSettings: (tab?: 'appearance' | 'tutor' | 'ai' | 'prefs') => {
     sendRuntimeMessage({ type: 'OPEN_DASHBOARD', tab }).catch((err) => {
       if (isContextInvalidatedError(err)) overlay.showReloadNotice();
@@ -322,6 +363,13 @@ function extractSentenceAround(text: string, start: number, end: number): string
 }
 
 async function runBulkFix(scope: BulkFixScope): Promise<void> {
+  if (!activeEditor) {
+    const focused = getDeepActiveEditable();
+    if (focused) {
+      summonedEditors.add(focused);
+      activeEditor = focused;
+    }
+  }
   if (!activeEditor) return;
   const targetEditor = activeEditor;
   const currentText = getEditorText(targetEditor);
@@ -392,6 +440,13 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
 }
 
 async function runSmartFix(): Promise<void> {
+  if (!activeEditor) {
+    const focused = getDeepActiveEditable();
+    if (focused) {
+      summonedEditors.add(focused);
+      activeEditor = focused;
+    }
+  }
   if (!activeEditor) return;
   const targetEditor = activeEditor;
   const fullText = getEditorText(targetEditor);
@@ -530,6 +585,14 @@ function scheduleLint(delayMs = 260): void {
 function handleFocusIn(e: FocusEvent): void {
   const editable = findEditableRoot(resolveEventTarget(e));
   if (!editable) return;
+  if (isEditorAutoSkipped(editable)) {
+    if (activeEditor !== null) {
+      activeEditor = null;
+      activeIssues = [];
+      overlay.hideAll();
+    }
+    return;
+  }
   if (editable !== activeEditor) {
     activeEditor = editable;
     activeIssues = [];
@@ -545,6 +608,7 @@ function handleFocusIn(e: FocusEvent): void {
 function handleInput(e: Event): void {
   const editable = findEditableRoot(resolveEventTarget(e));
   if (!editable) return;
+  if (isEditorAutoSkipped(editable)) return;
   activeEditor = editable;
   // Invalidate cached spans immediately so stale offsets can never be applied during debounce
   activeIssues = [];
@@ -608,6 +672,19 @@ document.addEventListener('selectionchange', () => {
   }
 });
 document.addEventListener('keydown', (e) => {
+  if (
+    e.altKey &&
+    e.shiftKey &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    e.key.toLowerCase() === 'h'
+  ) {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleOverlayHidden();
+    return;
+  }
+
   if (e.key === 'Escape') {
     overlay.closePopover();
     overlay.closeLookup();
@@ -769,7 +846,12 @@ chrome.runtime.onMessage.addListener((msg: TabCommandMessage) => {
     if (!isEnabledOnCurrentSite()) {
       activeIssues = [];
       overlay.hideAll();
+    } else if (activeEditor && isEditorAutoSkipped(activeEditor)) {
+      activeEditor = null;
+      activeIssues = [];
+      overlay.hideAll();
     } else if (activeEditor) {
+      renderOverlayForActive();
       scheduleLint(50);
     }
     return;
@@ -796,12 +878,8 @@ sendRuntimeMessage({ type: 'GET_CONTENT_STATE' })
     settings = state.settings;
     localStatus = state.localStatus;
     overlay.setTheme(settings.theme);
-    let deepActive: Element | null = document.activeElement;
-    while (deepActive && deepActive.shadowRoot?.activeElement) {
-      deepActive = deepActive.shadowRoot.activeElement;
-    }
-    const focused = findEditableRoot(deepActive);
-    if (focused && isEnabledOnCurrentSite()) {
+    const focused = getDeepActiveEditable();
+    if (focused && isEnabledOnCurrentSite() && !isEditorAutoSkipped(focused)) {
       activeEditor = focused;
       scheduleLint(100);
       renderOverlayForActive();

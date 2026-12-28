@@ -27,6 +27,20 @@ const EXCLUDED_INPUT_TYPES = new Set([
 
 const SENSITIVE_AUTOCOMPLETE_PREFIXES = ['cc-', 'current-password', 'new-password', 'one-time-code'];
 
+const COMPACT_UTILITY_ROLES = new Set(['searchbox', 'combobox', 'spinbutton']);
+const COMPACT_UTILITY_INPUTMODES = new Set([
+  'numeric',
+  'decimal',
+  'tel',
+  'email',
+  'url',
+  'search',
+]);
+const COMPACT_UTILITY_HINT_RE =
+  /\b(search|filter|query|find|zip|postal|otp|passcode|captcha|coupon|promo|voucher|username|login|handle|phone|ssn|cvv|routing|iban)\b/i;
+
+export const COMPACT_INPUT_MIN_WIDTH_PX = 120;
+
 const BLOCK_TAGS = new Set([
   'DIV',
   'P',
@@ -89,6 +103,44 @@ export function findEditableRoot(node: EventTarget | null): EditableElement | nu
 
 export function isValueInput(el: EditableElement): el is HTMLTextAreaElement | HTMLInputElement {
   return el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement;
+}
+
+/**
+ * Returns true when an editable element is a single-line utility input (short form field
+ * < 120px wide, search/combobox/filter, or non-prose inputmode) that should stay dormant
+ * unless explicitly summoned by the user (Alt+Shift+H).
+ */
+export function shouldAutoSkipCompactInput(
+  el: EditableElement,
+  rectOverride?: { width: number; height: number },
+): boolean {
+  if (!(el instanceof HTMLInputElement)) return false;
+
+  const width = rectOverride ? rectOverride.width : el.getBoundingClientRect().width;
+  if (width > 0 && width < COMPACT_INPUT_MIN_WIDTH_PX) {
+    return true;
+  }
+
+  const role = (el.getAttribute('role') || '').trim().toLowerCase();
+  if (COMPACT_UTILITY_ROLES.has(role)) return true;
+
+  const ariaAuto = (el.getAttribute('aria-autocomplete') || '').trim().toLowerCase();
+  if (ariaAuto === 'list' || ariaAuto === 'both') return true;
+
+  const inputMode = (el.getAttribute('inputmode') || '').trim().toLowerCase();
+  if (COMPACT_UTILITY_INPUTMODES.has(inputMode)) return true;
+
+  const hintText = [
+    el.name || '',
+    el.id || '',
+    el.placeholder || '',
+    el.getAttribute('aria-label') || '',
+  ]
+    .join(' ')
+    .replace(/[_-]+/g, ' ');
+  if (COMPACT_UTILITY_HINT_RE.test(hintText)) return true;
+
+  return false;
 }
 
 export interface TextSegment {

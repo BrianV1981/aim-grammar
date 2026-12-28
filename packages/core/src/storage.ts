@@ -8,6 +8,7 @@ import type {
   ContentScriptSettings,
   EnglishDialect,
   FloatingBarPosition,
+  HudDensity,
   LexiconPackId,
   MistakeLedger,
   SiteFilterMode,
@@ -79,6 +80,17 @@ export const COLOR_THEMES: readonly ColorThemeSpec[] = [
 
 const VALID_MODES = new Set<CheckMode>(['fast', 'tutor']);
 const VALID_BAR_POSITIONS = new Set<FloatingBarPosition>(['bottom', 'above', 'auto']);
+const VALID_HUD_DENSITIES = new Set<HudDensity>(['standard', 'compact', 'stealth']);
+
+export const HUD_SCALE_MIN = 75;
+export const HUD_SCALE_MAX = 110;
+export const HUD_OPACITY_MIN = 15;
+export const HUD_OPACITY_MAX = 100;
+
+function clampInt(val: unknown, min: number, max: number, fallback: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(val)));
+}
 const VALID_LEXICON_PACKS = new Set<LexiconPackId>([
   'internet_slang',
   'gaming',
@@ -121,6 +133,12 @@ export const DEFAULT_SETTINGS: UserSettings = {
   syntaxMasking: true,
   showFloatingBadge: true,
   floatingBarPosition: 'bottom',
+  hudDensity: 'standard',
+  hudScale: 100,
+  hudIdleOpacity: 100,
+  hudTransparentBg: false,
+  quietMode: false,
+  autoSkipCompactInputs: true,
   enabledLexiconPacks: ['internet_slang', 'dev_ai'],
   codeSwitchingShield: true,
   siteRegisters: {},
@@ -322,6 +340,27 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
       partial.floatingBarPosition && VALID_BAR_POSITIONS.has(partial.floatingBarPosition)
         ? partial.floatingBarPosition
         : DEFAULT_SETTINGS.floatingBarPosition,
+    hudDensity:
+      partial.hudDensity && VALID_HUD_DENSITIES.has(partial.hudDensity)
+        ? partial.hudDensity
+        : DEFAULT_SETTINGS.hudDensity,
+    hudScale: clampInt(partial.hudScale, HUD_SCALE_MIN, HUD_SCALE_MAX, DEFAULT_SETTINGS.hudScale),
+    hudIdleOpacity: clampInt(
+      partial.hudIdleOpacity,
+      HUD_OPACITY_MIN,
+      HUD_OPACITY_MAX,
+      DEFAULT_SETTINGS.hudIdleOpacity,
+    ),
+    hudTransparentBg:
+      typeof partial.hudTransparentBg === 'boolean'
+        ? partial.hudTransparentBg
+        : DEFAULT_SETTINGS.hudTransparentBg,
+    quietMode:
+      typeof partial.quietMode === 'boolean' ? partial.quietMode : DEFAULT_SETTINGS.quietMode,
+    autoSkipCompactInputs:
+      typeof partial.autoSkipCompactInputs === 'boolean'
+        ? partial.autoSkipCompactInputs
+        : DEFAULT_SETTINGS.autoSkipCompactInputs,
     enabledLexiconPacks: sanitizeLexiconPacks(
       partial.enabledLexiconPacks,
       DEFAULT_SETTINGS.enabledLexiconPacks,
@@ -394,6 +433,12 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
     syntaxMasking: settings.syntaxMasking,
     showFloatingBadge: settings.showFloatingBadge,
     floatingBarPosition: settings.floatingBarPosition,
+    hudDensity: settings.hudDensity,
+    hudScale: settings.hudScale,
+    hudIdleOpacity: settings.hudIdleOpacity,
+    hudTransparentBg: settings.hudTransparentBg,
+    quietMode: settings.quietMode,
+    autoSkipCompactInputs: settings.autoSkipCompactInputs,
     enabledLexiconPacks: [...settings.enabledLexiconPacks],
     codeSwitchingShield: settings.codeSwitchingShield,
     siteRegisters: { ...settings.siteRegisters },
