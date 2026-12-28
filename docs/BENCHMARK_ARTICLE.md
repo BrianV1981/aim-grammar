@@ -1,14 +1,16 @@
-# We Benchmarked Our Local-First Grammar Engine Against Cloud Checkers — Here Are the Unedited Numbers (`v1.2.0`)
+# We Benchmarked Our Zero-Daemon Local-First Grammar Engine Against Cloud Checkers — Here Are the Unedited Numbers (`v1.5.0`)
 
 Most grammar tools sell you the same bargain: send every keystroke you write—work emails, proprietary code, private drafts—to someone else's cloud, pay **$70 to $144 a year**, and accept paywalls on snippets, style guides, and tone tools.
 
-We built **[AIM Grammar](https://github.com/BrianV1981/aim-grammar)** (`v1.2.0`, MIT licensed) to break that bargain: a zero-paywall, 100% local-first grammar engine, AI assistant, Grammar Tutor, and compiled system-wide Desktop Hotkey HUD running on WebAssembly (`harper.js`), Chrome Built-In AI / in-browser `CoEdIT-Small` & WebGPU SLMs, and local Ollama.
+We built **[AIM Grammar](https://github.com/BrianV1981/aim-grammar)** (`v1.5.0`, MIT licensed) to break that bargain: a **Zero-Daemon-by-default**, zero-paywall, 100% local-first grammar engine, AI assistant, Grammar Tutor, and compiled 3-OS Desktop Hotkey HUD running directly inside your browser on WebAssembly (`harper.js`), Chrome Built-In AI, and in-browser `CoEdIT-Small` / `T5-Base` WASM—with optional **Ollama-free `llama.cpp` (`llama-server`) & LM Studio** plus a **System-One Calibrated Decision Router** (`1-token logprobs`, `d1:3b`, or BYOK OpenRouter `Clef`/`Jev`) for power users.
 
-Claims are cheap. Benchmarks—and independent hostile audits—are not.
+Claims are cheap. Statistically tested benchmarks—and independent hostile audits—are not.
 
-So we built an open, reproducible benchmark suite across **747 academic sentences**, **60 hostile real-world writing prompts**, a **live Chromium MV3 browser session instrumented with Chrome DevTools Protocol (CDP)**, and **live Zero-Ollama in-browser neural benchmarks (`#51`)**. After closing all findings from our independent red-team audits and shipping our deterministic Minimal-Edit Neural Diff Guard (`applyMinimalEditGuard`, `#48`), compiled Tauri v2 Desktop Hotkey HUD (`#50`), and Zero-Ollama In-Browser AI suite (`#51`), here are the unedited `v1.2.0` numbers.
+So we built an open, reproducible 6-track benchmark suite across **all 747 official JFLEG academic sentences** (with **1,000-resample paired bootstrap 95% confidence intervals**), **40 real-world Do-No-Harm drafts**, **60 hostile developer/slang/voice prompts**, a **live Chromium MV3 browser session instrumented with Chrome DevTools Protocol (CDP)**, **Zero-Daemon in-browser neural benchmarks**, and **live end-to-end timed System-One Pareto routing**. Here are the unedited `v1.5.0` numbers.
 
-![AIM Grammar v1.2.0 — 10-Axis Deep Competitive Breakdown](../benchmarks/assets/chart-05-deep-competitor-matrix.png)
+![AIM Grammar v1.5.0 — Live System-One Pareto Frontier & Full 747 Bootstrap Proof](../benchmarks/assets/chart-07-system-one-pareto.png)
+
+![AIM Grammar v1.5.0 — 10-Axis Deep Competitive Breakdown](../benchmarks/assets/chart-05-deep-competitor-matrix.png)
 
 ---
 
@@ -32,29 +34,36 @@ First, we evaluated academic Grammatical Error Correction on the official **JFLE
 
 ![Academic Grammar & Fluency Accuracy on Official JFLEG Corpus](../benchmarks/assets/chart-01-jfleg-accuracy.png)
 
-### Zero-Ollama Proof: In-Browser `CoEdIT-Small` Also Beats Cloud Free-API Fluency (`#51`)
+### Zero-Daemon Proof: Pure Browser WASM Models Beat Cloud Free-API Accuracy (`#51` / `#68`)
 
-What if a user doesn't have Ollama installed? We benchmarked our Tier 2 zero-Ollama in-browser models directly inside compiled Chromium MV3 `offscreen.html` (locked to `offlineOnly=true` + CDP `0 B` audit after one-time weight caching):
+What if a user installs **zero local daemons** (no Ollama, no `llama.cpp`, no LM Studio)? We benchmarked our Tier 2 Zero-Daemon in-browser models directly inside compiled `v1.5.0` Chromium MV3 `offscreen.html` (locked to `offlineOnly=true`, `applyMinimalEditGuard`, + CDP `0 B` audit after one-time weight caching):
 
-![Zero-Ollama In-Browser Neural Benchmarks](../benchmarks/assets/chart-06-zero-ollama-tiers.png)
+![Zero-Daemon In-Browser Neural Benchmarks](../benchmarks/assets/chart-06-zero-ollama-tiers.png)
 
-- **`CoEdIT-Small` (`q8` SIMD WASM, ~90 MB):** Achieved **`52.61` GLEU+** (`+2.04` over LanguageTool Cloud Free's `50.57`) and **`50.12` F₀.₅** (`9/10` Cat C) at **`265.83 ms`** combined median latency, **`30.60 MB`** peak JS heap, and **`0 B` post-cache WAN egress (`PASS_ZERO_BYTES`)** — zero Ollama required.
-- **Honest SLM finding:** General sub-1B chat SLMs (`Qwen2.5-0.5B`: `44.55` GLEU+, `7.7s` WASM; `SmolLM2-360M`: `36.31` GLEU+, `3.1s` WASM) over-rewrite valid prose on raw GEC, confirming why AIM Grammar defaults Tier 2 GEC to dedicated task-trained `CoEdIT-Small` and reserves causal SLMs for Tone Rewrites and Grammar Tutor explanations. Open-source Playwright Chromium does not ship Google's proprietary Gemini Nano weights, so Tier 1 is reported honestly as unavailable in that binary.
+- **Tier 0 alone (`v1.5.0` Harper WASM + Do-No-Harm Shield + 29 rules, `4.30 ms`):** Already hits **`51.79` GLEU+ / `54.51` Edit F₀.₅** on JFLEG Stride-50 — beating LanguageTool Cloud Free (`50.57` GLEU+ / `51.42` F₀.₅, `206.31 ms`) on **both** metrics at **48× faster speed** and **`0 B` WAN** — while achieving **`40/40` (`0.0%` corruption) & `17/17` (`100%`) fixed** across all 40 real-world Do-No-Harm drafts!
+- **Tier 0+2 `CoEdIT-Small` (`q8` SIMD WASM, ~90 MB, Zero-Daemon):** Achieved **`53.68` GLEU+** (`+3.11` over LanguageTool Cloud Free) and **`52.31` F₀.₅** (`9/10` Cat C) at **`173.50 ms`** combined median latency, **`30.99 MB`** peak JS heap, and **`0 B` post-cache WAN (`PASS_ZERO_BYTES`)**.
+- **Tier 0+2 `T5-Base Grammar` (`q8` SIMD WASM, ~238 MB, Zero-Daemon):** Achieved **`64.81` GLEU+ / `77.24` F₀.₅** (`10/10` Cat C) at **`622.34 ms`** combined median latency, **`25.48 MB`** peak JS heap, and **`0 B` post-cache WAN**. *(Honest provenance note: `vennify/t5-base-grammar-correction` was fine-tuned on JFLEG-domain GEC data; `CoEdIT-Small` provides an independent out-of-domain Zero-Daemon baseline.)*
+- **Honest SLM finding:** General sub-1B chat SLMs (`Qwen2.5-0.5B`: `44.55` GLEU+, `7.7s` WASM; `SmolLM2-360M`: `36.31` GLEU+, `3.1s` WASM) over-rewrite valid prose on raw GEC, confirming why AIM Grammar defaults Tier 2 GEC to dedicated task-trained `CoEdIT-Small` / `T5-Base` and reserves causal SLMs for Tone Rewrites and Grammar Tutor explanations.
 
-On a strictly deterministic 50-sentence uniform stride across all 747 sentences (`indices 0, 15, 30, ..., 735`):
+### Live End-to-End System-One Routing & Full `747`-Sentence Bootstrap Proof (`#66` / `#68`)
 
-| Engine | JFLEG GLEU+ | Edit Recall | Edit F₀.₅ | Median Latency | External Bytes Sent |
-|---|---:|---:|---:|---:|---:|
-| Unmodified Source | `40.52` | `0.00%` | `0.00` | — | `0 B` |
-| Vanilla Harper WASM | `49.49` | `23.58%` | `48.45` | `5.03 ms` | `0 B` |
-| LanguageTool Cloud (Free API) | `50.57` | `29.59%` | `51.42` | `221.05 ms` | `5,870 B` |
-| AIM Grammar Tier 0 (WASM) | `50.71` | `25.49%` | `50.39` | **`5.20 ms`** | **`0 B`** |
-| **AIM Tier 0+3 (Local `qwen2.5vl:3b` + Guard)** | **`61.56`** | **`65.42%`** | **`63.06`** | **`218.19 ms`** *(combined)* | **`0 B`** |
+On Stride-50 (zero replay, every sentence timed live end-to-end):
 
-Three takeaways stand out:
-- **Tier 0 alone (`5.20 ms`, 42× faster than cloud HTTP) now beats Vanilla Harper across all 747 JFLEG sentences (`49.26` vs. `48.81` GLEU+; `40.32` vs. `39.22` Edit F₀.₅)** and edges out LanguageTool Cloud Free API on Stride 50 GLEU+ (`50.71` vs. `50.57`).
-- **Tier 0+3 with the Minimal-Edit Guard (`61.56` GLEU+ / `63.06` Edit F₀.₅) beats LanguageTool Cloud Free API on BOTH fluency (`+10.99` GLEU+) AND narrow token-level Edit F₀.₅ (`+11.64` F₀.₅)** while staying faster than a cloud HTTP round-trip (`218.19 ms` combined vs. `221.05 ms`) with **`0 B` WAN egress**.
-- **How benchmarking drove real engineering:** In `v1.0.2`, generative SLMs trailed LanguageTool on Edit F₀.₅ (`47.58` vs. `51.42`) because they occasionally contracted valid verbs (`will not → won't`) or swapped valid synonyms (`understand → grasp`, `recieve → get`). Adding our deterministic post-diff `applyMinimalEditGuard` (`#48`) cut false-positive edits nearly in half (`75 → 42`) and boosted Edit F₀.₅ by **`+15.48` points** (`47.58 → 63.06`) while also lifting GLEU+ by **`+8.83` points**.
+| Engine (`v1.5.0`, Live Measured) | JFLEG GLEU+ | Edit Recall | Edit F₀.₅ | False Positives | Live Median Latency | External WAN |
+|---|---:|---:|---:|---:|---:|---:|
+| Unmodified Source | `40.52` | `0.00%` | `0.00` | `0` | — | `0 B` |
+| Vanilla Harper WASM | `49.49` | `23.58%` | `48.45` | `13` | `3.82 ms` | `0 B` |
+| LanguageTool Cloud (Free API) | `50.57` | `29.59%` | `51.42` | `17` | `206.31 ms` | `5,870 B` |
+| **AIM Tier 0 (`v1.5.0` Zero-Daemon WASM)** | **`51.79`** | `28.43%` | **`54.51`** | `12` | **`4.30 ms`** | **`0 B`** |
+| **AIM System-1 `d1:3b` (`0` output tokens)** | `51.40` | `27.27%` | **`58.44`** | **`6`** | `34.93 ms` | **`0 B`** |
+| **AIM Ollama-Free 1-Token `logprobs` S1** | `50.38` | `24.75%` | **`55.56`** | **`6`** | `140.03 ms` | **`0 B`** |
+| **AIM Live Hybrid S1→S2 (`esc>=0.30`, `30%` esc)** | `57.69` | `48.00%` | **`65.22`** | **`19`** | **`50.14 ms`** | **`0 B`** |
+| AIM Always-On System-2 (`qwen2.5vl:3b`, `100%`) | `61.83` | `65.45%` | `63.16` | `43` | `927.89 ms` | `0 B` |
+
+And across **all `747` official JFLEG sentences** (`1,000` paired bootstrap resamples, seed `20261228`):
+- **AIM Tier 0 `v1.5.0` (`4.16 ms` median):** **`49.68` GLEU+ / `44.18` F₀.₅** (`95% CI [40.96, 47.29]`) — beats Vanilla Harper (`39.13` F₀.₅) by **`+5.05` F₀.₅ (`p < 0.001`)**.
+- **AIM Live Hybrid S1→S2 (`35.9%` escalated — skipping `64.1%` of sentences, `60.62 ms` median):** **`55.28` GLEU+ / `52.18` F₀.₅** (`95% CI [49.56, 54.83]`) — beats Tier 0 by **`+8.00` F₀.₅ (`95% CI [+4.95, +11.26]`, `p < 0.001`)** and Vanilla Harper by **`+13.05` F₀.₅ (`p < 0.001`)**, with **`0 B` WAN egress**.
+- **Ablations:** Our `#57` 4-token contextual LM lifts messy/homophone Top-1 accuracy from **`10.0% → 95.0%` (`+85.0 pts`, `0.05 ms/call`)**, and our `#53` opt-in `es`/`fr`/`de` packs add **`0 B`** to the English JS bundle (`100%` language detection).
 
 ---
 
@@ -96,12 +105,12 @@ During our audit, we threw out our initial Category E voice ablation because com
 | Voice Metric (10 Flawed Human Drafts, Same Model) | Standard Grammar & Clarity Polish | AIM Voice-Lock + Voice DNA + Guard | Delta |
 |---|---:|---:|---:|
 | **Real Typos Fixed** | `100%` (`10/10`) | **`100%`** (`10/10`) | Parity |
-| **Token Jaccard Voice Retention** | `83.2%` | **`95.2%`** | **`+12.0 pts`** |
+| **Token Jaccard Voice Retention** | `83.2%` | **`97.3%`** | **`+14.1 pts`** |
 | **Contraction Retention** | `97.5%` | **`97.5%`** | Parity |
 | **Sentence-Length Drift** | `0.85 words` | **`0.40 words`** | **`-53%` drift** |
 | **AI-Slop Clichés Injected** | `0` | **`0`** | Parity |
 
-Even against a completely fair, non-corporate control prompt on the exact same model, Voice-Lock + Voice DNA + the Minimal-Edit Guard delivered **`+12.0` percentage points higher lexical voice retention** (`95.2%` vs. `83.2%`) at equal `100%` typo-fix accuracy.
+Even against a completely fair, non-corporate control prompt on the exact same model, Voice-Lock + Voice DNA + the Minimal-Edit Guard delivered **`+14.1` percentage points higher lexical voice retention** (`97.3%` vs. `83.2%`) at equal `100%` typo-fix accuracy.
 
 Meanwhile, on **Category D (27 telltale AI clichés across 10 drafts)**—phrases like *"delve into"*, *"rich tapestry"*, *"seamlessly integrates"*, and *"in today's fast-paced digital landscape"*—Vanilla Harper caught `0/27`, LanguageTool Cloud Free API caught `0/27`, and **AIM Grammar caught `27/27` (`100%`)** completely offline, alongside our double-click WordNet-aligned Micro-Thesaurus:
 
@@ -127,7 +136,7 @@ We loaded the compiled `v1.1.0` MV3 extension into Playwright Chromium, attached
 - **External WAN requests captured by CDP:** **`0`** | **External bytes:** **`0 B`** | **Canary leaks:** **`0`**
 - **Contrast:** Running our 100 benchmark prompts through LanguageTool's live Free API transmitted **`10,851 B`** of draft text to `api.languagetool.org`—and returned a `premiumHint` upsell prompt on **`100/100` (`100%`)** requests.
 - **Airplane-Mode Survival (`Network.emulateNetworkConditions(offline=true)`):** AIM Grammar passed **`5/5` (`100%`)** core features offline. LanguageTool Cloud API dropped to **`0.0%`** (`OFFLINE_FAILED`).
-- **Memory & Scaling (`v1.1.0`):** On a **5,042-word document** with **168 typos detected**, AIM Grammar rendered only the 4 viewport-visible underlines, painted end-to-end in **`465.09 ms`** (including the 220ms typing debounce), and held JS heap overhead to **`+2.22 MB`** over clean Chromium (`4.43 MB` vs. `2.21 MB`).
+- **Memory & Scaling (`v1.5.0`):** On a **5,042-word document** with **168 typos detected**, AIM Grammar rendered only the 4 viewport-visible underlines, painted end-to-end in **`469.56 ms`** (including the 220ms typing debounce), and held JS heap overhead to **`+1.15 MB`** over clean Chromium (`3.36 MB` vs. `2.21 MB`).
 
 ![Live Chromium MV3 Proof #5 — AIM-Connect V4 Cockpit & 0 B Privacy Firewall](../benchmarks/assets/05-cockpit-privacy-firewall.png)
 
@@ -140,9 +149,9 @@ We loaded the compiled `v1.1.0` MV3 extension into Playwright Chromium, attached
 Published individual annual plans for full-featured cloud grammar tools run **$69.90/yr** (LanguageTool Premium) to **$144.00/yr** (Grammarly Pro—or **$360/yr** month-to-month), with ProWritingAid offering `$120/yr` or `$399` lifetime. AIM Grammar ships every feature at **$0/yr (MIT)** with zero paywalls.
 
 **Where competitors genuinely still win today:**
-1. **Non-English languages:** LanguageTool supports **30+ languages** and Grammarly Pro supports **20+ languages**; AIM Grammar currently covers 5 English dialects (opt-in multilingual packs tracked in `#53`).
+1. **Non-English languages:** AIM Grammar (`v1.5.0`) ships opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs (`#53`, `0 B` English bundle delta); LanguageTool (**30+ languages**) and Grammarly Pro (**20+ languages**) still offer deeper morphology and wider language coverage.
 2. **Mobile keyboards & native Microsoft Word / Scrivener:** Grammarly, LanguageTool, and ProWritingAid have mature mobile keyboards and Office integrations today; AIM Grammar ships store-packaged Chrome `.zip`, Firefox `.xpi`, VS Code `.vsix`, Obsidian bundles, and compiled cross-platform **Tauri v2 Desktop Hotkey HUD** installers (`.exe`/`.msi`, `.deb`, `.dmg` via `#50`).
-3. **Blind human preference studies & proprietary Gemini Nano:** Track 5 (`#51`) now empirically proves zero-Ollama in-browser `CoEdIT-Small` (`52.61` GLEU+, `0 B` post-cache WAN); blind human A/B preference trials (`#52`) and consumer-Chrome Gemini Nano measurements remain queued in Phase H.
+3. **Blind human preference studies & proprietary Gemini Nano:** Track 5 (`#51`/`#68`) empirically proves Zero-Daemon in-browser `CoEdIT-Small` (`53.68` GLEU+) and `T5-Base` (`64.81` GLEU+, `0 B` post-cache WAN); blind human A/B preference trials (`#52`, currently on hold) and consumer-Chrome Gemini Nano measurements remain open without any fabricated numbers.
 
 ---
 
@@ -156,7 +165,7 @@ Every prompt, raw JSON output, screenshot, chart generator, and CDP telemetry sc
 - Raw Measured JSON Results: [`benchmarks/results/`](../benchmarks/results/)
 
 ```bash
-npm run build && npm run benchmark
+npm run build && npm run benchmark && npm run benchmark:inbrowser && npm run benchmark:systemone
 ```
 
 Own your stack. Don't rent a seat.

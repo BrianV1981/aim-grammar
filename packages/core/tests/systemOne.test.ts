@@ -4,11 +4,14 @@ import {
   AimLinter,
   DEFAULT_SETTINGS,
   SystemOneDecisionClient,
+  applyMinimalEditGuard,
   buildOllamaSystemOnePayload,
   buildOpenRouterDecisionsPayload,
   computeBulkFix,
+  computeSoftmaxFromLogprobs,
   createEmptyLedger,
   exportUserData,
+  extractTopLogprobsFromOpenAI,
   getDefaultSystemOneConfig,
   importUserData,
   isLocalOnlySystemOneProvider,
@@ -153,5 +156,116 @@ describe('#66: Tier 0 Do-No-Harm Precision Shield & Universal System-One Decisio
         true,
       ),
     ).rejects.toThrow(/Offline-Only/i);
+  });
+
+  it('#68: Ollama-free 1-token logprobs System-One adapter (llama.cpp / LM Studio) computes calibrated softmax probabilities and enforces loopback offline boundary', async () => {
+    expect(isLocalOnlySystemOneProvider(getDefaultSystemOneConfig('llama_cpp_decisions'))).toBe(true);
+    expect(isLocalOnlySystemOneProvider(getDefaultSystemOneConfig('logprobs_decisions'))).toBe(true);
+    expect(
+      isLocalOnlySystemOneProvider({
+        ...getDefaultSystemOneConfig('llama_cpp_decisions'),
+        baseUrl: 'https://remote-llm.example.com/v1/chat/completions',
+      }),
+    ).toBe(false);
+
+    // Softmax math unit verification
+    const sm = computeSoftmaxFromLogprobs(
+      { keep_original: ['A'], opt_0: ['B'] },
+      [
+        { token: 'B', logprob: -0.1 },
+        { token: 'A', logprob: -2.4 },
+      ],
+    );
+    expect(sm.choice).toBe('opt_0');
+    expect(sm.probabilities.opt_0).toBeGreaterThan(0.9);
+    expect(sm.probabilities.keep_original).toBeLessThan(0.1);
+
+    // Legacy /v1/completions top_logprobs extraction
+    const legacy = extractTopLogprobsFromOpenAI({
+      choices: [{ text: 'A', logprobs: { top_logprobs: [{ A: -0.2, B: -1.9 }] } }],
+      usage: { completion_tokens: 1 },
+    });
+    expect(legacy.topLogprobs).toHaveLength(2);
+    expect(legacy.generatedToken).toBe('A');
+
+    // Live mock over standard OpenAI /v1/chat/completions (zero Ollama /v1/systemone dependency)
+    const fetchMock = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      expect(body.max_tokens).toBe(1);
+      expect(body.logprobs).toBe(true);
+      expect(body.top_logprobs).toBe(5);
+      const userPrompt = String(body.messages?.[1]?.content ?? '');
+      const isNoul = userPrompt.includes('YES or NO');
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: { content: isNoul ? 'NO' : 'B' },
+              logprobs: {
+                content: [
+                  {
+                    token: isNoul ? 'NO' : 'B',
+                    logprob: -0.08,
+                    top_logprobs: isNoul
+                      ? [
+                          { token: 'NO', logprob: -0.08 },
+                          { token: 'YES', logprob: -2.6 },
+                        ]
+                      : [
+                          { token: 'B', logprob: -0.08 },
+                          { token: 'A', logprob: -2.7 },
+                        ],
+                  },
+                ],
+              },
+            },
+          ],
+          usage: { completion_tokens: 1 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    const client = new SystemOneDecisionClient(fetchMock as unknown as typeof fetch);
+    const cfg = getDefaultSystemOneConfig('llama_cpp_decisions');
+    const res = await client.adjudicateIssues('Weather it works depends on luck.', [], cfg, {
+      offlineOnly: true,
+      askNeedsSystem2: true,
+    });
+    expect(res.s1Called).toBe(true);
+    expect(res.needsSystem2).toBe(false);
+    expect(res.approvedIssues.some((i) => i.suggestions[0]?.replacementText === 'Whether')).toBe(true);
+    expect(res.outputTokens).toBeGreaterThanOrEqual(2);
+  });
+
+  it('#68: Tier 0 JFLEG FN recall rules (fro->for, dont thing->think, everyday->every day, can effect->affect, humens->humans) & Tier 2 minimal-edit 2-word paraphrase guard', async () => {
+    const linter = new AimLinter({ binary, dialect: 'American' });
+    await linter.setup();
+    try {
+      const text =
+        "Fro example, I don't thing it can effect humens who go to work everyday. " +
+        'An everyday task can effect change while pacing to and fro.';
+      const issues = await linter.lint(text);
+      const fixed = computeBulkFix(text, issues, 'safe').fixedText;
+
+      expect(fixed).toContain('For example,');
+      expect(fixed).toContain("I don't think it");
+      expect(fixed).toContain('can affect humans');
+      expect(fixed).toContain('go to work every day.');
+      // Guards preserve valid idioms and adjectives
+      expect(fixed).toContain('An everyday task');
+      expect(fixed).toContain('can effect change');
+      expect(fixed).toContain('to and fro.');
+    } finally {
+      await linter.dispose();
+    }
+
+    // Minimal-edit guard blocks Tier 2 CoEdIT-style 2-word meaning rewrites ("thing it" -> "know what")
+    const guarded = applyMinimalEditGuard(
+      "I don't thing it will happen.",
+      "I don't know what will happen.",
+    );
+    expect(guarded.guardedText).toBe("I don't thing it will happen.");
+    expect(guarded.rejectedIssues.some((r) => r.reason === 'content_phrase_paraphrase')).toBe(true);
   });
 });

@@ -1,52 +1,52 @@
 {
-  "version": "1.1.0",
-  "timestamp": "2026-12-28T14:59:58Z",
+  "version": "1.5.0",
+  "timestamp": "2026-12-28T23:33:17Z",
   "extensionPath": "apps/extension/dist",
   "controlChromium": {
     "100": {
       "jsHeapUsedMB": 1.95,
-      "domInputMs": 15.2
+      "domInputMs": 11.83
     },
     "1500": {
       "jsHeapUsedMB": 2.05,
-      "domInputMs": 17.61
+      "domInputMs": 35.11
     },
     "5000": {
       "jsHeapUsedMB": 2.21,
-      "domInputMs": 16.15
+      "domInputMs": 21.24
     }
   },
   "aimGrammarMV3": {
     "scaling": {
       "100": {
         "trials": 5,
-        "endToEndPaintMedianMs": 294.5,
-        "endToEndPaintP95Ms": 350.88,
+        "endToEndPaintMedianMs": 286.42,
+        "endToEndPaintP95Ms": 342.39,
         "debounceWindowMs": 220,
         "visibleUnderlinesRendered": 4,
-        "barSummary": "4 typos101w \u00b7 ComplexLocal AIFix 4 TyposFast\u2728 Smart FixAI \u25be",
-        "jsHeapUsedMB": 3.4,
-        "heapDeltaVsCleanChromiumMB": 1.45
+        "barSummary": "4 typos101w \u00b7 Complex \u00b7 Uniform (23)Local AIFix 4 TyposFast\u2728 Smart FixAI \u25be",
+        "jsHeapUsedMB": 3.48,
+        "heapDeltaVsCleanChromiumMB": 1.53
       },
       "1500": {
         "trials": 5,
-        "endToEndPaintMedianMs": 336.62,
-        "endToEndPaintP95Ms": 352.79,
+        "endToEndPaintMedianMs": 335.7,
+        "endToEndPaintP95Ms": 355.91,
         "debounceWindowMs": 220,
         "visibleUnderlinesRendered": 5,
-        "barSummary": "52 typos1513w \u00b7 ComplexLocal AIFix 52 TyposFast\u2728 Smart FixAI \u25be",
-        "jsHeapUsedMB": 3.5,
-        "heapDeltaVsCleanChromiumMB": 1.45
+        "barSummary": "52 typos1513w \u00b7 Complex \u00b7 Uniform (10)Local AIFix 52 TyposFast\u2728 Smart FixAI \u25be",
+        "jsHeapUsedMB": 3.66,
+        "heapDeltaVsCleanChromiumMB": 1.61
       },
       "5000": {
         "trials": 5,
-        "endToEndPaintMedianMs": 465.09,
-        "endToEndPaintP95Ms": 472.63,
+        "endToEndPaintMedianMs": 469.56,
+        "endToEndPaintP95Ms": 486.35,
         "debounceWindowMs": 220,
         "visibleUnderlinesRendered": 4,
-        "barSummary": "168 typos5042w \u00b7 ComplexLocal AIFix 168 TyposFast\u2728 Smart FixAI \u25be",
-        "jsHeapUsedMB": 4.43,
-        "heapDeltaVsCleanChromiumMB": 2.22
+        "barSummary": "168 typos5042w \u00b7 Complex \u00b7 Uniform (11)Local AIFix 168 TyposFast\u2728 Smart FixAI \u25be",
+        "jsHeapUsedMB": 3.36,
+        "heapDeltaVsCleanChromiumMB": 1.15
       }
     },
     "privacyAudit": {

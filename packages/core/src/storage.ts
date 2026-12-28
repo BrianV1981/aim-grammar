@@ -122,6 +122,8 @@ const VALID_SITE_MODES = new Set<SiteFilterMode>(['blocklist', 'allowlist']);
 const VALID_PROVIDERS = new Set<AIProviderType>([
   'local_browser',
   'chrome_builtin',
+  'llama_cpp',
+  'lm_studio',
   'none',
   'ollama',
   'openai_compatible',
@@ -130,6 +132,8 @@ const VALID_PROVIDERS = new Set<AIProviderType>([
 ]);
 const VALID_SYSTEM_ONE_PROVIDERS = new Set<SystemOneProviderType>([
   'none',
+  'llama_cpp_decisions',
+  'logprobs_decisions',
   'ollama_systemone',
   'openrouter_decisions',
   'custom_decisions',

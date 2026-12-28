@@ -577,11 +577,13 @@ function scheduleLint(delayMs = 260): void {
       activeIssues = issues;
       renderOverlayForActive();
 
+      const hasAnyAutoAiEngine =
+        settings.ai.provider !== 'none' || settings.systemOne?.provider !== 'none';
       const canAutoAI =
+        !settings.examSafeMode &&
         settings.autoContextAI &&
         text.trim().length >= 15 &&
-        (settings.ai.provider === 'local_browser' ||
-          (!settings.offlineOnly && settings.ai.provider !== 'none'));
+        hasAnyAutoAiEngine;
       if (canAutoAI) {
         contextAiTimer = window.setTimeout(async () => {
           if (seq !== lintSeq || target !== activeEditor || getEditorText(target) !== text) return;
@@ -589,6 +591,7 @@ function scheduleLint(delayMs = 260): void {
             const { issues: aiIssues } = await sendRuntimeMessage({
               type: 'ANALYZE_CONTEXT_AI',
               text,
+              hostname: window.location.hostname,
             });
             if (seq !== lintSeq || target !== activeEditor || getEditorText(target) !== text) return;
             if (aiIssues.length === 0) return;

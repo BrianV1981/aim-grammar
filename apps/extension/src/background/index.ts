@@ -701,21 +701,74 @@ export async function handleExtensionRequest(
 
     case 'ANALYZE_CONTEXT_AI': {
       const settings = await loadSettings();
-      if (settings.examSafeMode || settings.ai.provider === 'none') return { issues: [] };
-      if (settings.offlineOnly && !isLocalOnlyAIProvider(settings.ai)) {
-        return { issues: [] };
-      }
-      if (settings.ai.provider === 'local_browser') {
+      if (settings.examSafeMode) return { issues: [] };
+
+      const canUseSystemOne =
+        settings.systemOne.provider !== 'none' &&
+        (!settings.offlineOnly || isLocalOnlySystemOneProvider(settings.systemOne));
+
+      let canUseSystem2 =
+        settings.ai.provider !== 'none' &&
+        (!settings.offlineOnly || isLocalOnlyAIProvider(settings.ai));
+
+      if (canUseSystem2 && settings.ai.provider === 'local_browser') {
         const modelId = getLocalBrowserModelSpec(settings.ai.model).id;
         const cachedIds = await loadCachedModelIds();
         const status = await getHydratedLocalStatus(modelId);
         // Never surprise-download 90-238 MB during background auto-check
         if (!cachedIds.includes(modelId) && status.state !== 'ready') {
-          return { issues: [] };
+          canUseSystem2 = false;
         }
       }
-      const { issues } = await runConfiguredContextAI(request.text, settings, 'grammar');
-      return { issues };
+
+      if (!canUseSystemOne && !canUseSystem2) {
+        return { issues: [] };
+      }
+
+      let s1Issues: GrammarIssue[] = [];
+      let shouldRunSystem2 = canUseSystem2;
+
+      if (canUseSystemOne) {
+        try {
+          const offlineIssues = await runOfflineLint(request.text, settings, {
+            hostname: request.hostname,
+            language: request.language,
+            languageOverride: request.languageOverride,
+          });
+          const s1Res = await systemOneClient.adjudicateIssues(
+            request.text,
+            offlineIssues,
+            settings.systemOne,
+            {
+              offlineOnly: settings.offlineOnly,
+              syntaxMasking: settings.syntaxMasking,
+              askNeedsSystem2: settings.systemOne.escalateToSystem2 && canUseSystem2,
+            },
+          );
+          if (s1Res.s1Called) {
+            await recordPrivacyAuditEvent({
+              urlOrHost: settings.systemOne.baseUrl || settings.systemOne.provider,
+              action: isLocalOnlySystemOneProvider(settings.systemOne)
+                ? 'local_server_ai'
+                : 'cloud_ai',
+              bytesSent: utf8ByteLength(request.text),
+              summary: `System-1 pause-check (${settings.systemOne.model})`,
+            });
+            s1Issues = s1Res.approvedIssues.filter((i) => i.ruleId === 'SystemOneConfusion');
+            shouldRunSystem2 = canUseSystem2 && s1Res.needsSystem2;
+          }
+        } catch {
+          // Non-fatal: fall back cleanly to System-2 if available
+        }
+      }
+
+      let aiIssues: GrammarIssue[] = [];
+      if (shouldRunSystem2) {
+        const aiRes = await runConfiguredContextAI(request.text, settings, 'grammar');
+        aiIssues = aiRes.issues;
+      }
+
+      return { issues: resolveOverlappingIssues([...aiIssues, ...s1Issues]) };
     }
 
     case 'SMART_FIX_CONTEXT': {

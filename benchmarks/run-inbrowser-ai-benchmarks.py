@@ -45,6 +45,13 @@ DEFAULT_MODELS = [
     },
     {
         "tier": "Tier 0+2",
+        "modelId": "Xenova/t5-base-grammar-correction",
+        "label": "T5-Base Grammar (q8 SIMD WASM)",
+        "pipelineTask": "text2text-generation",
+        "supportsRewrite": False,
+    },
+    {
+        "tier": "Tier 0+2",
         "modelId": "onnx-community/SmolLM2-360M-Instruct-ONNX",
         "label": "SmolLM2-360M-Instruct (In-Browser SLM)",
         "pipelineTask": "text-generation",
@@ -107,6 +114,11 @@ def main() -> int:
         "--output",
         default=os.path.join(RESULTS_DIR, "inbrowser-ai-results.json"),
         help="Output JSON path",
+    )
+    parser.add_argument(
+        "--merge-existing",
+        action="store_true",
+        help="Preserve previously measured models not in --models when updating output JSON",
     )
     args = parser.parse_args()
 
@@ -478,7 +490,23 @@ def main() -> int:
         with open(raw_path, "w", encoding="utf-8") as f:
             json.dump(raw_out, f, indent=2)
 
+        existing_models = []
+        if args.merge_existing and os.path.exists(args.output):
+            with open(args.output, "r", encoding="utf-8") as ef:
+                existing_models = json.load(ef).get("models", [])
+
         subprocess.run(["node", SCORER, "--score", raw_path, args.output], check=True)
+
+        if args.merge_existing and existing_models:
+            with open(args.output, "r", encoding="utf-8") as nf:
+                scored = json.load(nf)
+            fresh_ids = {m["modelId"] for m in scored.get("models", [])}
+            for old_m in existing_models:
+                if old_m.get("modelId") not in fresh_ids:
+                    scored["models"].append(old_m)
+            with open(args.output, "w", encoding="utf-8") as nf:
+                json.dump(scored, nf, indent=2)
+                nf.write("\n")
 
     return 0
 

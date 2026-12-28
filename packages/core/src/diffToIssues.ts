@@ -745,14 +745,27 @@ export function applyMinimalEditGuard(
       }
     }
 
-    // 5. Reject broad multi-word paraphrases under minimal_voice_lock
-    if (origWords.length >= maxParaphraseWords && repWords.length >= maxParaphraseWords) {
+    // 5. Reject broad multi-word paraphrases AND 2-3 word zero-overlap content swaps under minimal_voice_lock
+    if (origWords.length >= 2 && repWords.length >= 2) {
       const origSet = new Set(origWords);
       let shared = 0;
       for (const w of repWords) {
         if (origSet.has(w)) shared++;
       }
-      if (shared / Math.max(origWords.length, repWords.length) < 0.45) {
+      const hasContentOrig = origWords.some((w) => !CLOSED_CLASS_GRAMMAR_WORDS.has(w));
+      const hasContentRep = repWords.some((w) => !CLOSED_CLASS_GRAMMAR_WORDS.has(w));
+      const anyMorphMatch = origWords.some((ow) =>
+        repWords.some((rw) => areMorphologicalVariants(ow, rw) || levenshtein(ow, rw) <= 2),
+      );
+      if (shared === 0 && hasContentOrig && hasContentRep && !anyMorphMatch) {
+        rejectedIssues.push({ issue, reason: 'content_phrase_paraphrase' });
+        continue;
+      }
+      if (
+        origWords.length >= maxParaphraseWords &&
+        repWords.length >= maxParaphraseWords &&
+        shared / Math.max(origWords.length, repWords.length) < 0.45
+      ) {
         rejectedIssues.push({ issue, reason: 'broad_paraphrase' });
         continue;
       }

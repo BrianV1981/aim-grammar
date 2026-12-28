@@ -1283,10 +1283,12 @@
                   <span class="info-bubble align-left" tabindex="0" data-tip="Built-In Browser Neural runs locally on WebGPU or CPU WASM after a one-time download (grammar + split only; no API key). Ollama/LM Studio connect to local LLMs. Gemini/Anthropic/OpenAI use your own API key for full tone rewrites and custom AI tutoring.">?</span>
                 </label>
                 <select id="ai-provider">
-                  <option value="local_browser">Built-In Browser Neural Grammar (Free Local WASM / WebGPU — One-Time Download)</option>
-                  <option value="chrome_builtin">Chrome Built-In AI (Gemini Nano — 0 MB Download on Chrome 138+)</option>
-                  <option value="ollama">Ollama (Local Server — localhost:11434)</option>
-                  <option value="openai_compatible">OpenAI-Compatible (LM Studio / OpenRouter / OpenAI / vLLM)</option>
+                  <option value="local_browser">Built-In Browser Neural Grammar (Zero-Daemon Local WASM / WebGPU — Recommended)</option>
+                  <option value="chrome_builtin">Chrome Built-In AI (Zero-Daemon Gemini Nano — Chrome 138+)</option>
+                  <option value="llama_cpp">llama.cpp / llama-server (Local 127.0.0.1:8080/v1 — 0 B WAN, Ollama-Free)</option>
+                  <option value="lm_studio">LM Studio (Local 127.0.0.1:1234/v1 — 0 B WAN, Ollama-Free)</option>
+                  <option value="ollama">Ollama (Local Server — localhost:11434 — 0 B WAN)</option>
+                  <option value="openai_compatible">OpenAI-Compatible (Apple MLX / vLLM / OpenRouter / OpenAI)</option>
                   <option value="gemini">Google Gemini (Bring Your Own Key)</option>
                   <option value="anthropic">Anthropic Claude (Bring Your Own Key)</option>
                   <option value="none">None (Offline Harper + Context Rules Only)</option>
@@ -1355,11 +1357,11 @@
               <div class="row">
                 <div>
                   <div class="settings-group-title">
-                    <span>SYSTEM-ONE DECISION ROUTER (d1 / CLEF / JEV BYOK)</span>
-                    <span class="info-bubble align-left" tabindex="0" data-tip="Non-autoregressive System-1 decision models evaluate risky spans &amp; real-word confusions (then/than, wont/won't, acronyms) in one parallel forward pass (0 output tokens) and selectively escalate only ambiguous sentences to System-2 AI.">?</span>
+                    <span>SYSTEM-ONE DECISION ROUTER (llama.cpp / LM STUDIO / d1 / CLEF / JEV)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Fast System-1 decision models evaluate risky spans &amp; real-word confusions (then/than, wont/won't, acronyms) via single-pass / 1-token logprobs and selectively escalate only ambiguous sentences (~30%) to System-2 AI during Smart Fix and Auto Pause-Checking.">?</span>
                   </div>
                   <div class="muted" style="margin-top: 2px;">
-                    Single-pass calibrated probabilities (0 output tokens). Local Ollama <code>d1:3b</code> = 0 B WAN; or BYOK OpenRouter Decisions (<code>cloudflare/clef-flash</code>, <code>typesafe/jev-1.14</code>).
+                    Ollama-free 1-token <code>logprobs</code> on <strong>llama.cpp</strong> / <strong>LM Studio</strong> (<code>0 B</code> WAN), local Ollama <code>d1:3b</code> (<code>0</code> output tokens), or BYOK OpenRouter Decisions (<code>cloudflare/clef-flash</code>, <code>typesafe/jev-1.14</code>).
                   </div>
                 </div>
                 <span class="pill sky" id="s1-provider-pill">DISABLED</span>
@@ -1368,11 +1370,13 @@
               <div class="field">
                 <label for="s1-provider" class="label-with-info">
                   <span>System-1 Decision Provider</span>
-                  <span class="info-bubble align-left" tabindex="0" data-tip="Choose Local Ollama (/v1/systemone, 0 B external WAN, works in Offline-Only mode) or opt-in BYOK OpenRouter Decisions / Custom Decisions endpoint.">?</span>
+                  <span class="info-bubble align-left" tabindex="0" data-tip="Choose Ollama-free local 1-token logprobs (llama.cpp :8080/v1 or LM Studio :1234/v1 — 0 B WAN, works Offline-Only), local Ollama /v1/systemone (d1:3b), or opt-in BYOK OpenRouter Decisions / Custom endpoint.">?</span>
                 </label>
                 <select id="s1-provider">
                   <option value="none">Disabled (Tier 0 Deterministic Fast-Path Only)</option>
-                  <option value="ollama_systemone">Local Ollama System-1 (d1:3b — 0 B WAN, Allowed Offline)</option>
+                  <option value="llama_cpp_decisions">llama.cpp / llama-server 1-Token Logprobs (127.0.0.1:8080/v1 — 0 B WAN, Ollama-Free)</option>
+                  <option value="logprobs_decisions">LM Studio / OpenAI-Compatible 1-Token Logprobs (127.0.0.1:1234/v1 — 0 B WAN, Ollama-Free)</option>
+                  <option value="ollama_systemone">Local Ollama System-1 (d1:3b — 0 B WAN, 0 Output Tokens)</option>
                   <option value="openrouter_decisions">OpenRouter Decisions API (BYOK — Cloudflare Clef / TypeSafe Jev)</option>
                   <option value="custom_decisions">Custom Decisions Endpoint (BYOK — Self-Hosted Clef / Liquid / Jev)</option>
                 </select>

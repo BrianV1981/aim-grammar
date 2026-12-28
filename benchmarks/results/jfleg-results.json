@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-28T14:54:05.562Z",
+  "startedAt": "2026-12-28T23:35:29.355Z",
   "full747": {
     "dataset": "JFLEG test (Napoles et al., EACL 2017)",
     "totalSentences": 747,
@@ -29,26 +29,26 @@
         "exactMatchRate": 30.25
       },
       "latencyMs": {
-        "median": 4.5,
-        "p95": 10.41
+        "median": 3.92,
+        "p95": 9.23
       },
       "externalBytesSent": 0
     },
     "aimTier0": {
-      "gleu": 49.26,
-      "stdDev": 0.83,
+      "gleu": 49.68,
+      "stdDev": 0.84,
       "editMetrics": {
-        "precision": 52.31,
-        "recall": 21.04,
-        "f05": 40.32,
-        "tp": 329,
-        "fp": 300,
-        "fn": 1235,
-        "exactMatchRate": 31.46
+        "precision": 57.1,
+        "recall": 23.19,
+        "f05": 44.18,
+        "tp": 362,
+        "fp": 272,
+        "fn": 1199,
+        "exactMatchRate": 32.13
       },
       "latencyMs": {
-        "median": 4.73,
-        "p95": 10.57
+        "median": 4.11,
+        "p95": 9.25
       },
       "externalBytesSent": 0
     }
@@ -133,26 +133,26 @@
         "exactMatchRate": 32
       },
       "latencyMs": {
-        "median": 5.03,
-        "p95": 10.79
+        "median": 3.82,
+        "p95": 8.72
       },
       "externalBytesSent": 0
     },
     "aimTier0": {
-      "gleu": 50.71,
-      "stdDev": 3.19,
+      "gleu": 51.79,
+      "stdDev": 3.21,
       "editMetrics": {
-        "precision": 66.67,
-        "recall": 25.49,
-        "f05": 50.39,
-        "tp": 26,
-        "fp": 13,
-        "fn": 76,
-        "exactMatchRate": 36
+        "precision": 70.73,
+        "recall": 28.43,
+        "f05": 54.51,
+        "tp": 29,
+        "fp": 12,
+        "fn": 73,
+        "exactMatchRate": 38
       },
       "latencyMs": {
-        "median": 5.2,
-        "p95": 11.19
+        "median": 4.3,
+        "p95": 8.22
       },
       "externalBytesSent": 0
     },
@@ -170,29 +170,29 @@
         "exactMatchRate": 36
       },
       "latencyMs": {
-        "median": 221.05,
-        "p95": 289.61
+        "median": 206.31,
+        "p95": 284.84
       },
       "externalBytesSent": 5870
     },
     "aimTier3Ollama": {
       "model": "qwen2.5vl:3b",
-      "gleu": 61.56,
-      "stdDev": 3.35,
+      "gleu": 61.83,
+      "stdDev": 3.15,
       "editMetrics": {
-        "precision": 62.5,
-        "recall": 65.42,
-        "f05": 63.06,
-        "tp": 70,
-        "fp": 42,
-        "fn": 37,
+        "precision": 62.61,
+        "recall": 65.45,
+        "f05": 63.16,
+        "tp": 72,
+        "fp": 43,
+        "fn": 38,
         "exactMatchRate": 46
       },
       "latencyMs": {
-        "ollamaOnlyMedian": 209.07,
-        "ollamaOnlyP95": 473.49,
-        "median": 218.19,
-        "p95": 487.33
+        "ollamaOnlyMedian": 253.93,
+        "ollamaOnlyP95": 627.48,
+        "median": 257.42,
+        "p95": 635.68
       },
       "externalBytesSent": 0
     },
@@ -240,7 +240,7 @@
         "vanillaHarper": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
         "aimTier0": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
         "languagetoolCloud": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
-        "aimTier3Ollama": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can even calculate it if they have both the population and existing fuel count."
+        "aimTier3Ollama": "The timeline for this danger, which I have already discussed above , is so predictable that one can even calculate it if both the population and existing fuel count are known."
       },
       {
         "index": 75,
@@ -285,7 +285,7 @@
         "vanillaHarper": "Somebody who no give anus just take can not live within communities.",
         "aimTier0": "Somebody who no give as just take can not live within communities.",
         "languagetoolCloud": "Somebody who no give and just take can not live within communities.",
-        "aimTier3Ollama": "Somebody who does not give as they take cannot live within communities."
+        "aimTier3Ollama": "Somebody who no give as just take can not live within communities."
       },
       {
         "index": 150,
@@ -312,7 +312,7 @@
         "vanillaHarper": "But if the student is going only learning things whithout knowing the concept then not any company is give apportunity to that person because he does not know the concept of its related branch so by this way its create a problem in the future.",
         "aimTier0": "But if the student is going only learning things without knowing the concept then not any company is give opportunity to that person because he does not know the concept of its related branch so by this way its create a problem in the future.",
         "languagetoolCloud": "But if the student is going only learning things without knowing the concept then not any company is give opportunity to that person because he does not know the concept of its related branch so by this way its creation a problem in the future.",
-        "aimTier3Ollama": "But if the student is only learning things without knowing the concept, then no company is given an opportunity to that person because he does not know the concept of its related branch, so by this way , it creates a problem in the future."
+        "aimTier3Ollama": "But if the student is only learning things without knowing the concept, then no company is given an opportunity to that person because he does not know the concept of its related branch . So, this creates a problem in the future."
       },
       {
         "index": 195,
@@ -355,9 +355,9 @@
         "source": "Most of us will understand better when the ideas and the concepts of the war is shown and we can get vey exited with it.",
         "ref0": "Most of us will understand better when the ideas and the concepts of the war is shown and we can get very excited with it.",
         "vanillaHarper": "Most of us will understand better when the ideas and the concepts of the war is shown and we can get very exited with it.",
-        "aimTier0": "Most of us will understand better when the ideas and the concepts of the war is shown and we can get vet exited with it.",
+        "aimTier0": "Most of us will understand better when the ideas and the concepts of the war is shown and we can get very exited with it.",
         "languagetoolCloud": "Most of us will understand better when the ideas and the concepts of the war is shown, and we can get Va exited with it.",
-        "aimTier3Ollama": "Most of us will understand better when the ideas and concepts of the war are shown, and we can get exited with it."
+        "aimTier3Ollama": "Most of us will understand better when the ideas and concepts of the war are shown, and we can get very excited about it."
       },
       {
         "index": 270,
@@ -429,16 +429,16 @@
         "vanillaHarper": "A product needs to have advertisement so it gets to known around a place and it gets its population so everyone will like a piece of it.",
         "aimTier0": "A product needs to have advertisement so it gets to known around a place and it gets its population so everyone will like a piece of it.",
         "languagetoolCloud": "A product needs to have advertisement so it gets to known around a place, and it gets its population, so everyone will like a piece of it.",
-        "aimTier3Ollama": "A product needs to have an advertisement so it gets known around a place and its population so everyone will like it."
+        "aimTier3Ollama": "A product needs an advertisement to get known around a place and to reach its population, so everyone will like it."
       },
       {
         "index": 390,
         "source": "It has some problems that it can effect to humens.",
         "ref0": "It has some problems that can effect humans.",
         "vanillaHarper": "It has some problems that it can affect to humans.",
-        "aimTier0": "It has some problems that it can effect to hymens.",
+        "aimTier0": "It has some problems that it can affect to humans.",
         "languagetoolCloud": "It has some problems that it can effect to humans.",
-        "aimTier3Ollama": "It has some problems that it can affect hymens."
+        "aimTier3Ollama": "It has some problems that it can affect humans."
       },
       {
         "index": 405,
@@ -483,7 +483,7 @@
         "vanillaHarper": "It's slow process but after the process they can use Yerkes signs and start to understand what people, trainers, researchers are saying.",
         "aimTier0": "It's slow process but after the process they can use Perish signs and start to understand what people, trainers, researchers are saying.",
         "languagetoolCloud": "It's slow process but after the process they can use Perkish signs and start to understand what people, trainers, researchers are saying.",
-        "aimTier3Ollama": "It's a slow process, but after the process, they can use perish signs and start to understand what people, trainers, and researchers are saying."
+        "aimTier3Ollama": "It's a slow process, but after the process, they can use Perish signs and start to understand what people, trainers, and researchers are saying."
       },
       {
         "index": 480,
@@ -589,9 +589,9 @@
         "source": "but the professor refutes the idea by illustrating some tested resulta from research condcted by a oil is not taken arouend the world.",
         "ref0": "But the professor refutes the idea by illustrating some tested results from research conducted by an oil that is not taken around the world.",
         "vanillaHarper": "But the professor refutes the idea by illustrating some tested result a from research conducted by an oil is not taken around the world.",
-        "aimTier0": "But the professor refutes the idea by illustrating some tested result a from research conducted by an oil is not taken around the world.",
+        "aimTier0": "But the professor refutes the idea by illustrating some tested results from research conducted by an oil is not taken around the world.",
         "languagetoolCloud": "But the professor refutes the idea by illustrating some tested result from research conducted by an oil is not taken around the world.",
-        "aimTier3Ollama": "But the professor refutes the idea by illustrating some tested results from research conducted by an oil company, not taken around the world."
+        "aimTier3Ollama": "But the professor refutes the idea by illustrating some tested results from research conducted by an oil company, not an oil is not taken around the world."
       },
       {
         "index": 660,
@@ -607,7 +607,7 @@
         "source": "They do not have to go to work everyday instead they may go see a football game in a different city.",
         "ref0": "They do not have to go to work every day, instead they may go see a football game in a different city.",
         "vanillaHarper": "They do not have to go to work every day instead they may go see a football game in a different city.",
-        "aimTier0": "They do not have to go to work everyday instead they may go see a football game in a different city.",
+        "aimTier0": "They do not have to go to work every day instead they may go see a football game in a different city.",
         "languagetoolCloud": "They do not have to go to work every day instead they may go see a football game in a different city.",
         "aimTier3Ollama": "They do not have to go to work every day; instead, they may go see a football game in a different city."
       },

@@ -121,4 +121,35 @@ describe('AimAIClient', () => {
     });
     expect(r3.rewrittenText).toBe('Direct sentence.');
   });
+
+  it('#68: supports first-class llama.cpp (:8080/v1) and LM Studio (:1234/v1) loopback presets under Strict Offline-Only Mode', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ choices: [{ message: { content: 'Clean offline sentence.' } }] }),
+    );
+    const client = new AimAIClient(fetchMock as unknown as typeof fetch);
+
+    const llamaCfg = getDefaultProviderConfig('llama_cpp');
+    expect(llamaCfg.baseUrl).toBe('http://127.0.0.1:8080/v1');
+    const lmCfg = getDefaultProviderConfig('lm_studio');
+    expect(lmCfg.baseUrl).toBe('http://127.0.0.1:1234/v1');
+
+    // Both loopback presets MUST succeed under Strict Offline-Only Mode (0 B WAN)
+    const rLlama = await client.rewriteText('clean offline sentence', 'minimal_voice_lock', llamaCfg, true);
+    expect(rLlama.rewrittenText).toBe('Clean offline sentence.');
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe('http://127.0.0.1:8080/v1/chat/completions');
+
+    const rLm = await client.rewriteText('clean offline sentence', 'minimal_voice_lock', lmCfg, true);
+    expect(rLm.rewrittenText).toBe('Clean offline sentence.');
+    expect((fetchMock.mock.calls[1] as unknown as [string])[0]).toBe('http://127.0.0.1:1234/v1/chat/completions');
+
+    // Non-loopback URLs on llama_cpp / lm_studio MUST fail closed under offlineOnly
+    await expect(
+      client.rewriteText(
+        'hello',
+        'minimal_voice_lock',
+        { ...llamaCfg, baseUrl: 'https://remote.example.com/v1' },
+        true,
+      ),
+    ).rejects.toThrow(/Offline-Only mode/);
+  });
 });

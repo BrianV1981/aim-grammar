@@ -187,6 +187,20 @@ export function getDefaultProviderConfig(provider: AIProviderConfig['provider'])
         apiKey: '',
         model: 'gemini-nano',
       };
+    case 'llama_cpp':
+      return {
+        provider: 'llama_cpp',
+        baseUrl: 'http://127.0.0.1:8080/v1',
+        apiKey: '',
+        model: 'local-model',
+      };
+    case 'lm_studio':
+      return {
+        provider: 'lm_studio',
+        baseUrl: 'http://127.0.0.1:1234/v1',
+        apiKey: '',
+        model: 'local-model',
+      };
     case 'ollama':
       return {
         provider: 'ollama',
@@ -242,6 +256,12 @@ export function isLocalOnlyAIProvider(config: AIProviderConfig): boolean {
   if (config.provider === 'local_browser' || config.provider === 'chrome_builtin') {
     return true;
   }
+  if (config.provider === 'llama_cpp') {
+    return isLoopbackUrl(config.baseUrl || 'http://127.0.0.1:8080/v1');
+  }
+  if (config.provider === 'lm_studio') {
+    return isLoopbackUrl(config.baseUrl || 'http://127.0.0.1:1234/v1');
+  }
   if (config.provider === 'ollama') {
     return isLoopbackUrl(config.baseUrl || 'http://localhost:11434');
   }
@@ -296,6 +316,8 @@ export class AimAIClient {
     switch (config.provider) {
       case 'ollama':
         return this.callOllama(config, systemPrompt, userPrompt);
+      case 'llama_cpp':
+      case 'lm_studio':
       case 'openai_compatible':
         return this.callOpenAICompatible(config, systemPrompt, userPrompt);
       case 'gemini':

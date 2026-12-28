@@ -41,7 +41,13 @@ export type ExtensionRequest =
       languageOverride?: SiteLanguagePreference;
     }
   | { type: 'LOOKUP_SLANG'; term: string }
-  | { type: 'ANALYZE_CONTEXT_AI'; text: string }
+  | {
+      type: 'ANALYZE_CONTEXT_AI';
+      text: string;
+      hostname?: string;
+      language?: 'plaintext' | 'markdown';
+      languageOverride?: SiteLanguagePreference;
+    }
   | {
       type: 'SMART_FIX_CONTEXT';
       text: string;

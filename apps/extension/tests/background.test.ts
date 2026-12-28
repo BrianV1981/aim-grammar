@@ -808,4 +808,139 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       testBtnSlice.indexOf("type: 'TEST_SYSTEM_ONE_CONNECTION'"),
     );
   });
+
+  it('#68: ANALYZE_CONTEXT_AI pause-checking routes through Ollama-free llama.cpp logprobs System-1 first, skips System-2 when confident, escalates when uncertain, and respects Exam-Safe Lock', async () => {
+    const wasmBytes = readFileSync(
+      resolve(process.cwd(), '../../node_modules/harper.js/dist/harper_wasm_bg.wasm'),
+    );
+
+    await handleExtensionRequest(
+      {
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          offlineOnly: true,
+          examSafeMode: false,
+          autoContextAI: true,
+          ai: { provider: 'chrome_builtin', baseUrl: '', apiKey: '', model: 'gemini-nano' },
+          systemOne: {
+            provider: 'llama_cpp_decisions',
+            baseUrl: 'http://127.0.0.1:8080/v1/chat/completions',
+            apiKey: '',
+            model: 'qwen2.5-3b-q4',
+            confidenceThreshold: 0.65,
+            escalateToSystem2: true,
+            escalationThreshold: 0.3,
+          },
+        },
+      },
+      DASHBOARD_SENDER,
+    );
+    await handleExtensionRequest({ type: 'CLEAR_PRIVACY_AUDIT' }, DASHBOARD_SENDER);
+
+    let shouldEscalate = false;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith('assets/harper.wasm')) {
+        return new Response(wasmBytes, { status: 200, headers: { 'content-type': 'application/wasm' } });
+      }
+      if (url.includes('127.0.0.1:8080/v1/chat/completions')) {
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        const userPrompt = String(body.messages?.[1]?.content ?? '');
+        const isNoul = userPrompt.includes('YES or NO');
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: { content: isNoul ? (shouldEscalate ? 'YES' : 'NO') : 'B' },
+                logprobs: {
+                  content: [
+                    {
+                      token: isNoul ? (shouldEscalate ? 'YES' : 'NO') : 'B',
+                      logprob: -0.05,
+                      top_logprobs: isNoul
+                        ? shouldEscalate
+                          ? [
+                              { token: 'YES', logprob: -0.05 },
+                              { token: 'NO', logprob: -3.0 },
+                            ]
+                          : [
+                              { token: 'NO', logprob: -0.05 },
+                              { token: 'YES', logprob: -3.0 },
+                            ]
+                        : [
+                            { token: 'B', logprob: -0.05 },
+                            { token: 'A', logprob: -3.0 },
+                          ],
+                    },
+                  ],
+                },
+              },
+            ],
+            usage: { completion_tokens: 1 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    try {
+      // 1. Confident sentence: System-1 returns confusion fix and SKIPS System-2 (0 B external WAN)
+      mockSendMessage.mockClear();
+      const pauseRes = (await handleExtensionRequest(
+        {
+          type: 'ANALYZE_CONTEXT_AI',
+          text: 'Weather this works locally depends on configuration.',
+          hostname: 'docs.example.com',
+        },
+        PAGE_SENDER,
+      )) as { issues: Array<{ ruleId: string; suggestions: Array<{ replacementText: string }> }> };
+
+      expect(mockSendMessage).not.toHaveBeenCalled();
+      expect(pauseRes.issues.some((i) => i.suggestions[0]?.replacementText === 'Whether')).toBe(true);
+
+      const auditRes = (await handleExtensionRequest(
+        { type: 'GET_PRIVACY_AUDIT' },
+        DASHBOARD_SENDER,
+      )) as { audit: { totalExternalBytes: number; events: Array<{ action: string; host: string }> } };
+      expect(auditRes.audit.totalExternalBytes).toBe(0);
+      expect(auditRes.audit.events[0]?.action).toBe('local_server_ai');
+      expect(auditRes.audit.events[0]?.host).toBe('127.0.0.1');
+
+      // 2. Uncertain sentence (needs_system2 >= 0.30): escalates to System-2 cleanly
+      shouldEscalate = true;
+      mockSendMessage.mockResolvedValueOnce({
+        ok: true,
+        data: { correctedText: 'Whether this works locally depends on configuration.', issues: [] },
+      });
+      await handleExtensionRequest(
+        {
+          type: 'ANALYZE_CONTEXT_AI',
+          text: 'Weather this works locally depends on configuration.',
+          hostname: 'docs.example.com',
+        },
+        PAGE_SENDER,
+      );
+      expect(mockSendMessage).toHaveBeenCalledTimes(1);
+
+      // 3. Academic Exam-Safe Lock hard-blocks ANALYZE_CONTEXT_AI even when System-1 is configured
+      await handleExtensionRequest(
+        { type: 'UPDATE_SETTINGS', settings: { examSafeMode: true } },
+        DASHBOARD_SENDER,
+      );
+      mockSendMessage.mockClear();
+      const examRes = (await handleExtensionRequest(
+        {
+          type: 'ANALYZE_CONTEXT_AI',
+          text: 'Weather this works locally depends on configuration.',
+          hostname: 'canvas.instructure.com',
+        },
+        PAGE_SENDER,
+      )) as { issues: unknown[] };
+      expect(examRes.issues).toEqual([]);
+      expect(mockSendMessage).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

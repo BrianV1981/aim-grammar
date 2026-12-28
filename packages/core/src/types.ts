@@ -145,11 +145,13 @@ export interface BulkFixResult {
 export type AIProviderType =
   | 'local_browser'
   | 'chrome_builtin'
-  | 'none'
+  | 'llama_cpp'
+  | 'lm_studio'
   | 'ollama'
   | 'openai_compatible'
   | 'gemini'
-  | 'anthropic';
+  | 'anthropic'
+  | 'none';
 
 export type LocalBrowserModelId =
   | 'Xenova/t5-base-grammar-correction'
@@ -182,6 +184,8 @@ export interface AIProviderConfig {
 
 export type SystemOneProviderType =
   | 'none'
+  | 'llama_cpp_decisions'
+  | 'logprobs_decisions'
   | 'ollama_systemone'
   | 'openrouter_decisions'
   | 'custom_decisions';

@@ -65,10 +65,38 @@ const CONFUSION_SETS: ReadonlyArray<{
   { regex: /\beffect\b/gi, alts: ['affect'], label: 'noun vs verb' },
   { regex: /\blose\b/gi, alts: ['loose'], label: 'verb vs adjective' },
   { regex: /\bloose\b/gi, alts: ['lose'], label: 'adjective vs verb' },
+  { regex: /\beveryday\b/gi, alts: ['every day'], label: 'adjective vs adverb phrase' },
+  { regex: /\bfro\b/gi, alts: ['for'], label: 'transposition typo' },
+  { regex: /\bform\b/gi, alts: ['from'], label: 'transposition typo' },
+  { regex: /\bwere\b/gi, alts: ['where'], label: 'verb vs location' },
+  { regex: /\bweather\b/gi, alts: ['whether'], label: 'homophone' },
+  { regex: /\bquiet\b/gi, alts: ['quite'], label: 'adjective vs adverb' },
+  { regex: /\baccept\b/gi, alts: ['except'], label: 'verb vs preposition' },
+  { regex: /\badvice\b/gi, alts: ['advise'], label: 'noun vs verb' },
 ];
 
 export function getDefaultSystemOneConfig(provider: SystemOneProviderType): SystemOneConfig {
   switch (provider) {
+    case 'llama_cpp_decisions':
+      return {
+        provider: 'llama_cpp_decisions',
+        baseUrl: 'http://127.0.0.1:8080/v1/chat/completions',
+        apiKey: '',
+        model: 'local-model',
+        confidenceThreshold: 0.65,
+        escalateToSystem2: true,
+        escalationThreshold: 0.3,
+      };
+    case 'logprobs_decisions':
+      return {
+        provider: 'logprobs_decisions',
+        baseUrl: 'http://127.0.0.1:1234/v1/chat/completions',
+        apiKey: '',
+        model: 'local-model',
+        confidenceThreshold: 0.65,
+        escalateToSystem2: true,
+        escalationThreshold: 0.3,
+      };
     case 'ollama_systemone':
       return {
         provider: 'ollama_systemone',
@@ -121,6 +149,12 @@ export function isLocalOnlySystemOneProvider(
   config: Pick<SystemOneConfig, 'provider' | 'baseUrl'>,
 ): boolean {
   if (config.provider === 'none') return true;
+  if (config.provider === 'llama_cpp_decisions') {
+    return isLoopbackUrl(config.baseUrl || 'http://127.0.0.1:8080/v1/chat/completions');
+  }
+  if (config.provider === 'logprobs_decisions') {
+    return isLoopbackUrl(config.baseUrl || 'http://127.0.0.1:1234/v1/chat/completions');
+  }
   if (config.provider === 'ollama_systemone') {
     return isLoopbackUrl(config.baseUrl || 'http://localhost:11434/v1/systemone');
   }
@@ -128,6 +162,173 @@ export function isLocalOnlySystemOneProvider(
     return isLoopbackUrl(config.baseUrl || '');
   }
   return false;
+}
+
+export interface TokenLogprobEntry {
+  token: string;
+  logprob: number;
+}
+
+/**
+ * Extracts first-token `top_logprobs` from standard OpenAI `/v1/chat/completions`,
+ * `/v1/completions`, or `llama-server` `completion_probabilities` responses.
+ */
+export function extractTopLogprobsFromOpenAI(raw: unknown): {
+  topLogprobs: TokenLogprobEntry[];
+  generatedToken: string;
+  completionTokens: number;
+} {
+  if (!raw || typeof raw !== 'object') {
+    return { topLogprobs: [], generatedToken: '', completionTokens: 0 };
+  }
+  const obj = raw as Record<string, unknown>;
+  const usage = obj.usage as Record<string, unknown> | undefined;
+  const completionTokens =
+    typeof usage?.completion_tokens === 'number' ? usage.completion_tokens : 1;
+
+  const choices = Array.isArray(obj.choices) ? obj.choices : [];
+  const first = (choices[0] ?? {}) as Record<string, unknown>;
+  const message = first.message as Record<string, unknown> | undefined;
+  const generatedToken =
+    typeof message?.content === 'string'
+      ? message.content.trim()
+      : typeof first.text === 'string'
+        ? first.text.trim()
+        : '';
+
+  const out: TokenLogprobEntry[] = [];
+  const logprobs = first.logprobs as Record<string, unknown> | undefined;
+
+  // 1. OpenAI Chat Completions format: choices[0].logprobs.content[0].top_logprobs
+  const contentArr = Array.isArray(logprobs?.content) ? logprobs.content : [];
+  const firstSlot = contentArr[0] as Record<string, unknown> | undefined;
+  if (firstSlot && Array.isArray(firstSlot.top_logprobs)) {
+    for (const item of firstSlot.top_logprobs) {
+      if (
+        item &&
+        typeof item === 'object' &&
+        typeof (item as Record<string, unknown>).token === 'string' &&
+        typeof (item as Record<string, unknown>).logprob === 'number' &&
+        Number.isFinite((item as Record<string, unknown>).logprob)
+      ) {
+        out.push({
+          token: String((item as Record<string, unknown>).token),
+          logprob: Number((item as Record<string, unknown>).logprob),
+        });
+      }
+    }
+    if (out.length > 0) return { topLogprobs: out, generatedToken, completionTokens };
+  }
+
+  // 2. Legacy OpenAI Completions format: choices[0].logprobs.top_logprobs[0] (Record<token, logprob>)
+  const legacyArr = Array.isArray(logprobs?.top_logprobs) ? logprobs.top_logprobs : [];
+  const legacyMap = legacyArr[0];
+  if (legacyMap && typeof legacyMap === 'object' && !Array.isArray(legacyMap)) {
+    for (const [token, lp] of Object.entries(legacyMap as Record<string, unknown>)) {
+      if (typeof lp === 'number' && Number.isFinite(lp)) {
+        out.push({ token, logprob: lp });
+      }
+    }
+    if (out.length > 0) return { topLogprobs: out, generatedToken, completionTokens };
+  }
+
+  // 3. llama.cpp native `completion_probabilities[0].probs` fallback
+  const compProbs = Array.isArray(obj.completion_probabilities)
+    ? obj.completion_probabilities
+    : [];
+  const firstComp = compProbs[0] as Record<string, unknown> | undefined;
+  if (firstComp && Array.isArray(firstComp.probs)) {
+    for (const item of firstComp.probs) {
+      if (item && typeof item === 'object') {
+        const rec = item as Record<string, unknown>;
+        const tok = typeof rec.tok_str === 'string' ? rec.tok_str : typeof rec.token === 'string' ? rec.token : '';
+        if (tok && typeof rec.logprob === 'number' && Number.isFinite(rec.logprob)) {
+          out.push({ token: tok, logprob: rec.logprob });
+        } else if (tok && typeof rec.prob === 'number' && rec.prob > 0) {
+          out.push({ token: tok, logprob: Math.log(rec.prob) });
+        }
+      }
+    }
+  }
+
+  return { topLogprobs: out, generatedToken, completionTokens };
+}
+
+/**
+ * Converts single-token `top_logprobs` into calibrated option probabilities via
+ * numerically stable log-sum-exp softmax over each option's accepted token aliases.
+ */
+export function computeSoftmaxFromLogprobs(
+  optionAliases: Record<string, readonly string[]>,
+  topLogprobs: readonly TokenLogprobEntry[],
+  fallbackToken = '',
+): { choice: string; probabilities: Record<string, number> } {
+  const keys = Object.keys(optionAliases);
+  if (keys.length === 0) return { choice: '', probabilities: {} };
+
+  const minLp =
+    topLogprobs.length > 0
+      ? Math.min(...topLogprobs.map((t) => t.logprob))
+      : -10;
+  const floorLp = minLp - 4.0;
+
+  const optionLogMass: Record<string, number> = {};
+  let anyMatched = false;
+
+  for (const key of keys) {
+    const aliases = new Set(optionAliases[key].map((a) => a.toUpperCase()));
+    const matchedLps: number[] = [];
+    for (const entry of topLogprobs) {
+      const cleaned = entry.token.trim().replace(/^["'`([{\s]+|["'`)\]}.,:;!\s]+$/g, '').toUpperCase();
+      if (cleaned && aliases.has(cleaned)) {
+        matchedLps.push(entry.logprob);
+      }
+    }
+    if (matchedLps.length > 0) {
+      anyMatched = true;
+      const m = Math.max(...matchedLps);
+      const lse = m + Math.log(matchedLps.reduce((acc, v) => acc + Math.exp(v - m), 0));
+      optionLogMass[key] = lse;
+    } else {
+      optionLogMass[key] = floorLp;
+    }
+  }
+
+  if (!anyMatched && fallbackToken) {
+    const cleanedFallback = fallbackToken
+      .trim()
+      .replace(/^["'`([{\s]+|["'`)\]}.,:;!\s]+$/g, '')
+      .toUpperCase();
+    for (const key of keys) {
+      const aliases = new Set(optionAliases[key].map((a) => a.toUpperCase()));
+      if (aliases.has(cleanedFallback)) {
+        optionLogMass[key] = 0;
+        break;
+      }
+    }
+  }
+
+  const maxLog = Math.max(...keys.map((k) => optionLogMass[k]));
+  let denom = 0;
+  const unnorm: Record<string, number> = {};
+  for (const key of keys) {
+    const w = Math.exp(optionLogMass[key] - maxLog);
+    unnorm[key] = w;
+    denom += w;
+  }
+
+  const probabilities: Record<string, number> = {};
+  let bestKey = keys[0];
+  let bestProb = -1;
+  for (const key of keys) {
+    const p = denom > 0 ? unnorm[key] / denom : 1 / keys.length;
+    probabilities[key] = Number(p.toFixed(6));
+    if (p > bestProb) {
+      bestProb = p;
+      bestKey = key;
+    }
+  }
+  return { choice: bestKey, probabilities };
 }
 
 function matchLeadingCase(orig: string, cand: string): string {
@@ -319,6 +520,132 @@ export class SystemOneDecisionClient {
     }
   }
 
+  private async callLogprobsDecisions(
+    state: string,
+    questions: Record<string, SystemOneQuestion>,
+    config: SystemOneConfig,
+  ): Promise<{
+    answers: Record<string, SystemOneAnswer>;
+    outputTokens: number;
+    elapsedMs: number;
+  }> {
+    const defaultUrl =
+      config.provider === 'llama_cpp_decisions'
+        ? 'http://127.0.0.1:8080/v1/chat/completions'
+        : 'http://127.0.0.1:1234/v1/chat/completions';
+    let endpoint = (config.baseUrl.trim() || defaultUrl).replace(/\/+$/, '');
+    if (endpoint.endsWith('/v1')) {
+      endpoint = `${endpoint}/chat/completions`;
+    }
+    const isLegacyCompletions =
+      endpoint.endsWith('/completions') && !endpoint.endsWith('/chat/completions');
+
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (config.apiKey.trim()) {
+      headers.Authorization = `Bearer ${config.apiKey.trim()}`;
+    }
+
+    const entries = Object.entries(questions);
+    const answers: Record<string, SystemOneAnswer> = {};
+    let totalOutputTokens = 0;
+    const t0 = performance.now();
+
+    const runOne = async ([key, q]: [string, SystemOneQuestion]) => {
+      let systemPrompt: string;
+      let userPrompt: string;
+      let aliases: Record<string, readonly string[]>;
+
+      if (q.type === 'noul') {
+        systemPrompt =
+          'You are a calibrated grammar classifier. Reply with a single word: YES or NO. Do not explain.';
+        userPrompt = `Text: "${state}"\nQuestion: ${q.instructions}\nAnswer (YES or NO):`;
+        aliases = {
+          yes: ['YES', 'Y', 'TRUE'],
+          no: ['NO', 'N', 'FALSE'],
+        };
+      } else {
+        const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+        const optKeys = Object.keys(q.criteria);
+        const lines: string[] = [];
+        aliases = {};
+        optKeys.forEach((optKey, idx) => {
+          const letter = letters[idx] ?? String(idx + 1);
+          lines.push(`${letter}) ${q.criteria[optKey]}`);
+          aliases[optKey] = [letter];
+        });
+        systemPrompt =
+          'You are a strict grammar adjudicator. Reply with ONE single uppercase option letter (A, B, C, or D) only. No punctuation, no explanation.';
+        userPrompt = `Text: "${state}"\nQuestion: ${q.instructions}\n${lines.join('\n')}\nAnswer letter:`;
+      }
+
+      const body = isLegacyCompletions
+        ? {
+            model: config.model.trim(),
+            prompt: `${systemPrompt}\n\n${userPrompt} `,
+            max_tokens: 1,
+            temperature: 0,
+            logprobs: 5,
+          }
+        : {
+            model: config.model.trim(),
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt },
+            ],
+            max_tokens: 1,
+            temperature: 0,
+            logprobs: true,
+            top_logprobs: 5,
+          };
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15_000);
+      try {
+        const res = await this.fetchImpl(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(
+            `System-1 Logprobs HTTP ${res.status}: ${errText.slice(0, 160) || res.statusText}`,
+          );
+        }
+        const raw = await res.json();
+        const { topLogprobs, generatedToken, completionTokens } =
+          extractTopLogprobsFromOpenAI(raw);
+        totalOutputTokens += completionTokens;
+        const { choice, probabilities } = computeSoftmaxFromLogprobs(
+          aliases,
+          topLogprobs,
+          generatedToken,
+        );
+        if (q.type === 'noul') {
+          answers[key] = { type: 'noul', noul: probabilities.yes ?? 0 };
+        } else {
+          answers[key] = {
+            type: 'choice',
+            choice,
+            probabilities,
+            confidence: probabilities[choice] ?? 0,
+          };
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    // Bounded concurrency of 4 keeps local llama-server / LM Studio responsive
+    for (let i = 0; i < entries.length; i += 4) {
+      await Promise.all(entries.slice(i, i + 4).map(runOne));
+    }
+
+    const elapsedMs = Math.round((performance.now() - t0) * 10) / 10;
+    return { answers, outputTokens: totalOutputTokens, elapsedMs };
+  }
+
   async callDecisions(
     state: string,
     questions: Record<string, SystemOneQuestion>,
@@ -330,6 +657,13 @@ export class SystemOneDecisionClient {
     elapsedMs: number;
   }> {
     this.assertAllowed(config, offlineOnly);
+
+    if (
+      config.provider === 'llama_cpp_decisions' ||
+      config.provider === 'logprobs_decisions'
+    ) {
+      return this.callLogprobsDecisions(state, questions, config);
+    }
 
     const isOpenRouter = config.provider === 'openrouter_decisions';
     const endpoint =
@@ -398,10 +732,14 @@ export class SystemOneDecisionClient {
     );
     const ssoProb = answers.is_sso_typo?.type === 'noul' ? answers.is_sso_typo.noul : 0;
     const wontChoice = answers.fix_wont?.type === 'choice' ? answers.fix_wont.choice : 'unknown';
+    const modeTag =
+      config.provider === 'llama_cpp_decisions' || config.provider === 'logprobs_decisions'
+        ? `1-tok logprobs (${outputTokens} tok)`
+        : `0 output tokens (${outputTokens})`;
     return {
       ok: true,
       elapsedMs,
-      reply: `Connected (${config.model}) in ${elapsedMs}ms · 0 output tokens (${outputTokens}) · SSO typo P=${ssoProb.toFixed(2)}, wont→${wontChoice}`,
+      reply: `Connected (${config.model}) in ${elapsedMs}ms · ${modeTag} · SSO typo P=${ssoProb.toFixed(2)}, wont→${wontChoice}`,
     };
   }
 

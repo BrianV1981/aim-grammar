@@ -273,15 +273,23 @@ function syncSystemOneVisibility(provider: SystemOneProviderType): void {
   const pill = el<HTMLSpanElement>('s1-provider-pill');
   if (!fields || !pill) return;
   fields.style.display = provider === 'none' ? 'none' : 'flex';
+  const isLocalPreset =
+    provider === 'llama_cpp_decisions' ||
+    provider === 'logprobs_decisions' ||
+    provider === 'ollama_systemone';
   pill.textContent =
     provider === 'none'
       ? 'DISABLED'
-      : provider === 'ollama_systemone'
-        ? 'LOCAL OLLAMA · 0 B'
-        : provider === 'openrouter_decisions'
-          ? 'OPENROUTER BYOK'
-          : 'CUSTOM BYOK';
-  pill.className = provider === 'ollama_systemone' ? 'pill emerald' : 'pill sky';
+      : provider === 'llama_cpp_decisions'
+        ? 'LLAMA.CPP · 0 B'
+        : provider === 'logprobs_decisions'
+          ? 'LOGPROBS · 0 B'
+          : provider === 'ollama_systemone'
+            ? 'LOCAL OLLAMA · 0 B'
+            : provider === 'openrouter_decisions'
+              ? 'OPENROUTER BYOK'
+              : 'CUSTOM BYOK';
+  pill.className = isLocalPreset ? 'pill emerald' : 'pill sky';
 }
 
 function renderThemeSwatches(activeTheme: ColorTheme): void {
@@ -360,13 +368,17 @@ function updateRailEngineBadge(settings: UserSettings): void {
   if (settings.examSafeMode) {
     badge.textContent = 'EXAM-SAFE TIER 0 LOCK';
   } else if (settings.ai.provider === 'local_browser') {
-    badge.textContent = settings.offlineOnly ? 'OFFLINE LOCAL AI' : 'HARPER + LOCAL AI';
+    badge.textContent = settings.offlineOnly ? 'ZERO-DAEMON OFFLINE AI' : 'ZERO-DAEMON LOCAL AI';
   } else if (settings.ai.provider === 'chrome_builtin') {
     badge.textContent = 'HARPER + GEMINI NANO';
-  } else if (settings.offlineOnly || settings.ai.provider === 'none') {
-    badge.textContent = 'OFFLINE HARPER ONLY';
+  } else if (settings.ai.provider === 'llama_cpp') {
+    badge.textContent = 'HARPER + LLAMA.CPP';
+  } else if (settings.ai.provider === 'lm_studio') {
+    badge.textContent = 'HARPER + LM STUDIO';
   } else if (settings.ai.provider === 'ollama') {
     badge.textContent = 'HARPER + OLLAMA';
+  } else if (settings.offlineOnly || settings.ai.provider === 'none') {
+    badge.textContent = 'OFFLINE HARPER ONLY';
   } else {
     badge.textContent = `HARPER + ${settings.ai.provider.replace('_compatible', '').toUpperCase()}`;
   }

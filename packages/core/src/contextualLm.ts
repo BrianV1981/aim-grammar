@@ -66,7 +66,8 @@ const TIER2_WORDS =
   'state family student group country company system systems program programs business service ' +
   'services number numbers night water mother father friend friends name names money month ' +
   'months week weeks hour hours minute minutes second seconds morning afternoon evening today ' +
-  'tomorrow yesterday team teams user users person child children woman women man men job jobs ' +
+  'tomorrow yesterday team teams user users person child children woman women man men human humans job jobs ' +
+  'society university technology international national population environment government harvard electronics equipment opportunity opportunities researchers ' +
   'side kind head far black long both little yes since around another came come three high every ' +
   'near between never under last city tree cross hard start might saw left late run while press ' +
   'close real few north seem together next white got walk example ease paper often always music ' +

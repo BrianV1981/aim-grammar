@@ -1,6 +1,6 @@
 {
-  "startedAt": "2026-12-28T14:54:05.562Z",
-  "finishedAt": "2026-12-28T14:59:57.754Z",
+  "startedAt": "2026-12-28T23:35:29.355Z",
+  "finishedAt": "2026-12-28T23:41:14.394Z",
   "languagetoolMeta": {
     "endpoint": "https://api.languagetool.org/v2/check",
     "softwareVersion": "6.9-SNAPSHOT",
@@ -905,8 +905,8 @@
         "aimVoiceLocked": {
           "typosFixedPct": 100,
           "meanContractionRetentionPct": 97.5,
-          "meanVoiceJaccardPct": 95.2,
-          "meanSentenceLenDriftWords": 0.4,
+          "meanVoiceJaccardPct": 97.3,
+          "meanSentenceLenDriftWords": 0.25,
           "slopInjectedCount": 0
         },
         "unconstrainedBaseline": {
@@ -924,6 +924,7 @@
         "contractionRatio": 0.96,
         "exclamationRate": 0.01,
         "formalityScore": 0.23,
+        "burstinessScore": 72,
         "styleTag": "Crisp & Direct"
       },
       "aimVoiceLocked": {
@@ -947,10 +948,10 @@
           0.9473684210526315,
           0.9615384615384616,
           0.8636363636363636,
-          0.96,
           1,
           1,
-          0.8333333333333334
+          1,
+          1
         ],
         "sentenceLenDrift": [
           0,
@@ -959,10 +960,10 @@
           0.5,
           0,
           1,
-          1,
+          0.5,
           0,
           0,
-          1
+          0
         ],
         "slopInjected": 0,
         "details": [
@@ -1023,9 +1024,9 @@
           {
             "id": "voice-07",
             "orig": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, it's older than our interns, and we're replacing it tommorow.",
-            "rewritten": "Don't ask why the legacy parser hates UTF-8 emojis. It's haunted, older than our interns, and we're replacing it tomorrow.",
+            "rewritten": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, older than our interns, and we're replacing it tomorrow.",
             "typoFixed": true,
-            "jaccard": 0.96,
+            "jaccard": 1,
             "contractionRet": 0.75,
             "slopInjected": 0
           },
@@ -1050,9 +1051,9 @@
           {
             "id": "voice-10",
             "orig": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts untill you cut the cord.",
-            "rewritten": "Honestly, local-first isn't a luxury anymore. If your writing tool connects to the internet on every keystroke, you don't own your drafts until you cut the cord.",
+            "rewritten": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts until you cut the cord.",
             "typoFixed": true,
-            "jaccard": 0.833,
+            "jaccard": 1,
             "contractionRet": 1,
             "slopInjected": 0
           }

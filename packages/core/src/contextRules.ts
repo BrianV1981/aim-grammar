@@ -51,6 +51,98 @@ const WRITING_CONTEXT_RE =
 
 const CONTEXT_PATTERN_RULES: PatternRule[] = [
   {
+    ruleId: 'ContextFroToFor',
+    lintKind: 'Typo',
+    category: 'spelling',
+    regex:
+      /\b(fro)\s+(example|instance|the|this|that|these|those|a|an|me|us|him|her|them|most|many|all|some|people|students|children|work|now|sure|years|months|days|hours)\b/gi,
+    guard: (match, fullText) => {
+      const before = fullText.slice(Math.max(0, match.index - 12), match.index);
+      return !/\bto\s+and\s+$/i.test(before);
+    },
+    getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
+    getReplacement: (m) => preserveCase(m[1], 'for'),
+    message: () => 'Transposed letters: did you mean "for" instead of "fro"?',
+    lesson: {
+      title: 'Transposed Real-Word Typo ("fro" → "for")',
+      summary: '"Fro" is only used in the idiom "to and fro"; everywhere else it is a transposition typo for "for".',
+      whyItMatters: 'Standard spellcheckers skip "fro" because it is in the dictionary.',
+      tip: 'Unless you wrote "to and fro", replace "fro" with "for".',
+      examples: [{ wrong: 'Fro example, local models run offline.', right: 'For example, local models run offline.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextDontThingToThink',
+    lintKind: 'WordChoice',
+    category: 'grammar',
+    regex:
+      /\b(don't|doesn't|didn't|do\s+not|does\s+not|did\s+not|i|we|they|you|people)\s+(thing)\s+(it|that|this|they|he|she|we|i|you|so|about|there|most|many)\b/gi,
+    getTargetSpan: middleWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'think'),
+    message: () => 'Use the verb "think" here instead of the noun "thing".',
+    lesson: {
+      title: 'Verb "think" vs. Noun "thing"',
+      summary: 'After a subject or auxiliary ("I don\'t", "we"), use the verb "think", not the noun "thing".',
+      whyItMatters: '"Thing" and "think" differ by one letter, so spellcheckers never flag this slip.',
+      tip: 'If the word describes a mental opinion or belief, end it with a "k": "think".',
+      examples: [{ wrong: "I don't thing it will happen.", right: "I don't think it will happen." }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextEverydayAdverb',
+    lintKind: 'Grammar',
+    category: 'grammar',
+    regex: /\b(everyday)(?=\s*(?:[.,;!?]|$|\b(?:instead|and|but|or|so|because|when|while|to|for|at|in|with|without|after|before)\b))/gi,
+    guard: (match, fullText) => {
+      const before = fullText.slice(Math.max(0, match.index - 16), match.index);
+      // Do not rewrite "an everyday", "the everyday", "their everyday"
+      if (/\b(a|an|the|my|your|our|their|his|her|its|this|that)\s+$/i.test(before)) {
+        return false;
+      }
+      return true;
+    },
+    getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
+    getReplacement: (m) => preserveCase(m[1], 'every day'),
+    message: () => 'Use two words ("every day") when meaning "each day" rather than the adjective "everyday".',
+    lesson: {
+      title: '"Every day" (Each Day) vs. "Everyday" (Ordinary)',
+      summary: '"Everyday" (one word) is an adjective placed before a noun ("everyday life"). "Every day" (two words) means "each day".',
+      whyItMatters: 'Writers frequently merge "every day" at the end of a clause.',
+      tip: 'If you can substitute "each day", write it as two words: "every day".',
+      examples: [{ wrong: 'They do not have to go to work everyday.', right: 'They do not have to go to work every day.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextModalEffectToAffect',
+    lintKind: 'WordChoice',
+    category: 'grammar',
+    regex:
+      /\b(can|could|will|would|may|might|should|must|directly|negatively|positively|adversely|seriously|greatly)\s+(effect)\b/gi,
+    guard: (match, fullText) => {
+      const after = fullText.slice(match.index + match[0].length, match.index + match[0].length + 24);
+      // Preserve idiomatic transitive verb "effect change / effect a change / effect reforms"
+      if (/^\s+(?:a\s+|the\s+|real\s+|lasting\s+|positive\s+|meaningful\s+)?(?:change|changes|reform|reforms|policy|policies|cure|settlement)\b/i.test(after)) {
+        return false;
+      }
+      return true;
+    },
+    getTargetSpan: secondWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'affect'),
+    message: () => 'Use the verb "affect" ("influence") here instead of the noun "effect".',
+    lesson: {
+      title: 'Verb "affect" vs. Noun "effect"',
+      summary: 'After modal verbs ("can", "will", "might") or adverbs ("directly", "negatively"), the verb is almost always "affect".',
+      whyItMatters: 'Mixing up "affect" and "effect" is a classic real-word error.',
+      tip: 'Remember RAVEN: Remember, Affect = Verb, Effect = Noun.',
+      examples: [{ wrong: 'It can effect humans directly.', right: 'It can affect humans directly.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
     ruleId: 'ContextWontContraction',
     lintKind: 'Punctuation',
     category: 'punctuation',

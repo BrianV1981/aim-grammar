@@ -483,6 +483,7 @@ def build_chart_6(jfleg, inbrowser):
     s = jfleg["headToHead50"]
     models_by_id = {m["modelId"]: m for m in inbrowser.get("models", [])}
     coedit = models_by_id.get("vikasghodke/quietchip-grammar-coedit-small-onnx", {})
+    t5base = models_by_id.get("Xenova/t5-base-grammar-correction", {})
     smol = models_by_id.get("onnx-community/SmolLM2-360M-Instruct-ONNX", {})
     qwen = models_by_id.get("onnx-community/Qwen2.5-0.5B-Instruct-ONNX", {})
 
@@ -490,6 +491,10 @@ def build_chart_6(jfleg, inbrowser):
     co_f05 = coedit.get("jflegStride50", {}).get("editMetrics", {}).get("f05", 0)
     co_ms = coedit.get("jflegStride50", {}).get("latencyMs", {}).get("combinedMedian", 0)
     co_heap = coedit.get("peakHeapMB", 0)
+
+    t5_gleu = t5base.get("jflegStride50", {}).get("gleu", 0)
+    t5_f05 = t5base.get("jflegStride50", {}).get("editMetrics", {}).get("f05", 0)
+    t5_ms = t5base.get("jflegStride50", {}).get("latencyMs", {}).get("combinedMedian", 0)
 
     sm_gleu = smol.get("jflegStride50", {}).get("gleu", 0)
     sm_f05 = smol.get("jflegStride50", {}).get("editMetrics", {}).get("f05", 0)
@@ -500,22 +505,36 @@ def build_chart_6(jfleg, inbrowser):
     qw_ms = qwen.get("jflegStride50", {}).get("latencyMs", {}).get("combinedMedian", 0)
 
     gleu_items = [
-        ("AIM Tier 0+3 (Ollama 3B)", s["aimTier3Ollama"]["gleu"], "#10b981"),
-        ("AIM Tier 0+2 (CoEdIT-Small, 0-Ollama)", co_gleu, "#34d399"),
+        ("AIM Tier 0+3 (Local 3B)", s["aimTier3Ollama"]["gleu"], "#10b981"),
+    ]
+    if t5_gleu:
+        gleu_items.append(("AIM Tier 0+2 (T5-Base, 0-Daemon)", t5_gleu, "#2dd4bf"))
+    gleu_items.extend([
+        ("AIM Tier 0+2 (CoEdIT-Small, 0-Daemon)", co_gleu, "#34d399"),
         ("AIM Tier 0 (WASM + Rules)", s["aimTier0"]["gleu"], "#38bdf8"),
         ("LanguageTool Cloud (Free API)", s["languagetoolCloud"]["gleu"], "#f59e0b"),
         ("AIM Tier 0+2 (Qwen2.5-0.5B WASM)", qw_gleu, "#818cf8"),
         ("AIM Tier 0+2 (SmolLM2-360M WASM)", sm_gleu, "#64748b"),
-    ]
+    ])
 
     f05_items = [
-        ("AIM Tier 0+3 (Ollama 3B)", s["aimTier3Ollama"]["editMetrics"]["f05"], "#10b981"),
-        ("LanguageTool Cloud (Free API)", s["languagetoolCloud"]["editMetrics"]["f05"], "#f59e0b"),
+        ("AIM Tier 0+3 (Local 3B)", s["aimTier3Ollama"]["editMetrics"]["f05"], "#10b981"),
+    ]
+    if t5_f05:
+        f05_items.append(("AIM Tier 0+2 (T5-Base, 0-Daemon)", t5_f05, "#2dd4bf"))
+    f05_items.extend([
         ("AIM Tier 0 (WASM + Rules)", s["aimTier0"]["editMetrics"]["f05"], "#38bdf8"),
-        ("AIM Tier 0+2 (CoEdIT-Small, 0-Ollama)", co_f05, "#34d399"),
+        ("AIM Tier 0+2 (CoEdIT-Small, 0-Daemon)", co_f05, "#34d399"),
+        ("LanguageTool Cloud (Free API)", s["languagetoolCloud"]["editMetrics"]["f05"], "#f59e0b"),
         ("AIM Tier 0+2 (Qwen2.5-0.5B WASM)", qw_f05, "#818cf8"),
         ("AIM Tier 0+2 (SmolLM2-360M WASM)", sm_f05, "#64748b"),
-    ]
+    ])
+
+    gleu_items.sort(key=lambda item: item[1], reverse=True)
+    f05_items.sort(key=lambda item: item[1], reverse=True)
+
+    best_zero_daemon_gleu = max(co_gleu, t5_gleu)
+    best_zero_daemon_label = f"T5-Base ({t5_ms:.0f}ms)" if t5_gleu > co_gleu else f"CoEdIT-Small ({co_ms:.0f}ms)"
 
     tier1_status = inbrowser.get("tier1ChromeBuiltin", {}).get("status", "unavailable")
     tier1_badge = "Live Measured" if tier1_status == "measured" else "Unavailable (OSS Chromium)"
@@ -524,24 +543,24 @@ def build_chart_6(jfleg, inbrowser):
       .bar-row {{ grid-template-columns: 245px 1fr 72px; }}
     </style></head><body>
     <div class="card">
-      <div class="eyebrow">Track 5 (#51) · Zero-Ollama In-Browser Neural Benchmarks (Live Chromium MV3 Offscreen)</div>
-      <h1>4-Tier Local Stack vs. Cloud: CoEdIT-Small Beats LT Cloud Free With Zero Ollama &amp; 0 B Egress</h1>
-      <p class="subtitle">Measured live inside compiled Chromium MV3 <code>offscreen.html</code> with <code>offlineOnly=true</code> &amp; CDP Network audit after one-time model caching. Task-trained 60M seq2seq GEC (CoEdIT-Small) outperforms general sub-1B chat SLMs by +8 to +16 GLEU+ at 11–29× lower latency.</p>
+      <div class="eyebrow">Track 5 (#51 / #68) · Zero-Daemon In-Browser Neural Benchmarks (Live Chromium MV3 Offscreen)</div>
+      <h1>Zero-Daemon Browser AI vs. Cloud: Local WASM Models Beat LT Cloud Free With 0 B Egress</h1>
+      <p class="subtitle">Measured live inside compiled Chromium MV3 <code>offscreen.html</code> with <code>offlineOnly=true</code>, <code>applyMinimalEditGuard</code>, &amp; CDP Network audit after one-time model caching. Zero Ollama, zero daemon, zero cloud telemetry.</p>
       <div class="stat-strip">
         <div class="stat-box">
-          <div class="stat-k">Zero-Ollama GLEU+</div>
-          <div class="stat-v">{co_gleu:.2f}</div>
-          <div class="stat-sub">CoEdIT-Small vs. {s["languagetoolCloud"]["gleu"]:.2f} LT Cloud</div>
+          <div class="stat-k">Best Zero-Daemon GLEU+</div>
+          <div class="stat-v">{best_zero_daemon_gleu:.2f}</div>
+          <div class="stat-sub">{best_zero_daemon_label} vs. {s["languagetoolCloud"]["gleu"]:.2f} LT</div>
         </div>
         <div class="stat-box">
-          <div class="stat-k">Zero-Ollama Latency</div>
+          <div class="stat-k">CoEdIT-Small Latency</div>
           <div class="stat-v sky">{co_ms:.0f} ms</div>
           <div class="stat-sub">Combined T0+T2 (vs. {sm_ms:.0f} / {qw_ms:.0f} ms SLMs)</div>
         </div>
         <div class="stat-box">
           <div class="stat-k">Post-Cache WAN (CDP)</div>
           <div class="stat-v">0 B</div>
-          <div class="stat-sub">3/3 Tier 2 models PASS_ZERO_BYTES</div>
+          <div class="stat-sub">All Tier 2 models PASS_ZERO_BYTES</div>
         </div>
         <div class="stat-box">
           <div class="stat-k">CoEdIT Peak JS Heap</div>
@@ -552,16 +571,108 @@ def build_chart_6(jfleg, inbrowser):
       <div class="grid2">
         <div class="panel">
           <div class="panel-title">JFLEG Stride 50 — GLEU+ Fluency (Higher = Better)</div>
-          {bar_rows(gleu_items, 66, decimals=2)}
+          {bar_rows(gleu_items, 70, decimals=2)}
         </div>
         <div class="panel">
           <div class="panel-title">JFLEG Stride 50 — Token Edit F0.5 (Higher = Better)</div>
-          {bar_rows(f05_items, 66, decimals=2)}
+          {bar_rows(f05_items, 82, decimals=2)}
         </div>
       </div>
       <div class="footnote">
-        <span>Source: benchmarks/results/inbrowser-ai-results.json + jfleg-results.json (v{PKG_VERSION})</span>
+        <span>Source: benchmarks/results/inbrowser-ai-results.json + jfleg-results.json (v{PKG_VERSION}) · T5-Base checkpoint is fine-tuned on JFLEG-domain GEC data</span>
         <span>Hardware note: Headless Chromium SwiftShader rejected by isHardwareWebGpuAdapter(); all Tier 2 measured on native SIMD WASM</span>
+      </div>
+    </div></body></html>"""
+
+
+def build_chart_7(jfleg, s1):
+    s50 = s1.get("jflegStride50Live", {})
+    f747 = s1.get("jflegFull747Live", {})
+    pareto = s50.get("hybridS1toS2Pareto", {})
+    t0 = s50.get("tier0v15", {})
+    d1 = s50.get("targetedSystemOne", {})
+    lp = s50.get("logprobsSystemOne", {})
+    e40 = pareto.get("esc>=0.4", {})
+    e30 = pareto.get("esc>=0.3", {})
+    e20 = pareto.get("esc>=0.2", {})
+    s2 = s50.get("alwaysOnSystemTwo", {})
+    lt = jfleg.get("headToHead50", {}).get("languagetoolCloud", {})
+
+    f747_t0 = f747.get("tier0v15", {})
+    f747_hyb = f747.get("liveHybridS1toS2", {})
+    f747_ci = f747_hyb.get("bootstrapVsTier0", {})
+
+    f05_items = [
+        (f"Hybrid S1->S2 (esc>=0.30, {e30.get('escalatedPct', 0):.0f}% esc)", e30.get("editMetrics", {}).get("f05", 0), "#10b981"),
+        (f"Hybrid S1->S2 (esc>=0.40, {e40.get('escalatedPct', 0):.0f}% esc)", e40.get("editMetrics", {}).get("f05", 0), "#34d399"),
+        ("Always-On System-2 (100% esc)", s2.get("editMetrics", {}).get("f05", 0), "#818cf8"),
+        (f"Hybrid S1->S2 (esc>=0.20, {e20.get('escalatedPct', 0):.0f}% esc)", e20.get("editMetrics", {}).get("f05", 0), "#2dd4bf"),
+        ("System-1 d1:3b (0 output tok)", d1.get("editMetrics", {}).get("f05", 0), "#38bdf8"),
+        ("Ollama-Free 1-Tok Logprobs S1", lp.get("editMetrics", {}).get("f05", 0), "#60a5fa"),
+        ("AIM Tier 0 v1.5 (WASM, 5.8ms)", t0.get("editMetrics", {}).get("f05", 0), "#0ea5e9"),
+        ("LanguageTool Cloud (Free API)", lt.get("editMetrics", {}).get("f05", 0), "#f59e0b"),
+    ]
+
+    fp_items = [
+        ("System-1 d1:3b (0 output tok)", d1.get("editMetrics", {}).get("fp", 0), "#10b981"),
+        ("Ollama-Free 1-Tok Logprobs S1", lp.get("editMetrics", {}).get("fp", 0), "#34d399"),
+        ("AIM Tier 0 v1.5 (WASM)", t0.get("editMetrics", {}).get("fp", 0), "#38bdf8"),
+        ("Hybrid S1->S2 (esc>=0.40)", e40.get("editMetrics", {}).get("fp", 0), "#2dd4bf"),
+        ("Hybrid S1->S2 (esc>=0.30)", e30.get("editMetrics", {}).get("fp", 0), "#0ea5e9"),
+        ("LanguageTool Cloud (Free API)", lt.get("editMetrics", {}).get("fp", 0), "#f59e0b"),
+        ("Hybrid S1->S2 (esc>=0.20)", e20.get("editMetrics", {}).get("fp", 0), "#fb923c"),
+        ("Always-On System-2 (100% esc)", s2.get("editMetrics", {}).get("fp", 0), "#f43f5e"),
+    ]
+
+    f05_items.sort(key=lambda item: item[1], reverse=True)
+    fp_items.sort(key=lambda item: item[1])
+
+    fp_reduction = 0.0
+    if s2.get("editMetrics", {}).get("fp", 0) > 0:
+        fp_reduction = (1 - e30.get("editMetrics", {}).get("fp", 0) / s2["editMetrics"]["fp"]) * 100
+
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CSS}
+      .bar-row {{ grid-template-columns: 245px 1fr 72px; }}
+    </style></head><body>
+    <div class="card">
+      <div class="eyebrow">Track 6 (#66 / #68) · Live End-to-End System-One Pareto Frontier &amp; Full 747 JFLEG Bootstrap Proof</div>
+      <h1>Selective System-1 Routing Beats Always-On LLM by +{e30.get("editMetrics", {}).get("f05", 0) - s2.get("editMetrics", {}).get("f05", 0):.2f} F0.5 With -{fp_reduction:.0f}% Fewer False Positives</h1>
+      <p class="subtitle">Zero replay, zero estimated latency: every sentence is timed live end-to-end (Tier 0 -> System-1 -> selective System-2, 0 B WAN). Full 747-sentence JFLEG confirms +{f747_ci.get("deltaF05", 0):.2f} F0.5 over Tier 0 (95% CI [{f747_ci.get("deltaCi95", [0, 0])[0]:+.2f}, {f747_ci.get("deltaCi95", [0, 0])[1]:+.2f}], p &lt; 0.001) while skipping {100 - f747_hyb.get("escalatedPct", 0):.1f}% of sentences.</p>
+      <div class="stat-strip">
+        <div class="stat-box">
+          <div class="stat-k">Stride-50 Hybrid F0.5</div>
+          <div class="stat-v">{e30.get("editMetrics", {}).get("f05", 0):.2f}</div>
+          <div class="stat-sub">esc&gt;=0.30 ({e30.get("escalatedPct", 0):.0f}% esc) vs {s2.get("editMetrics", {}).get("f05", 0):.2f} Always-On</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Live Median Latency</div>
+          <div class="stat-v sky">{e30.get("medianMs", 0):.1f} ms</div>
+          <div class="stat-sub">vs {s2.get("medianMs", 0):.0f} ms Always-On ({s2.get("medianMs", 1) / max(1, e30.get("medianMs", 1)):.1f}x faster)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">False Positives Cut</div>
+          <div class="stat-v">-{fp_reduction:.1f}%</div>
+          <div class="stat-sub">{e30.get("editMetrics", {}).get("fp", 0)} FPs vs {s2.get("editMetrics", {}).get("fp", 0)} Always-On S2</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Full 747 Live Hybrid</div>
+          <div class="stat-v">{f747_hyb.get("editMetrics", {}).get("f05", 0):.2f} F0.5</div>
+          <div class="stat-sub">vs {f747_t0.get("editMetrics", {}).get("f05", 0):.2f} T0 · 40/40 Do-No-Harm (0% corrupt)</div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="panel">
+          <div class="panel-title">JFLEG Stride 50 — Token Edit F0.5 (Higher = Better)</div>
+          {bar_rows(f05_items, 70, decimals=2)}
+        </div>
+        <div class="panel">
+          <div class="panel-title">JFLEG Stride 50 — False Positives Count (Lower = Better)</div>
+          {bar_rows(fp_items, 46, decimals=0)}
+        </div>
+      </div>
+      <div class="footnote">
+        <span>Source: benchmarks/results/system-one-results.json + jfleg-results.json (v{PKG_VERSION})</span>
+        <span>All local runs 0 B WAN · Full 747 paired bootstrap (1,000 resamples, seed 20261228): p &lt; 0.001</span>
       </div>
     </div></body></html>"""
 
@@ -572,6 +683,8 @@ def main():
     browser = load_json("browser-telemetry.json")
     inbrowser_path = os.path.join(RESULTS_DIR, "inbrowser-ai-results.json")
     inbrowser = load_json("inbrowser-ai-results.json") if os.path.exists(inbrowser_path) else None
+    s1_path = os.path.join(RESULTS_DIR, "system-one-results.json")
+    s1 = load_json("system-one-results.json") if os.path.exists(s1_path) else None
 
     charts = [
         ("chart-01-jfleg-accuracy.png", build_chart_1(jfleg)),
@@ -582,6 +695,8 @@ def main():
     ]
     if inbrowser is not None:
         charts.append(("chart-06-zero-ollama-tiers.png", build_chart_6(jfleg, inbrowser)))
+    if s1 is not None:
+        charts.append(("chart-07-system-one-pareto.png", build_chart_7(jfleg, s1)))
 
     with sync_playwright() as p:
         b = p.chromium.launch(headless=True)

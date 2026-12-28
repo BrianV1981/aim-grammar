@@ -1,30 +1,35 @@
-# AIM Grammar `v1.2.0` — Empirical Competitive Benchmark Study
+# AIM Grammar `v1.5.0` — Empirical Competitive Benchmark Study
 
 > **Study Date:** 2026-12-28
-> **Version:** `v1.2.0` (5-workspace + Tauri aligned; Tracks 1–4 measured on `v1.1.0` core baseline + Track 5 `#51` Zero-Ollama In-Browser AI measured live on `v1.2.0` offscreen; 5 live screenshots + 6 `@2x` charts)
-> **Reproducibility Policy:** Zero synthetic or extrapolated metrics. Every latency, accuracy score, false-positive count, outbound byte total, heap measurement, and screenshot in this study was generated directly by scripts in [`benchmarks/`](./) and persisted to [`benchmarks/results/`](./results/). Unscraped competitors are explicitly marked `"Not measured"`.
+> **Version:** `v1.5.0` (5-workspace + Tauri aligned; ALL 6 tracks freshly measured on `v1.5.0`: Tracks 1–3, Track 5 Zero-Daemon `CoEdIT-Small` + `T5-Base`, and Track 6 Live End-to-End 747-Sentence JFLEG + Paired Bootstrap 95% CIs + Ollama-Free 1-Token `logprobs` + 40/40 Do-No-Harm + `#57`/`#53` ablations; 5 live screenshots + 7 `@2x` charts)
+> **Reproducibility Policy:** Zero synthetic, replayed, or extrapolated metrics. Every latency, accuracy score, false-positive count, bootstrap CI, outbound byte total, heap measurement, and screenshot in this study was generated live by scripts in [`benchmarks/`](./) and persisted to [`benchmarks/results/`](./results/). Unscraped competitors are explicitly marked `"Not measured"`.
 
 ---
 
 ## 1. Executive Summary
 
+![Track 6 — Live System-One Pareto Frontier & Full 747 Bootstrap Proof](./assets/chart-07-system-one-pareto.png)
+
 ![Deep Competitive Breakdown — 10-Axis Scorecard](./assets/chart-05-deep-competitor-matrix.png)
 
-| Dimension | Vanilla Harper WASM | LanguageTool Cloud (Free API, `$0/yr`) | AIM Grammar Tier 0 (Local WASM) | AIM Grammar Tier 0+3 (Local Ollama `qwen2.5vl:3b` + Minimal-Edit Guard) |
-|---|---|---|---|---|
-| **JFLEG Academic GLEU+ (50-sent uniform stride)** | `49.49` | `50.57` | **`50.71`** | **`61.56`** (+10.99 vs. LT Free API) |
-| **JFLEG Token Edit F₀.₅ (50-sent uniform stride)** | `48.45` | `51.42` | `50.39` | **`63.06`** (+11.64 vs. LT Free API) |
-| **JFLEG Academic GLEU+ (Full 747 sentences)** | `48.81` (`F0.5=39.22`) | *(rate-limited)* | **`49.26`** (`F0.5=40.32`) | *(50-sent stride)* |
-| **Core Median Latency / Sentence** | `5.03 ms` | `221.05 ms` | **`5.20 ms`** (42× faster than cloud) | **`218.19 ms`** combined (`5.20 ms` T0 + `209.07 ms` Ollama) |
-| **Code/CLI False Positives (10 clean dev prompts)** | `17 FPs` (`9/10` corrupted) | `11 FPs` (`5/10` corrupted) | **`0 FPs` (`0/10` corrupted)** | N/A (masked by Tier 0) |
-| **Mixed Code + Typos Clean Pass (Fixed + 0% Corruption)** | `0/10` (`9/10` corrupted) | `0/10` (`9/10` corrupted) | **`10/10` (`0/10` corrupted)** | N/A |
-| **Casual Slang Spelling False Positives (10 prompts)** | `7 FPs` | `8 FPs` | **`0 FPs`** (`17/17` Pro register clashes caught) | N/A |
-| **Messy Typing 1-Click Fix Rate (10 prompts)** | `70%` (`7/10`) | `60%` (`6/10`) | **`100%` (`10/10`)** | **`100%` (`10/10`)** |
-| **Anti-AI-Slop Cliché Detection (27 clichés)** | `0/27` (`0%`) | `0/27` (`0%`) | **`27/27` (`100%`)** | N/A |
-| **Unconfounded Voice Retention (10 flawed drafts)** | N/A | N/A | N/A | **`95.2%` Jaccard / `97.5%` contr.** (`100%` typos) vs. `83.2%` / `97.5%` standard polish |
-| **External WAN Bytes Sent (Live CDP Audit + 100 calls)** | `0 B` | **`10,851 B`** (`100/100` upsell hints) | **`0 B`** (`0` canary leaks) | **`0 B`** (`127.0.0.1` loopback only) |
-| **Airplane-Mode Survival (`offline=true`)** | Core library | **`0.0%`** Cloud (Free self-host JVM offline) | **`100.0%` (`5/5` core features)** | **`100.0%`** (local Ollama) |
-| **Tested Tier Cost (vs. Paid Tier)** | `$0/yr` (OSS) | `$0/yr` Free API (`$69.90/yr` Paid Premium not tested) | **`$0/yr`** (MIT, 0% paywalled) | **`$0/yr`** (MIT, 0% paywalled) |
+| Dimension (`v1.5.0` Live Measured) | Vanilla Harper WASM | LanguageTool Cloud (Free API, `$0/yr`) | AIM Tier 0 (`v1.5.0` Zero-Daemon WASM) | AIM Tier 0+2 (`CoEdIT-Small` / `T5-Base`, **Zero-Daemon**) | AIM Live Hybrid S1→S2 (`d1:3b` → `qwen2.5vl:3b`, **30% Esc**) |
+|---|---|---|---|---|---|
+| **JFLEG Academic GLEU+ (50-sent stride)** | `49.49` | `50.57` | **`51.79`** (+1.22 vs. LT Free) | **`53.68`** / **`64.81`*** | **`57.69`** (`61.83` always-on S2) |
+| **JFLEG Token Edit F₀.₅ (50-sent stride)** | `48.45` | `51.42` | **`54.51`** (+3.09 vs. LT Free) | **`52.31`** / **`77.24`*** | **`65.22`** (`+2.06` vs Always-On S2 `63.16`; `-55.8%` FPs) |
+| **JFLEG Full `747` Sentences (Live + Bootstrap)** | `48.81` (`F0.5=39.22`) | *(rate-limited)* | **`49.68`** (`F0.5=44.18`, `+5.05`, `p<0.001`) | *(50-sent stride)* | **`55.28`** (`F0.5=52.18`, `35.9%` esc, `+8.00` vs T0, `p<0.001`) |
+| **Core Median Latency / Sentence** | `3.82 ms` | `206.31 ms` | **`4.30 ms`** (48× faster than cloud) | **`173.5 ms`** / `622.3 ms` | **`50.14 ms`** (`18.5×` faster than 100% S2 `927.89 ms`) |
+| **Full `40/40` Do-No-Harm Tech Precision** | — | — | **`40/40` (`0.0%` corrupt · `17/17` fixed)** | N/A | **`40/40` (`0.0%` corrupt)** |
+| **Code/CLI False Positives (10 clean dev prompts)** | `17 FPs` (`9/10` corrupted) | `11 FPs` (`5/10` corrupted) | **`0 FPs` (`0/10` corrupted)** | N/A (masked by Tier 0) | **`0 FPs`** |
+| **Mixed Code + Typos Clean Pass (Fixed + 0% Corrupt)** | `0/10` (`9/10` corrupted) | `0/10` (`9/10` corrupted) | **`10/10` (`0/10` corrupted)** | N/A | **`10/10`** |
+| **Casual Slang Spelling False Positives (10 prompts)** | `7 FPs` | `8 FPs` | **`0 FPs`** (`17/17` Pro register clashes caught) | N/A | N/A |
+| **Messy Typing 1-Click Fix Rate (10 prompts)** | `70%` (`7/10`) | `60%` (`6/10`) | **`100%` (`10/10`)** | `90%` (`9/10`) / **`100%` (`10/10`)** | **`100%` (`10/10`)** |
+| **Anti-AI-Slop Cliché Detection (27 clichés)** | `0/27` (`0%`) | `0/27` (`0%`) | **`27/27` (`100%`)** | N/A | N/A |
+| **Unconfounded Voice Retention (10 flawed drafts)** | N/A | N/A | N/A | N/A | **`97.3%` Jaccard / `97.5%` contr.** (`100%` typos) vs. `83.2%` polish |
+| **External WAN Bytes Sent (Live CDP Audit + 100 calls)** | `0 B` | **`10,851 B`** (`100/100` upsells) | **`0 B`** (`0` canary leaks) | **`0 B`** *(post-cache CDP)* | **`0 B`** (`127.0.0.1` loopback only) |
+| **Airplane-Mode Survival (`offline=true`)** | Core library | **`0.0%`** Cloud (Self-host JVM OK) | **`100.0%` (`5/5` core features)** | **`100.0%`** *(cached)* | **`100.0%`** (local) |
+| **Tested Tier Cost (vs. Paid Tier)** | `$0/yr` (OSS) | `$0/yr` Free API (`$69.90/yr` Paid not tested) | **`$0/yr`** (MIT, 0% paywalled) | **`$0/yr`** (MIT, Zero-Daemon) | **`$0/yr`** (MIT, 0% paywalled) |
+
+> `*` `Xenova/t5-base-grammar-correction` is fine-tuned on JFLEG-domain GEC data; `CoEdIT-Small` provides an independent out-of-domain Zero-Daemon baseline.
 
 ---
 
@@ -56,18 +61,18 @@ Grammarly, QuillBot, and ProWritingAid require authenticated sessions and enforc
 
 ![Track 1 — Academic Grammar & Fluency Accuracy](./assets/chart-01-jfleg-accuracy.png)
 
-### Track 1 Raw Metrics ([`results/jfleg-results.json`](./results/jfleg-results.json))
+### Track 1 Raw Metrics ([`results/jfleg-results.json`](./results/jfleg-results.json), `v1.5.0`)
 
 | Engine | Scope | GLEU+ (500 draws) | Edit Precision | Edit Recall | Edit F₀.₅ | Exact Match | Median Latency | p95 Latency | WAN Bytes |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Source (Unmodified) | Full 747 | `40.41 ± 0.74` | `100.00%` | `0.00%` | `0.00` | `24.36%` | — | — | `0 B` |
-| Vanilla Harper WASM | Full 747 | `48.81 ± 0.81` | `51.99%` | `19.79%` | `39.22` | `30.25%` | `4.50 ms` | `10.41 ms` | `0 B` |
-| **AIM Grammar Tier 0** | Full 747 | **`49.26 ± 0.83`** | **`52.31%`** | **`21.04%`** | **`40.32`** | **`31.46%`** | `4.73 ms` | `10.57 ms` | `0 B` |
+| Vanilla Harper WASM | Full 747 | `48.81 ± 0.81` | `51.99%` | `19.79%` | `39.22` | `30.25%` | `3.92 ms` | `9.23 ms` | `0 B` |
+| **AIM Grammar Tier 0 (`v1.5.0`)** | Full 747 | **`49.68 ± 0.84`** | **`57.10%`** | **`23.19%`** | **`44.18`** | **`32.13%`** | `4.11 ms` | `9.25 ms` | `0 B` |
 | Source (Unmodified) | Stride 50 | `40.52 ± 2.77` | `100.00%` | `0.00%` | `0.00` | `24.00%` | — | — | `0 B` |
-| Vanilla Harper WASM | Stride 50 | `49.49 ± 3.12` | `65.79%` | `23.58%` | `48.45` | `32.00%` | `5.03 ms` | `10.79 ms` | `0 B` |
-| AIM Grammar Tier 0 | Stride 50 | `50.71 ± 3.19` | **`66.67%`** | `25.49%` | `50.39` | `36.00%` | `5.20 ms` | `11.19 ms` | `0 B` |
-| LanguageTool Cloud (Free API v6.9) | Stride 50 | `50.57 ± 3.17` | `63.04%` | `29.59%` | `51.42` | `36.00%` | `221.05 ms` | `289.61 ms` | `5,870 B` |
-| **AIM Tier 0+3 (Ollama `qwen2.5vl:3b` + Guard)** | Stride 50 | **`61.56 ± 3.35`** | `62.50%` | **`65.42%`** | **`63.06`** | **`46.00%`** | **`218.19 ms`** | `487.33 ms` | **`0 B`** |
+| Vanilla Harper WASM | Stride 50 | `49.49 ± 3.12` | `65.79%` | `23.58%` | `48.45` | `32.00%` | `3.82 ms` | `8.72 ms` | `0 B` |
+| **AIM Grammar Tier 0 (`v1.5.0`)** | Stride 50 | **`51.79 ± 3.21`** | **`70.73%`** | `28.43%` | **`54.51`** | **`38.00%`** | **`4.30 ms`** | **`8.22 ms`** | **`0 B`** |
+| LanguageTool Cloud (Free API v6.9) | Stride 50 | `50.57 ± 3.17` | `63.04%` | `29.59%` | `51.42` | `36.00%` | `206.31 ms` | `284.84 ms` | `5,870 B` |
+| **AIM Tier 0+3 (Local `qwen2.5vl:3b` + Guard)** | Stride 50 | **`61.83 ± 3.15`** | `62.61%` | **`65.45%`** | **`63.16`** | **`46.00%`** | **`257.42 ms`** | `635.68 ms` | **`0 B`** |
 
 ---
 
@@ -94,9 +99,9 @@ Raw outputs: [`results/hostile-corpus-results.json`](./results/hostile-corpus-re
   - Vanilla Harper: `0/27` (`0.0%`) | LanguageTool Cloud Free API: `0/27` (`0.0%`) | **AIM Grammar Tier 0:** **`27/27` (`100.0%`)**.
 - **Category E — Unconfounded Voice Preservation Ablation (10 human-voiced drafts each containing 1 genuine typo, same `qwen2.5vl:3b` model):**
   - Local Voice DNA extracted: `Crisp & Direct` (`11.6` words/sent, `0.96` contraction ratio, `0.23` formality score).
-  - **Treatment (`AIM Voice-Lock + Voice DNA + Minimal-Edit Guard`):** **`100%`** typos fixed (`10/10`), **`95.2%`** mean token Jaccard retention vs. typo-fixed reference, **`97.5%`** contraction retention, `0.40` words sentence-length drift, `0` AI-slop clichés injected.
-  - **Unconfounded Control (`Standard Grammar & Clarity Polish`, no forced business/formal instruction, no Voice-Lock/DNA):** **`100%`** typos fixed (`10/10`), **`83.2%`** mean token Jaccard retention (`-12.0 pts`), **`97.5%`** contraction retention, `0.85` words sentence-length drift, `0` AI-slop clichés injected.
-  - *Takeaway:* Adding the deterministic `applyMinimalEditGuard` post-diff guard raised lexical voice retention from `87.3%` to **`95.2%`** (`+12.0` percentage points over standard polish) while maintaining `100%` typo-fix accuracy and cutting sentence-length drift by more than half (`0.40` vs. `0.85` words).
+  - **Treatment (`AIM Voice-Lock + Voice DNA + Minimal-Edit Guard`, `v1.5.0`):** **`100%`** typos fixed (`10/10`), **`97.3%`** mean token Jaccard retention vs. typo-fixed reference, **`97.5%`** contraction retention, `0` AI-slop clichés injected.
+  - **Unconfounded Control (`Standard Grammar & Clarity Polish`, no forced business/formal instruction, no Voice-Lock/DNA):** **`100%`** typos fixed (`10/10`), **`83.2%`** mean token Jaccard retention (`-14.1 pts`), **`97.5%`** contraction retention, `0` AI-slop clichés injected.
+  - *Takeaway:* Tightening `applyMinimalEditGuard` (`#48` + `#68` 2–3 word zero-overlap paraphrase guard) raised lexical voice retention to **`97.3%`** (`+14.1` percentage points over standard polish) while preserving `100%` typo-fix accuracy.
 - **Category F — Mixed Code + Real Typos (10 realistic PR/Slack prompts):**
   - Vanilla Harper: **`0/10` clean passes** (`9/10` corrupted protected code/URLs).
   - LanguageTool Cloud Free API: **`0/10` clean passes** (`9/10` corrupted — e.g., `` `npm run teh_build` → `NPM run the_build` ``, `` `user_profle_id` → `user_profile_id` ``, `` `--disable-gpu-vsync` → `--disable-GPU-vsync` ``).
@@ -104,19 +109,19 @@ Raw outputs: [`results/hostile-corpus-results.json`](./results/hostile-corpus-re
 
 ---
 
-## 5. Track 3 — Live Chromium MV3 Browser Telemetry, Privacy Audit & Offline Survival (`v1.1.0`)
+## 5. Track 3 — Live Chromium MV3 Browser Telemetry, Privacy Audit & Offline Survival (`v1.5.0`)
 
-Raw outputs: [`results/browser-telemetry.json`](./results/browser-telemetry.json) (freshly captured on `v1.1.0`, repo-relative `extensionPath: "apps/extension/dist"`).
+Raw outputs: [`results/browser-telemetry.json`](./results/browser-telemetry.json) (freshly captured on `v1.5.0`, repo-relative `extensionPath: "apps/extension/dist"`).
 
 ![Track 3 — Latency, Memory Scaling, Zero-Trust Privacy & Offline Survival](./assets/chart-03-latency-privacy.png)
 
-### Scaling Curve (5 timed trials each, live `v1.1.0` `apps/extension/dist` in Chromium MV3)
+### Scaling Curve (5 timed trials each, live `v1.5.0` `apps/extension/dist` in Chromium MV3)
 
 | Document Size | Typos Detected | Viewport Underlines Rendered | E2E Paint Median (incl. 220ms debounce) | E2E Paint p95 | Clean Chromium Heap | AIM MV3 Heap | Heap Delta |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **100 words** | `4` | `4` | `294.50 ms` | `350.88 ms` | `1.95 MB` | `3.40 MB` | **`+1.45 MB`** |
-| **1,500 words** | `52` | `5` | `336.62 ms` | `352.79 ms` | `2.05 MB` | `3.50 MB` | **`+1.45 MB`** |
-| **5,000 words** | `168` | `4` | `465.09 ms` | `472.63 ms` | `2.21 MB` | `4.43 MB` | **`+2.22 MB`** |
+| **100 words** | `4` | `4` | `286.42 ms` | `342.39 ms` | `1.95 MB` | `3.48 MB` | **`+1.53 MB`** |
+| **1,500 words** | `52` | `5` | `335.70 ms` | `355.91 ms` | `2.05 MB` | `3.66 MB` | **`+1.61 MB`** |
+| **5,000 words** | `168` | `4` | `469.56 ms` | `486.35 ms` | `2.21 MB` | `3.36 MB` | **`+1.15 MB`** |
 
 ### External Zero-Trust CDP Privacy Audit
 - **Canaries injected:** `CANARY_SSN_999-00-1234`, `sk-canary-secret-token-987654`, `project_titan_confidential_merger`.
@@ -129,24 +134,60 @@ Raw outputs: [`results/browser-telemetry.json`](./results/browser-telemetry.json
 
 ---
 
-## 5b. Track 5 — Zero-Ollama In-Browser Neural Benchmarks (`#51`)
+## 5b. Track 5 — Zero-Daemon In-Browser Neural Benchmarks (`#51` / `#68`, `v1.5.0`)
 
-Raw outputs: [`results/inbrowser-ai-results.json`](./results/inbrowser-ai-results.json) (captured live inside compiled Chromium MV3 `offscreen.html` + `offscreen.js` with `offlineOnly=true` and CDP `Network` auditing after one-time model caching).
+Raw outputs: [`results/inbrowser-ai-results.json`](./results/inbrowser-ai-results.json) (captured live inside compiled `v1.5.0` Chromium MV3 `offscreen.html` + `offscreen.js` with `offlineOnly=true`, `applyMinimalEditGuard`, and CDP `Network` auditing after one-time model caching).
 
-![Track 5 — Zero-Ollama In-Browser Neural Benchmarks](./assets/chart-06-zero-ollama-tiers.png)
+![Track 5 — Zero-Daemon In-Browser Neural Benchmarks](./assets/chart-06-zero-ollama-tiers.png)
 
-| In-Browser Engine (Zero Ollama Installed) | Device | Cold Cache Load | Peak JS Heap | JFLEG Stride 50 GLEU+ | Edit F₀.₅ | Hostile Cat C | Combined Median Latency | Post-Cache WAN (CDP) |
+| In-Browser Engine (Zero Daemon / Zero Ollama) | Device | Cold Cache Load | Peak JS Heap | JFLEG Stride 50 GLEU+ | Edit F₀.₅ | Hostile Cat C | Combined Median Latency | Post-Cache WAN (CDP) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| **AIM Tier 0+2: `CoEdIT-Small` (`q8` SIMD WASM)** | `wasm` | `3.45 s` | **`30.60 MB`** | **`52.61 ± 3.17`** (+2.04 vs. LT Free) | **`50.12`** | **`9/10`** | **`265.83 ms`** | **`0 B` (`PASS_ZERO_BYTES`)** |
+| **AIM Tier 0+2: `T5-Base Grammar` (`q8` SIMD WASM)\*** | `wasm` | `3.73 s` | **`25.48 MB`** | **`64.81 ± 3.30`** | **`77.24`** | **`10/10`** | **`622.34 ms`** | **`0 B` (`PASS_ZERO_BYTES`)** |
+| **AIM Tier 0+2: `CoEdIT-Small` (`q8` SIMD WASM)** | `wasm` | `3.15 s` | **`30.99 MB`** | **`53.68 ± 3.21`** (+3.11 vs. LT Free) | **`52.31`** | **`9/10`** | **`173.50 ms`** | **`0 B` (`PASS_ZERO_BYTES`)** |
 | AIM Tier 0+2: `Qwen2.5-0.5B-Instruct` (`q4` WASM) | `wasm` | `22.23 s` | `40.21 MB` | `44.55 ± 2.21` | `31.88` | `5/10` | `7,712.81 ms` | **`0 B` (`PASS_ZERO_BYTES`)** |
 | AIM Tier 0+2: `SmolLM2-360M-Instruct` (`q8` WASM) | `wasm` | `9.90 s` | `19.16 MB` | `36.31 ± 2.61` | `22.00` | `9/10` | `3,068.84 ms` | **`0 B` (`PASS_ZERO_BYTES`)** |
 | AIM Tier 1: Chrome Built-In AI (`Gemini Nano`) | live probe | — | — | *Unavailable in open-source Chromium binary* | — | — | — | — |
 
-### Key Empirical Discoveries from Track 5 (`#51`)
-1. **Zero-Ollama Beats Cloud Fluency:** `CoEdIT-Small` (`~90 MB`, `q8` SIMD WASM) running entirely inside Chromium MV3 offscreen achieved **`52.61` GLEU+** (beating LanguageTool Cloud Free API's `50.57` by **`+2.04` GLEU+**) at **`265.83 ms`** combined median latency, **`30.60 MB`** peak JS heap, and **`0 B`** post-cache external WAN egress.
-2. **Task-Trained Seq2Seq GEC Outperforms Sub-1B Chat SLMs for Grammar:** Dedicated 60M-param `CoEdIT-Small` outperformed general-purpose causal chat SLMs (`Qwen2.5-0.5B`: `44.55` GLEU+, `31.88` F₀.₅; `SmolLM2-360M`: `36.31` GLEU+, `22.00` F₀.₅) by **`+8.06` to `+16.30` GLEU+** and **`11×–29×` faster** on CPU WASM because sub-1B chat SLMs frequently over-rewrite valid prose or prepend chatty preambles. This empirically validates keeping `CoEdIT-Small` as the default Tier 2 GEC engine while reserving causal SLMs for Tone Rewrites and Grammar Tutor explanations.
-3. **Production Bugs Caught & Fixed via Benchmarking:** Live Chromium profiling uncovered two real bugs fixed in `apps/extension/src/offscreen/index.ts`: (a) `isHardwareWebGpuAdapter()` now rejects software fallback WebGPU adapters (`swiftshader`, `llvmpipe`, `softpipe`, `Microsoft Basic Render Driver`), preventing a 25× slowdown on WSL2/VM/headless hosts; (b) `SmolLM2-360M-Instruct` is pinned to `q8` on WASM because 4-bit `q4` collapsed instruction adherence during warmup.
-4. **Honest Tier 1 (`chrome_builtin` Gemini Nano) Disclosure:** Open-source Playwright Chromium (`HeadlessChrome/151`) does not ship Google's proprietary Optimization Guide / Gemini Nano weights (`proofreader: unavailable`, `rewriter: unavailable`, `languageModel: unavailable`). Per our zero-fabrication mandate, Tier 1 is reported honestly as unavailable in this binary rather than simulated.
+> `*` **In-Domain Provenance Note:** `Xenova/t5-base-grammar-correction` (`vennify/t5-base-grammar-correction`) is a public Hugging Face checkpoint fine-tuned on JFLEG-domain GEC training/dev data, so its `64.81` GLEU+ / `77.24` F₀.₅ reflects in-domain adaptation alongside `10/10` out-of-domain Cat C messy typing. `CoEdIT-Small` (`53.68` GLEU+ / `52.31` F₀.₅ / `173.50 ms` / `0 B` WAN) provides an independent out-of-domain Zero-Daemon baseline that beats LanguageTool Cloud Free (`50.57` / `51.42`, `206.31 ms`) on both accuracy and latency with zero daemon.
+
+---
+
+## 5c. Track 6 — Live End-to-End System-One Pareto, Full `747` JFLEG Bootstrap CIs, 40/40 Do-No-Harm & `#57`/`#53` Ablations (`#66` / `#68`)
+
+Raw outputs: [`results/system-one-results.json`](./results/system-one-results.json) (zero cached replay, zero estimated latency — every sentence timed live end-to-end).
+
+### A. Full `40/40` Real-World Do-No-Harm Benchmark (`benchmarks/blind-study/drafts.json`)
+
+| Engine (`v1.5.0`) | Drafts Preserved | Corruption Rate | Fix Checks Passed | Median / p95 Latency | Output Tokens | External WAN |
+|---|---:|---:|---:|---:|---:|---:|
+| **AIM Tier 0 `v1.5.0` (Zero-Daemon)** | **`40/40`** | **`0.0%`** | **`17/17` (`100.0%`)** | `11.81 ms` / `22.29 ms` | `0` | **`0 B`** |
+| **Targeted System-1 (`d1:3b`)** | **`40/40`** | **`0.0%`** | `15/17` (`88.2%`) | `0.08 ms` / `114.03 ms` | **`0`** | **`0 B`** |
+| **Ollama-Free 1-Token `logprobs` S1** | **`40/40`** | **`0.0%`** | `15/17` (`88.2%`) | `0.07 ms` / `347.10 ms` | `21` (`1`/q) | **`0 B`** |
+
+### B. Live End-to-End Timed Stride-50 Pareto Frontier (Zero Replay)
+
+| System (`v1.5.0`, Live Timed) | Escalated | GLEU+ | Precision | Recall | Edit F₀.₅ | FPs | Median / Mean Latency | WAN |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| AIM Tier 0 `v1.5.0` (WASM) | `0%` | `51.79` | `70.73%` | `28.43%` | `54.51` | `12` | `5.83 ms` / `6.90 ms` | `0 B` |
+| Targeted System-1 (`d1:3b`, `0` out tok) | `0%` | `51.40` | **`81.82%`** | `27.27%` | `58.44` | **`6`** | `34.93 ms` / `51.88 ms` | `0 B` |
+| **Ollama-Free 1-Token `logprobs` S1** | `0%` | `50.38` | **`80.65%`** | `24.75%` | `55.56` | **`6`** | `140.03 ms` / `187.39 ms` | `0 B` |
+| Live Hybrid S1→S2 (`esc>=0.40`) | `22%` | `55.30` | `75.47%` | `40.00%` | `64.10` | `13` | `38.96 ms` / `331.79 ms` | `0 B` |
+| **Live Hybrid S1→S2 (`esc>=0.30`)** | **`30%`** | `57.69` | `71.64%` | `48.00%` | **`65.22`** | **`19`** | **`50.14 ms`** / `417.05 ms` | **`0 B`** |
+| Live `logprobs` Hybrid (`esc>=0.30`) | `68%` | `59.97` | `63.73%` | `59.63%` | `62.86` | `37` | `803.21 ms` / `969.30 ms` | `0 B` |
+| Live Always-On System-2 (`100%`) | `100%` | `61.83` | `62.61%` | `65.45%` | `63.16` | `43` | `927.89 ms` / `1,087.54 ms` | `0 B` |
+
+### C. Full `747`-Sentence Live JFLEG + Paired Bootstrap 95% Confidence Intervals (`1,000` Resamples, Seed `20261228`)
+
+| Full 747 System (`n = 747`, Live Timed) | GLEU+ | Precision | Recall | Edit F₀.₅ (95% CI) | FPs | Median / Mean Latency | Paired Bootstrap ΔF₀.₅ (`p`-value) |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Vanilla Harper WASM | `48.81` | `51.99%` | `19.79%` | `39.13` | `289` | `4.16 ms` / `6.20 ms` | Baseline |
+| **AIM Tier 0 `v1.5.0` (WASM)** | **`49.68`** | `57.10%` | `23.19%` | **`44.18`** `[40.96, 47.29]` | `272` | **`4.16 ms`** / `4.78 ms` | **`+5.05`** `[+3.10, +7.15]` vs Harper (`p < 0.001`) |
+| Targeted System-1 (`d1:3b`, `0` out tok) | `49.47` | **`58.89%`** | `21.69%` | `43.85` `[40.84, 47.09]` | **`238`** | `45.95 ms` / `53.06 ms` | **`+4.72`** `[+2.30, +7.29]` vs Harper (`p < 0.001`) |
+| **Live Hybrid S1→S2 (`35.9%` esc)** | **`55.28`** | `57.56%` | **`37.99%`** | **`52.18`** `[49.56, 54.83]` | `469` | **`60.62 ms`** / `467.98 ms` | **`+8.00`** `[+4.95, +11.26]` vs T0 (`p < 0.001`) |
+
+### D. Empirical Ablations (`#57` Contextual LM & `#53` Lazy Multilingual Packs)
+- **`#57` 4-Token Contextual LM (`20` messy/homophone/contraction/split cases):** Unreranked Top-1 `10.0%` → Reranked Top-1 **`95.0%` (`+85.0 pts`)** at **`0.05 ms/call`**, `0 B` WAN.
+- **`#53` Lazy `es`/`fr`/`de` Packs:** **`0 B` English JS bundle delta** (`dist/background.js` = `338,282 B` untouched; all 3 lazy JSON packs combined = `11,409 B`), **`100.0%` language auto-detection**, `83.3%` `es` / `83.3%` `fr` / `50.0%` `de` fix recall at `0.09–1.26 ms` median, `0 B` WAN.
 
 ---
 
@@ -156,7 +197,7 @@ Raw outputs: [`results/inbrowser-ai-results.json`](./results/inbrowser-ai-result
 
 | Vendor / Plan | Annual Rate | Monthly Rate | Notable Tier Details | Official Source URL (Verified `2026-12-28`) |
 |---|---|---|---|---|
-| **AIM Grammar `v1.2.0`** | **`$0.00/yr`** | **`$0.00/mo`** | MIT open source; 0% paywalled; on-device WASM/WebGPU/Ollama + Desktop HUD | https://github.com/BrianV1981/aim-grammar |
+| **AIM Grammar `v1.5.0`** | **`$0.00/yr`** | **`$0.00/mo`** | MIT open source; 0% paywalled; Zero-Daemon WASM/WebGPU + `llama.cpp`/LM Studio/Ollama + Desktop HUD | https://github.com/BrianV1981/aim-grammar |
 | **Grammarly Pro** | `$144.00/yr` (`$12/mo`) | `$30.00/mo` (`$360/yr`) | 20+ languages, Brand Tones, Snippets, Style Guides, 2,000 AI prompts/mo | https://www.grammarly.com/plans |
 | **LanguageTool Premium** | `$69.90/yr` (`$5.83/mo`) | `$24.90/mo` (`$298.80/yr`) | 30+ languages, unlimited AI rephrases, 150k chars/check; free OSS self-host JVM server | https://languagetool.org/premium |
 | **QuillBot Premium** | `$99.95/yr` (`$8.33/mo`) | `$19.95/mo` (`$239.40/yr`) | Unlimited paraphrasing modes, multi-language, plagiarism quota | https://quillbot.com/upgrade |
@@ -166,10 +207,10 @@ Raw outputs: [`results/inbrowser-ai-results.json`](./results/inbrowser-ai-result
 
 ## 7. Honest Limitations & Open Roadmap
 
-1. **Non-English Languages:** LanguageTool supports 30+ languages and Grammarly Pro supports 20+ languages; AIM Grammar currently covers 5 English dialects (opt-in multilingual packs tracked in `#53`).
+1. **Non-English Languages:** AIM Grammar (`v1.5.0`) now ships opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs (`#53`, `0 B` English bundle delta); LanguageTool (30+ languages) and Grammarly Pro (20+ languages) still offer wider language coverage and deeper morphological parsers.
 2. **Mobile Keyboards & Native MS Word Add-Ins:** Grammarly, LanguageTool, and ProWritingAid offer mature mobile keyboards and Office/Scrivener integrations; AIM Grammar ships store-packaged Chrome `.zip`, Firefox `.xpi`, VS Code `.vsix`, Obsidian bundles (`npm run package:all`), and compiled cross-platform **Tauri v2 Desktop Hotkey HUD** installers (`.exe`/`.msi`, `.deb`, `.dmg` via `#50`).
-3. **Chrome Built-In Gemini Nano & Blind Human Preference Studies:** Track 5 (`#51`) now empirically benchmarks zero-Ollama in-browser Tier 2 models (`CoEdIT-Small`, `SmolLM2-360M`, `Qwen2.5-0.5B`) with `0 B` post-cache CDP proof; proprietary Chrome Built-In Gemini Nano still requires a consumer Google Chrome profile with Optimization Guide weights, and blind human A/B preference trials (`#52`) are queued in Phase H.
-4. **Corpus Scope:** Track 2 (`hostile-corpus.json`) was authored to test modern technical/casual writing failure modes; independent external benchmarks (such as JFLEG in Track 1) and blind human A/B preference studies (`#52`) remain essential to prevent overfitting.
+3. **Chrome Built-In Gemini Nano & Blind Human Preference Studies:** Track 5 (`#51`/`#68`) empirically benchmarks Zero-Daemon in-browser Tier 2 models (`CoEdIT-Small`, `T5-Base`, `SmolLM2-360M`, `Qwen2.5-0.5B`) with `0 B` post-cache CDP proof; proprietary Chrome Built-In Gemini Nano still requires a consumer Google Chrome profile with Optimization Guide weights, and `#52` blind human A/B preference trials remain on hold with zero fabricated vendor data.
+4. **Corpus Scope:** Track 2 (`hostile-corpus.json`) was authored to test modern technical/casual writing failure modes; Track 6 now scales official JFLEG evaluation to all **747 sentences** with deterministic 1,000-resample paired bootstrap 95% confidence intervals (`p < 0.001`).
 
 ---
 
@@ -179,4 +220,5 @@ Raw outputs: [`results/inbrowser-ai-results.json`](./results/inbrowser-ai-result
 npm run build
 npm run benchmark
 npm run benchmark:inbrowser
+npm run benchmark:systemone
 ```

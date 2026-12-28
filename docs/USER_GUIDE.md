@@ -1,6 +1,6 @@
-# AIM Grammar — Complete User Guide (`v1.4.0`)
+# AIM Grammar — Complete User Guide (`v1.5.0`)
 
-AIM Grammar is a free, MIT-licensed, local-first grammar checker, 1-click bulk fixer, voice-preserving AI writing assistant, Academic Exam-Safe proofreader, and Grammar Tutor. Everything runs locally on your machine by default (`0 B` external network egress).
+AIM Grammar is a free, MIT-licensed, **Zero-Daemon-by-default**, local-first grammar checker, 1-click bulk fixer, voice-preserving AI writing assistant, Academic Exam-Safe proofreader, and Grammar Tutor. Everything runs locally on your machine by default (`0 B` external network egress).
 
 > **Built-In In-App Guide & Interactive Playground:** You can read this guide and try live interactive examples directly inside the extension via **Settings → User Guide & Docs** (or click the **book icon** in the toolbar popup), or open the standalone offline **[Interactive Browser Playground](./demo/index.html)** in any browser with `0 B` network egress.
 
@@ -9,7 +9,7 @@ AIM Grammar is a free, MIT-licensed, local-first grammar checker, 1-click bulk f
 ## 1. Installation
 
 ### Option A: Chrome, Brave, Edge, or Arc (Unpacked Dev Build or `.zip`)
-1. Clone and build from source (or download `aim-grammar-chrome-v1.4.0.zip` from GitHub Releases):
+1. Clone and build from source (or download `aim-grammar-chrome-v1.5.0.zip` from GitHub Releases):
    ```bash
    git clone https://github.com/BrianV1981/aim-grammar.git
    cd aim-grammar
@@ -26,7 +26,7 @@ AIM Grammar is a free, MIT-licensed, local-first grammar checker, 1-click bulk f
 > **Using alongside Grammarly:** Disable Grammarly at `chrome://extensions/?id=kbfnbcaeplbcioakkpcpgfkobkghlhen` so both overlays do not draw over the same text box.
 
 ### Option B: Firefox (MV3 / `.xpi`)
-1. Build the Firefox manifest bundle (or download `aim-grammar-firefox-v1.4.0.xpi`):
+1. Build the Firefox manifest bundle (or download `aim-grammar-firefox-v1.5.0.xpi`):
    ```bash
    npm run build:firefox
    ```
@@ -79,22 +79,29 @@ Focus any `<textarea>`, `<input>`, or rich `contenteditable` editor (Gmail, X, R
 
 Open the **AIM-Connect V4 Settings Cockpit** via the toolbar icon, right-click → **Options**, or clicking **`⚙`** on the floating pill.
 
-### Tier 0 — Instant Offline Core (Always On, `0 B`)
-Powered by Harper WASM (`harper.js`), a **Gboard-grade on-device 4-token contextual spelling reranker** (`~0.025 ms/call` with dropped-double physics, dropped-apostrophe contraction recovery, and LM `SplitWords` disambiguation), syntax masking, 21 deterministic context/agreement/article/tense rules, Living Language packs, Code-Switching Shield, Anti-AI-Slop Shield, Offline Burstiness/Humanity Cadence Meter, Micro-Thesaurus, Slash Snippets, and opt-in lazy-loaded `es`/`fr`/`de` packs.
+### Tier 0 — Zero-Daemon Instant Offline Core (Always On, `0 B`)
+Powered by Harper WASM (`harper.js`), a **Gboard-grade on-device 4-token contextual spelling reranker** (`0.05 ms/call` with dropped-double physics, dropped-apostrophe contraction recovery, and LM `SplitWords` disambiguation), syntax masking, 29 deterministic context/agreement/article/tense/real-word rules + Do-No-Harm Precision Shield (`40/40` drafts `0%` corruption), Living Language packs, Code-Switching Shield, Anti-AI-Slop Shield, Offline Burstiness/Humanity Cadence Meter, Micro-Thesaurus, Slash Snippets, and opt-in lazy-loaded `es`/`fr`/`de` packs.
 
-### Tier 1 — Chrome Built-In AI (Gemini Nano, 0 MB Download)
+### Tier 1 — Zero-Daemon Chrome Built-In AI (Gemini Nano, 0 MB Download)
 1. Navigate to **Local & Cloud AI** → select **Chrome Built-In AI (Gemini Nano)**.
 2. Supported on Chrome 138+ with on-device Gemini Nano enabled. Unlocks zero-download, hardware-accelerated proofreads, tone rewrites, and grammar explanations strictly on-device — even with **Strict Offline-Only Mode** active.
 
-### Tier 2 — Built-In Browser Neural Grammar & WebGPU SLMs (No API Key)
+### Tier 2 — Zero-Daemon Built-In Browser Neural Grammar & WebGPU SLMs (No Daemon, No API Key)
 1. Select **Built-In Browser Neural** and choose a model:
-   - **CoEdIT Small (~90 MB, Recommended):** Fast contextual grammar + sentence splitting on deterministic SIMD WASM (`q8`, `52.61` JFLEG GLEU+ with zero Ollama).
+   - **CoEdIT Small (~90 MB, Recommended Default):** Fast contextual grammar + sentence splitting on deterministic SIMD WASM (`q8`, `53.68` GLEU+ / `52.31` F₀.₅ at `173.5 ms`, `0 B` post-cache WAN).
+   - **T5-Base Grammar (~238 MB, Higher Grammar Accuracy):** Dedicated seq2seq grammar model on SIMD WASM (`q8`, `64.81` GLEU+ / `77.24` F₀.₅, `10/10` Cat C, `25.5 MB` peak heap, `0 B` post-cache WAN).
    - **SmolLM2-360M Instruct (~230 MB):** Modern WebGPU (`q4f16`, WASM `q8` fallback) causal SLM unlocking 100% offline Formal/Casual/Concise/Direct rewrites and custom sentence tutoring.
    - **Qwen2.5-0.5B Instruct (~340 MB):** Higher-precision sub-1B WebGPU SLM for offline tone rewrites and tutoring.
-   - **T5-Base Grammar (~238 MB)** / **Grammar Synthesis Small (~91 MB):** Dedicated seq2seq grammar models on SIMD WASM.
+   - **Grammar Synthesis Small (~91 MB):** Lightweight seq2seq grammar model on SIMD WASM.
 2. Click **Download & Cache Model** once. After caching, inference runs completely offline inside an idle-reaped offscreen worker (`4 min` idle auto-close) with `0 B` WAN egress.
 
-### Tier 3 — Local Ollama or Bring-Your-Own-Key (BYOK) Cloud AI
+### Tier 3 — Optional Local Servers (`llama.cpp`, LM Studio, Ollama) or BYOK Cloud AI
+- **Local `llama.cpp` (`llama-server`, `0 B` WAN, Ollama-Free):**
+  1. Start `llama-server -m <model.gguf> --port 8080 --host 127.0.0.1` (permitted under Strict Offline-Only Mode).
+  2. In Cockpit → **Local & Cloud AI**, choose **llama.cpp / llama-server (`127.0.0.1:8080/v1`)**, set your model alias, and click **Test Engine**.
+- **Local LM Studio (`0 B` WAN, Ollama-Free):**
+  1. Start LM Studio's Local Server on `127.0.0.1:1234` (permitted under Strict Offline-Only Mode).
+  2. Choose **LM Studio (`127.0.0.1:1234/v1`)** and click **Test Engine**.
 - **Local Ollama (`0 B` external WAN egress):**
   1. Start Ollama allowing extension origins:
      ```bash
@@ -102,16 +109,16 @@ Powered by Harper WASM (`harper.js`), a **Gboard-grade on-device 4-token context
      ```
   2. In Cockpit → **Local & Cloud AI**, choose **Ollama**, keep `http://localhost:11434`, set your model (e.g., `qwen2.5vl:3b` or `llama3.2`), and click **Test Engine**.
 - **BYOK Cloud (Opt-In Only):**
-  - Supports **OpenAI-Compatible** (LM Studio, vLLM, OpenRouter, OpenAI), **Google Gemini** (`x-goog-api-key` header), and **Anthropic Claude**.
+  - Supports **OpenAI-Compatible** (Apple MLX, vLLM, OpenRouter, OpenAI), **Google Gemini** (`x-goog-api-key` header), and **Anthropic Claude**.
   - API keys stay exclusively in background extension storage and are **stripped** before settings reach webpage content scripts.
   - Syntax masking replaces code blocks, inline code, URLs, and CLI flags with `[[CODE_N]]` placeholders before sending prose to any model, and `applyMinimalEditGuard` preserves your natural voice.
 
-### System-One Calibrated Decision Router (`d1:3b` / OpenRouter `Clef` / `Jev` BYOK)
-In **Local & Cloud AI → System-One Decision Router**, optionally enable a non-autoregressive System-1 decision model (`0` generated output tokens):
-- **Local Ollama System-1 (`d1:3b`, `0 B` WAN):** Pull `ollama pull d1:3b`, select **Local Ollama System-1**, and click **Test System-1**. Works even with **Strict Offline-Only Mode** enabled.
-- **OpenRouter Decisions (BYOK):** Select **OpenRouter Decisions API**, paste your OpenRouter key, and choose `cloudflare/clef-flash` (Apache 2.0), `cloudflare/clef`, or `typesafe/jev-1.14`.
-- **Custom Decisions Endpoint (BYOK):** Connect any self-hosted Clef, Liquid, or Jev-compatible decisions URL.
-- Evaluates risky spans and real-word confusions (`then/than`, `lets/let's`, `wont/won't`, `thing/think`) in a single parallel forward pass and selectively escalates only ambiguous sentences (`~30%`) to System-2 AI.
+### System-One Calibrated Decision Router (`llama.cpp` / LM Studio 1-Token `logprobs`, Ollama `d1:3b`, or BYOK OpenRouter `Clef` / `Jev`)
+In **Local & Cloud AI → System-One Decision Router**, optionally enable fast single-pass / 1-token `logprobs` gating across both **Smart Fix (`Alt+Shift+A`)** and **Live Auto Pause-Checking (`ANALYZE_CONTEXT_AI`)**:
+- **`llama.cpp` / LM Studio 1-Token `logprobs` (`0 B` WAN, Ollama-Free):** Queries any compact local GGUF over standard `/v1/chat/completions` (`max_tokens: 1, logprobs: true, top_logprobs: 5`) and converts first-token logprobs into calibrated softmax probabilities — zero dependency on Ollama's `/v1/systemone`, allowed in Strict Offline-Only Mode.
+- **Local Ollama System-1 (`d1:3b`, `0 B` WAN, `0` Output Tokens):** Pull `ollama pull d1:3b`, select **Local Ollama System-1**, and click **Test System-1**.
+- **OpenRouter Decisions / Custom Endpoint (BYOK):** Paste your OpenRouter key and choose `cloudflare/clef-flash` (Apache 2.0), `cloudflare/clef`, or `typesafe/jev-1.14`.
+- Evaluates risky spans and real-word confusions (`then/than`, `lets/let's`, `wont/won't`, `thing/think`, `everyday/every day`, `weather/whether`) and selectively escalates only ambiguous sentences (`~30%`) to System-2 AI instead of invoking heavy LLMs on every typing pause.
 
 ---
 
