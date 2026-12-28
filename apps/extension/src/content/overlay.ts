@@ -636,7 +636,11 @@ export class ShadowOverlay {
 
     // Honest live active engine badge
     const engineTag = document.createElement('span');
-    if (settings.ai.provider === 'chrome_builtin') {
+    if (settings.examSafeMode) {
+      engineTag.className = 'ag-engine-tag ollama';
+      engineTag.textContent = 'Exam-Safe';
+      engineTag.title = 'Academic Exam-Safe Lock: Tier 0 deterministic rules only · 0 generative AI · 0 B WAN';
+    } else if (settings.ai.provider === 'chrome_builtin') {
       engineTag.className = 'ag-engine-tag neural';
       engineTag.textContent = 'Gemini Nano';
       engineTag.title = 'Chrome Built-In On-Device AI (Gemini Nano)';
@@ -707,10 +711,13 @@ export class ShadowOverlay {
     this.barEl.appendChild(modeBtn);
 
     const localReadyOrOnline =
+      !settings.examSafeMode &&
       settings.ai.provider === 'local_browser' &&
       (!settings.offlineOnly || options.localStatus?.state === 'ready');
-    const chromeBuiltinAvailable = settings.ai.provider === 'chrome_builtin';
+    const chromeBuiltinAvailable =
+      !settings.examSafeMode && settings.ai.provider === 'chrome_builtin';
     const externalAvailable =
+      !settings.examSafeMode &&
       !settings.offlineOnly &&
       settings.ai.provider !== 'none' &&
       settings.ai.provider !== 'local_browser' &&
@@ -742,36 +749,38 @@ export class ShadowOverlay {
       this.barEl.appendChild(smartBtn);
     }
 
-    const aiBtn = document.createElement('button');
-    aiBtn.className = 'ag-btn ai ag-secondary-ctrl';
-    aiBtn.disabled = this.aiRewriteBusy;
-    if (this.aiRewriteBusy) {
-      aiBtn.textContent = 'Working…';
-    } else if (!aiAvailable) {
-      aiBtn.textContent = settings.offlineOnly ? 'Offline' : 'AI Off';
-    } else {
-      aiBtn.textContent = options.hasSelection ? 'AI Selection ▾' : 'AI ▾';
-    }
-    aiBtn.title = !aiAvailable
-      ? settings.offlineOnly
-        ? 'Offline-Only privacy switch is active — click to open AI settings'
-        : 'No AI provider enabled — click to configure Local Neural, Ollama, or Cloud AI'
-      : 'Voice-preserving minimal edits & tone rewrites';
-    aiBtn.addEventListener('mousedown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (this.aiRewriteBusy) return;
-      if (!aiAvailable) {
-        this.callbacks.onOpenSettings('ai');
-        return;
-      }
-      if (this.aiMenuOpen) {
-        this.closeAiMenu();
+    if (!settings.examSafeMode) {
+      const aiBtn = document.createElement('button');
+      aiBtn.className = 'ag-btn ai ag-secondary-ctrl';
+      aiBtn.disabled = this.aiRewriteBusy;
+      if (this.aiRewriteBusy) {
+        aiBtn.textContent = 'Working…';
+      } else if (!aiAvailable) {
+        aiBtn.textContent = settings.offlineOnly ? 'Offline' : 'AI Off';
       } else {
-        this.openAiMenu(settings);
+        aiBtn.textContent = options.hasSelection ? 'AI Selection ▾' : 'AI ▾';
       }
-    });
-    this.barEl.appendChild(aiBtn);
+      aiBtn.title = !aiAvailable
+        ? settings.offlineOnly
+          ? 'Offline-Only privacy switch is active — click to open AI settings'
+          : 'No AI provider enabled — click to configure Local Neural, Ollama, or Cloud AI'
+        : 'Voice-preserving minimal edits & tone rewrites';
+      aiBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this.aiRewriteBusy) return;
+        if (!aiAvailable) {
+          this.callbacks.onOpenSettings('ai');
+          return;
+        }
+        if (this.aiMenuOpen) {
+          this.closeAiMenu();
+        } else {
+          this.openAiMenu(settings);
+        }
+      });
+      this.barEl.appendChild(aiBtn);
+    }
 
     const eyeBtn = document.createElement('button');
     eyeBtn.className = 'ag-btn ag-eye-btn';

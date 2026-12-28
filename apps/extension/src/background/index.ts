@@ -1,9 +1,11 @@
 import {
   AimAIClient,
   AimLinter,
+  buildHumanAuthorshipReceipt,
   computeBulkFix,
   createEmptyLedger,
   filterIssuesByContext,
+  formatHumanAuthorshipReceiptMarkdown,
   generatePracticeDrills,
   getEngineCapabilities,
   getLocalBrowserModelSpec,
@@ -13,10 +15,13 @@ import {
   mergeSettings,
   normalizeDomain,
   recordDrillOutcome,
+  recordExamSafeEdit,
   recordFixInLedger,
+  recordGenerativeRewriteEvent,
   recordIssueFixInLedger,
   resolveOverlappingIssues,
   resolveSiteRegister,
+  signHumanAuthorshipReceipt,
   toContentScriptSettings,
   updateVoiceDna,
   type EnglishDialect,
@@ -34,10 +39,13 @@ import {
 } from '../shared/privacyLog.js';
 import {
   loadCachedModelIds,
+  loadExamSession,
   loadLedger,
   loadPersistedModelStatus,
   loadSettings,
   markModelCached,
+  resetExamSession,
+  saveExamSession,
   saveLedger,
   savePersistedModelStatus,
   saveSettings,
@@ -135,6 +143,8 @@ export const ADMIN_ONLY_REQUEST_TYPES = new Set<ExtensionRequest['type']>([
   'TEST_AI_CONNECTION',
   'GET_PRIVACY_AUDIT',
   'CLEAR_PRIVACY_AUDIT',
+  'GET_EXAM_RECEIPT',
+  'RESET_EXAM_SESSION',
 ]);
 
 export function isPrivilegedExtensionSender(
@@ -578,7 +588,7 @@ export async function handleExtensionRequest(
       if (!settings.liveSlangLookup) {
         return { result: null, liveUsed: false };
       }
-      if (settings.offlineOnly) {
+      if (settings.offlineOnly || settings.examSafeMode) {
         return { result: null, liveUsed: false, offlineBlocked: true };
       }
       await recordPrivacyAuditEvent({
@@ -593,7 +603,7 @@ export async function handleExtensionRequest(
 
     case 'ANALYZE_CONTEXT_AI': {
       const settings = await loadSettings();
-      if (settings.ai.provider === 'none') return { issues: [] };
+      if (settings.examSafeMode || settings.ai.provider === 'none') return { issues: [] };
       if (settings.offlineOnly && !isLocalOnlyAIProvider(settings.ai)) {
         return { issues: [] };
       }
@@ -631,8 +641,10 @@ export async function handleExtensionRequest(
       let aiError: string | undefined;
 
       const canUseOnDevice =
-        settings.ai.provider === 'local_browser' || settings.ai.provider === 'chrome_builtin';
+        !settings.examSafeMode &&
+        (settings.ai.provider === 'local_browser' || settings.ai.provider === 'chrome_builtin');
       const canUseConfiguredHttp =
+        !settings.examSafeMode &&
         settings.ai.provider !== 'none' &&
         !canUseOnDevice &&
         settings.ai.model.trim().length > 0 &&
@@ -653,10 +665,22 @@ export async function handleExtensionRequest(
       if (result.applied.length > 0) {
         await withStorageLock(async () => {
           let ledger = await loadLedger();
+          let examLog = settings.examSafeMode ? await loadExamSession() : null;
+          const host = normalizeDomain(request.hostname ?? '') || 'local';
           for (const applied of result.applied) {
             ledger = recordFixInLedger(ledger, applied, request.text);
+            if (examLog) {
+              examLog = recordExamSafeEdit(examLog, {
+                hostname: host,
+                ruleId: applied.ruleId,
+                category: applied.category,
+                problemText: applied.problemText,
+                replacementText: applied.replacementText,
+              });
+            }
           }
           await saveLedger(ledger);
+          if (examLog) await saveExamSession(examLog);
         });
       }
       return { result, usedAI, aiError };
@@ -664,6 +688,11 @@ export async function handleExtensionRequest(
 
     case 'FIX_ADVISORY_ISSUE': {
       const settings = await loadSettings();
+      if (settings.examSafeMode) {
+        throw new Error(
+          'Academic Exam-Safe Lock is active: generative AI fixes are disabled. Only Tier 0 deterministic spelling/punctuation/grammar fixes are allowed.',
+        );
+      }
       const caps = getEngineCapabilities(settings.ai);
       if (settings.ai.provider === 'none') {
         throw new Error(
@@ -702,11 +731,24 @@ export async function handleExtensionRequest(
       const result = computeBulkFix(request.text, request.issues, request.scope);
       if (result.applied.length > 0) {
         await withStorageLock(async () => {
+          const settings = await loadSettings();
           let ledger = await loadLedger();
+          let examLog = settings.examSafeMode ? await loadExamSession() : null;
+          const host = normalizeDomain(request.hostname ?? '') || 'local';
           for (const applied of result.applied) {
             ledger = recordFixInLedger(ledger, applied, request.text);
+            if (examLog) {
+              examLog = recordExamSafeEdit(examLog, {
+                hostname: host,
+                ruleId: applied.ruleId,
+                category: applied.category,
+                problemText: applied.problemText,
+                replacementText: applied.replacementText,
+              });
+            }
           }
           await saveLedger(ledger);
+          if (examLog) await saveExamSession(examLog);
         });
       }
       return { result };
@@ -714,6 +756,7 @@ export async function handleExtensionRequest(
 
     case 'RECORD_SINGLE_FIX': {
       await withStorageLock(async () => {
+        const current = await loadSettings();
         let ledger = await loadLedger();
         ledger = recordIssueFixInLedger(
           ledger,
@@ -722,8 +765,18 @@ export async function handleExtensionRequest(
           request.sourceText,
         );
         await saveLedger(ledger);
+        if (current.examSafeMode) {
+          let examLog = await loadExamSession();
+          examLog = recordExamSafeEdit(examLog, {
+            hostname: normalizeDomain(request.hostname ?? '') || 'local',
+            ruleId: request.issue.ruleId,
+            category: request.issue.category,
+            problemText: request.issue.problemText,
+            replacementText: request.replacementText,
+          });
+          await saveExamSession(examLog);
+        }
         if (request.sourceText.length >= 40) {
-          const current = await loadSettings();
           const nextDna = updateVoiceDna(current.voiceDna, request.sourceText);
           if (nextDna.samplesAnalyzed !== current.voiceDna.samplesAnalyzed) {
             await saveSettings({ ...current, voiceDna: nextDna });
@@ -792,6 +845,15 @@ export async function handleExtensionRequest(
 
     case 'REWRITE_TEXT': {
       const settings = await loadSettings();
+      if (settings.examSafeMode) {
+        throw new Error(
+          'Academic Exam-Safe Lock is active: generative AI rewrites are hard-locked off. Only Tier 0 deterministic spelling/punctuation/grammar fixes are allowed.',
+        );
+      }
+      await withStorageLock(async () => {
+        const examLog = await loadExamSession();
+        await saveExamSession(recordGenerativeRewriteEvent(examLog));
+      });
       const caps = getEngineCapabilities(settings.ai);
       if (settings.ai.provider === 'chrome_builtin') {
         const { rewrittenText } = await callOffscreen<{ rewrittenText: string }>({
@@ -885,6 +947,11 @@ export async function handleExtensionRequest(
 
     case 'EXPLAIN_ISSUE_AI': {
       const settings = await loadSettings();
+      if (settings.examSafeMode) {
+        throw new Error(
+          'Academic Exam-Safe Lock is active: generative AI tutor explanations are disabled. Use built-in offline Grammar Tutor lessons instead.',
+        );
+      }
       const caps = getEngineCapabilities(settings.ai);
       if (!caps.explain) {
         throw new Error(
@@ -1038,6 +1105,27 @@ export async function handleExtensionRequest(
 
     case 'CLEAR_PRIVACY_AUDIT': {
       return { audit: await clearPrivacyAudit() };
+    }
+
+    case 'GET_EXAM_RECEIPT': {
+      const [settings, examLog, audit] = await Promise.all([
+        loadSettings(),
+        loadExamSession(),
+        loadPrivacyAudit(),
+      ]);
+      const unsigned = buildHumanAuthorshipReceipt(examLog, {
+        examSafeModeActive: settings.examSafeMode,
+        voiceDna: settings.voiceDna,
+        externalNetworkBytes: audit.totalExternalBytes,
+      });
+      const receipt = await signHumanAuthorshipReceipt(unsigned);
+      const markdown = formatHumanAuthorshipReceiptMarkdown(receipt);
+      return { receipt, markdown };
+    }
+
+    case 'RESET_EXAM_SESSION': {
+      const session = await withStorageLock(() => resetExamSession());
+      return { session };
     }
   }
 }

@@ -3,7 +3,9 @@ import type {
   BulkFixScope,
   CheckMode,
   ContentScriptSettings,
+  ExamSafeSessionLog,
   GrammarIssue,
+  HumanAuthorshipReceipt,
   LocalModelStatus,
   MistakeLedger,
   PracticeDrillQuestion,
@@ -27,12 +29,13 @@ export type ExtensionRequest =
   | { type: 'LOOKUP_SLANG'; term: string }
   | { type: 'ANALYZE_CONTEXT_AI'; text: string }
   | { type: 'SMART_FIX_CONTEXT'; text: string; hostname?: string; language?: 'plaintext' | 'markdown' }
-  | { type: 'APPLY_BULK_FIX'; text: string; issues: GrammarIssue[]; scope: BulkFixScope }
+  | { type: 'APPLY_BULK_FIX'; text: string; issues: GrammarIssue[]; scope: BulkFixScope; hostname?: string }
   | {
       type: 'RECORD_SINGLE_FIX';
       issue: GrammarIssue;
       replacementText: string;
       sourceText: string;
+      hostname?: string;
     }
   | { type: 'RECORD_DRILL_OUTCOME'; ruleId: string; correct: boolean }
   | { type: 'ADD_TO_DICTIONARY'; word: string }
@@ -49,7 +52,9 @@ export type ExtensionRequest =
   | { type: 'IMPORT_BACKUP'; json: string }
   | { type: 'TEST_AI_CONNECTION' }
   | { type: 'GET_PRIVACY_AUDIT' }
-  | { type: 'CLEAR_PRIVACY_AUDIT' };
+  | { type: 'CLEAR_PRIVACY_AUDIT' }
+  | { type: 'GET_EXAM_RECEIPT' }
+  | { type: 'RESET_EXAM_SESSION' };
 
 export type TabCommandMessage =
   | { type: 'CMD_FIX_ALL_SPELLING' }
@@ -117,6 +122,8 @@ export interface ExtensionResponseMap {
   TEST_AI_CONNECTION: { ok: boolean; reply: string };
   GET_PRIVACY_AUDIT: { audit: PrivacyAuditState };
   CLEAR_PRIVACY_AUDIT: { audit: PrivacyAuditState };
+  GET_EXAM_RECEIPT: { receipt: HumanAuthorshipReceipt; markdown: string };
+  RESET_EXAM_SESSION: { session: ExamSafeSessionLog };
 }
 
 export type MessageEnvelope<T> = { ok: true; data: T } | { ok: false; error: string };

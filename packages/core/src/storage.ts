@@ -129,6 +129,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   theme: 'emerald',
   dialect: 'American',
   offlineOnly: false,
+  examSafeMode: false,
   autoContextAI: false,
   syntaxMasking: true,
   showFloatingBadge: true,
@@ -324,6 +325,10 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
       typeof partial.offlineOnly === 'boolean'
         ? partial.offlineOnly
         : DEFAULT_SETTINGS.offlineOnly,
+    examSafeMode:
+      typeof partial.examSafeMode === 'boolean'
+        ? partial.examSafeMode
+        : DEFAULT_SETTINGS.examSafeMode,
     autoContextAI:
       typeof partial.autoContextAI === 'boolean'
         ? partial.autoContextAI
@@ -429,6 +434,7 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
     theme: settings.theme,
     dialect: settings.dialect,
     offlineOnly: settings.offlineOnly,
+    examSafeMode: settings.examSafeMode,
     autoContextAI: settings.autoContextAI,
     syntaxMasking: settings.syntaxMasking,
     showFloatingBadge: settings.showFloatingBadge,

@@ -219,6 +219,7 @@ export interface UserSettings {
   theme: ColorTheme;
   dialect: EnglishDialect;
   offlineOnly: boolean;
+  examSafeMode: boolean;
   autoContextAI: boolean;
   syntaxMasking: boolean;
   showFloatingBadge: boolean;

@@ -205,6 +205,7 @@ const overlay = new ShadowOverlay({
       issue,
       replacementText: suggestion.replacementText,
       sourceText: beforeText,
+      hostname: window.location.hostname,
     }).catch((err) => {
       if (isContextInvalidatedError(err)) overlay.showReloadNotice();
     });
@@ -406,6 +407,7 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
       text: currentText,
       issues,
       scope,
+      hostname: window.location.hostname,
     });
 
     if (

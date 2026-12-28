@@ -16,6 +16,7 @@ import {
   type ColorTheme,
   type EnglishDialect,
   type FloatingBarPosition,
+  type HumanAuthorshipReceipt,
   type HudDensity,
   type LexiconPackId,
   type LocalModelStatus,
@@ -90,6 +91,12 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     tab: 'ai',
     title: 'Offline-Only Privacy & Auto Context AI',
     keywords: 'offline privacy kill switch network auto context ai pause typing',
+  },
+  {
+    id: 'examSafe',
+    tab: 'ai',
+    title: 'Academic Exam-Safe Lock & Zero-AI Edit Receipt',
+    keywords: 'exam safe academic university professor turnitin gptzero proof receipt zero ai deterministic tier 0 sha256 export',
   },
   {
     id: 'privacyFirewall',
@@ -267,7 +274,9 @@ function renderThemeSwatches(activeTheme: ColorTheme): void {
 
 function updateRailEngineBadge(settings: UserSettings): void {
   const badge = el<HTMLSpanElement>('rail-engine-badge');
-  if (settings.ai.provider === 'local_browser') {
+  if (settings.examSafeMode) {
+    badge.textContent = 'EXAM-SAFE TIER 0 LOCK';
+  } else if (settings.ai.provider === 'local_browser') {
     badge.textContent = settings.offlineOnly ? 'OFFLINE LOCAL AI' : 'HARPER + LOCAL AI';
   } else if (settings.ai.provider === 'chrome_builtin') {
     badge.textContent = 'HARPER + GEMINI NANO';
@@ -377,6 +386,18 @@ function renderDrill(): void {
   });
 
   body.append(prompt, sentence, optsWrap, feedback);
+}
+
+function renderExamReceiptStatus(receipt: HumanAuthorshipReceipt): void {
+  const pill = el<HTMLSpanElement>('exam-verdict-pill');
+  const summary = el<HTMLElement>('exam-receipt-summary');
+  const verified = receipt.verdict === 'VERIFIED_ZERO_AI';
+  pill.className = `pill ${verified ? 'emerald' : 'amber'}`;
+  pill.textContent = verified ? 'VERIFIED ZERO-AI' : 'GENERATIVE EDITS LOGGED';
+  summary.textContent =
+    `Session ${receipt.sessionId} · ${receipt.summary.totalDeterministicFixes} deterministic fixes · ` +
+    `${receipt.summary.generativeRewritesCount} generative rewrites · ` +
+    `${formatBytes(receipt.summary.externalNetworkBytes)} external WAN`;
 }
 
 function renderPrivacyAudit(audit: PrivacyAuditState): void {
@@ -560,7 +581,9 @@ function renderSettings(settings: UserSettings): void {
   updateRailEngineBadge(settings);
 
   el<HTMLInputElement>('ai-offline-only').checked = settings.offlineOnly;
-  el<HTMLInputElement>('ai-auto-context').checked = settings.autoContextAI;
+  el<HTMLInputElement>('ai-exam-safe').checked = settings.examSafeMode;
+  el<HTMLInputElement>('ai-auto-context').checked = settings.autoContextAI && !settings.examSafeMode;
+  el<HTMLInputElement>('ai-auto-context').disabled = settings.examSafeMode;
   el<HTMLSelectElement>('ai-provider').value = settings.ai.provider;
   el<HTMLInputElement>('ai-model').value = settings.ai.model;
   el<HTMLInputElement>('ai-base-url').value = settings.ai.baseUrl;
@@ -1032,11 +1055,12 @@ async function init(): Promise<void> {
   });
 
   try {
-    const [state, drillRes, localStatusRes, privacyRes] = await Promise.all([
+    const [state, drillRes, localStatusRes, privacyRes, examRes] = await Promise.all([
       sendRuntimeMessage({ type: 'GET_STATE' }),
       sendRuntimeMessage({ type: 'GET_DRILLS', limit: 5 }),
       sendRuntimeMessage({ type: 'GET_LOCAL_MODEL_STATUS' }),
       sendRuntimeMessage({ type: 'GET_PRIVACY_AUDIT' }),
+      sendRuntimeMessage({ type: 'GET_EXAM_RECEIPT' }),
     ]);
 
     stateSettings = state.settings;
@@ -1048,6 +1072,7 @@ async function init(): Promise<void> {
     renderLedger(stateLedger);
     renderDrill();
     renderPrivacyAudit(privacyRes.audit);
+    renderExamReceiptStatus(examRes.receipt);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     setAiStatus(`Failed to load extension state: ${msg}`, false);
@@ -1298,6 +1323,82 @@ async function init(): Promise<void> {
       showStickyToast(offlineOnly ? 'OFFLINE KILL SWITCH ON ✓' : 'OFFLINE KILL SWITCH OFF ✓');
     } catch (err) {
       setAiStatus(err instanceof Error ? err.message : String(err), false);
+    }
+  });
+
+  el<HTMLInputElement>('ai-exam-safe').addEventListener('change', async (e) => {
+    const examSafeMode = (e.target as HTMLInputElement).checked;
+    try {
+      const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { examSafeMode } });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      const examRes = await sendRuntimeMessage({ type: 'GET_EXAM_RECEIPT' });
+      renderExamReceiptStatus(examRes.receipt);
+      setAiStatus(
+        examSafeMode
+          ? 'Academic Exam-Safe Lock active: Tier 0 deterministic rules only; all generative AI rewrites hard-locked off.'
+          : 'Academic Exam-Safe Lock disabled.',
+        true,
+      );
+      showStickyToast(examSafeMode ? 'EXAM-SAFE LOCK ON ✓' : 'EXAM-SAFE LOCK OFF ✓');
+    } catch (err) {
+      setAiStatus(err instanceof Error ? err.message : String(err), false);
+    }
+  });
+
+  el<HTMLButtonElement>('btn-export-exam-json').addEventListener('click', async () => {
+    try {
+      const { receipt } = await sendRuntimeMessage({ type: 'GET_EXAM_RECEIPT' });
+      renderExamReceiptStatus(receipt);
+      const blob = new Blob([JSON.stringify(receipt, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${receipt.sessionId}-zero-ai-receipt.json`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showStickyToast('ZERO-AI RECEIPT EXPORTED ✓');
+    } catch {
+      showStickyToast('RECEIPT EXPORT FAILED');
+    }
+  });
+
+  el<HTMLButtonElement>('btn-export-exam-md').addEventListener('click', async () => {
+    try {
+      const { receipt, markdown } = await sendRuntimeMessage({ type: 'GET_EXAM_RECEIPT' });
+      renderExamReceiptStatus(receipt);
+      const blob = new Blob([markdown], { type: 'text/markdown' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${receipt.sessionId}-zero-ai-proof.md`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showStickyToast('MARKDOWN PROOF EXPORTED ✓');
+    } catch {
+      showStickyToast('PROOF EXPORT FAILED');
+    }
+  });
+
+  el<HTMLButtonElement>('btn-copy-exam-md').addEventListener('click', async () => {
+    try {
+      const { receipt, markdown } = await sendRuntimeMessage({ type: 'GET_EXAM_RECEIPT' });
+      renderExamReceiptStatus(receipt);
+      await navigator.clipboard.writeText(markdown);
+      showStickyToast('PROOF COPIED ✓');
+    } catch {
+      showStickyToast('COPY FAILED');
+    }
+  });
+
+  el<HTMLButtonElement>('btn-reset-exam-session').addEventListener('click', async () => {
+    try {
+      await sendRuntimeMessage({ type: 'RESET_EXAM_SESSION' });
+      const { receipt } = await sendRuntimeMessage({ type: 'GET_EXAM_RECEIPT' });
+      renderExamReceiptStatus(receipt);
+      showStickyToast('NEW ASSIGNMENT SESSION ✓');
+    } catch {
+      showStickyToast('SESSION RESET FAILED');
     }
   });
 

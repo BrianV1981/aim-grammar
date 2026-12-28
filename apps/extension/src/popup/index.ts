@@ -69,7 +69,9 @@ function render(settings: UserSettings, ledger: MistakeLedger): void {
   renderThemeDots(settings.theme);
 
   const enginePill = el<HTMLSpanElement>('popup-engine-pill');
-  if (settings.ai.provider === 'local_browser') {
+  if (settings.examSafeMode) {
+    enginePill.textContent = 'EXAM-SAFE';
+  } else if (settings.ai.provider === 'local_browser') {
     enginePill.textContent = settings.offlineOnly ? 'OFFLINE' : 'LOCAL AI';
   } else if (settings.offlineOnly || settings.ai.provider === 'none') {
     enginePill.textContent = 'HARPER';
@@ -79,10 +81,12 @@ function render(settings: UserSettings, ledger: MistakeLedger): void {
 
   el<HTMLInputElement>('toggle-enabled').checked = settings.enabled;
   el<HTMLInputElement>('toggle-offline').checked = settings.offlineOnly;
+  el<HTMLInputElement>('toggle-exam-safe').checked = settings.examSafeMode;
   const autoAiEl = el<HTMLInputElement>('toggle-auto-ai');
   const canUseAi =
-    settings.ai.provider === 'local_browser' ||
-    (!settings.offlineOnly && settings.ai.provider !== 'none');
+    !settings.examSafeMode &&
+    (settings.ai.provider === 'local_browser' ||
+      (!settings.offlineOnly && settings.ai.provider !== 'none'));
   autoAiEl.checked = settings.autoContextAI && canUseAi;
   autoAiEl.disabled = !canUseAi;
 
@@ -172,6 +176,10 @@ async function init(): Promise<void> {
 
   el<HTMLInputElement>('toggle-offline').addEventListener('change', (e) => {
     void applySettingsPatch({ offlineOnly: (e.target as HTMLInputElement).checked });
+  });
+
+  el<HTMLInputElement>('toggle-exam-safe').addEventListener('change', (e) => {
+    void applySettingsPatch({ examSafeMode: (e.target as HTMLInputElement).checked });
   });
 
   el<HTMLInputElement>('toggle-auto-ai').addEventListener('change', (e) => {

@@ -1036,6 +1036,42 @@
               </div>
             </div>
 
+            <div class="settings-group-card" data-setting-card="examSafe">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>ACADEMIC EXAM-SAFE LOCK &amp; ZERO-AI PROOF RECEIPT</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Hard-locks AIM Grammar to Tier 0 deterministic rules only (disables all generative AI/SLM rewrites and external calls) and records a SHA-256 verifiable Human-Authorship Proof Receipt for university/professor submission.">?</span>
+                  </div>
+                  <div class="muted" id="exam-receipt-summary" style="margin-top: 2px;">
+                    Tier 0 deterministic lock · 0 generative rewrites · 0 B WAN egress
+                  </div>
+                </div>
+                <span class="pill emerald" id="exam-verdict-pill">VERIFIED ZERO-AI</span>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Academic Exam-Safe Lock (Strict Tier 0)</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Locks out all LLM/SLM rewrites, Smart Fix AI, and live network lookups. Only deterministic offline spelling, punctuation, and grammar rules remain active.">?</span>
+                  </span>
+                  <div class="muted">Hard-locks engine to Tier 0 deterministic rules only; logs edits into proof receipt</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="ai-exam-safe" />
+                  <span></span>
+                </label>
+              </div>
+
+              <div class="row" style="justify-content: flex-start; flex-wrap: wrap; gap: 8px;">
+                <button type="button" class="neon-cta-btn" id="btn-export-exam-json">EXPORT RECEIPT (.JSON)</button>
+                <button type="button" class="subbar-util-btn" id="btn-export-exam-md">EXPORT PROOF (.MD)</button>
+                <button type="button" class="subbar-util-btn" id="btn-copy-exam-md">COPY PROOF</button>
+                <button type="button" class="danger-btn" id="btn-reset-exam-session">NEW ASSIGNMENT SESSION</button>
+              </div>
+            </div>
+
             <div class="settings-group-card" data-setting-card="aiEngine">
               <div class="settings-group-title">
                 <span>AI &amp; NEURAL GRAMMAR ENGINE</span>

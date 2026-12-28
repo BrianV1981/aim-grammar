@@ -1,6 +1,9 @@
 import {
+  createEmptyExamSession,
   createEmptyLedger,
   mergeSettings,
+  sanitizeExamSession,
+  type ExamSafeSessionLog,
   type LocalModelStatus,
   type MistakeLedger,
   type UserSettings,
@@ -10,6 +13,7 @@ const SETTINGS_KEY = 'aim_grammar_settings_v1';
 const LEDGER_KEY = 'aim_grammar_ledger_v1';
 const MODEL_CACHE_KEY = 'aim_grammar_cached_models_v1';
 const SESSION_STATUS_KEY = 'aim_grammar_local_status_v1';
+const EXAM_SESSION_KEY = 'aim_grammar_exam_session_v1';
 
 let storageQueue: Promise<unknown> = Promise.resolve();
 
@@ -89,4 +93,27 @@ export async function savePersistedModelStatus(status: LocalModelStatus): Promis
   } catch {
     // ignore session storage errors
   }
+}
+
+export async function loadExamSession(): Promise<ExamSafeSessionLog> {
+  const stored = await chrome.storage.local.get(EXAM_SESSION_KEY);
+  const raw = stored[EXAM_SESSION_KEY];
+  if (!raw) {
+    const fresh = createEmptyExamSession();
+    await chrome.storage.local.set({ [EXAM_SESSION_KEY]: fresh });
+    return fresh;
+  }
+  return sanitizeExamSession(raw);
+}
+
+export async function saveExamSession(session: ExamSafeSessionLog): Promise<ExamSafeSessionLog> {
+  const clean = sanitizeExamSession(session);
+  await chrome.storage.local.set({ [EXAM_SESSION_KEY]: clean });
+  return clean;
+}
+
+export async function resetExamSession(): Promise<ExamSafeSessionLog> {
+  const fresh = createEmptyExamSession();
+  await chrome.storage.local.set({ [EXAM_SESSION_KEY]: fresh });
+  return fresh;
 }

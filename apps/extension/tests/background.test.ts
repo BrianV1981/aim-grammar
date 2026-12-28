@@ -350,4 +350,88 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       chromeMock.offscreen = origOffscreen;
     }
   });
+
+  it('#58: hard-locks all generative AI in Exam-Safe Mode, logs Tier 0 fixes, and generates signed VERIFIED_ZERO_AI receipt', async () => {
+    // Enable Exam-Safe Mode and start a fresh assignment session
+    await handleExtensionRequest(
+      { type: 'UPDATE_SETTINGS', settings: { examSafeMode: true } },
+      DASHBOARD_SENDER,
+    );
+    await handleExtensionRequest({ type: 'RESET_EXAM_SESSION' }, DASHBOARD_SENDER);
+    await handleExtensionRequest({ type: 'CLEAR_PRIVACY_AUDIT' }, DASHBOARD_SENDER);
+
+    // Unprivileged webpage cannot read or reset exam receipt
+    await expect(
+      handleExtensionRequest({ type: 'GET_EXAM_RECEIPT' }, PAGE_SENDER),
+    ).rejects.toThrow(/Unauthorized/i);
+
+    // Generative AI paths are hard-locked off
+    const autoCtx = (await handleExtensionRequest(
+      { type: 'ANALYZE_CONTEXT_AI', text: 'She don\'t like tests.' },
+      PAGE_SENDER,
+    )) as { issues: unknown[] };
+    expect(autoCtx.issues).toHaveLength(0);
+
+    await expect(
+      handleExtensionRequest(
+        { type: 'REWRITE_TEXT', text: 'Hello world.', preset: 'formal' },
+        PAGE_SENDER,
+      ),
+    ).rejects.toThrow(/Exam-Safe Lock/i);
+
+    // Record a deterministic Tier 0 spelling fix
+    await handleExtensionRequest(
+      {
+        type: 'RECORD_SINGLE_FIX',
+        hostname: 'canvas.instructure.com',
+        sourceText: 'We shoudl submit our essay today.',
+        replacementText: 'should',
+        issue: {
+          id: 'SpellCheck:3:9',
+          ruleId: 'SpellCheck',
+          lintKind: 'Spelling',
+          category: 'spelling',
+          severity: 'error',
+          span: { start: 3, end: 9 },
+          problemText: 'shoudl',
+          message: 'Possible typo',
+          suggestions: [{ kind: 'replace', replacementText: 'should', label: 'should' }],
+          safeForBulkFix: true,
+          safeForSpellingFix: true,
+          lesson: {
+            ruleId: 'SpellCheck',
+            title: 'Spelling',
+            summary: '',
+            whyItMatters: '',
+            tip: '',
+            examples: [],
+          },
+        },
+      },
+      PAGE_SENDER,
+    );
+
+    const { receipt, markdown } = (await handleExtensionRequest(
+      { type: 'GET_EXAM_RECEIPT' },
+      DASHBOARD_SENDER,
+    )) as {
+      receipt: {
+        verdict: string;
+        examSafeModeActive: boolean;
+        integrityHashSha256Hex?: string;
+        summary: { totalDeterministicFixes: number; generativeRewritesCount: number; externalNetworkBytes: number };
+      };
+      markdown: string;
+    };
+
+    expect(receipt.verdict).toBe('VERIFIED_ZERO_AI');
+    expect(receipt.examSafeModeActive).toBe(true);
+    expect(receipt.summary.totalDeterministicFixes).toBe(1);
+    expect(receipt.summary.generativeRewritesCount).toBe(0);
+    expect(receipt.summary.externalNetworkBytes).toBe(0);
+    expect(receipt.integrityHashSha256Hex).toMatch(/^[a-f0-9]{64}$/);
+    expect(markdown).toContain('VERIFIED_ZERO_AI');
+    expect(markdown).toContain('shoudl');
+    expect(markdown).toContain('should');
+  });
 });
