@@ -455,7 +455,7 @@ export class ShadowOverlay {
     this.lastOptions = options;
 
     this.underlinesLayer.innerHTML = '';
-    if (!editor || !document.contains(editor)) {
+    if (!editor || !editor.isConnected) {
       this.hideAll();
       return;
     }

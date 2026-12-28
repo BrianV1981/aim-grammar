@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "test": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/core run test && npm --workspace @aim-grammar/extension run test",
-    "test:e2e": "npm run build && python3 apps/extension/scripts/e2e-smoke.py",
+    "test:e2e": "npm run build && python3 apps/extension/scripts/e2e-smoke.py && python3 apps/extension/scripts/e2e-editor-matrix.py",
     "benchmark": "npm run build && node benchmarks/run-core-benchmarks.mjs && python3 benchmarks/run-browser-telemetry.py && python3 benchmarks/render-charts.py",
     "typecheck": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/core run typecheck && npm --workspace @aim-grammar/extension run typecheck && npm --workspace aim-grammar-vscode run typecheck && npm --workspace aim-grammar-obsidian run typecheck && npm --workspace aim-grammar-desktop run typecheck",
     "build": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/extension run build",

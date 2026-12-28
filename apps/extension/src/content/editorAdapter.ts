@@ -44,6 +44,13 @@ const BLOCK_TAGS = new Set([
 
 const SKIP_ELEMENT_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'TEMPLATE']);
 
+function isContentEditableNode(el: HTMLElement): boolean {
+  if (el.isContentEditable) return true;
+  const attr = el.getAttribute?.('contenteditable');
+  if (attr === '' || attr === 'true' || attr === 'plaintext-only') return true;
+  return el.contentEditable === 'true' || el.contentEditable === 'plaintext-only';
+}
+
 export function findEditableRoot(node: EventTarget | null): EditableElement | null {
   if (!(node instanceof HTMLElement)) return null;
   if (node.closest('#aim-grammar-root')) return null;
@@ -68,9 +75,9 @@ export function findEditableRoot(node: EventTarget | null): EditableElement | nu
     return node;
   }
 
-  if (node.isContentEditable) {
+  if (isContentEditableNode(node)) {
     let root: HTMLElement = node;
-    while (root.parentElement && root.parentElement.isContentEditable) {
+    while (root.parentElement && isContentEditableNode(root.parentElement)) {
       root = root.parentElement;
     }
     if (root.dataset.aimGrammarIgnore === 'true') return null;
@@ -202,6 +209,29 @@ function createDomRangeFromSegments(
   return range;
 }
 
+function getSelectionForElement(root: HTMLElement): Selection | null {
+  const rootNode = root.getRootNode();
+  if (
+    typeof ShadowRoot !== 'undefined' &&
+    rootNode instanceof ShadowRoot &&
+    typeof (rootNode as ShadowRoot & { getSelection?: () => Selection | null }).getSelection ===
+      'function'
+  ) {
+    const shadowSel = (rootNode as ShadowRoot & { getSelection: () => Selection | null }).getSelection();
+    if (shadowSel) return shadowSel;
+  }
+  return root.ownerDocument.defaultView?.getSelection() ?? null;
+}
+
+function isElementFocused(root: HTMLElement): boolean {
+  const rootNode = root.getRootNode();
+  const active =
+    typeof ShadowRoot !== 'undefined' && rootNode instanceof ShadowRoot
+      ? rootNode.activeElement
+      : root.ownerDocument.activeElement;
+  return active === root || (active !== null && root.contains(active));
+}
+
 function tryExecCommandInsert(
   root: HTMLElement,
   range: Range,
@@ -210,12 +240,11 @@ function tryExecCommandInsert(
 ): boolean {
   const doc = root.ownerDocument;
   if (typeof doc.execCommand !== 'function') return false;
-  const win = doc.defaultView;
-  const sel = win?.getSelection();
+  const sel = getSelectionForElement(root);
   if (!sel) return false;
 
   try {
-    if (doc.activeElement !== root && !root.contains(doc.activeElement)) {
+    if (!isElementFocused(root)) {
       root.focus({ preventScroll: true });
     }
     const targetRange = range.cloneRange();
@@ -241,6 +270,41 @@ function tryExecCommandInsert(
   return false;
 }
 
+function tryExecCommandOnValueInput(
+  el: HTMLTextAreaElement | HTMLInputElement,
+  span: TextSpan,
+  replacementText: string,
+  kind: SuggestionActionKind,
+): boolean {
+  const doc = el.ownerDocument;
+  if (typeof doc.execCommand !== 'function') return false;
+  const prevScrollTop = el.scrollTop;
+  const prevScrollLeft = el.scrollLeft;
+  const before = el.value;
+  try {
+    if (!isElementFocused(el)) {
+      el.focus({ preventScroll: true });
+    }
+    if (kind === 'insert_after') {
+      el.setSelectionRange(span.end, span.end);
+    } else {
+      el.setSelectionRange(span.start, span.end);
+    }
+    const executed =
+      kind === 'remove'
+        ? doc.execCommand('delete', false)
+        : doc.execCommand('insertText', false, replacementText);
+    if (executed && el.value !== before) {
+      el.scrollTop = prevScrollTop;
+      el.scrollLeft = prevScrollLeft;
+      return true;
+    }
+  } catch {
+    // Fall back to descriptor value setter below
+  }
+  return false;
+}
+
 function replaceSpanInContentEditable(
   root: HTMLElement,
   span: TextSpan,
@@ -261,15 +325,27 @@ function replaceSpanInContentEditable(
   }
 
   if (startPos.node === endPos.node) {
+    let caretNodeOffset = startPos.nodeOffset;
     if (kind === 'insert_after') {
       startPos.node.insertData(endPos.nodeOffset, replacementText);
+      caretNodeOffset = endPos.nodeOffset + replacementText.length;
     } else {
       const length = endPos.nodeOffset - startPos.nodeOffset;
-      startPos.node.replaceData(
-        startPos.nodeOffset,
-        length,
-        kind === 'remove' ? '' : replacementText,
-      );
+      const rep = kind === 'remove' ? '' : replacementText;
+      startPos.node.replaceData(startPos.nodeOffset, length, rep);
+      caretNodeOffset = startPos.nodeOffset + rep.length;
+    }
+    const sel = getSelectionForElement(root);
+    if (sel) {
+      try {
+        const caretRange = root.ownerDocument.createRange();
+        caretRange.setStart(startPos.node, Math.min(caretNodeOffset, startPos.node.data.length));
+        caretRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(caretRange);
+      } catch {
+        // Ignore selection placement error in synthetic DOM environments
+      }
     }
     return { ok: true, usedExecCommand: false };
   }
@@ -322,8 +398,8 @@ export function getEditorSelection(el: EditableElement): EditorSelection {
     };
   }
 
-  const sel = el.ownerDocument.defaultView?.getSelection();
-  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+  const sel = getSelectionForElement(el);
+  if (!sel || sel.rangeCount === 0) {
     return { text: '', start: 0, end: 0, isCollapsed: true };
   }
 
@@ -349,13 +425,16 @@ export function getEditorSelection(el: EditableElement): EditorSelection {
       const matching = segments.filter((s) => prevChild.contains(s.node));
       if (matching.length > 0) return matching[matching.length - 1].end;
     }
-    return null;
+    return segments.length === 0 ? 0 : null;
   };
 
   const start = mapPoint(range.startContainer, range.startOffset);
   const end = mapPoint(range.endContainer, range.endOffset);
-  if (start === null || end === null || start >= end) {
+  if (start === null || end === null) {
     return { text: '', start: 0, end: 0, isCollapsed: true };
+  }
+  if (sel.isCollapsed || start >= end) {
+    return { text: '', start, end: start, isCollapsed: true };
   }
 
   return {
@@ -417,6 +496,9 @@ export function applySpanFixToEditor(
   if (isValueInput(el)) {
     const val = el.value;
     if (span.start < 0 || span.end > val.length || span.start > span.end) return false;
+    if (tryExecCommandOnValueInput(el, span, replacementText, kind)) {
+      return true;
+    }
     let nextText = val;
     let cursorPos = span.end;
     if (kind === 'replace') {
@@ -512,7 +594,26 @@ export function applyBulkFixesToEditor(
   if (appliedFixes.length === 0) return false;
 
   if (isValueInput(el)) {
-    setEditorValuePreservingCursor(el, fallbackFixedText);
+    const descending = [...appliedFixes].sort(
+      (a, b) => b.originalSpan.start - a.originalSpan.start,
+    );
+    let allExec = true;
+    for (const fix of descending) {
+      if (
+        !tryExecCommandOnValueInput(
+          el,
+          fix.originalSpan,
+          fix.replacementText,
+          fix.replacementText.length === 0 ? 'remove' : 'replace',
+        )
+      ) {
+        allExec = false;
+        break;
+      }
+    }
+    if (!allExec || el.value !== fallbackFixedText) {
+      setEditorValuePreservingCursor(el, fallbackFixedText);
+    }
     return true;
   }
 
@@ -554,7 +655,7 @@ export function replaceEntireEditorText(el: EditableElement, nextText: string): 
   }
 
   const doc = el.ownerDocument;
-  const sel = doc.defaultView?.getSelection();
+  const sel = getSelectionForElement(el);
   if (typeof doc.execCommand === 'function' && sel) {
     try {
       el.focus({ preventScroll: true });

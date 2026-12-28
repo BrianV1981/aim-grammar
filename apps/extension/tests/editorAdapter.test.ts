@@ -219,4 +219,83 @@ describe('editorAdapter', () => {
     expect(document.body.children.length).toBe(beforeChildren);
     ta.remove();
   });
+
+  it('#49: supports nested ProseMirror/Lexical/Slate spans, collapsed caret offsets, and Shadow DOM composers', () => {
+    // Deep Slate-style nested leaf spans across paragraphs
+    const slate = document.createElement('div');
+    slate.setAttribute('data-slate-editor', 'true');
+    slate.contentEditable = 'true';
+    slate.innerHTML =
+      '<div data-slate-node="element"><span data-slate-node="text"><span data-slate-leaf="true"><span data-slate-string="true">We shoudl ship fast.</span></span></span></div>' +
+      '<div data-slate-node="element"><span data-slate-node="text"><span data-slate-leaf="true"><span data-slate-string="true">It works <strong>decent</strong> today.</span></span></span></div>';
+    document.body.appendChild(slate);
+
+    const extracted = getEditorText(slate);
+    expect(extracted).toBe('We shoudl ship fast.\nIt works decent today.\n');
+
+    const lesson = buildGrammarLesson('SpellCheck', 'Spelling', 'typo');
+    const shoudlStart = extracted.indexOf('shoudl');
+    const decentStart = extracted.indexOf('decent');
+    const fixes: AppliedFix[] = [
+      {
+        issueId: 's1',
+        ruleId: 'SpellCheck',
+        category: 'spelling',
+        problemText: 'shoudl',
+        replacementText: 'should',
+        originalSpan: { start: shoudlStart, end: shoudlStart + 6 },
+        message: 'typo',
+        lesson,
+      },
+      {
+        issueId: 's2',
+        ruleId: 'ContextAdverbForm',
+        category: 'grammar',
+        problemText: 'decent',
+        replacementText: 'decently',
+        originalSpan: { start: decentStart, end: decentStart + 6 },
+        message: 'adverb',
+        lesson,
+      },
+    ];
+
+    expect(applyBulkFixesToEditor(slate, fixes, '')).toBe(true);
+    expect(getEditorText(slate)).toBe('We should ship fast.\nIt works decently today.\n');
+    expect(slate.querySelector('strong')?.textContent).toBe('decently');
+
+    // Collapsed caret offset reports exact index (enabling Slash Snippets in contenteditable!)
+    const strongText = slate.querySelector('strong')?.firstChild as Text;
+    const caretRange = document.createRange();
+    caretRange.setStart(strongText, strongText.data.length);
+    caretRange.collapse(true);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(caretRange);
+    const caretPos = getEditorSelection(slate);
+    expect(caretPos.isCollapsed).toBe(true);
+    expect(caretPos.end).toBe(getEditorText(slate).indexOf('decently') + 'decently'.length);
+
+    // Inverse-patch Undo restores both paragraphs cleanly while preserving <strong>
+    const inverse = buildInversePatches(fixes);
+    applyInversePatchesToEditor(slate, inverse, extracted);
+    expect(getEditorText(slate)).toBe(extracted);
+    expect(slate.querySelector('strong')?.textContent).toBe('decent');
+    slate.remove();
+
+    // Shadow DOM nested composer
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const shadowCe = document.createElement('div');
+    shadowCe.contentEditable = 'true';
+    shadowCe.innerHTML = 'We <b>shoudl</b> test Shadow DOM.';
+    shadow.appendChild(shadowCe);
+    document.body.appendChild(host);
+
+    expect(shadowCe.isConnected).toBe(true);
+    expect(findEditableRoot(shadowCe)).toBe(shadowCe);
+    expect(applySpanFixToEditor(shadowCe, { start: 3, end: 9 }, 'should', 'replace')).toBe(true);
+    expect(getEditorText(shadowCe)).toBe('We should test Shadow DOM.');
+    expect(shadowCe.querySelector('b')?.textContent).toBe('should');
+    host.remove();
+  });
 });

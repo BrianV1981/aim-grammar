@@ -47,6 +47,7 @@ let rafRenderId: number | null = null;
 let lastHasSelection = false;
 let lintPending = false;
 let lintSeq = 0;
+let isComposing = false;
 
 interface UndoSnapshot {
   editor: EditableElement;
@@ -95,9 +96,9 @@ function scheduleRafReposition(): void {
   if (rafRenderId !== null) return;
   rafRenderId = window.requestAnimationFrame(() => {
     rafRenderId = null;
-    if (activeEditor && document.contains(activeEditor) && isEnabledOnCurrentSite()) {
+    if (activeEditor && activeEditor.isConnected && isEnabledOnCurrentSite()) {
       renderOverlayForActive();
-    } else if (activeEditor && !document.contains(activeEditor)) {
+    } else if (activeEditor && !activeEditor.isConnected) {
       activeEditor = null;
       activeIssues = [];
       overlay.hideAll();
@@ -194,7 +195,7 @@ const overlay = new ShadowOverlay({
   },
 
   onUndoLastBulk: () => {
-    if (!lastUndoSnapshot || !document.contains(lastUndoSnapshot.editor)) return;
+    if (!lastUndoSnapshot || !lastUndoSnapshot.editor.isConnected) return;
     if (lastUndoSnapshot.inversePatches && lastUndoSnapshot.inversePatches.length > 0) {
       applyInversePatchesToEditor(
         lastUndoSnapshot.editor,
@@ -278,7 +279,7 @@ const overlay = new ShadowOverlay({
       // Guard against stale edits if user kept typing or switched inputs during async AI call
       if (
         targetEditor !== activeEditor ||
-        !document.contains(targetEditor) ||
+        !targetEditor.isConnected ||
         getEditorText(targetEditor) !== beforeFull
       ) {
         overlay.showToast('Text changed while rewriting — try again.');
@@ -338,7 +339,7 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
       });
       if (
         targetEditor !== activeEditor ||
-        !document.contains(targetEditor) ||
+        !targetEditor.isConnected ||
         getEditorText(targetEditor) !== currentText
       ) {
         return;
@@ -361,7 +362,7 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
 
     if (
       targetEditor !== activeEditor ||
-      !document.contains(targetEditor) ||
+      !targetEditor.isConnected ||
       getEditorText(targetEditor) !== currentText
     ) {
       overlay.showToast('Text changed during bulk fix — try again.');
@@ -409,7 +410,7 @@ async function runSmartFix(): Promise<void> {
 
     if (
       targetEditor !== activeEditor ||
-      !document.contains(targetEditor) ||
+      !targetEditor.isConnected ||
       getEditorText(targetEditor) !== fullText
     ) {
       overlay.showToast('Text changed while checking — try again.');
@@ -472,7 +473,7 @@ function scheduleLint(delayMs = 260): void {
   const currentVal = getEditorText(target);
   lintPending = currentVal.trim().length > 0;
   lintDebounceTimer = window.setTimeout(async () => {
-    if (target !== activeEditor || !document.contains(target)) {
+    if (target !== activeEditor || !target.isConnected) {
       lintPending = false;
       return;
     }
@@ -552,13 +553,43 @@ function handleInput(e: Event): void {
   renderOverlayForActive();
 }
 
+document.addEventListener(
+  'compositionstart',
+  () => {
+    isComposing = true;
+    if (lintDebounceTimer !== null) {
+      window.clearTimeout(lintDebounceTimer);
+      lintDebounceTimer = null;
+    }
+  },
+  true,
+);
+document.addEventListener(
+  'compositionend',
+  () => {
+    isComposing = false;
+    if (activeEditor && activeEditor.isConnected && isEnabledOnCurrentSite()) {
+      scheduleLint(160);
+    }
+  },
+  true,
+);
 document.addEventListener('focusin', handleFocusIn, true);
-document.addEventListener('input', handleInput, true);
+document.addEventListener(
+  'input',
+  (e) => {
+    if (isComposing || (typeof InputEvent !== 'undefined' && e instanceof InputEvent && e.isComposing)) {
+      return;
+    }
+    handleInput(e);
+  },
+  true,
+);
 document.addEventListener(
   'focusout',
   () => {
     window.setTimeout(() => {
-      if (activeEditor && !document.contains(activeEditor)) {
+      if (activeEditor && !activeEditor.isConnected) {
         activeEditor = null;
         activeIssues = [];
         overlay.hideAll();
@@ -584,8 +615,8 @@ document.addEventListener('keydown', (e) => {
     return;
   }
 
-  // Local Slash Snippet Expansion on Space or Tab
-  if ((e.key === ' ' || e.key === 'Tab') && activeEditor && isEnabledOnCurrentSite()) {
+  // Local Slash Snippet Expansion on Space or Tab (never during IME composition)
+  if ((e.key === ' ' || e.key === 'Tab') && !isComposing && !e.isComposing && activeEditor && isEnabledOnCurrentSite()) {
     if (!settings.snippets || settings.snippets.length === 0) return;
     const sel = getEditorSelection(activeEditor);
     if (!sel.isCollapsed) return;
@@ -708,7 +739,7 @@ document.addEventListener(
     const beforeFull = getEditorText(editable);
     const anchor = { x: e.clientX, y: e.clientY };
     overlay.showDictionaryLookup(word, anchor, dictHit, (replacement) => {
-      if (!document.contains(editable) || getEditorText(editable) !== beforeFull) return;
+      if (!editable.isConnected || getEditorText(editable) !== beforeFull) return;
       lastUndoSnapshot = { editor: editable, text: beforeFull };
       replaceEditorSelection(editable, sel, replacement);
       overlay.showToast(`Swapped "${word}" → "${replacement}"`, { canUndo: true });
@@ -720,7 +751,7 @@ document.addEventListener(
 
 // Clean up orphaned overlay if an SPA modal/composer unmounts the active editor
 const removalObserver = new MutationObserver(() => {
-  if (activeEditor && !document.contains(activeEditor)) {
+  if (activeEditor && !activeEditor.isConnected) {
     activeEditor = null;
     activeIssues = [];
     overlay.hideAll();
@@ -765,7 +796,11 @@ sendRuntimeMessage({ type: 'GET_CONTENT_STATE' })
     settings = state.settings;
     localStatus = state.localStatus;
     overlay.setTheme(settings.theme);
-    const focused = findEditableRoot(document.activeElement);
+    let deepActive: Element | null = document.activeElement;
+    while (deepActive && deepActive.shadowRoot?.activeElement) {
+      deepActive = deepActive.shadowRoot.activeElement;
+    }
+    const focused = findEditableRoot(deepActive);
     if (focused && isEnabledOnCurrentSite()) {
       activeEditor = focused;
       scheduleLint(100);

@@ -53,7 +53,7 @@ Free, MIT-licensed, local-first replacement for Grammarly — **1-click bulk typ
 | Workspace | Path | Status |
 |---|---|---|
 | Core Engine | `packages/core` | Production (`v1.1.0`, 48 unit tests) |
-| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.1.0`, `dist/`, `dist-firefox/`, `.zip` & `.xpi` store bundles, 25 unit tests + live Playwright E2E) |
+| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.1.0`, `dist/`, `dist-firefox/`, `.zip` & `.xpi` store bundles, 26 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
 | VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.1.0`, self-contained `esbuild` + `harper.js/binaryInlined`) |
 | Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.1.0`, `main.js` + `manifest.json` + `styles.css` + `.zip`) |
 | Tauri v2 Desktop Hotkey HUD | `apps/desktop` | Typechecked scaffold (`v1.1.0`) sharing `@aim-grammar/core` |
@@ -62,7 +62,7 @@ Free, MIT-licensed, local-first replacement for Grammarly — **1-click bulk typ
 ```bash
 npm install
 npm run typecheck       # Typechecks all 5 workspaces
-npm test                # Runs all 73 unit tests (core + extension)
+npm test                # Runs all 74 unit tests (core + extension)
 npm run build           # Builds core + Chromium MV3 extension (apps/extension/dist)
 npm run build:firefox   # Builds Firefox MV3 extension (apps/extension/dist-firefox)
 npm run package:all     # Builds Chrome .zip, Firefox .xpi, VS Code .vsix, Obsidian bundle & SHA256SUMS.txt
