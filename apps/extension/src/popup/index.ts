@@ -7,6 +7,10 @@ import {
   type UserSettings,
 } from '@aim-grammar/core';
 import { sendRuntimeMessage } from '../shared/messages.js';
+import {
+  attachElementScramble,
+  attachGlobalStandaloneButtonScrambles,
+} from '../shared/scramble.js';
 
 let currentHost = '';
 let currentSettings: UserSettings | null = null;
@@ -123,6 +127,9 @@ async function init(): Promise<void> {
   if (versionBadge) {
     versionBadge.textContent = `v${chrome.runtime.getManifest().version}`;
   }
+  attachGlobalStandaloneButtonScrambles(document);
+  attachElementScramble(document.getElementById('popup-brand-wordmark'));
+  attachElementScramble(document.getElementById('popup-slogan-grad'));
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.url && /^https?:\/\//i.test(tab.url)) {

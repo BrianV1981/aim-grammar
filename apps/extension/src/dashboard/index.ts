@@ -16,6 +16,10 @@ import {
   type UserSettings,
 } from '@aim-grammar/core';
 import { sendRuntimeMessage } from '../shared/messages.js';
+import {
+  attachElementScramble,
+  attachGlobalStandaloneButtonScrambles,
+} from '../shared/scramble.js';
 
 type DashboardTab = 'appearance' | 'tutor' | 'ai' | 'prefs';
 
@@ -669,6 +673,9 @@ async function init(): Promise<void> {
   });
 
   setupSettingsSearch();
+  attachGlobalStandaloneButtonScrambles(document);
+  attachElementScramble(document.getElementById('hero-slogan-grad'));
+  attachElementScramble(document.getElementById('brand-wordmark'));
 
   if (window.location.hash) {
     activateTab(window.location.hash.replace(/^#/, ''));

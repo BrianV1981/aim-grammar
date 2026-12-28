@@ -1,6 +1,6 @@
 {
   "name": "aim-grammar",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "private": true,
   "description": "Free, local-first grammar checker, voice-preserving AI assistant, and Grammar Tutor.",
   "workspaces": [
