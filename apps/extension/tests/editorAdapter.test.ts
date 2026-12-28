@@ -4,7 +4,9 @@ import {
   applyBulkFixesToEditor,
   applySpanFixToEditor,
   findEditableRoot,
+  getEditorSelection,
   getEditorText,
+  replaceEditorSelection,
 } from '../src/content/editorAdapter.js';
 
 describe('editorAdapter', () => {
@@ -119,6 +121,41 @@ describe('editorAdapter', () => {
     const singleOk = applySpanFixToEditor(div, { start: 23, end: 27 }, 'quickly', 'replace');
     expect(singleOk).toBe(true);
     expect(getEditorText(div)).toBe('We should correct this quickly.');
+    div.remove();
+  });
+
+  it('extracts and replaces only the selected range in textarea and contenteditable', () => {
+    const ta = document.createElement('textarea');
+    ta.value = 'Keep this first part. Fix this messy part. Keep the end.';
+    document.body.appendChild(ta);
+    ta.setSelectionRange(22, 42);
+
+    const sel = getEditorSelection(ta);
+    expect(sel.isCollapsed).toBe(false);
+    expect(sel.text).toBe('Fix this messy part.');
+
+    const replaced = replaceEditorSelection(ta, sel, 'Keep this clean part.');
+    expect(replaced).toBe(true);
+    expect(ta.value).toBe('Keep this first part. Keep this clean part. Keep the end.');
+    ta.remove();
+
+    const div = document.createElement('div');
+    div.contentEditable = 'true';
+    div.innerHTML = 'Intro text. <span>Bad sentence here.</span> Outro text.';
+    document.body.appendChild(div);
+    const spanText = div.querySelector('span')?.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(spanText, 0);
+    range.setEnd(spanText, spanText.data.length);
+    const winSel = window.getSelection();
+    winSel?.removeAllRanges();
+    winSel?.addRange(range);
+
+    const ceSel = getEditorSelection(div);
+    expect(ceSel.isCollapsed).toBe(false);
+    expect(ceSel.text).toBe('Bad sentence here.');
+    expect(replaceEditorSelection(div, ceSel, 'Clean sentence here.')).toBe(true);
+    expect(getEditorText(div)).toBe('Intro text. Clean sentence here. Outro text.');
     div.remove();
   });
 });

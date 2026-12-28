@@ -1,5 +1,13 @@
 import { build } from 'esbuild';
-import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
@@ -112,8 +120,13 @@ for (const size of [16, 32, 48, 128]) {
   writeFileSync(resolve(assetsDir, `icon-${size}.png`), createIconPng(size));
 }
 
-// Copy static public assets (manifest, html, css)
+// Copy static public assets (manifest, html, css) and stamp version from package.json
 cpSync(resolve(rootDir, 'public'), distDir, { recursive: true });
+const extPkg = JSON.parse(readFileSync(resolve(rootDir, 'package.json'), 'utf8'));
+const distManifestPath = resolve(distDir, 'manifest.json');
+const distManifest = JSON.parse(readFileSync(distManifestPath, 'utf8'));
+distManifest.version = extPkg.version;
+writeFileSync(distManifestPath, `${JSON.stringify(distManifest, null, 2)}\n`, 'utf8');
 
 // Copy Harper WASM binary into dist/assets/
 const wasmCandidates = [

@@ -51,6 +51,10 @@ function render(settings: UserSettings, ledger: MistakeLedger): void {
 }
 
 async function init(): Promise<void> {
+  const versionBadge = document.getElementById('popup-version');
+  if (versionBadge) {
+    versionBadge.textContent = `v${chrome.runtime.getManifest().version}`;
+  }
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.url && /^https?:\/\//i.test(tab.url)) {

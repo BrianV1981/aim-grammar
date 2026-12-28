@@ -46,6 +46,7 @@
         </div>
       </div>
       <div class="row">
+        <span class="pill emerald" id="dashboard-version">v0.2.0</span>
         <button class="btn" id="btn-export-json">Export JSON Backup</button>
       </div>
     </div>
@@ -105,7 +106,10 @@
       <div class="card" style="display: flex; flex-direction: column; gap: 14px;">
         <div class="row">
           <div>
-            <strong>Offline-Only Privacy Kill Switch</strong>
+            <span class="label-with-info">
+              <strong>Offline-Only Privacy Kill Switch</strong>
+              <span class="info-bubble align-left below" tabindex="0" data-tip="Hard-blocks every outbound HTTP request to cloud APIs or external servers. Local Harper WASM and cached Built-In Browser Neural models continue working completely offline.">i</span>
+            </span>
             <div class="muted">When enabled, AIM Grammar makes zero network requests — 100% local Harper WASM + offline context rules only.</div>
           </div>
           <label class="toggle">
@@ -116,7 +120,10 @@
 
         <div class="row">
           <div>
-            <strong>Auto Sentence-Context AI Checking</strong>
+            <span class="label-with-info">
+              <strong>Auto Sentence-Context AI Checking</strong>
+              <span class="info-bubble align-left" tabindex="0" data-tip="Runs your configured Local Neural, Ollama, or Cloud model automatically ~1 second after you pause typing so real-word typos and subtle grammar slips get underlined inline.">i</span>
+            </span>
             <div class="muted">Automatically asks your configured local Ollama / LM Studio or BYOK cloud model to catch subtle real-word typos &amp; grammar after you pause typing (~1s).</div>
           </div>
           <label class="toggle">
@@ -129,7 +136,10 @@
       <div class="card">
         <h3 style="margin: 0 0 12px 0;">AI &amp; Neural Grammar Engine (Built-In WebGPU, Local Ollama, or Cloud BYOK)</h3>
         <div class="field">
-          <label for="ai-provider">Provider</label>
+          <label for="ai-provider" class="label-with-info">
+            <span>Provider</span>
+            <span class="info-bubble align-left" tabindex="0" data-tip="Built-In Browser Neural runs locally on WebGPU/WASM with zero setup. Ollama/LM Studio connect to local LLMs on your PC. Gemini/Anthropic/OpenAI use your own API key.">i</span>
+          </label>
           <select id="ai-provider">
             <option value="local_browser">🧠 Built-In Browser Neural Grammar (Free Local WebGPU/WASM — Zero Setup)</option>
             <option value="ollama">Ollama (Local — localhost:11434)</option>
@@ -142,7 +152,10 @@
 
         <div id="local-model-box" style="margin-bottom: 12px; padding: 12px; border-radius: 10px; background: #020617; border: 1px solid rgba(56, 189, 248, 0.3);">
           <div class="field" style="margin-bottom: 8px;">
-            <label for="local-model-select">Built-In Neural Grammar Model (Cached Locally in Browser)</label>
+            <label for="local-model-select" class="label-with-info">
+              <span>Built-In Neural Grammar Model (Cached Locally in Browser)</span>
+              <span class="info-bubble align-left" tabindex="0" data-tip="Downloaded once from Hugging Face and cached permanently in your browser. T5-Base is most accurate; Grammar Synthesis Small is lightest; CoEdIT excels at splitting long sentences.">i</span>
+            </label>
             <select id="local-model-select">
               <option value="Xenova/t5-base-grammar-correction">T5-Base Grammar Correction — Best Accuracy (~238 MB cached once)</option>
               <option value="Xenova/grammar-synthesis-small">Grammar Synthesis Small — Fastest (~91 MB cached once)</option>
@@ -162,17 +175,26 @@
         <div id="external-ai-fields">
           <div class="grid-2">
             <div class="field">
-              <label for="ai-model">Model Name</label>
+              <label for="ai-model" class="label-with-info">
+                <span>Model Name</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Exact model tag served by your provider, such as llama3.2 or qwen2.5:3b for Ollama, gemini-2.5-flash for Gemini, or gpt-4o-mini for OpenAI.">i</span>
+              </label>
               <input type="text" id="ai-model" placeholder="e.g. llama3.2, gemini-2.5-flash, gpt-4o-mini" />
             </div>
             <div class="field">
-              <label for="ai-base-url">Base URL</label>
+              <label for="ai-base-url" class="label-with-info">
+                <span>Base URL</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="HTTP endpoint for your AI server. Defaults: http://localhost:11434 for Ollama, http://localhost:1234/v1 for LM Studio, or your cloud API base URL.">i</span>
+              </label>
               <input type="url" id="ai-base-url" placeholder="http://localhost:11434" />
             </div>
           </div>
 
           <div class="field">
-            <label for="ai-api-key">API Key (blank for local Ollama / LM Studio)</label>
+            <label for="ai-api-key" class="label-with-info">
+              <span>API Key (blank for local Ollama / LM Studio)</span>
+              <span class="info-bubble align-left" tabindex="0" data-tip="Saved locally in Chrome extension storage only and automatically redacted when exporting JSON backups. Not needed for local Ollama or LM Studio.">i</span>
+            </label>
             <input type="password" id="ai-api-key" placeholder="Optional for local models" />
           </div>
         </div>
@@ -190,7 +212,10 @@
       <div class="card grid-2">
         <div>
           <div class="field">
-            <label for="pref-dialect">English Dialect</label>
+            <label for="pref-dialect" class="label-with-info">
+              <span>English Dialect</span>
+              <span class="info-bubble align-left below" tabindex="0" data-tip="Selects spelling and regional conventions in Harper (for example, American 'color' vs. British 'colour').">i</span>
+            </label>
             <select id="pref-dialect">
               <option value="American">American English</option>
               <option value="British">British English</option>
@@ -200,7 +225,10 @@
             </select>
           </div>
           <div class="field">
-            <label for="pref-mode">Default Mode</label>
+            <label for="pref-mode" class="label-with-info">
+              <span>Default Mode</span>
+              <span class="info-bubble align-left" tabindex="0" data-tip="Fast Mode prioritizes speed with hover-to-fix popovers. Tutor Mode opens full plain-English grammar lessons alongside every fix.">i</span>
+            </label>
             <select id="pref-mode">
               <option value="fast">Fast Mode ("Just Get It Done")</option>
               <option value="tutor">Tutor Mode ("Learn Grammar")</option>
@@ -211,7 +239,10 @@
         <div style="display: flex; flex-direction: column; gap: 14px; justify-content: center;">
           <div class="row">
             <div>
-              <strong>Syntax-Aware Masking</strong>
+              <span class="label-with-info">
+                <strong>Syntax-Aware Masking</strong>
+                <span class="info-bubble align-left below" tabindex="0" data-tip="Automatically hides fenced code blocks, inline backtick code, URLs, emails, @handles, and camelCase/snake_case variables so technical text is never mangled.">i</span>
+              </span>
               <div class="muted">Ignore code blocks, URLs, @handles &amp; snake_case</div>
             </div>
             <label class="toggle">
@@ -221,7 +252,10 @@
           </div>
           <div class="row">
             <div>
-              <strong>Floating Action Bar</strong>
+              <span class="label-with-info">
+                <strong>Floating Action Bar</strong>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Displays the compact floating pill near your active text box with 1-click Fix Typos, Fix All, Smart Fix, clarity stats, and the quick Settings gear.">i</span>
+              </span>
               <div class="muted">Show 1-click Fix Typos &amp; AI pill next to editors</div>
             </div>
             <label class="toggle">
@@ -234,7 +268,10 @@
 
       <div class="grid-2">
         <div class="card">
-          <h3 style="margin: 0 0 8px 0;">Personal Dictionary</h3>
+          <h3 style="margin: 0 0 8px 0;" class="label-with-info">
+            <span>Personal Dictionary</span>
+            <span class="info-bubble align-left" tabindex="0" data-tip="Words, names, brands, or specialized jargon added here are imported directly into Harper so they are never flagged as misspellings.">i</span>
+          </h3>
           <div class="row">
             <input type="text" id="input-dict-word" placeholder="Add word or name…" />
             <button class="btn primary" id="btn-add-dict">Add</button>
@@ -243,7 +280,10 @@
         </div>
 
         <div class="card">
-          <h3 style="margin: 0 0 8px 0;">Site Controls</h3>
+          <h3 style="margin: 0 0 8px 0;" class="label-with-info">
+            <span>Site Controls</span>
+            <span class="info-bubble align-left" tabindex="0" data-tip="Blocklist runs everywhere except domains you exclude (like banking or sensitive portals). Allowlist disables AIM Grammar everywhere except sites you explicitly approve.">i</span>
+          </h3>
           <div class="field">
             <label for="pref-site-mode">Mode</label>
             <select id="pref-site-mode">
@@ -260,7 +300,10 @@
       </div>
 
       <div class="card">
-        <h3 style="margin: 0 0 6px 0;">Ignored Rules</h3>
+        <h3 style="margin: 0 0 6px 0;" class="label-with-info">
+          <span>Ignored Rules</span>
+          <span class="info-bubble align-left" tabindex="0" data-tip="Individual grammar or style rules you clicked 'Ignore rule' on while typing. Click × on any chip to re-enable that rule.">i</span>
+        </h3>
         <div class="muted">Click × to re-enable a rule you previously ignored.</div>
         <div class="chip-list" id="disabled-rules-list"></div>
       </div>

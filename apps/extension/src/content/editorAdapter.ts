@@ -177,6 +177,46 @@ function createDomRangeForSpan(root: HTMLElement, span: TextSpan): Range | null 
   return range;
 }
 
+function tryExecCommandInsert(
+  root: HTMLElement,
+  range: Range,
+  replacementText: string,
+  kind: SuggestionActionKind,
+): boolean {
+  const doc = root.ownerDocument;
+  if (typeof doc.execCommand !== 'function') return false;
+  const win = doc.defaultView;
+  const sel = win?.getSelection();
+  if (!sel) return false;
+
+  // Only use execCommand when running in a real focused browser editor (not detached/jsdom without execCommand support)
+  try {
+    if (doc.activeElement !== root && !root.contains(doc.activeElement)) {
+      root.focus({ preventScroll: true });
+    }
+    const targetRange = range.cloneRange();
+    if (kind === 'insert_after') {
+      targetRange.collapse(false);
+    }
+    sel.removeAllRanges();
+    sel.addRange(targetRange);
+
+    const beforeText = extractContentEditable(root).text;
+    const executed =
+      kind === 'remove'
+        ? doc.execCommand('delete', false)
+        : doc.execCommand('insertText', false, replacementText);
+    const afterText = extractContentEditable(root).text;
+
+    if (executed && afterText !== beforeText) {
+      return true;
+    }
+  } catch {
+    // Fall back to direct DOM mutation below
+  }
+  return false;
+}
+
 function replaceSpanInContentEditable(
   root: HTMLElement,
   span: TextSpan,
@@ -188,7 +228,17 @@ function replaceSpanInContentEditable(
   const endPos = locateOffsetInSegments(segments, span.end, 'end');
   if (!startPos || !endPos) return false;
 
-  // Fast path: edit stays inside the exact same Text node, preserving <b>/<i>/links cleanly
+  const range = root.ownerDocument.createRange();
+  range.setStart(startPos.node, startPos.nodeOffset);
+  range.setEnd(endPos.node, endPos.nodeOffset);
+
+  // Preferred path for React rich editors (X/Draft.js, Reddit/Lexical, Slack/Quill, Notion, Gmail):
+  // native Selection + execCommand('insertText') keeps framework state & Ctrl+Z undo in sync.
+  if (tryExecCommandInsert(root, range, replacementText, kind)) {
+    return true;
+  }
+
+  // Fallback fast path: edit stays inside the exact same Text node, preserving <b>/<i>/links cleanly
   if (startPos.node === endPos.node) {
     if (kind === 'insert_after') {
       startPos.node.insertData(endPos.nodeOffset, replacementText);
@@ -203,9 +253,6 @@ function replaceSpanInContentEditable(
     return true;
   }
 
-  const range = root.ownerDocument.createRange();
-  range.setStart(startPos.node, startPos.nodeOffset);
-  range.setEnd(endPos.node, endPos.nodeOffset);
   if (kind === 'insert_after') {
     range.collapse(false);
     range.insertNode(root.ownerDocument.createTextNode(replacementText));
@@ -219,9 +266,98 @@ function replaceSpanInContentEditable(
   return true;
 }
 
-function dispatchEditorInputEvents(el: EditableElement): void {
-  el.dispatchEvent(new Event('input', { bubbles: true, cancelable: true }));
+function dispatchEditorInputEvents(el: EditableElement, data?: string): void {
+  try {
+    el.dispatchEvent(
+      new InputEvent('input', {
+        bubbles: true,
+        cancelable: true,
+        inputType: 'insertReplacementText',
+        data: data ?? null,
+      }),
+    );
+  } catch {
+    el.dispatchEvent(new Event('input', { bubbles: true, cancelable: true }));
+  }
   el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+export interface EditorSelection {
+  text: string;
+  start: number;
+  end: number;
+  isCollapsed: boolean;
+}
+
+export function getEditorSelection(el: EditableElement): EditorSelection {
+  if (isValueInput(el)) {
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? start;
+    return {
+      text: el.value.slice(start, end),
+      start,
+      end,
+      isCollapsed: start === end,
+    };
+  }
+
+  const sel = el.ownerDocument.defaultView?.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+    return { text: '', start: 0, end: 0, isCollapsed: true };
+  }
+
+  const range = sel.getRangeAt(0);
+  if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) {
+    return { text: '', start: 0, end: 0, isCollapsed: true };
+  }
+
+  const { text, segments } = extractContentEditable(el);
+  const mapPoint = (container: Node, offset: number): number | null => {
+    if (container.nodeType === Node.TEXT_NODE) {
+      const seg = segments.find((s) => s.node === container);
+      return seg ? seg.start + Math.min(offset, seg.end - seg.start) : null;
+    }
+    // Element container: find first text node at/after child offset
+    const children = container.childNodes;
+    if (offset < children.length) {
+      const targetChild = children[offset];
+      const seg = segments.find((s) => targetChild.contains(s.node));
+      if (seg) return seg.start;
+    }
+    for (let i = Math.min(offset - 1, children.length - 1); i >= 0; i--) {
+      const prevChild = children[i];
+      const matching = segments.filter((s) => prevChild.contains(s.node));
+      if (matching.length > 0) return matching[matching.length - 1].end;
+    }
+    return null;
+  };
+
+  const start = mapPoint(range.startContainer, range.startOffset);
+  const end = mapPoint(range.endContainer, range.endOffset);
+  if (start === null || end === null || start >= end) {
+    return { text: '', start: 0, end: 0, isCollapsed: true };
+  }
+
+  return {
+    text: text.slice(start, end),
+    start,
+    end,
+    isCollapsed: false,
+  };
+}
+
+export function replaceEditorSelection(
+  el: EditableElement,
+  selection: EditorSelection,
+  replacementText: string,
+): boolean {
+  if (selection.isCollapsed || selection.start >= selection.end) return false;
+  return applySpanFixToEditor(
+    el,
+    { start: selection.start, end: selection.end },
+    replacementText,
+    'replace',
+  );
 }
 
 export function setEditorValuePreservingCursor(

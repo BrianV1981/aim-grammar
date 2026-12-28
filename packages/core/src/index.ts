@@ -3,6 +3,7 @@ export * from './masking.js';
 export * from './reranker.js';
 export * from './contextRules.js';
 export * from './diffToIssues.js';
+export * from './readability.js';
 export * from './tutor.js';
 export * from './bulkFix.js';
 export * from './linter.js';

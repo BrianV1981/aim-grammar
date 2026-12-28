@@ -289,6 +289,10 @@ function activateTab(tabName: string): void {
 }
 
 async function init(): Promise<void> {
+  const verEl = document.getElementById('dashboard-version');
+  if (verEl) {
+    verEl.textContent = `v${chrome.runtime.getManifest().version}`;
+  }
   // Tab switching + URL hash deep-linking (#tutor, #ai, #prefs)
   document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {

@@ -1,14 +1,15 @@
-import type {
-  AppliedFix,
-  BulkFixScope,
-  CheckMode,
-  GrammarIssue,
-  IssueSuggestion,
-  RewritePreset,
-  TutorExplanationResult,
-  UserSettings,
+import {
+  computeReadabilityStats,
+  type AppliedFix,
+  type BulkFixScope,
+  type CheckMode,
+  type GrammarIssue,
+  type IssueSuggestion,
+  type RewritePreset,
+  type TutorExplanationResult,
+  type UserSettings,
 } from '@aim-grammar/core';
-import { getSpanClientRects, type EditableElement } from './editorAdapter.js';
+import { getEditorText, getSpanClientRects, type EditableElement } from './editorAdapter.js';
 
 export interface OverlayCallbacks {
   onApplySuggestion: (issue: GrammarIssue, suggestion: IssueSuggestion) => void;
@@ -305,8 +306,49 @@ const SHADOW_STYLES = `
   font-size: 11.5px;
 }
 .ag-receipt-item {
-  margin-bottom: 5px;
+  margin-bottom: 6px;
   color: #cbd5e1;
+  line-height: 1.4;
+}
+.ag-diff-del {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  text-decoration: line-through;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.ag-diff-add {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.ag-diff-rule {
+  color: #94a3b8;
+  font-size: 10.5px;
+  margin-left: 4px;
+}
+.ag-engine-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.ag-engine-tag.neural { background: rgba(168, 85, 247, 0.22); color: #e9d5ff; }
+.ag-engine-tag.ollama { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+.ag-engine-tag.cloud { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+.ag-clarity-tag {
+  font-size: 10.5px;
+  color: #94a3b8;
+  padding: 0 3px;
+  white-space: nowrap;
 }
 `;
 
@@ -330,6 +372,10 @@ export class ShadowOverlay {
   private aiMenuOpen = false;
   private aiRewriteBusy = false;
   private toastTimer: number | null = null;
+  private hoverOpenTimer: number | null = null;
+  private hoverCloseTimer: number | null = null;
+  private popoverPinned = false;
+  private contextInvalidated = false;
 
   constructor(private readonly callbacks: OverlayCallbacks) {
     const existing = document.getElementById('aim-grammar-root');
@@ -350,6 +396,17 @@ export class ShadowOverlay {
     this.popoverEl = document.createElement('div');
     this.popoverEl.className = 'ag-popover';
     this.popoverEl.style.display = 'none';
+    this.popoverEl.addEventListener('mouseenter', () => {
+      if (this.hoverCloseTimer !== null) {
+        window.clearTimeout(this.hoverCloseTimer);
+        this.hoverCloseTimer = null;
+      }
+    });
+    this.popoverEl.addEventListener('mouseleave', () => {
+      if (!this.popoverPinned) {
+        this.scheduleHoverClose();
+      }
+    });
 
     this.aiMenuEl = document.createElement('div');
     this.aiMenuEl.className = 'ag-ai-menu';
@@ -378,6 +435,15 @@ export class ShadowOverlay {
   }
 
   closePopover(): void {
+    if (this.hoverOpenTimer !== null) {
+      window.clearTimeout(this.hoverOpenTimer);
+      this.hoverOpenTimer = null;
+    }
+    if (this.hoverCloseTimer !== null) {
+      window.clearTimeout(this.hoverCloseTimer);
+      this.hoverCloseTimer = null;
+    }
+    this.popoverPinned = false;
     this.activeIssue = null;
     this.showLessonInFastMode = false;
     this.aiExplanation = null;
@@ -389,12 +455,61 @@ export class ShadowOverlay {
     this.popoverEl.style.display = 'none';
   }
 
+  private scheduleHoverClose(): void {
+    if (this.hoverCloseTimer !== null) window.clearTimeout(this.hoverCloseTimer);
+    this.hoverCloseTimer = window.setTimeout(() => {
+      if (!this.popoverPinned) {
+        this.closePopover();
+      }
+    }, 240);
+  }
+
+  showReloadNotice(): void {
+    if (this.contextInvalidated) return;
+    this.contextInvalidated = true;
+    this.underlinesLayer.innerHTML = '';
+    this.closePopover();
+    this.closeAiMenu();
+    this.barEl.style.display = 'none';
+
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    this.toastEl.innerHTML = '';
+    const row = document.createElement('div');
+    row.className = 'ag-toast-row';
+
+    const label = document.createElement('span');
+    label.textContent = 'AIM Grammar updated — refresh tab to reconnect.';
+    label.style.flex = '1';
+
+    const refreshBtn = document.createElement('button');
+    refreshBtn.className = 'ag-btn primary';
+    refreshBtn.textContent = 'Refresh Tab';
+    refreshBtn.addEventListener('click', () => window.location.reload());
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'ag-close';
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => {
+      this.toastEl.style.display = 'none';
+    });
+
+    row.append(label, refreshBtn, closeBtn);
+    this.toastEl.appendChild(row);
+    this.toastEl.style.display = 'block';
+  }
+
   closeAiMenu(): void {
     this.aiMenuOpen = false;
     this.aiMenuEl.style.display = 'none';
   }
 
-  render(editor: EditableElement | null, issues: GrammarIssue[], settings: UserSettings): void {
+  render(
+    editor: EditableElement | null,
+    issues: GrammarIssue[],
+    settings: UserSettings,
+    options: { hasSelection?: boolean; selectionLength?: number } = {},
+  ): void {
+    if (this.contextInvalidated) return;
     this.underlinesLayer.innerHTML = '';
     if (!editor || !document.contains(editor)) {
       this.hideAll();
@@ -407,7 +522,7 @@ export class ShadowOverlay {
       return;
     }
 
-    // 1. Render non-destructive underlines
+    // 1. Render non-destructive underlines (hover-to-fix in Fast Mode, click-to-lock always)
     for (const issue of issues) {
       const rects = getSpanClientRects(editor, issue.span);
       for (const rect of rects) {
@@ -421,8 +536,32 @@ export class ShadowOverlay {
         mark.addEventListener('mousedown', (e) => {
           e.preventDefault();
           e.stopPropagation();
+          this.popoverPinned = true;
           this.openPopover(issue, rect, settings);
         });
+        if (settings.mode === 'fast') {
+          mark.addEventListener('mouseenter', () => {
+            if (this.hoverCloseTimer !== null) {
+              window.clearTimeout(this.hoverCloseTimer);
+              this.hoverCloseTimer = null;
+            }
+            if (this.activeIssue?.id === issue.id) return;
+            if (this.hoverOpenTimer !== null) window.clearTimeout(this.hoverOpenTimer);
+            this.hoverOpenTimer = window.setTimeout(() => {
+              this.popoverPinned = false;
+              this.openPopover(issue, rect, settings);
+            }, 160);
+          });
+          mark.addEventListener('mouseleave', () => {
+            if (this.hoverOpenTimer !== null) {
+              window.clearTimeout(this.hoverOpenTimer);
+              this.hoverOpenTimer = null;
+            }
+            if (!this.popoverPinned) {
+              this.scheduleHoverClose();
+            }
+          });
+        }
         this.underlinesLayer.appendChild(mark);
       }
     }
@@ -454,6 +593,38 @@ export class ShadowOverlay {
     }
 
     this.barEl.append(dot, counts);
+
+    // Offline clarity stats tag for longer drafts
+    const editorText = getEditorText(editor);
+    const stats = computeReadabilityStats(editorText);
+    if (stats.words >= 8) {
+      const clarity = document.createElement('span');
+      clarity.className = 'ag-clarity-tag';
+      clarity.textContent = `${stats.words}w · ${stats.clarityLabel}`;
+      clarity.title = `${stats.words} words · ${stats.sentences} sentences · Grade ${stats.gradeLevel} (${stats.clarityLabel}) · ${stats.readingTimeLabel}${stats.passiveVoiceCount > 0 ? ` · ${stats.passiveVoiceCount} passive` : ''}`;
+      this.barEl.appendChild(clarity);
+    }
+
+    // Live active engine tier badge
+    const engineTag = document.createElement('span');
+    if (settings.ai.provider === 'local_browser') {
+      engineTag.className = 'ag-engine-tag neural';
+      engineTag.textContent = 'WebGPU';
+      engineTag.title = `Built-In Browser Neural Grammar (${settings.ai.model})`;
+    } else if (!settings.offlineOnly && settings.ai.provider === 'ollama') {
+      engineTag.className = 'ag-engine-tag ollama';
+      engineTag.textContent = 'Ollama';
+      engineTag.title = `Local Ollama (${settings.ai.model})`;
+    } else if (!settings.offlineOnly && settings.ai.provider !== 'none') {
+      engineTag.className = 'ag-engine-tag cloud';
+      engineTag.textContent = settings.ai.provider === 'openai_compatible' ? 'API' : settings.ai.provider;
+      engineTag.title = `Configured AI (${settings.ai.model})`;
+    } else {
+      engineTag.className = 'ag-engine-tag';
+      engineTag.textContent = 'Harper';
+      engineTag.title = '100% Offline Harper WASM + Context Rules';
+    }
+    this.barEl.appendChild(engineTag);
 
     if (spellingCount > 0) {
       const fixSpellingBtn = document.createElement('button');
@@ -502,20 +673,23 @@ export class ShadowOverlay {
       const smartBtn = document.createElement('button');
       smartBtn.className = 'ag-btn ai';
       smartBtn.disabled = this.aiRewriteBusy;
-      smartBtn.textContent = this.aiRewriteBusy ? 'Checking…' : '✨ Smart Fix';
-      smartBtn.title = 'Sentence-context neural & AI fix (Alt+Shift+A)';
+      const selSuffix = options.hasSelection ? ' (Sel)' : '';
+      smartBtn.textContent = this.aiRewriteBusy ? 'Checking…' : `✨ Smart Fix${selSuffix}`;
+      smartBtn.title = options.hasSelection
+        ? 'Run sentence-context Smart Fix on your selected text only (Alt+Shift+A)'
+        : 'Sentence-context neural & AI fix (Alt+Shift+A)';
       smartBtn.addEventListener('mousedown', async (e) => {
         e.preventDefault();
         e.stopPropagation();
         this.closePopover();
         this.closeAiMenu();
         this.aiRewriteBusy = true;
-        this.render(editor, issues, settings);
+        this.render(editor, issues, settings, options);
         try {
           await this.callbacks.onSmartFix();
         } finally {
           this.aiRewriteBusy = false;
-          this.render(editor, issues, settings);
+          this.render(editor, issues, settings, options);
         }
       });
       this.barEl.appendChild(smartBtn);
@@ -528,7 +702,9 @@ export class ShadowOverlay {
       ? 'Working…'
       : !aiAvailable
         ? 'Offline'
-        : 'AI ▾';
+        : options.hasSelection
+          ? 'AI Sel ▾'
+          : 'AI ▾';
     aiBtn.title = !aiAvailable
       ? 'Offline-Only privacy mode active'
       : 'Voice-Lock minimal edits & tone rewrites';
@@ -948,7 +1124,17 @@ export class ShadowOverlay {
       for (const fix of options.applied) {
         const item = document.createElement('div');
         item.className = 'ag-receipt-item';
-        item.textContent = `${fix.problemText} → ${fix.replacementText || '(removed)'} (${fix.lesson.title})`;
+        const del = document.createElement('span');
+        del.className = 'ag-diff-del';
+        del.textContent = fix.problemText;
+        const arrow = document.createTextNode(' → ');
+        const add = document.createElement('span');
+        add.className = 'ag-diff-add';
+        add.textContent = fix.replacementText || '(removed)';
+        const rule = document.createElement('span');
+        rule.className = 'ag-diff-rule';
+        rule.textContent = fix.lesson.title;
+        item.append(del, arrow, add, rule);
         receiptDiv.appendChild(item);
       }
     }

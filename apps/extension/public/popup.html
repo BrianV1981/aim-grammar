@@ -24,14 +24,17 @@
       <img src="assets/icon-32.png" alt="AIM Grammar" />
       <span>AIM Grammar</span>
     </div>
-    <span class="pill emerald">100% Free</span>
+    <span class="pill emerald" id="popup-version">v0.2.0</span>
   </div>
 
   <div class="stack">
     <div class="card stack">
       <div class="row">
         <div>
-          <strong>Checker Active</strong>
+          <span class="label-with-info">
+            <strong>Checker Active</strong>
+            <span class="info-bubble align-left below" tabindex="0" data-tip="Master switch for inline spelling and grammar checking across websites. Runs 100% locally via Harper WebAssembly.">i</span>
+          </span>
           <div class="muted">Offline Harper WASM engine</div>
         </div>
         <label class="toggle">
@@ -42,7 +45,10 @@
 
       <div class="row" id="site-row">
         <div>
-          <strong id="site-name">Current Site</strong>
+          <span class="label-with-info">
+            <strong id="site-name">Current Site</strong>
+            <span class="info-bubble align-left below" tabindex="0" data-tip="Pause or re-enable AIM Grammar only on this website without affecting your other tabs.">i</span>
+          </span>
           <div class="muted" id="site-status">Checking enabled</div>
         </div>
         <button class="btn" id="btn-toggle-site">Pause Site</button>
@@ -50,7 +56,10 @@
 
       <div class="row">
         <div>
-          <strong>Offline-Only Privacy</strong>
+          <span class="label-with-info">
+            <strong>Offline-Only Privacy</strong>
+            <span class="info-bubble align-left" tabindex="0" data-tip="Hard kill switch blocking all outbound cloud or server AI requests. Local Harper and cached Built-In Browser Neural models still work offline.">i</span>
+          </span>
           <div class="muted">Hard-blocks all AI network calls</div>
         </div>
         <label class="toggle">
@@ -61,7 +70,10 @@
 
       <div class="row">
         <div>
-          <strong>Auto Context AI</strong>
+          <span class="label-with-info">
+            <strong>Auto Context AI</strong>
+            <span class="info-bubble align-left" tabindex="0" data-tip="Automatically runs deep sentence-context checks about 1 second after you pause typing using your configured Local Neural, Ollama, or Cloud model.">i</span>
+          </span>
           <div class="muted">Deep sentence-context checks as you pause</div>
         </div>
         <label class="toggle">
@@ -72,7 +84,12 @@
     </div>
 
     <div class="card">
-      <div style="margin-bottom: 6px;"><strong>Workflow Mode</strong></div>
+      <div style="margin-bottom: 6px;">
+        <span class="label-with-info">
+          <strong>Workflow Mode</strong>
+          <span class="info-bubble align-left" tabindex="0" data-tip="Fast Mode opens fixes on hover for instant cleanup. Tutor Mode expands plain-English grammar lessons so you learn every rule while fixing.">i</span>
+        </span>
+      </div>
       <div class="segmented">
         <button id="mode-fast">⚡ Fast (Get It Done)</button>
         <button id="mode-tutor">🎓 Tutor (Learn)</button>
