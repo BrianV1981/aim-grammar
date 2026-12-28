@@ -1,6 +1,7 @@
 import { getDefaultProviderConfig, getEngineCapabilities } from './ai.js';
 import type {
   AIProviderType,
+  AimStyleCartridge,
   CheckMode,
   ColorTheme,
   ColorThemeSpec,
@@ -10,10 +11,12 @@ import type {
   LexiconPackId,
   MistakeLedger,
   SiteFilterMode,
+  SnippetEntry,
   UserSettings,
   VoiceDnaProfile,
   WritingRegister,
 } from './types.js';
+import { DEFAULT_SNIPPETS } from './snippets.js';
 import { createEmptyLedger } from './tutor.js';
 import { createDefaultVoiceDna } from './voiceDna.js';
 
@@ -127,6 +130,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   showToneRadar: true,
   doubleClickThesaurus: true,
   voiceDna: createDefaultVoiceDna(),
+  snippets: DEFAULT_SNIPPETS.map((s) => ({ ...s })),
+  styleCartridges: [],
   siteFilterMode: 'blocklist',
   blockedDomains: [],
   allowedDomains: [],
@@ -177,6 +182,64 @@ function sanitizeLexiconPacks(val: unknown, fallback: LexiconPackId[]): LexiconP
     }
   }
   return Array.from(seen);
+}
+
+function sanitizeSnippets(val: unknown): SnippetEntry[] {
+  if (!Array.isArray(val)) return DEFAULT_SNIPPETS.map((s) => ({ ...s }));
+  const out: SnippetEntry[] = [];
+  for (const item of val) {
+    if (!item || typeof item !== 'object') continue;
+    const s = item as Partial<SnippetEntry>;
+    const trigger = typeof s.trigger === 'string' ? s.trigger.trim() : '';
+    const body = typeof s.body === 'string' ? s.body : '';
+    if (trigger.length < 2 || !body) continue;
+    out.push({
+      id: typeof s.id === 'string' && s.id.trim() ? s.id.trim() : `snip-${out.length + 1}`,
+      trigger,
+      body,
+      description: typeof s.description === 'string' ? s.description.trim() : undefined,
+      enabled: typeof s.enabled === 'boolean' ? s.enabled : true,
+    });
+  }
+  return out;
+}
+
+function sanitizeCartridges(val: unknown): AimStyleCartridge[] {
+  if (!Array.isArray(val)) return [];
+  const out: AimStyleCartridge[] = [];
+  for (const item of val) {
+    if (!item || typeof item !== 'object') continue;
+    const c = item as Partial<AimStyleCartridge>;
+    if (c.version !== 1 || typeof c.name !== 'string' || !c.name.trim()) continue;
+    out.push({
+      version: 1,
+      id: typeof c.id === 'string' && c.id.trim() ? c.id.trim() : `pack-${out.length + 1}`,
+      name: c.name.trim(),
+      author: typeof c.author === 'string' ? c.author.trim() : 'Local',
+      description: typeof c.description === 'string' ? c.description.trim() : '',
+      enabled: typeof c.enabled === 'boolean' ? c.enabled : true,
+      dictionaryWords: sanitizeStringArray(c.dictionaryWords, []),
+      exactCasingTerms: sanitizeStringArray(c.exactCasingTerms, []),
+      termReplacements: Array.isArray(c.termReplacements)
+        ? c.termReplacements
+            .filter(
+              (r): r is { from: string; to: string; reason?: string } =>
+                Boolean(r) &&
+                typeof r === 'object' &&
+                typeof r.from === 'string' &&
+                typeof r.to === 'string' &&
+                r.from.trim().length >= 2 &&
+                r.to.trim().length > 0,
+            )
+            .map((r) => ({
+              from: r.from.trim(),
+              to: r.to.trim(),
+              reason: typeof r.reason === 'string' ? r.reason.trim() : undefined,
+            }))
+        : [],
+    });
+  }
+  return out;
 }
 
 function sanitizeVoiceDna(val: unknown): VoiceDnaProfile {
@@ -289,6 +352,8 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
         ? partial.doubleClickThesaurus
         : DEFAULT_SETTINGS.doubleClickThesaurus,
     voiceDna: sanitizeVoiceDna(partial.voiceDna),
+    snippets: sanitizeSnippets(partial.snippets),
+    styleCartridges: sanitizeCartridges(partial.styleCartridges),
     siteFilterMode:
       partial.siteFilterMode && VALID_SITE_MODES.has(partial.siteFilterMode)
         ? partial.siteFilterMode
@@ -338,6 +403,8 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
     showToneRadar: settings.showToneRadar,
     doubleClickThesaurus: settings.doubleClickThesaurus,
     voiceDna: { ...settings.voiceDna },
+    snippets: settings.snippets.map((s) => ({ ...s })),
+    styleCartridges: settings.styleCartridges.map((c) => ({ ...c })),
     siteFilterMode: settings.siteFilterMode,
     blockedDomains: [...settings.blockedDomains],
     allowedDomains: [...settings.allowedDomains],

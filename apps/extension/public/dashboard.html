@@ -675,6 +675,7 @@
             <span class="pulse-led"></span>
             <span id="rail-engine-badge">HARPER + LOCAL AI</span>
           </div>
+          <div style="font-family: var(--font-mono); font-size: 10px; color: var(--ok-text);" id="rail-privacy-badge">EXTERNAL SENT: 0 B</div>
           <div class="muted" style="font-size: 10.5px;">Zero paywall · 100% open-source · hover any ? for plain-English help.</div>
           <a
             href="https://buymeacoffee.com/brianv1981"
@@ -828,6 +829,20 @@
               <div id="drill-body"></div>
             </div>
 
+            <div class="settings-group-card" data-setting-card="writingWrapped">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>LOCAL WEEKLY WRITING WRAPPED &amp; RULE GRADUATION</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Tracks 7-day progress and graduates recurring rules once you achieve a 5-drill mastery streak or 14 error-free days. 100% local.">?</span>
+                  </div>
+                  <div class="muted" id="wrapped-summary" style="margin-top: 2px;">Start fixing or running drills to build your local mastery report.</div>
+                </div>
+                <span class="pill emerald" id="wrapped-graduated-count">0 GRADUATED</span>
+              </div>
+              <div class="chip-list" id="wrapped-graduated-list"></div>
+            </div>
+
             <div class="settings-group-card" data-setting-card="mistakeLedger">
               <div class="row">
                 <div>
@@ -955,6 +970,23 @@
                 <button class="subbar-util-btn" id="btn-test-ai">TEST ENGINE</button>
               </div>
               <div id="ai-status" class="status-banner"></div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="privacyFirewall">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>VERIFIABLE PRIVACY FIREWALL &amp; AUDIT LOG</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Empirically counts external bytes sent outside your machine (localhost Ollama &amp; offline Harper/WASM always count as 0 B external). Never stores API keys.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 2px;">Live verifiable proof of outbound network activity (loopback/local = 0 B).</div>
+                </div>
+                <div class="row" style="gap: 8px;">
+                  <span class="pill emerald" id="privacy-bytes-pill">EXTERNAL: 0 B</span>
+                  <button class="subbar-util-btn" id="btn-clear-privacy-log" style="height: 28px;">CLEAR LOG</button>
+                </div>
+              </div>
+              <div id="privacy-audit-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
             </div>
           </section>
 
@@ -1138,6 +1170,45 @@
                 <div class="muted" id="voice-dna-stats">Voice DNA: learning locally as you write (0 samples)</div>
                 <button class="subbar-util-btn" id="btn-reset-voice-dna" style="height: 28px;">RESET VOICE DNA</button>
               </div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="slashSnippets">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>LOCAL SLASH SNIPPETS (/SIG, /TODAY)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Type any enabled trigger followed by Space or Tab in any text field to expand it instantly. Supports {{iso_date}}, {{date}}, {{time}}, and {{domain}}. Skips code blocks.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 2px;">Free local text expansion across every web editor (type trigger + Space/Tab).</div>
+                </div>
+                <span class="pill sky" id="snippets-count">1 ACTIVE</span>
+              </div>
+              <div class="grid-2">
+                <input type="text" id="input-snippet-trigger" placeholder="Trigger (e.g. /zoom or ;sig)" />
+                <input type="text" id="input-snippet-body" placeholder="Expanded text (supports {{iso_date}}, {{domain}})" />
+              </div>
+              <div class="row" style="justify-content: flex-start;">
+                <button class="neon-cta-btn" id="btn-add-snippet">ADD SNIPPET</button>
+              </div>
+              <div id="snippets-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="styleCartridges">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>PORTABLE STYLE CARTRIDGES (.AIM-PACK.JSON)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Zero-paywall replacement for Team Style Guides. Import Git-shareable .aim-pack.json cartridges for exact product casing (e.g. PostgreSQL) and preferred terminology (e.g. Operator instead of end user).">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 2px;">Open, ReDoS-proof style rules you can share via Git with zero SaaS seats.</div>
+                </div>
+                <div class="row" style="gap: 6px;">
+                  <button class="subbar-util-btn" id="btn-add-starter-cartridge" style="height: 28px;">+ STARTER PACK</button>
+                  <button class="neon-cta-btn" id="btn-import-cartridge" style="height: 28px;">IMPORT .AIM-PACK</button>
+                  <input type="file" id="input-import-cartridge" accept="application/json,.json" style="display: none;" />
+                </div>
+              </div>
+              <div id="cartridges-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
             </div>
 
             <div class="grid-2">

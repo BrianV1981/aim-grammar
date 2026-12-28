@@ -1,5 +1,6 @@
 import {
   DEFAULT_SETTINGS,
+  findSnippetExpansion,
   isDomainEnabled,
   issueMatchesText,
   lookupOfflineDictionary,
@@ -579,8 +580,30 @@ document.addEventListener('keydown', (e) => {
     overlay.closePopover();
     overlay.closeLookup();
     overlay.closeAiMenu();
+    return;
   }
-});
+
+  // Local Slash Snippet Expansion on Space or Tab
+  if ((e.key === ' ' || e.key === 'Tab') && activeEditor && isEnabledOnCurrentSite()) {
+    if (!settings.snippets || settings.snippets.length === 0) return;
+    const sel = getEditorSelection(activeEditor);
+    if (!sel.isCollapsed) return;
+    const beforeText = getEditorText(activeEditor);
+    const match = findSnippetExpansion(beforeText, sel.end, settings.snippets, {
+      syntaxMasking: settings.syntaxMasking,
+      domain: window.location.hostname,
+    });
+    if (!match) return;
+
+    e.preventDefault();
+    const trailing = e.key === ' ' ? ' ' : '';
+    const replacement = match.expandedText + trailing;
+    lastUndoSnapshot = { editor: activeEditor, text: beforeText };
+    applySpanFixToEditor(activeEditor, match.span, replacement, 'replace');
+    overlay.showToast(`Expanded snippet ${match.snippet.trigger}`, { canUndo: true });
+    scheduleLint(100);
+  }
+}, true);
 
 function extractWordAtPoint(x: number, y: number): string {
   const selText = window.getSelection()?.toString().trim() ?? '';

@@ -7,6 +7,8 @@ export * from './registerShield.js';
 export * from './dictionary.js';
 export * from './aiSlopRules.js';
 export * from './voiceDna.js';
+export * from './snippets.js';
+export * from './cartridges.js';
 export * from './diffToIssues.js';
 export * from './readability.js';
 export * from './tutor.js';

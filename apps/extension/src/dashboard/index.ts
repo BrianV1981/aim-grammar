@@ -1,12 +1,17 @@
 import {
   COLOR_THEMES,
   LEXICON_PACKS,
+  computeWeeklyWritingWrapped,
   createDefaultVoiceDna,
+  exportStyleCartridgeJson,
   exportUserData,
   getDefaultProviderConfig,
   getLocalBrowserModelSpec,
+  isRuleGraduated,
   normalizeDomain,
+  parseStyleCartridgeJson,
   type AIProviderType,
+  type AimStyleCartridge,
   type CheckMode,
   type ColorTheme,
   type EnglishDialect,
@@ -16,9 +21,11 @@ import {
   type MistakeLedger,
   type PracticeDrillQuestion,
   type SiteFilterMode,
+  type SnippetEntry,
   type UserSettings,
 } from '@aim-grammar/core';
 import { sendRuntimeMessage } from '../shared/messages.js';
+import { formatBytes, type PrivacyAuditState } from '../shared/privacyLog.js';
 import {
   attachElementScramble,
   attachGlobalStandaloneButtonScrambles,
@@ -72,10 +79,22 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     keywords: 'ledger mistakes history recurring typos clear reset stats',
   },
   {
+    id: 'writingWrapped',
+    tab: 'tutor',
+    title: 'Weekly Writing Wrapped & Rule Graduation',
+    keywords: 'wrapped weekly mastery graduated streak progress tutor',
+  },
+  {
     id: 'privacyAi',
     tab: 'ai',
     title: 'Offline-Only Privacy & Auto Context AI',
     keywords: 'offline privacy kill switch network auto context ai pause typing',
+  },
+  {
+    id: 'privacyFirewall',
+    tab: 'ai',
+    title: 'Verifiable Privacy Firewall & Audit Log',
+    keywords: 'privacy firewall bytes external audit zero telemetry proof log',
   },
   {
     id: 'aiEngine',
@@ -106,6 +125,18 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     tab: 'prefs',
     title: 'Anti-AI-Slop, Voice DNA & Craft Radar',
     keywords: 'slop ai cliche voice dna thesaurus synonyms dictionary double click tone radar echoes glue',
+  },
+  {
+    id: 'slashSnippets',
+    tab: 'prefs',
+    title: 'Local Slash Snippets (/sig, /today)',
+    keywords: 'snippets slash text expander shortcut macro template sig date',
+  },
+  {
+    id: 'styleCartridges',
+    tab: 'prefs',
+    title: 'Portable Style Cartridges (.aim-pack.json)',
+    keywords: 'style guide cartridge pack json terminology casing team share',
   },
   {
     id: 'personalDictionary',
@@ -347,12 +378,69 @@ function renderDrill(): void {
   body.append(prompt, sentence, optsWrap, feedback);
 }
 
+function renderPrivacyAudit(audit: PrivacyAuditState): void {
+  const bytesStr = formatBytes(audit.totalExternalBytes);
+  el<HTMLElement>('rail-privacy-badge').textContent = `EXTERNAL SENT: ${bytesStr}`;
+  el<HTMLSpanElement>('privacy-bytes-pill').textContent = `EXTERNAL: ${bytesStr}`;
+
+  const list = el<HTMLDivElement>('privacy-audit-list');
+  list.innerHTML = '';
+  if (audit.events.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'muted';
+    empty.textContent =
+      'Zero outbound requests recorded. Harper WASM, Context Rules, WordNet Thesaurus, and cached Local AI send 0 B externally.';
+    list.appendChild(empty);
+    return;
+  }
+
+  for (const ev of audit.events.slice(0, 15)) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.style.padding = '6px 0';
+    row.style.borderTop = '1px solid var(--border-hairline)';
+    const left = document.createElement('div');
+    left.className = 'muted';
+    left.style.fontFamily = 'var(--font-mono)';
+    left.textContent = `${new Date(ev.timestamp).toLocaleTimeString()} · ${ev.host} · ${ev.summary}`;
+    const pill = document.createElement('span');
+    pill.className = `pill ${ev.action === 'local_server_ai' ? 'emerald' : 'sky'}`;
+    pill.textContent = `${formatBytes(ev.bytesSent)}`;
+    row.append(left, pill);
+    list.appendChild(row);
+  }
+}
+
 function renderLedger(ledger: MistakeLedger): void {
   el<HTMLElement>('d-total').textContent = String(ledger.totalFixes);
   el<HTMLElement>('d-spelling').textContent = String(ledger.totalSpellingFixes);
   el<HTMLElement>('d-grammar').textContent = String(ledger.totalGrammarFixes);
   const entries = Object.values(ledger.entries).sort((a, b) => b.count - a.count);
   el<HTMLElement>('d-patterns').textContent = String(entries.length);
+
+  // Weekly Writing Wrapped & Rule Graduation
+  const wrapped = computeWeeklyWritingWrapped(ledger);
+  el<HTMLSpanElement>('wrapped-graduated-count').textContent =
+    `${wrapped.graduatedRules.length} GRADUATED`;
+  el<HTMLElement>('wrapped-summary').textContent =
+    wrapped.fixesLast7Days > 0
+      ? `Last 7 days: ${wrapped.fixesLast7Days} fixes (${wrapped.spellingLast7Days} typos, ${wrapped.grammarLast7Days} grammar) · ${wrapped.aiSlopAvoided} AI-slop clichés avoided${wrapped.topFocusRule ? ` · Focus next: ${wrapped.topFocusRule.title}` : ''}.`
+      : 'Start fixing or running drills to build your local 7-day mastery report.';
+  const gradList = el<HTMLDivElement>('wrapped-graduated-list');
+  gradList.innerHTML = '';
+  if (wrapped.graduatedRules.length === 0) {
+    const none = document.createElement('span');
+    none.className = 'muted';
+    none.textContent = 'Reach a 5-drill streak or 14 error-free days on any rule to graduate it.';
+    gradList.appendChild(none);
+  } else {
+    for (const g of wrapped.graduatedRules) {
+      const chip = document.createElement('span');
+      chip.className = 'pill emerald';
+      chip.textContent = `✓ ${g.title}`;
+      gradList.appendChild(chip);
+    }
+  }
 
   const list = el<HTMLDivElement>('ledger-list');
   list.innerHTML = '';
@@ -374,9 +462,10 @@ function renderLedger(ledger: MistakeLedger): void {
     const title = document.createElement('strong');
     title.textContent = entry.title;
     const badge = document.createElement('span');
-    badge.className = `pill ${entry.category === 'spelling' ? 'red' : 'amber'}`;
+    const graduated = isRuleGraduated(entry);
+    badge.className = `pill ${graduated ? 'emerald' : entry.category === 'spelling' ? 'red' : 'amber'}`;
     const streak = entry.correctStreak ? ` · ${entry.correctStreak} streak` : '';
-    badge.textContent = `${entry.count}x · ${entry.category}${streak}`;
+    badge.textContent = `${graduated ? 'GRADUATED · ' : ''}${entry.count}x · ${entry.category}${streak}`;
     top.append(title, badge);
     row.appendChild(top);
 
@@ -532,6 +621,140 @@ function renderSettings(settings: UserSettings): void {
 
     row.append(info, toggleLbl);
     packsList.appendChild(row);
+  }
+
+  // Local Slash Snippets
+  const snippetsList = el<HTMLDivElement>('snippets-list');
+  const activeSnipCount = settings.snippets.filter((s) => s.enabled).length;
+  el<HTMLSpanElement>('snippets-count').textContent = `${activeSnipCount} ACTIVE`;
+  snippetsList.innerHTML = '';
+  if (settings.snippets.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'muted';
+    empty.textContent = 'No snippets yet. Add a trigger like /sig or /zoom above.';
+    snippetsList.appendChild(empty);
+  } else {
+    for (const snip of settings.snippets) {
+      const row = document.createElement('div');
+      row.className = 'setting-row';
+      const left = document.createElement('div');
+      const trig = document.createElement('strong');
+      trig.style.fontFamily = 'var(--font-mono)';
+      trig.style.color = 'var(--accent)';
+      trig.textContent = snip.trigger;
+      const body = document.createElement('div');
+      body.className = 'muted';
+      body.textContent = snip.body.slice(0, 90);
+      left.append(trig, body);
+
+      const right = document.createElement('div');
+      right.className = 'row';
+      right.style.gap = '8px';
+      const toggleLbl = document.createElement('label');
+      toggleLbl.className = 'toggle';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = snip.enabled;
+      cb.addEventListener('change', async () => {
+        const updated: SnippetEntry[] = stateSettings.snippets.map((s) =>
+          s.id === snip.id ? { ...s, enabled: cb.checked } : s,
+        );
+        const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { snippets: updated } });
+        stateSettings = res.settings;
+        renderSettings(stateSettings);
+      });
+      toggleLbl.append(cb, document.createElement('span'));
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'subbar-util-btn';
+      delBtn.style.height = '26px';
+      delBtn.textContent = '×';
+      delBtn.addEventListener('click', async () => {
+        const updated = stateSettings.snippets.filter((s) => s.id !== snip.id);
+        const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { snippets: updated } });
+        stateSettings = res.settings;
+        renderSettings(stateSettings);
+        showStickyToast('SNIPPET REMOVED ✓');
+      });
+      right.append(toggleLbl, delBtn);
+      row.append(left, right);
+      snippetsList.appendChild(row);
+    }
+  }
+
+  // Portable Style Cartridges
+  const cartList = el<HTMLDivElement>('cartridges-list');
+  cartList.innerHTML = '';
+  if (settings.styleCartridges.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'muted';
+    empty.textContent = 'No style cartridges loaded. Import a .aim-pack.json or click + Starter Pack.';
+    cartList.appendChild(empty);
+  } else {
+    for (const pack of settings.styleCartridges) {
+      const row = document.createElement('div');
+      row.className = 'setting-row';
+      const left = document.createElement('div');
+      const nameEl = document.createElement('strong');
+      nameEl.textContent = pack.name;
+      const meta = document.createElement('div');
+      meta.className = 'muted';
+      meta.textContent = `${pack.exactCasingTerms.length} casing · ${pack.termReplacements.length} terms · ${pack.dictionaryWords.length} words`;
+      left.append(nameEl, meta);
+
+      const right = document.createElement('div');
+      right.className = 'row';
+      right.style.gap = '6px';
+      const expBtn = document.createElement('button');
+      expBtn.className = 'subbar-util-btn';
+      expBtn.style.height = '26px';
+      expBtn.textContent = 'EXPORT';
+      expBtn.addEventListener('click', () => {
+        const blob = new Blob([exportStyleCartridgeJson(pack)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${pack.id}.aim-pack.json`;
+        a.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+      const toggleLbl = document.createElement('label');
+      toggleLbl.className = 'toggle';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = pack.enabled;
+      cb.addEventListener('change', async () => {
+        const updated: AimStyleCartridge[] = stateSettings.styleCartridges.map((c) =>
+          c.id === pack.id ? { ...c, enabled: cb.checked } : c,
+        );
+        const res = await sendRuntimeMessage({
+          type: 'UPDATE_SETTINGS',
+          settings: { styleCartridges: updated },
+        });
+        stateSettings = res.settings;
+        renderSettings(stateSettings);
+      });
+      toggleLbl.append(cb, document.createElement('span'));
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'subbar-util-btn';
+      delBtn.style.height = '26px';
+      delBtn.textContent = '×';
+      delBtn.addEventListener('click', async () => {
+        const updated = stateSettings.styleCartridges.filter((c) => c.id !== pack.id);
+        const res = await sendRuntimeMessage({
+          type: 'UPDATE_SETTINGS',
+          settings: { styleCartridges: updated },
+        });
+        stateSettings = res.settings;
+        renderSettings(stateSettings);
+        showStickyToast('CARTRIDGE REMOVED ✓');
+      });
+      right.append(expBtn, toggleLbl, delBtn);
+      row.append(left, right);
+      cartList.appendChild(row);
+    }
   }
 
   // Dictionary chips
@@ -778,10 +1001,11 @@ async function init(): Promise<void> {
   });
 
   try {
-    const [state, drillRes, localStatusRes] = await Promise.all([
+    const [state, drillRes, localStatusRes, privacyRes] = await Promise.all([
       sendRuntimeMessage({ type: 'GET_STATE' }),
       sendRuntimeMessage({ type: 'GET_DRILLS', limit: 5 }),
       sendRuntimeMessage({ type: 'GET_LOCAL_MODEL_STATUS' }),
+      sendRuntimeMessage({ type: 'GET_PRIVACY_AUDIT' }),
     ]);
 
     stateSettings = state.settings;
@@ -792,6 +1016,7 @@ async function init(): Promise<void> {
     renderLocalModelStatus(localStatusRes.status);
     renderLedger(stateLedger);
     renderDrill();
+    renderPrivacyAudit(privacyRes.audit);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     setAiStatus(`Failed to load extension state: ${msg}`, false);
@@ -1182,6 +1407,101 @@ async function init(): Promise<void> {
       showStickyToast('VOICE DNA RESET ✓');
     } catch {
       // ignore
+    }
+  });
+
+  el<HTMLButtonElement>('btn-clear-privacy-log').addEventListener('click', async () => {
+    try {
+      const res = await sendRuntimeMessage({ type: 'CLEAR_PRIVACY_AUDIT' });
+      renderPrivacyAudit(res.audit);
+      showStickyToast('PRIVACY LOG CLEARED ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLButtonElement>('btn-add-snippet').addEventListener('click', async () => {
+    const trigInput = el<HTMLInputElement>('input-snippet-trigger');
+    const bodyInput = el<HTMLInputElement>('input-snippet-body');
+    const trigger = trigInput.value.trim();
+    const body = bodyInput.value;
+    if (trigger.length < 2 || !body.trim()) return;
+    try {
+      const entry: SnippetEntry = {
+        id: `snip-${Date.now()}`,
+        trigger,
+        body,
+        enabled: true,
+      };
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { snippets: [...stateSettings.snippets, entry] },
+      });
+      stateSettings = res.settings;
+      trigInput.value = '';
+      bodyInput.value = '';
+      renderSettings(stateSettings);
+      showStickyToast(`SNIPPET ${trigger} ADDED ✓`);
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLButtonElement>('btn-add-starter-cartridge').addEventListener('click', async () => {
+    const starter: AimStyleCartridge = {
+      version: 1,
+      id: 'aim-sovereign-house',
+      name: 'AIM Sovereign House Style',
+      author: 'AIM Ecosystem',
+      description: 'Enforces exact brand/tech casing and crisp Operator terminology.',
+      enabled: true,
+      dictionaryWords: ['aimconnect', 'aimgrammar'],
+      exactCasingTerms: ['AIM Grammar', 'PostgreSQL', 'TypeScript', 'WebGPU', 'GitHub'],
+      termReplacements: [
+        { from: 'end user', to: 'Operator', reason: 'Prefer Sovereign Operator terminology.' },
+      ],
+    };
+    const next = [
+      ...stateSettings.styleCartridges.filter((c) => c.id !== starter.id),
+      starter,
+    ];
+    try {
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { styleCartridges: next },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast('STARTER CARTRIDGE LOADED ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  const cartInput = el<HTMLInputElement>('input-import-cartridge');
+  el<HTMLButtonElement>('btn-import-cartridge').addEventListener('click', () => {
+    cartInput.click();
+  });
+  cartInput.addEventListener('change', async () => {
+    const file = cartInput.files?.[0];
+    if (!file) return;
+    try {
+      const pack = parseStyleCartridgeJson(await file.text());
+      const next = [
+        ...stateSettings.styleCartridges.filter((c) => c.id !== pack.id),
+        pack,
+      ];
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { styleCartridges: next },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(`IMPORTED ${pack.name.toUpperCase()} ✓`);
+    } catch (err) {
+      showStickyToast(err instanceof Error ? err.message.slice(0, 28) : 'IMPORT ERROR');
+    } finally {
+      cartInput.value = '';
     }
   });
 

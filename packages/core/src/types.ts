@@ -22,6 +22,32 @@ export interface SlangLookupResult {
   sfw: boolean;
 }
 
+export interface SnippetEntry {
+  id: string;
+  trigger: string;
+  body: string;
+  description?: string;
+  enabled: boolean;
+}
+
+export interface CartridgeTermRule {
+  from: string;
+  to: string;
+  reason?: string;
+}
+
+export interface AimStyleCartridge {
+  version: 1;
+  id: string;
+  name: string;
+  author: string;
+  description: string;
+  enabled: boolean;
+  dictionaryWords: string[];
+  exactCasingTerms: string[];
+  termReplacements: CartridgeTermRule[];
+}
+
 export interface VoiceDnaProfile {
   samplesAnalyzed: number;
   avgSentenceWords: number;
@@ -204,6 +230,8 @@ export interface UserSettings {
   showToneRadar: boolean;
   doubleClickThesaurus: boolean;
   voiceDna: VoiceDnaProfile;
+  snippets: SnippetEntry[];
+  styleCartridges: AimStyleCartridge[];
   siteFilterMode: SiteFilterMode;
   blockedDomains: string[];
   allowedDomains: string[];
@@ -227,7 +255,18 @@ export interface MistakeLedgerEntry {
   lastSeen: number;
   correctStreak?: number;
   masteredCount?: number;
+  graduated?: boolean;
+  graduatedAt?: number;
   samples: MistakeSample[];
+}
+
+export interface WeeklyWritingWrapped {
+  fixesLast7Days: number;
+  spellingLast7Days: number;
+  grammarLast7Days: number;
+  aiSlopAvoided: number;
+  graduatedRules: Array<{ ruleId: string; title: string; streak: number }>;
+  topFocusRule: { ruleId: string; title: string; count: number } | null;
 }
 
 export interface MistakeLedger {

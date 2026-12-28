@@ -14,6 +14,7 @@ import type {
   UserSettings,
   WritingRegister,
 } from '@aim-grammar/core';
+import type { PrivacyAuditState } from './privacyLog.js';
 
 export type ExtensionRequest =
   | { type: 'GET_STATE' }
@@ -46,7 +47,9 @@ export type ExtensionRequest =
   | { type: 'GET_DRILLS'; limit?: number }
   | { type: 'RESET_LEDGER' }
   | { type: 'IMPORT_BACKUP'; json: string }
-  | { type: 'TEST_AI_CONNECTION' };
+  | { type: 'TEST_AI_CONNECTION' }
+  | { type: 'GET_PRIVACY_AUDIT' }
+  | { type: 'CLEAR_PRIVACY_AUDIT' };
 
 export type TabCommandMessage =
   | { type: 'CMD_FIX_ALL_SPELLING' }
@@ -112,6 +115,8 @@ export interface ExtensionResponseMap {
   RESET_LEDGER: { ledger: MistakeLedger };
   IMPORT_BACKUP: StateResponse;
   TEST_AI_CONNECTION: { ok: boolean; reply: string };
+  GET_PRIVACY_AUDIT: { audit: PrivacyAuditState };
+  CLEAR_PRIVACY_AUDIT: { audit: PrivacyAuditState };
 }
 
 export type MessageEnvelope<T> = { ok: true; data: T } | { ok: false; error: string };

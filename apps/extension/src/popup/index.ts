@@ -9,6 +9,7 @@ import {
   type WritingRegister,
 } from '@aim-grammar/core';
 import { sendRuntimeMessage } from '../shared/messages.js';
+import { formatBytes } from '../shared/privacyLog.js';
 import {
   attachElementScramble,
   attachGlobalStandaloneButtonScrambles,
@@ -152,8 +153,15 @@ async function init(): Promise<void> {
   }
 
   try {
-    const state = await sendRuntimeMessage({ type: 'GET_STATE' });
+    const [state, auditRes] = await Promise.all([
+      sendRuntimeMessage({ type: 'GET_STATE' }),
+      sendRuntimeMessage({ type: 'GET_PRIVACY_AUDIT' }),
+    ]);
     render(state.settings, state.ledger);
+    const bytesEl = document.getElementById('popup-privacy-bytes');
+    if (bytesEl) {
+      bytesEl.textContent = `EXT: ${formatBytes(auditRes.audit.totalExternalBytes)}`;
+    }
   } catch {
     return;
   }

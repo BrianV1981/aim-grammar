@@ -4,7 +4,9 @@ import type {
   GrammarLesson,
   IssueCategory,
   MistakeLedger,
+  MistakeLedgerEntry,
   PracticeDrillQuestion,
+  WeeklyWritingWrapped,
 } from './types.js';
 
 interface LessonTemplate {
@@ -257,10 +259,67 @@ export function recordIssueFixInLedger(
   );
 }
 
+const GRADUATION_DRILL_STREAK = 5;
+const GRADUATION_QUIET_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
+
+export function isRuleGraduated(entry: MistakeLedgerEntry, now = Date.now()): boolean {
+  if (entry.graduated) return true;
+  if ((entry.correctStreak ?? 0) >= GRADUATION_DRILL_STREAK) return true;
+  if (entry.count >= 2 && now - entry.lastSeen >= GRADUATION_QUIET_DAYS_MS) return true;
+  return false;
+}
+
+export function computeWeeklyWritingWrapped(
+  ledger: MistakeLedger,
+  now = Date.now(),
+): WeeklyWritingWrapped {
+  const cutoff = now - 7 * 24 * 60 * 60 * 1000;
+  let fixesLast7Days = 0;
+  let spellingLast7Days = 0;
+  let grammarLast7Days = 0;
+  let aiSlopAvoided = 0;
+
+  const graduatedRules: WeeklyWritingWrapped['graduatedRules'] = [];
+  let topFocusRule: WeeklyWritingWrapped['topFocusRule'] = null;
+
+  for (const entry of Object.values(ledger.entries)) {
+    const recentSamples = entry.samples.filter((s) => s.timestamp >= cutoff).length;
+    const recentCount = recentSamples > 0 ? recentSamples : entry.lastSeen >= cutoff ? 1 : 0;
+    if (recentCount > 0) {
+      fixesLast7Days += recentCount;
+      if (entry.category === 'spelling') spellingLast7Days += recentCount;
+      else grammarLast7Days += recentCount;
+    }
+    if (entry.ruleId.startsWith('AiSlop')) {
+      aiSlopAvoided += entry.count;
+    }
+
+    if (isRuleGraduated(entry, now)) {
+      graduatedRules.push({
+        ruleId: entry.ruleId,
+        title: entry.title,
+        streak: entry.correctStreak ?? 0,
+      });
+    } else if (!topFocusRule || entry.count > topFocusRule.count) {
+      topFocusRule = { ruleId: entry.ruleId, title: entry.title, count: entry.count };
+    }
+  }
+
+  return {
+    fixesLast7Days,
+    spellingLast7Days,
+    grammarLast7Days,
+    aiSlopAvoided,
+    graduatedRules,
+    topFocusRule,
+  };
+}
+
 export function recordDrillOutcome(
   ledger: MistakeLedger,
   ruleId: string,
   correct: boolean,
+  now = Date.now(),
 ): MistakeLedger {
   const existing = ledger.entries[ruleId];
   if (!existing) return ledger;
@@ -268,6 +327,7 @@ export function recordDrillOutcome(
   const nextMastered = correct
     ? (existing.masteredCount ?? 0) + 1
     : existing.masteredCount ?? 0;
+  const nowGraduated = nextStreak >= GRADUATION_DRILL_STREAK;
 
   return {
     ...ledger,
@@ -277,6 +337,8 @@ export function recordDrillOutcome(
         ...existing,
         correctStreak: nextStreak,
         masteredCount: nextMastered,
+        graduated: nowGraduated ? true : existing.graduated,
+        graduatedAt: nowGraduated && !existing.graduatedAt ? now : existing.graduatedAt,
       },
     },
   };
@@ -315,9 +377,16 @@ const CONFUSABLE_DISTRACTORS: Record<string, string[]> = {
  * Generates short targeted practice drills prioritized by the user's most frequent
  * unmastered logged mistakes, falling back to core foundational grammar questions if new.
  */
-export function generatePracticeDrills(ledger: MistakeLedger, limit = 5): PracticeDrillQuestion[] {
+export function generatePracticeDrills(
+  ledger: MistakeLedger,
+  limit = 5,
+  now = Date.now(),
+): PracticeDrillQuestion[] {
   const questions: PracticeDrillQuestion[] = [];
   const rankedEntries = Object.values(ledger.entries).sort((a, b) => {
+    const gradA = isRuleGraduated(a, now) ? 1 : 0;
+    const gradB = isRuleGraduated(b, now) ? 1 : 0;
+    if (gradA !== gradB) return gradA - gradB;
     const scoreA = a.count - (a.correctStreak ?? 0) * 2;
     const scoreB = b.count - (b.correctStreak ?? 0) * 2;
     return scoreB - scoreA || b.lastSeen - a.lastSeen;

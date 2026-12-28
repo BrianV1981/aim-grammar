@@ -26,6 +26,11 @@ import {
 } from '@aim-grammar/core';
 import type { ExtensionRequest, MessageEnvelope, TabCommandMessage } from '../shared/messages.js';
 import {
+  clearPrivacyAudit,
+  loadPrivacyAudit,
+  recordPrivacyAuditEvent,
+} from '../shared/privacyLog.js';
+import {
   loadCachedModelIds,
   loadLedger,
   loadPersistedModelStatus,
@@ -126,6 +131,8 @@ export const ADMIN_ONLY_REQUEST_TYPES = new Set<ExtensionRequest['type']>([
   'RESET_LEDGER',
   'IMPORT_BACKUP',
   'TEST_AI_CONNECTION',
+  'GET_PRIVACY_AUDIT',
+  'CLEAR_PRIVACY_AUDIT',
 ]);
 
 export function isPrivilegedExtensionSender(
@@ -524,6 +531,7 @@ export async function handleExtensionRequest(
         syntaxMasking: settings.syntaxMasking,
         personalDictionary: settings.personalDictionary,
         enabledLexiconPacks: settings.enabledLexiconPacks,
+        styleCartridges: settings.styleCartridges,
         siteRegister: register,
         codeSwitchingShield: settings.codeSwitchingShield,
         antiAiSlop: settings.antiAiSlop,
@@ -545,6 +553,12 @@ export async function handleExtensionRequest(
       if (settings.offlineOnly) {
         return { result: null, liveUsed: false, offlineBlocked: true };
       }
+      void recordPrivacyAuditEvent({
+        urlOrHost: 'api.urbandictionary.com',
+        action: 'live_slang',
+        bytesSent: request.term.length,
+        summary: `Opt-in slang lookup: "${request.term.slice(0, 32)}"`,
+      });
       const live = await fetchLiveUrbanSlang(request.term, settings.slangSfwFilter);
       return { result: live, liveUsed: true };
     }
@@ -818,6 +832,12 @@ export async function handleExtensionRequest(
         settings.syntaxMasking,
         settings.voiceDna,
       );
+      void recordPrivacyAuditEvent({
+        urlOrHost: settings.ai.baseUrl || settings.ai.provider,
+        action: settings.ai.provider === 'ollama' ? 'local_server_ai' : 'cloud_ai',
+        bytesSent: request.text.length,
+        summary: `Rewrite (${request.preset}) via ${settings.ai.provider}`,
+      });
       return { result };
     }
 
@@ -945,7 +965,21 @@ export async function handleExtensionRequest(
         'Connection test.',
         settings.offlineOnly,
       );
+      void recordPrivacyAuditEvent({
+        urlOrHost: settings.ai.baseUrl || settings.ai.provider,
+        action: settings.ai.provider === 'ollama' ? 'local_server_ai' : 'cloud_ai',
+        bytesSent: 16,
+        summary: `Connection test (${settings.ai.provider})`,
+      });
       return { ok: true, reply };
+    }
+
+    case 'GET_PRIVACY_AUDIT': {
+      return { audit: await loadPrivacyAudit() };
+    }
+
+    case 'CLEAR_PRIVACY_AUDIT': {
+      return { audit: await clearPrivacyAudit() };
     }
   }
 }

@@ -9,6 +9,7 @@ import {
   type Suggestion,
 } from 'harper.js';
 import { runAiSlopRules } from './aiSlopRules.js';
+import { getCartridgeDictionaryWords, runStyleCartridges } from './cartridges.js';
 import {
   detectMergedWords,
   detectStrayPunctuationWords,
@@ -24,6 +25,7 @@ import {
 } from './reranker.js';
 import { buildGrammarLesson, mapLintKindToCategory } from './tutor.js';
 import type {
+  AimStyleCartridge,
   EnglishDialect,
   GrammarIssue,
   IssueSuggestion,
@@ -216,6 +218,7 @@ export interface LintRequestOptions {
   syntaxMasking?: boolean;
   personalDictionary?: string[];
   enabledLexiconPacks?: LexiconPackId[];
+  styleCartridges?: AimStyleCartridge[];
   siteRegister?: WritingRegister;
   codeSwitchingShield?: boolean;
   antiAiSlop?: boolean;
@@ -375,12 +378,13 @@ export class AimLinter {
       const combinedDictionary = [
         ...(options.personalDictionary ?? []),
         ...getEnabledLexiconWords(options.enabledLexiconPacks),
+        ...getCartridgeDictionaryWords(options.styleCartridges),
       ];
       const dictionaryLower = new Set(
         combinedDictionary.map((w) => w.trim().toLowerCase()).filter(Boolean),
       );
 
-      if (options.personalDictionary || options.enabledLexiconPacks) {
+      if (options.personalDictionary || options.enabledLexiconPacks || options.styleCartridges) {
         await this.syncDictionaryLocked(combinedDictionary);
       }
 
@@ -531,6 +535,19 @@ export class AimLinter {
         for (const si of slopIssues) {
           if (useMasking && overlapsMaskedRange(si.span, maskedRanges)) continue;
           issues.push(si);
+        }
+      }
+
+      if (options.styleCartridges && options.styleCartridges.length > 0) {
+        const cartridgeIssues = runStyleCartridges(
+          text,
+          maskedText,
+          options.styleCartridges,
+          disabledRules,
+        );
+        for (const ci of cartridgeIssues) {
+          if (useMasking && overlapsMaskedRange(ci.span, maskedRanges)) continue;
+          issues.push(ci);
         }
       }
 
