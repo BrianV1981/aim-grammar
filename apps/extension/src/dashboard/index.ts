@@ -1,10 +1,12 @@
 import {
   exportUserData,
   getDefaultProviderConfig,
+  getLocalBrowserModelSpec,
   normalizeDomain,
   type AIProviderType,
   type CheckMode,
   type EnglishDialect,
+  type LocalModelStatus,
   type MistakeLedger,
   type PracticeDrillQuestion,
   type SiteFilterMode,
@@ -156,6 +158,34 @@ function renderLedger(ledger: MistakeLedger): void {
   }
 }
 
+function renderLocalModelStatus(status: LocalModelStatus): void {
+  const bar = el<HTMLDivElement>('local-model-bar');
+  const text = el<HTMLElement>('local-model-status');
+  const btn = el<HTMLButtonElement>('btn-preload-local');
+  bar.style.width = `${status.progress}%`;
+  bar.style.background = status.state === 'error' ? '#ef4444' : '#10b981';
+  text.textContent = status.message;
+  btn.disabled = status.state === 'downloading' || status.state === 'loading';
+  btn.textContent =
+    status.state === 'ready'
+      ? '✓ Cached & Ready'
+      : status.state === 'downloading' || status.state === 'loading'
+        ? `Loading (${status.progress}%)…`
+        : 'Download & Warm Up Model';
+}
+
+function syncProviderVisibility(provider: AIProviderType, model: string): void {
+  const isLocal = provider === 'local_browser';
+  const isNone = provider === 'none';
+  el<HTMLDivElement>('local-model-box').style.display = isLocal ? 'block' : 'none';
+  el<HTMLDivElement>('external-ai-fields').style.display = isLocal || isNone ? 'none' : 'block';
+  if (isLocal) {
+    const spec = getLocalBrowserModelSpec(model);
+    el<HTMLSelectElement>('local-model-select').value = spec.id;
+    el<HTMLElement>('local-model-desc').textContent = `${spec.description} (${spec.sizeLabel})`;
+  }
+}
+
 function renderSettings(settings: UserSettings): void {
   el<HTMLInputElement>('ai-offline-only').checked = settings.offlineOnly;
   el<HTMLInputElement>('ai-auto-context').checked = settings.autoContextAI;
@@ -163,6 +193,7 @@ function renderSettings(settings: UserSettings): void {
   el<HTMLInputElement>('ai-model').value = settings.ai.model;
   el<HTMLInputElement>('ai-base-url').value = settings.ai.baseUrl;
   el<HTMLInputElement>('ai-api-key').value = settings.ai.apiKey;
+  syncProviderVisibility(settings.ai.provider, settings.ai.model);
 
   el<HTMLSelectElement>('pref-dialect').value = settings.dialect;
   el<HTMLSelectElement>('pref-mode').value = settings.mode;
@@ -259,9 +290,10 @@ async function init(): Promise<void> {
     });
   });
 
-  const [state, drillRes] = await Promise.all([
+  const [state, drillRes, localStatusRes] = await Promise.all([
     sendRuntimeMessage({ type: 'GET_STATE' }),
     sendRuntimeMessage({ type: 'GET_DRILLS', limit: 5 }),
+    sendRuntimeMessage({ type: 'GET_LOCAL_MODEL_STATUS' }),
   ]);
 
   stateSettings = state.settings;
@@ -269,8 +301,16 @@ async function init(): Promise<void> {
   drills = drillRes.drills;
 
   renderSettings(stateSettings);
+  renderLocalModelStatus(localStatusRes.status);
   renderLedger(stateLedger);
   renderDrill();
+
+  // Live download progress updates from offscreen neural engine
+  chrome.runtime.onMessage.addListener((msg: { type?: string; status?: LocalModelStatus }) => {
+    if (msg?.type === 'OFFSCREEN_MODEL_STATUS' && msg.status) {
+      renderLocalModelStatus(msg.status);
+    }
+  });
 
   // AI provider defaults when switching dropdown
   el<HTMLSelectElement>('ai-provider').addEventListener('change', (e) => {
@@ -278,6 +318,29 @@ async function init(): Promise<void> {
     const defaults = getDefaultProviderConfig(provider);
     el<HTMLInputElement>('ai-base-url').value = defaults.baseUrl;
     el<HTMLInputElement>('ai-model').value = defaults.model;
+    syncProviderVisibility(provider, defaults.model);
+  });
+
+  el<HTMLSelectElement>('local-model-select').addEventListener('change', (e) => {
+    const modelId = (e.target as HTMLSelectElement).value;
+    el<HTMLInputElement>('ai-model').value = modelId;
+    syncProviderVisibility('local_browser', modelId);
+  });
+
+  el<HTMLButtonElement>('btn-preload-local').addEventListener('click', async () => {
+    const modelId = el<HTMLSelectElement>('local-model-select').value;
+    await sendRuntimeMessage({
+      type: 'UPDATE_SETTINGS',
+      settings: { ai: { provider: 'local_browser', model: modelId, baseUrl: '', apiKey: '' } },
+    });
+    setAiStatus('Downloading and warming up local neural model (cached permanently in browser)…', true);
+    try {
+      const { status } = await sendRuntimeMessage({ type: 'PRELOAD_LOCAL_MODEL', modelId });
+      renderLocalModelStatus(status);
+      setAiStatus(`Local neural engine ready on ${status.device.toUpperCase()}!`, true);
+    } catch (err) {
+      setAiStatus(err instanceof Error ? err.message : String(err), false);
+    }
   });
 
   el<HTMLInputElement>('ai-offline-only').addEventListener('change', async (e) => {
@@ -306,7 +369,10 @@ async function init(): Promise<void> {
 
   el<HTMLButtonElement>('btn-save-ai').addEventListener('click', async () => {
     const provider = el<HTMLSelectElement>('ai-provider').value as AIProviderType;
-    const model = el<HTMLInputElement>('ai-model').value.trim();
+    const model =
+      provider === 'local_browser'
+        ? el<HTMLSelectElement>('local-model-select').value
+        : el<HTMLInputElement>('ai-model').value.trim();
     const baseUrl = el<HTMLInputElement>('ai-base-url').value.trim();
     const apiKey = el<HTMLInputElement>('ai-api-key').value.trim();
     const res = await sendRuntimeMessage({
@@ -320,17 +386,25 @@ async function init(): Promise<void> {
   el<HTMLButtonElement>('btn-test-ai').addEventListener('click', async () => {
     // Save current inputs first so test reflects form state
     const provider = el<HTMLSelectElement>('ai-provider').value as AIProviderType;
-    const model = el<HTMLInputElement>('ai-model').value.trim();
+    const model =
+      provider === 'local_browser'
+        ? el<HTMLSelectElement>('local-model-select').value
+        : el<HTMLInputElement>('ai-model').value.trim();
     const baseUrl = el<HTMLInputElement>('ai-base-url').value.trim();
     const apiKey = el<HTMLInputElement>('ai-api-key').value.trim();
     await sendRuntimeMessage({
       type: 'UPDATE_SETTINGS',
       settings: { ai: { provider, model, baseUrl, apiKey } },
     });
-    setAiStatus('Testing connection…', true);
+    setAiStatus(
+      provider === 'local_browser'
+        ? 'Running live neural grammar test in browser (first run downloads cached weights)…'
+        : 'Testing connection…',
+      true,
+    );
     try {
       const result = await sendRuntimeMessage({ type: 'TEST_AI_CONNECTION' });
-      setAiStatus(`Connected! Model replied: "${result.reply.slice(0, 80)}"`, true);
+      setAiStatus(`Ready! ${result.reply.slice(0, 140)}`, true);
     } catch (err) {
       setAiStatus(err instanceof Error ? err.message : String(err), false);
     }

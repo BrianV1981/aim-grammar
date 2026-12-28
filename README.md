@@ -28,5 +28,6 @@ npm run build
 
 ### Keyboard Shortcuts
 - `Alt+Shift+S` — Fix all misspellings in the active field in one shot
-- `Alt+Shift+F` — Fix all safe spelling + grammar errors in the active field
+- `Alt+Shift+F` — Fix all safe spelling + offline context grammar errors in the active field
+- `Alt+Shift+A` — Run **✨ Smart Fix** (Built-In Local WebGPU/WASM Neural Grammar or Ollama/Cloud AI + offline rules)
 - `Alt+Shift+M` — Toggle between **Fast Mode** ("Just Get It Done") and **Tutor Mode** ("Learn Grammar")

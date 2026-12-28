@@ -62,6 +62,15 @@ const overlay = new ShadowOverlay({
     await runSmartFix();
   },
 
+  onFixAdvisoryIssue: async (issue: GrammarIssue) => {
+    const sentence = issue.problemText || (activeEditor ? getEditorText(activeEditor) : '');
+    return sendRuntimeMessage({
+      type: 'FIX_ADVISORY_ISSUE',
+      sentence,
+      issue,
+    });
+  },
+
   onUndoLastBulk: () => {
     if (!lastUndoSnapshot || !document.contains(lastUndoSnapshot.editor)) return;
     replaceEntireEditorText(lastUndoSnapshot.editor, lastUndoSnapshot.text);
@@ -251,12 +260,12 @@ function scheduleLint(delayMs = 260): void {
       overlay.render(target, issues, settings);
 
       // Optional Auto Context AI pass after user pauses typing
-      if (
+      const canAutoAI =
         settings.autoContextAI &&
-        !settings.offlineOnly &&
-        settings.ai.provider !== 'none' &&
-        text.trim().length >= 15
-      ) {
+        text.trim().length >= 15 &&
+        (settings.ai.provider === 'local_browser' ||
+          (!settings.offlineOnly && settings.ai.provider !== 'none'));
+      if (canAutoAI) {
         contextAiTimer = window.setTimeout(async () => {
           if (seq !== lintSeq || target !== activeEditor || getEditorText(target) !== text) return;
           try {

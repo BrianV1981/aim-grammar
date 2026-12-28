@@ -4,12 +4,14 @@ import {
   computeBulkFix,
   createEmptyLedger,
   generatePracticeDrills,
+  getLocalBrowserModelSpec,
   mergeSettings,
   normalizeDomain,
   recordFixInLedger,
   recordIssueFixInLedger,
   type EnglishDialect,
   type GrammarIssue,
+  type LocalModelStatus,
   type UserSettings,
 } from '@aim-grammar/core';
 import type { ExtensionRequest, MessageEnvelope, TabCommandMessage } from '../shared/messages.js';
@@ -19,6 +21,66 @@ let linterInstance: AimLinter | null = null;
 let linterInitPromise: Promise<AimLinter> | null = null;
 let currentDialect: EnglishDialect = 'American';
 const aiClient = new AimAIClient();
+
+let offscreenCreating: Promise<void> | null = null;
+let cachedLocalStatus: LocalModelStatus = {
+  state: 'idle',
+  modelId: 'Xenova/t5-base-grammar-correction',
+  device: 'unknown',
+  progress: 0,
+  message: 'Not downloaded yet. Click Download & Warm Up to cache locally (~90–238 MB once).',
+};
+
+async function ensureOffscreenDocument(): Promise<void> {
+  const runtimeWithContexts = chrome.runtime as typeof chrome.runtime & {
+    getContexts?: (filter: { contextTypes: string[] }) => Promise<unknown[]>;
+  };
+
+  if (typeof runtimeWithContexts.getContexts === 'function') {
+    const existing = await runtimeWithContexts.getContexts({
+      contextTypes: ['OFFSCREEN_DOCUMENT'],
+    });
+    if (existing.length > 0) return;
+  }
+
+  if (offscreenCreating) {
+    await offscreenCreating;
+    return;
+  }
+
+  offscreenCreating = chrome.offscreen
+    .createDocument({
+      url: 'offscreen.html',
+      reasons: [chrome.offscreen.Reason.WORKERS],
+      justification: 'Run local WebGPU/WASM neural grammar correction via Transformers.js',
+    })
+    .catch((err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!msg.includes('Only a single offscreen document')) {
+        throw err;
+      }
+    })
+    .finally(() => {
+      offscreenCreating = null;
+    });
+
+  await offscreenCreating;
+}
+
+async function callOffscreen<T>(payload: Record<string, unknown>): Promise<T> {
+  await ensureOffscreenDocument();
+  const res = (await chrome.runtime.sendMessage({
+    target: 'offscreen',
+    ...payload,
+  })) as MessageEnvelope<T>;
+  if (!res) {
+    throw new Error('Local neural offscreen engine did not respond.');
+  }
+  if (!res.ok) {
+    throw new Error(res.error);
+  }
+  return res.data;
+}
 
 async function getLinter(dialect: EnglishDialect): Promise<AimLinter> {
   if (linterInstance) {
@@ -61,6 +123,35 @@ async function broadcastSettings(settings: UserSettings): Promise<void> {
   } catch {
     // ignore tabs without content scripts
   }
+}
+
+async function runConfiguredContextAI(
+  text: string,
+  settings: UserSettings,
+  mode: 'grammar' | 'simplify' = 'grammar',
+): Promise<{ issues: GrammarIssue[]; correctedText?: string; engineLabel: string }> {
+  if (settings.ai.provider === 'local_browser') {
+    const modelId = getLocalBrowserModelSpec(settings.ai.model).id;
+    const data = await callOffscreen<{
+      correctedText: string;
+      issues: GrammarIssue[];
+      status: LocalModelStatus;
+    }>({
+      type: 'OFFSCREEN_CORRECT_TEXT',
+      modelId,
+      text,
+      mode,
+    });
+    cachedLocalStatus = data.status;
+    return {
+      issues: data.issues,
+      correctedText: data.correctedText,
+      engineLabel: `Local Neural (${data.status.device.toUpperCase()})`,
+    };
+  }
+
+  const issues = await aiClient.analyzeWithContext(text, settings.ai, settings.offlineOnly);
+  return { issues, engineLabel: `${settings.ai.provider} (${settings.ai.model})` };
 }
 
 async function handleRequest(request: ExtensionRequest): Promise<unknown> {
@@ -126,14 +217,17 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
 
     case 'ANALYZE_CONTEXT_AI': {
       const settings = await loadSettings();
-      if (settings.offlineOnly || settings.ai.provider === 'none') {
+      if (settings.ai.provider === 'none') {
         return { issues: [] };
       }
-      const issues = await aiClient.analyzeWithContext(
-        request.text,
-        settings.ai,
-        settings.offlineOnly,
-      );
+      if (settings.offlineOnly && settings.ai.provider !== 'local_browser') {
+        return { issues: [] };
+      }
+      // For local_browser auto-check, only run automatically if already downloaded/ready so we don't surprise-download 200MB on first keypress
+      if (settings.ai.provider === 'local_browser' && cachedLocalStatus.state !== 'ready') {
+        return { issues: [] };
+      }
+      const { issues } = await runConfiguredContextAI(request.text, settings, 'grammar');
       return { issues };
     }
 
@@ -150,20 +244,24 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
       let usedAI = false;
       let aiError: string | undefined;
 
-      if (!settings.offlineOnly && settings.ai.provider !== 'none' && settings.ai.model.trim()) {
+      const canUseLocalNeural = settings.ai.provider === 'local_browser';
+      const canUseExternalAI =
+        !settings.offlineOnly &&
+        settings.ai.provider !== 'none' &&
+        settings.ai.provider !== 'local_browser' &&
+        settings.ai.model.trim().length > 0;
+
+      if (canUseLocalNeural || canUseExternalAI) {
         try {
-          aiIssues = await aiClient.analyzeWithContext(
-            request.text,
-            settings.ai,
-            settings.offlineOnly,
-          );
+          const aiRes = await runConfiguredContextAI(request.text, settings, 'grammar');
+          aiIssues = aiRes.issues;
           usedAI = true;
         } catch (err) {
           aiError = err instanceof Error ? err.message : String(err);
         }
       }
 
-      // Context AI edits take priority on overlapping spans; keep non-overlapping offline fixes too
+      // Context AI / Local Neural edits take priority on overlapping spans; keep non-overlapping offline fixes too
       const merged: GrammarIssue[] = [...aiIssues];
       for (const off of offlineIssues) {
         const overlaps = merged.some(
@@ -182,6 +280,30 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
         await saveLedger(ledger);
       }
       return { result, usedAI, aiError, ledger };
+    }
+
+    case 'FIX_ADVISORY_ISSUE': {
+      const settings = await loadSettings();
+      if (settings.ai.provider === 'none') {
+        throw new Error(
+          'Select Built-In Local Neural Grammar, Ollama, or a cloud key in Settings to split/fix advisory warnings.',
+        );
+      }
+      if (settings.ai.provider === 'local_browser') {
+        const aiRes = await runConfiguredContextAI(request.sentence, settings, 'simplify');
+        const fixed = aiRes.correctedText?.trim() || request.sentence;
+        return { replacementText: fixed, engineLabel: aiRes.engineLabel };
+      }
+      const fixed = await aiClient.fixAdvisoryIssue(
+        request.sentence,
+        request.issue,
+        settings.ai,
+        settings.offlineOnly,
+      );
+      return {
+        replacementText: fixed,
+        engineLabel: `${settings.ai.provider} (${settings.ai.model})`,
+      };
     }
 
     case 'APPLY_BULK_FIX': {
@@ -250,6 +372,19 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
 
     case 'REWRITE_TEXT': {
       const settings = await loadSettings();
+      if (settings.ai.provider === 'local_browser') {
+        const mode = request.preset === 'concise' || request.preset === 'direct' ? 'simplify' : 'grammar';
+        const aiRes = await runConfiguredContextAI(request.text, settings, mode);
+        return {
+          result: {
+            originalText: request.text,
+            rewrittenText: aiRes.correctedText || request.text,
+            preset: request.preset,
+            provider: 'local_browser',
+            model: settings.ai.model,
+          },
+        };
+      }
       const result = await aiClient.rewriteText(
         request.text,
         request.preset,
@@ -261,6 +396,19 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
 
     case 'EXPLAIN_ISSUE_AI': {
       const settings = await loadSettings();
+      if (settings.ai.provider === 'local_browser') {
+        const aiRes = await runConfiguredContextAI(request.sentence, settings, 'grammar');
+        return {
+          result: {
+            issueId: request.issue.id,
+            explanation: request.issue.lesson.whyItMatters,
+            correctedSentence: aiRes.correctedText || request.sentence,
+            ruleTakeaway: request.issue.lesson.tip,
+            provider: 'local_browser',
+            model: settings.ai.model,
+          },
+        };
+      }
       const result = await aiClient.explainIssue(
         request.sentence,
         request.issue,
@@ -268,6 +416,21 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
         settings.offlineOnly,
       );
       return { result };
+    }
+
+    case 'PRELOAD_LOCAL_MODEL': {
+      const settings = await loadSettings();
+      const modelId = getLocalBrowserModelSpec(request.modelId || settings.ai.model).id;
+      const status = await callOffscreen<LocalModelStatus>({
+        type: 'OFFSCREEN_PRELOAD',
+        modelId,
+      });
+      cachedLocalStatus = status;
+      return { status };
+    }
+
+    case 'GET_LOCAL_MODEL_STATUS': {
+      return { status: cachedLocalStatus };
     }
 
     case 'GET_DRILLS': {
@@ -283,6 +446,17 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
 
     case 'TEST_AI_CONNECTION': {
       const settings = await loadSettings();
+      if (settings.ai.provider === 'local_browser') {
+        const aiRes = await runConfiguredContextAI(
+          'I think its works decent on horribly typed wort\'s.',
+          settings,
+          'grammar',
+        );
+        return {
+          ok: true,
+          reply: `${aiRes.engineLabel} → "${aiRes.correctedText}"`,
+        };
+      }
       const reply = await aiClient.complete(
         settings.ai,
         'Reply with the single word: READY',
@@ -296,10 +470,18 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
 
 chrome.runtime.onMessage.addListener(
   (
-    request: ExtensionRequest,
+    request: ExtensionRequest & { target?: string; status?: LocalModelStatus },
     _sender: chrome.runtime.MessageSender,
     sendResponse: (response: MessageEnvelope<unknown>) => void,
   ) => {
+    // Messages specifically targeted at the offscreen document are handled by offscreen.js
+    if (request?.target === 'offscreen') return false;
+
+    if ((request as { type?: string })?.type === 'OFFSCREEN_MODEL_STATUS' && request.status) {
+      cachedLocalStatus = request.status;
+      return false;
+    }
+
     handleRequest(request)
       .then((data) => sendResponse({ ok: true, data }))
       .catch((err: unknown) => {

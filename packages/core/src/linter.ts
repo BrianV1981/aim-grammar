@@ -8,7 +8,11 @@ import {
   type Linter,
   type Suggestion,
 } from 'harper.js';
-import { detectStrayPunctuationWords, runContextGrammarRules } from './contextRules.js';
+import {
+  detectMergedWords,
+  detectStrayPunctuationWords,
+  runContextGrammarRules,
+} from './contextRules.js';
 import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
 import {
   extractNeighborWords,
@@ -40,8 +44,18 @@ const SAFE_BULK_FIX_RULES = new Set([
   'RepeatedWords',
   'SentenceCapitalization',
   'Spaces',
+  'CommaFixes',
   'CorrectNumberSuffix',
   'UnclosedQuotes',
+]);
+
+// Common developer & everyday technical acronyms that should never be mangled into unrelated words ("cli"->"Chi", "md"->"me")
+const TECH_ACRONYM_SAFELIST = new Set([
+  'md', 'cli', 'ui', 'ux', 'api', 'apis', 'sdk', 'wasm', 'onnx', 'llm', 'llms',
+  'gpu', 'gpus', 'cpu', 'cpus', 'ts', 'js', 'tsx', 'jsx', 'json', 'yaml', 'yml',
+  'toml', 'html', 'css', 'repo', 'repos', 'cron', 'wsl', 'wsl2', 'tmux', 'oauth',
+  'mcp', 'mv3', 'gec', 'http', 'https', 'url', 'urls', 'npm', 'pnpm', 'git', 'ssh',
+  'env', 'dev', 'prod', 'localhost', 'ollama', 'webgpu',
 ]);
 
 function toHarperDialect(dialect: EnglishDialect): Dialect {
@@ -90,6 +104,7 @@ function spansOverlap(a: TextSpan, b: TextSpan): boolean {
 
 function issuePriority(issue: GrammarIssue): number {
   if (issue.ruleId === 'StrayInWordPunctuation') return 100;
+  if (issue.ruleId === 'MergedWordSplit') return 95;
   if (issue.ruleId.startsWith('Context')) return 90;
   if (issue.lintKind === 'Typo' || issue.ruleId === 'SplitWords' || issue.ruleId === 'TransposedSpace') {
     return 85;
@@ -218,22 +233,41 @@ export class AimLinter {
     }
   }
 
-  private async isDictionaryWord(candidate: string): Promise<boolean> {
-    const organized = await this.linter.organizedLints(`The ${candidate}.`, {
+  private async inspectWord(word: string): Promise<{ valid: boolean; topSuggestion?: string }> {
+    if (TECH_ACRONYM_SAFELIST.has(word.toLowerCase())) {
+      return { valid: true };
+    }
+    const organized = await this.linter.organizedLints(`The ${word}.`, {
       language: 'plaintext',
       dedup: true,
     });
     let hasSpellingError = false;
+    let topSuggestion: string | undefined;
     for (const [ruleId, lints] of Object.entries(organized)) {
       for (const lint of lints) {
         const kind = lint.lint_kind();
         if (ruleId === 'SpellCheck' || kind === 'Spelling' || kind === 'Typo') {
           hasSpellingError = true;
+          if (!topSuggestion) {
+            const raw = lint.suggestions();
+            const mapped = raw.map((s) => {
+              const m = mapSuggestion(s, word);
+              this.safeFree(s);
+              return m;
+            });
+            const reranked = rerankSpellingSuggestions(word, mapped);
+            topSuggestion = reranked[0]?.replacementText;
+          }
         }
         this.safeFree(lint);
       }
     }
-    return !hasSpellingError;
+    return { valid: !hasSpellingError, topSuggestion };
+  }
+
+  private async isDictionaryWord(candidate: string): Promise<boolean> {
+    const res = await this.inspectWord(candidate);
+    return res.valid;
   }
 
   async lint(text: string, options: LintRequestOptions = {}): Promise<GrammarIssue[]> {
@@ -283,7 +317,8 @@ export class AimLinter {
 
           if (
             category === 'spelling' &&
-            dictionaryLower.has(problemText.trim().toLowerCase())
+            (dictionaryLower.has(problemText.trim().toLowerCase()) ||
+              TECH_ACRONYM_SAFELIST.has(problemText.trim().toLowerCase()))
           ) {
             continue;
           }
@@ -353,6 +388,18 @@ export class AimLinter {
       disabledRules,
     );
     issues.push(...strayIssues);
+
+    // Add merged-word splitter (e.g., "completlyin" -> "completely in", "inthe" -> "in the")
+    const mergedIssues = await detectMergedWords(
+      text,
+      maskedText,
+      (word) => this.inspectWord(word),
+      disabledRules,
+    );
+    for (const mi of mergedIssues) {
+      if (dictionaryLower.has(mi.problemText.trim().toLowerCase())) continue;
+      issues.push(mi);
+    }
 
     // Add offline sentence-context grammar & real-word typo rules
     const contextIssues = runContextGrammarRules(text, maskedText, disabledRules);

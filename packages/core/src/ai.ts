@@ -2,12 +2,56 @@ import type {
   AIProviderConfig,
   GrammarIssue,
   IssueCategory,
+  LocalBrowserModelId,
   RewritePreset,
   RewriteResult,
   TutorExplanationResult,
 } from './types.js';
 
 export type FetchLike = typeof fetch;
+
+export interface LocalBrowserModelSpec {
+  id: LocalBrowserModelId;
+  label: string;
+  sizeLabel: string;
+  grammarPrefix: string;
+  simplifyPrefix: string;
+  description: string;
+}
+
+export const LOCAL_BROWSER_MODELS: Record<LocalBrowserModelId, LocalBrowserModelSpec> = {
+  'Xenova/t5-base-grammar-correction': {
+    id: 'Xenova/t5-base-grammar-correction',
+    label: 'T5-Base Grammar Correction (Recommended)',
+    sizeLabel: '~238 MB cached once',
+    grammarPrefix: 'grammar: ',
+    simplifyPrefix: 'grammar: ',
+    description: 'Best offline neural grammar accuracy for messy typing and real-word errors.',
+  },
+  'Xenova/grammar-synthesis-small': {
+    id: 'Xenova/grammar-synthesis-small',
+    label: 'Grammar Synthesis Small (Fastest)',
+    sizeLabel: '~91 MB cached once',
+    grammarPrefix: '',
+    simplifyPrefix: '',
+    description: 'Compact and super fast; great for lighter laptops and instant sentence cleanup.',
+  },
+  'vikasghodke/quietchip-grammar-coedit-small-onnx': {
+    id: 'vikasghodke/quietchip-grammar-coedit-small-onnx',
+    label: 'CoEdIT Small (Grammar + Split/Clarity)',
+    sizeLabel: '~90 MB cached once',
+    grammarPrefix: 'Fix grammatical errors in this sentence: ',
+    simplifyPrefix: 'Make this sentence simpler and clearer: ',
+    description: 'Instruction-tuned on Grammarly CoEdIT for both grammar fixes and splitting long sentences.',
+  },
+};
+
+export function getLocalBrowserModelSpec(modelId: string): LocalBrowserModelSpec {
+  if (modelId in LOCAL_BROWSER_MODELS) {
+    return LOCAL_BROWSER_MODELS[modelId as LocalBrowserModelId];
+  }
+  return LOCAL_BROWSER_MODELS['Xenova/t5-base-grammar-correction'];
+}
 
 const PRESET_INSTRUCTIONS: Record<RewritePreset, string> = {
   minimal_voice_lock:
@@ -28,6 +72,13 @@ function normalizeBaseUrl(url: string): string {
 
 export function getDefaultProviderConfig(provider: AIProviderConfig['provider']): AIProviderConfig {
   switch (provider) {
+    case 'local_browser':
+      return {
+        provider: 'local_browser',
+        baseUrl: '',
+        apiKey: '',
+        model: 'Xenova/t5-base-grammar-correction',
+      };
     case 'ollama':
       return {
         provider: 'ollama',
@@ -77,6 +128,11 @@ export class AimAIClient {
   private assertAvailable(config: AIProviderConfig, offlineOnly: boolean): void {
     if (offlineOnly) {
       throw new Error('Offline-Only mode is enabled. Disable Offline-Only mode to use AI features.');
+    }
+    if (config.provider === 'local_browser') {
+      throw new Error(
+        'Built-In Browser Neural GEC runs in the extension offscreen engine, not HTTP fetch.',
+      );
     }
     if (config.provider === 'none') {
       throw new Error('No AI provider configured. Choose Ollama, OpenAI-compatible, Gemini, or Anthropic in Settings.');
@@ -138,6 +194,34 @@ export class AimAIClient {
       provider: config.provider,
       model: config.model,
     };
+  }
+
+  /**
+   * Generates a concrete fix/split replacement for an advisory issue that has 0 deterministic fixes
+   * (such as LongSentences / Readability / Style).
+   */
+  async fixAdvisoryIssue(
+    sentence: string,
+    issue: GrammarIssue,
+    config: AIProviderConfig,
+    offlineOnly = false,
+  ): Promise<string> {
+    const isLongSentence =
+      issue.ruleId === 'LongSentences' || /words long/i.test(issue.message);
+    const systemPrompt = isLongSentence
+      ? [
+          'You are a concise writing coach for aim-grammar.',
+          'Split this overly long sentence into 2–3 clear, natural sentences AND fix any grammar/spelling slips inside it.',
+          'Strictly preserve the writer’s authentic voice and meaning. Do NOT make it sound robotic or corporate.',
+          'Return ONLY the improved text with no quotes, preamble, or markdown.',
+        ].join('\n')
+      : [
+          'You are a concise writing coach for aim-grammar.',
+          `Resolve this writing issue cleanly while preserving the writer’s authentic voice: ${issue.message}`,
+          'Return ONLY the improved text with no quotes, preamble, or markdown.',
+        ].join('\n');
+
+    return (await this.complete(config, systemPrompt, sentence, offlineOnly)).trim();
   }
 
   async explainIssue(

@@ -65,6 +65,20 @@ describe('Context-Aware Grammar Overhaul (real messy typing samples)', () => {
     );
   });
 
+  it('handles the real 49-word technical message (Im, wizaard, tecjnically, be round, completlyin, cli/md/ui, emails,calendar)', async () => {
+    const input =
+      'md and install instructions, setup, etc. Im wondering if we shoudl also wire up our wizaard into this ui as well, but keep the cli wizard, because, tecjnically, this ui is just polish and the system can be round completlyin the background via prompts and emails,calendar updates, etc.';
+    const issues = await linter.lint(input);
+    const bulk = computeBulkFix(input, issues, 'safe');
+
+    expect(bulk.fixedText).toContain('md and install instructions');
+    expect(bulk.fixedText).toContain("I'm wondering if we should also wire up our wizard");
+    expect(bulk.fixedText).toContain('keep the CLI wizard');
+    expect(bulk.fixedText).toContain('technically');
+    expect(bulk.fixedText).toContain('the system can be run completely in the background');
+    expect(bulk.fixedText).toContain('emails, calendar updates');
+  });
+
   it('aligns structured Context AI diff edits to exact spans and ignores hallucinated substrings', async () => {
     const payload = [
       {

@@ -286,6 +286,53 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     safeForBulkFix: true,
   },
   {
+    ruleId: 'ContextImContraction',
+    lintKind: 'Punctuation',
+    category: 'spelling',
+    regex:
+      /\b(im)\s+(wondering|seeing|thinking|going|trying|looking|building|working|using|making|getting|doing|saying|having|feeling|running|not|a|an|just|so|really|very|pretty|sure|ready|happy|glad|sorry|sick|done|here|back|fine|good|okay|ok)\b/gi,
+    getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
+    getReplacement: () => "I'm",
+    message: (m) => `Use the contraction "I'm" ("I am") before "${m[2]}".`,
+    lesson: {
+      title: 'Contraction "I\'m" (I am)',
+      summary: 'Always capitalize "I" and include the apostrophe in "I\'m".',
+      whyItMatters: 'Missing the apostrophe in "Im" causes spellcheckers to misread it as "I" or "Id".',
+      tip: 'Use "I\'m" whenever you can expand it to "I am".',
+      examples: [
+        { wrong: 'Im wondering if we should add this.', right: "I'm wondering if we should add this." },
+      ],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextBeRoundToRun',
+    lintKind: 'WordChoice',
+    category: 'grammar',
+    regex: /\b(can|could|will|would|should|may|might|to)\s+be\s+(round)\b/gi,
+    guard: (_match, fullText) =>
+      /\b(system|app|script|service|background|server|code|tool|command|job|task|process|model|locally|offline)\b/i.test(
+        fullText,
+      ),
+    getTargetSpan: (m) => {
+      const idx = m[0].toLowerCase().lastIndexOf('round');
+      return { start: m.index + idx, end: m.index + idx + 5 };
+    },
+    getReplacement: (m) => preserveCase(m[2], 'run'),
+    message: () => 'Context typo: in a software/system sentence, did you mean "be run" instead of "be round"?',
+    lesson: {
+      title: 'Context-Sensitive Verb ("be run" vs. "be round")',
+      summary: '"Round" is an adjective for shape; the passive past participle of "run" is "run".',
+      whyItMatters: 'Because "round" is a valid dictionary word, spellcheckers pass it silently.',
+      tip: 'Use "can be run" when describing a system, program, or task executing.',
+      examples: [
+        { wrong: 'The system can be round in the background.', right: 'The system can be run in the background.' },
+      ],
+    },
+    safeForBulkFix: true,
+  },
+  {
     ruleId: 'ContextDoesntVerbBase',
     lintKind: 'Agreement',
     category: 'grammar',
@@ -419,6 +466,96 @@ export async function detectStrayPunctuationWords(
           'Semicolons sit right next to "l" and "p" on QWERTY keyboards and often sneak into words during fast typing.',
         ),
       });
+    }
+  }
+
+  return issues;
+}
+
+const MERGED_SUFFIX_WORDS = ['in', 'the', 'to', 'of', 'on', 'at', 'is', 'it', 'by', 'or', 'as', 'an'];
+
+/**
+ * Detects accidentally merged words where a trailing function word got glued onto the previous
+ * word (e.g. "completlyin" -> "completely in", "inthe" -> "in the", "ofthe" -> "of the").
+ */
+export async function detectMergedWords(
+  originalText: string,
+  maskedText: string,
+  suggestWord: (word: string) => Promise<{ valid: boolean; topSuggestion?: string }>,
+  disabledRules: Set<string>,
+): Promise<GrammarIssue[]> {
+  if (disabledRules.has('MergedWordSplit')) return [];
+  const issues: GrammarIssue[] = [];
+  const regex = /\b([A-Za-z]{5,})\b/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(maskedText)) !== null) {
+    const start = match.index;
+    const end = match.index + match[0].length;
+    const token = originalText.slice(start, end);
+    const lower = token.toLowerCase();
+
+    // Only check tokens that Harper considers misspelled
+    const whole = await suggestWord(token);
+    if (whole.valid) continue;
+
+    for (const suffix of MERGED_SUFFIX_WORDS) {
+      if (lower.length < suffix.length + 3 || !lower.endsWith(suffix)) continue;
+      const prefix = token.slice(0, token.length - suffix.length);
+      const prefixCheck = await suggestWord(prefix);
+
+      if (prefixCheck.valid) {
+        const replacement = `${prefix} ${suffix}`;
+        issues.push({
+          id: `MergedWordSplit:${start}:${end}`,
+          ruleId: 'MergedWordSplit',
+          lintKind: 'Typo',
+          category: 'spelling',
+          severity: 'error',
+          span: { start, end },
+          problemText: token,
+          message: `Missing space between "${prefix}" and "${suffix}".`,
+          suggestions: [{ kind: 'replace', replacementText: replacement, label: replacement }],
+          safeForSpellingFix: true,
+          safeForBulkFix: true,
+          lesson: buildGrammarLesson(
+            'MergedWordSplit',
+            'Typo',
+            `Add the missing space: "${token}" → "${replacement}".`,
+            'Fast typing often skips the space bar before short words like "in", "the", or "to".',
+          ),
+        });
+        break;
+      } else if (
+        prefix.length >= 6 &&
+        prefixCheck.topSuggestion &&
+        !prefixCheck.topSuggestion.includes("'") &&
+        Math.abs(prefixCheck.topSuggestion.length - prefix.length) <= 1 &&
+        prefixCheck.topSuggestion.toLowerCase().startsWith(prefix.slice(0, 3).toLowerCase())
+      ) {
+        // Handles double-slip like "completlyin" -> ("completly" -> "completely") + " in"
+        const replacement = `${prefixCheck.topSuggestion} ${suffix}`;
+        issues.push({
+          id: `MergedWordSplit:${start}:${end}`,
+          ruleId: 'MergedWordSplit',
+          lintKind: 'Typo',
+          category: 'spelling',
+          severity: 'error',
+          span: { start, end },
+          problemText: token,
+          message: `Missing space and spelling slip: did you mean "${replacement}"?`,
+          suggestions: [{ kind: 'replace', replacementText: replacement, label: replacement }],
+          safeForSpellingFix: true,
+          safeForBulkFix: true,
+          lesson: buildGrammarLesson(
+            'MergedWordSplit',
+            'Typo',
+            `Split and fix "${token}" → "${replacement}".`,
+            'When a typo and a missed space collide, standard spellcheckers guess an unrelated single word.',
+          ),
+        });
+        break;
+      }
     }
   }
 

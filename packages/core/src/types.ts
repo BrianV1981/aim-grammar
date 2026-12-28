@@ -67,7 +67,26 @@ export interface BulkFixResult {
   summary: string;
 }
 
-export type AIProviderType = 'none' | 'ollama' | 'openai_compatible' | 'gemini' | 'anthropic';
+export type AIProviderType =
+  | 'local_browser'
+  | 'none'
+  | 'ollama'
+  | 'openai_compatible'
+  | 'gemini'
+  | 'anthropic';
+
+export type LocalBrowserModelId =
+  | 'Xenova/t5-base-grammar-correction'
+  | 'Xenova/grammar-synthesis-small'
+  | 'vikasghodke/quietchip-grammar-coedit-small-onnx';
+
+export interface LocalModelStatus {
+  state: 'idle' | 'downloading' | 'loading' | 'ready' | 'error';
+  modelId: string;
+  device: 'webgpu' | 'wasm' | 'unknown';
+  progress: number;
+  message: string;
+}
 
 export interface AIProviderConfig {
   provider: AIProviderType;

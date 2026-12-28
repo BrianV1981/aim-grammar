@@ -14,6 +14,7 @@ export interface OverlayCallbacks {
   onApplySuggestion: (issue: GrammarIssue, suggestion: IssueSuggestion) => void;
   onBulkFix: (scope: BulkFixScope) => void;
   onSmartFix: () => Promise<void>;
+  onFixAdvisoryIssue: (issue: GrammarIssue) => Promise<{ replacementText: string; engineLabel: string }>;
   onUndoLastBulk: () => void;
   onAddToDictionary: (word: string) => void;
   onDisableRule: (ruleId: string) => void;
@@ -322,6 +323,9 @@ export class ShadowOverlay {
   private aiExplanation: TutorExplanationResult | null = null;
   private aiExplainLoading = false;
   private aiExplainError = '';
+  private advisoryFixResult: { replacementText: string; engineLabel: string } | null = null;
+  private advisoryFixLoading = false;
+  private advisoryFixError = '';
   private aiMenuOpen = false;
   private aiRewriteBusy = false;
   private toastTimer: number | null = null;
@@ -378,6 +382,9 @@ export class ShadowOverlay {
     this.aiExplanation = null;
     this.aiExplainLoading = false;
     this.aiExplainError = '';
+    this.advisoryFixResult = null;
+    this.advisoryFixLoading = false;
+    this.advisoryFixError = '';
     this.popoverEl.style.display = 'none';
   }
 
@@ -486,12 +493,16 @@ export class ShadowOverlay {
     });
     this.barEl.appendChild(modeBtn);
 
-    if (!settings.offlineOnly && settings.ai.provider !== 'none') {
+    const aiAvailable =
+      settings.ai.provider === 'local_browser' ||
+      (!settings.offlineOnly && settings.ai.provider !== 'none');
+
+    if (aiAvailable) {
       const smartBtn = document.createElement('button');
       smartBtn.className = 'ag-btn ai';
       smartBtn.disabled = this.aiRewriteBusy;
       smartBtn.textContent = this.aiRewriteBusy ? 'Checking…' : '✨ Smart Fix';
-      smartBtn.title = 'Sentence-context grammar & typo fix using your AI model (Alt+Shift+A)';
+      smartBtn.title = 'Sentence-context neural & AI fix (Alt+Shift+A)';
       smartBtn.addEventListener('mousedown', async (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -514,17 +525,17 @@ export class ShadowOverlay {
     aiBtn.disabled = this.aiRewriteBusy;
     aiBtn.textContent = this.aiRewriteBusy
       ? 'Working…'
-      : settings.offlineOnly
+      : !aiAvailable
         ? 'Offline'
         : 'AI ▾';
-    aiBtn.title = settings.offlineOnly
+    aiBtn.title = !aiAvailable
       ? 'Offline-Only privacy mode active'
       : 'Voice-Lock minimal edits & tone rewrites';
     aiBtn.addEventListener('mousedown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (settings.offlineOnly) {
-        this.showToast('Offline-Only mode is active. Disable it in the popup to use AI rewrites.');
+      if (!aiAvailable) {
+        this.showToast('Offline-Only mode is active. Switch to Built-In Local Neural or disable Offline-Only in Settings.');
         return;
       }
       if (this.aiMenuOpen) {
@@ -562,6 +573,9 @@ export class ShadowOverlay {
     this.aiExplanation = null;
     this.aiExplainLoading = false;
     this.aiExplainError = '';
+    this.advisoryFixResult = null;
+    this.advisoryFixLoading = false;
+    this.advisoryFixError = '';
     this.renderPopoverContent(issue, anchor, settings);
   }
 
@@ -609,6 +623,80 @@ export class ShadowOverlay {
         chips.appendChild(chip);
       }
       this.popoverEl.appendChild(chips);
+    } else {
+      // Advisory issue with 0 deterministic fixes (e.g. LongSentences) -> 1-click AI/Neural Fix & Split!
+      const advisoryBox = document.createElement('div');
+      advisoryBox.style.marginBottom = '10px';
+
+      if (this.advisoryFixResult) {
+        const preview = document.createElement('div');
+        preview.className = 'ag-example';
+        preview.style.marginBottom = '8px';
+        const good = document.createElement('span');
+        good.className = 'ag-ex-good';
+        good.textContent = this.advisoryFixResult.replacementText;
+        preview.appendChild(good);
+
+        const applyBtn = document.createElement('button');
+        applyBtn.className = 'ag-chip';
+        applyBtn.textContent = `✓ Apply Fix (${this.advisoryFixResult.engineLabel})`;
+        applyBtn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const fixed = this.advisoryFixResult?.replacementText;
+          if (!fixed) return;
+          this.closePopover();
+          this.callbacks.onApplySuggestion(issue, {
+            kind: 'replace',
+            replacementText: fixed,
+            label: fixed,
+          });
+        });
+        advisoryBox.append(preview, applyBtn);
+      } else {
+        const aiReady =
+          settings.ai.provider === 'local_browser' ||
+          (!settings.offlineOnly && settings.ai.provider !== 'none');
+
+        const fixBtn = document.createElement('button');
+        fixBtn.className = 'ag-chip';
+        fixBtn.disabled = this.advisoryFixLoading || !aiReady;
+        fixBtn.textContent = this.advisoryFixLoading
+          ? 'Generating fix…'
+          : !aiReady
+            ? 'Enable Local Neural / AI in Settings to auto-split'
+            : issue.ruleId === 'LongSentences'
+              ? '✨ Split & Fix Sentence with AI'
+              : '✨ Generate Fix with AI';
+        fixBtn.addEventListener('mousedown', async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (this.advisoryFixLoading || !aiReady) return;
+          this.advisoryFixLoading = true;
+          this.advisoryFixError = '';
+          this.renderPopoverContent(issue, anchor, settings);
+          try {
+            this.advisoryFixResult = await this.callbacks.onFixAdvisoryIssue(issue);
+          } catch (err) {
+            this.advisoryFixError = err instanceof Error ? err.message : String(err);
+          } finally {
+            this.advisoryFixLoading = false;
+            this.renderPopoverContent(issue, anchor, settings);
+          }
+        });
+        advisoryBox.appendChild(fixBtn);
+
+        if (this.advisoryFixError) {
+          const errEl = document.createElement('div');
+          errEl.style.color = '#fca5a5';
+          errEl.style.fontSize = '11.5px';
+          errEl.style.marginTop = '5px';
+          errEl.textContent = this.advisoryFixError;
+          advisoryBox.appendChild(errEl);
+        }
+      }
+
+      this.popoverEl.appendChild(advisoryBox);
     }
 
     if (this.showLessonInFastMode) {

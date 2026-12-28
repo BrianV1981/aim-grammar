@@ -15,7 +15,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   allowedDomains: [],
   personalDictionary: [],
   disabledRules: [],
-  ai: getDefaultProviderConfig('ollama'),
+  ai: getDefaultProviderConfig('local_browser'),
 };
 
 export function normalizeDomain(hostOrUrl: string): string {

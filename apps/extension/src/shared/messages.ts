@@ -2,6 +2,7 @@ import type {
   BulkFixResult,
   BulkFixScope,
   GrammarIssue,
+  LocalModelStatus,
   MistakeLedger,
   PracticeDrillQuestion,
   RewritePreset,
@@ -28,7 +29,10 @@ export type ExtensionRequest =
   | { type: 'REMOVE_FROM_DICTIONARY'; word: string }
   | { type: 'DISABLE_RULE'; ruleId: string }
   | { type: 'REWRITE_TEXT'; text: string; preset: RewritePreset }
+  | { type: 'FIX_ADVISORY_ISSUE'; sentence: string; issue: GrammarIssue }
   | { type: 'EXPLAIN_ISSUE_AI'; sentence: string; issue: GrammarIssue }
+  | { type: 'PRELOAD_LOCAL_MODEL'; modelId?: string }
+  | { type: 'GET_LOCAL_MODEL_STATUS' }
   | { type: 'GET_DRILLS'; limit?: number }
   | { type: 'RESET_LEDGER' }
   | { type: 'TEST_AI_CONNECTION' };
@@ -73,7 +77,10 @@ export interface ExtensionResponseMap {
   REMOVE_FROM_DICTIONARY: StateResponse;
   DISABLE_RULE: StateResponse;
   REWRITE_TEXT: { result: RewriteResult };
+  FIX_ADVISORY_ISSUE: { replacementText: string; engineLabel: string };
   EXPLAIN_ISSUE_AI: { result: TutorExplanationResult };
+  PRELOAD_LOCAL_MODEL: { status: LocalModelStatus };
+  GET_LOCAL_MODEL_STATUS: { status: LocalModelStatus };
   GET_DRILLS: { drills: PracticeDrillQuestion[] };
   RESET_LEDGER: { ledger: MistakeLedger };
   TEST_AI_CONNECTION: { ok: boolean; reply: string };

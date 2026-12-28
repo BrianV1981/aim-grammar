@@ -127,29 +127,50 @@
       </div>
 
       <div class="card">
-        <h3 style="margin: 0 0 12px 0;">AI Engine (Local Ollama / LM Studio or Cloud BYOK)</h3>
-        <div class="grid-2">
-          <div class="field">
-            <label for="ai-provider">Provider</label>
-            <select id="ai-provider">
-              <option value="ollama">Ollama (Local — localhost:11434)</option>
-              <option value="openai_compatible">OpenAI-Compatible (LM Studio / OpenRouter / OpenAI / vLLM)</option>
-              <option value="gemini">Google Gemini (BYOK)</option>
-              <option value="anthropic">Anthropic Claude (BYOK)</option>
-              <option value="none">None (Deterministic Harper Only)</option>
+        <h3 style="margin: 0 0 12px 0;">AI &amp; Neural Grammar Engine (Built-In WebGPU, Local Ollama, or Cloud BYOK)</h3>
+        <div class="field">
+          <label for="ai-provider">Provider</label>
+          <select id="ai-provider">
+            <option value="local_browser">🧠 Built-In Browser Neural Grammar (Free Local WebGPU/WASM — Zero Setup)</option>
+            <option value="ollama">Ollama (Local — localhost:11434)</option>
+            <option value="openai_compatible">OpenAI-Compatible (LM Studio / OpenRouter / OpenAI / vLLM)</option>
+            <option value="gemini">Google Gemini (BYOK)</option>
+            <option value="anthropic">Anthropic Claude (BYOK)</option>
+            <option value="none">None (Deterministic Harper + Offline Context Rules Only)</option>
+          </select>
+        </div>
+
+        <div id="local-model-box" style="margin-bottom: 12px; padding: 12px; border-radius: 10px; background: #020617; border: 1px solid rgba(56, 189, 248, 0.3);">
+          <div class="field" style="margin-bottom: 8px;">
+            <label for="local-model-select">Built-In Neural Grammar Model (Cached Locally in Browser)</label>
+            <select id="local-model-select">
+              <option value="Xenova/t5-base-grammar-correction">T5-Base Grammar Correction — Best Accuracy (~238 MB cached once)</option>
+              <option value="Xenova/grammar-synthesis-small">Grammar Synthesis Small — Fastest (~91 MB cached once)</option>
+              <option value="vikasghodke/quietchip-grammar-coedit-small-onnx">CoEdIT Small — Grammar + Split Long Sentences (~90 MB cached once)</option>
             </select>
           </div>
-          <div class="field">
-            <label for="ai-model">Model Name</label>
-            <input type="text" id="ai-model" placeholder="e.g. llama3.2, gemini-2.5-flash, gpt-4o-mini" />
+          <div class="muted" id="local-model-desc" style="margin-bottom: 8px;"></div>
+          <div style="height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-bottom: 8px;">
+            <div id="local-model-bar" style="height: 100%; width: 0%; background: #10b981; transition: width 0.2s ease;"></div>
+          </div>
+          <div class="row">
+            <span class="muted" id="local-model-status">Not downloaded yet.</span>
+            <button class="btn primary" id="btn-preload-local">Download &amp; Warm Up Model</button>
           </div>
         </div>
 
-        <div class="grid-2">
-          <div class="field">
-            <label for="ai-base-url">Base URL</label>
-            <input type="url" id="ai-base-url" placeholder="http://localhost:11434" />
+        <div id="external-ai-fields">
+          <div class="grid-2">
+            <div class="field">
+              <label for="ai-model">Model Name</label>
+              <input type="text" id="ai-model" placeholder="e.g. llama3.2, gemini-2.5-flash, gpt-4o-mini" />
+            </div>
+            <div class="field">
+              <label for="ai-base-url">Base URL</label>
+              <input type="url" id="ai-base-url" placeholder="http://localhost:11434" />
+            </div>
           </div>
+
           <div class="field">
             <label for="ai-api-key">API Key (blank for local Ollama / LM Studio)</label>
             <input type="password" id="ai-api-key" placeholder="Optional for local models" />
@@ -158,7 +179,7 @@
 
         <div class="row" style="justify-content: flex-start;">
           <button class="btn primary" id="btn-save-ai">Save AI Settings</button>
-          <button class="btn" id="btn-test-ai">Test Connection</button>
+          <button class="btn" id="btn-test-ai">Test Engine</button>
         </div>
         <div id="ai-status" class="status-banner" style="margin-top: 10px;"></div>
       </div>

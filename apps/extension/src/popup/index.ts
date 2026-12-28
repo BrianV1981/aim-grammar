@@ -14,8 +14,11 @@ function render(settings: UserSettings, ledger: MistakeLedger): void {
   el<HTMLInputElement>('toggle-enabled').checked = settings.enabled;
   el<HTMLInputElement>('toggle-offline').checked = settings.offlineOnly;
   const autoAiEl = el<HTMLInputElement>('toggle-auto-ai');
-  autoAiEl.checked = settings.autoContextAI && !settings.offlineOnly;
-  autoAiEl.disabled = settings.offlineOnly || settings.ai.provider === 'none';
+  const canUseAi =
+    settings.ai.provider === 'local_browser' ||
+    (!settings.offlineOnly && settings.ai.provider !== 'none');
+  autoAiEl.checked = settings.autoContextAI && canUseAi;
+  autoAiEl.disabled = !canUseAi;
 
   const fastBtn = el<HTMLButtonElement>('mode-fast');
   const tutorBtn = el<HTMLButtonElement>('mode-tutor');

@@ -126,12 +126,39 @@ if (!wasmSource) {
 }
 copyFileSync(wasmSource, resolve(assetsDir, 'harper.wasm'));
 
+// Copy local ONNX Runtime WebGPU/WASM assets so Transformers.js runs 100% MV3 CSP-compliant
+const ortDistCandidates = [
+  resolve(rootDir, '../../node_modules/onnxruntime-web/dist'),
+  resolve(rootDir, 'node_modules/onnxruntime-web/dist'),
+];
+const ortDist = ortDistCandidates.find((p) => existsSync(p));
+if (!ortDist) {
+  throw new Error('Could not locate onnxruntime-web/dist in node_modules');
+}
+const ortOutDir = resolve(assetsDir, 'ort');
+mkdirSync(ortOutDir, { recursive: true });
+for (const file of [
+  'ort-wasm-simd-threaded.jsep.mjs',
+  'ort-wasm-simd-threaded.jsep.wasm',
+  'ort-wasm-simd-threaded.mjs',
+  'ort-wasm-simd-threaded.wasm',
+]) {
+  const src = resolve(ortDist, file);
+  if (existsSync(src)) {
+    copyFileSync(src, resolve(ortOutDir, file));
+  }
+}
+
 const stubNodeBuiltinsPlugin = {
   name: 'stub-node-builtins',
   setup(b) {
-    b.onResolve({ filter: /^fs$/ }, () => ({ path: 'fs', namespace: 'stub-fs' }));
-    b.onLoad({ filter: /.*/, namespace: 'stub-fs' }, () => ({
-      contents: 'export function readFile() { throw new Error("fs is unavailable in browser"); }',
+    b.onResolve({ filter: /^(fs|path|url|os|crypto|sharp|onnxruntime-node)$/ }, (args) => ({
+      path: args.path,
+      namespace: 'stub-node',
+    }));
+    b.onLoad({ filter: /.*/, namespace: 'stub-node' }, () => ({
+      contents:
+        'export default {}; export function readFile() { throw new Error("Node fs unavailable in browser"); } export const existsSync = () => false;',
       loader: 'js',
     }));
   },
@@ -150,6 +177,15 @@ await build({
   ...sharedOptions,
   entryPoints: [resolve(rootDir, 'src/background/index.ts')],
   outfile: resolve(distDir, 'background.js'),
+  format: 'esm',
+  platform: 'browser',
+});
+
+// Build MV3 Offscreen Local Neural GEC Engine (ESM)
+await build({
+  ...sharedOptions,
+  entryPoints: [resolve(rootDir, 'src/offscreen/index.ts')],
+  outfile: resolve(distDir, 'offscreen.js'),
   format: 'esm',
   platform: 'browser',
 });
