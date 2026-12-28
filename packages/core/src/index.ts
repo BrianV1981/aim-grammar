@@ -1,5 +1,6 @@
 export * from './types.js';
 export * from './masking.js';
+export * from './contextualLm.js';
 export * from './reranker.js';
 export * from './contextRules.js';
 export * from './lexicons.js';

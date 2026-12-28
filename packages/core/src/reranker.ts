@@ -1,4 +1,13 @@
+import {
+  STANDARD_CONTRACTIONS,
+  extractContextWindow,
+  getUnigramBonus,
+  scoreContextualCandidate,
+  type ContextWindow,
+} from './contextualLm.js';
 import type { IssueSuggestion } from './types.js';
+
+export { extractContextWindow };
 
 // QWERTY keyboard coordinates (row, col) for fat-finger distance calculation
 const QWERTY_COORDS: Record<string, [number, number]> = {
@@ -12,26 +21,6 @@ const QWERTY_COORDS: Record<string, [number, number]> = {
   n: [3, 6.0], m: [3, 7.0], ',': [3, 8.0], '.': [3, 9.0], '/': [3, 10.0],
 };
 
-// High-frequency everyday English words to break ties over obscure dictionary entries (e.g. "ideas" over "ode's")
-const COMMON_WORDS = new Set([
-  'the', 'be', 'to', 'of', 'and', 'a', 'in', 'that', 'have', 'i', 'it', 'for', 'not', 'on', 'with',
-  'he', 'as', 'you', 'do', 'at', 'this', 'but', 'his', 'by', 'from', 'they', 'we', 'say', 'her',
-  'she', 'or', 'an', 'will', 'my', 'one', 'all', 'would', 'there', 'their', 'what', 'so', 'up',
-  'out', 'if', 'about', 'who', 'get', 'which', 'go', 'me', 'when', 'make', 'can', 'like', 'time',
-  'no', 'just', 'him', 'know', 'take', 'people', 'into', 'year', 'your', 'good', 'some', 'could',
-  'them', 'see', 'other', 'than', 'then', 'now', 'look', 'only', 'come', 'its', 'over', 'think',
-  'also', 'back', 'after', 'use', 'two', 'how', 'our', 'work', 'first', 'well', 'way', 'even',
-  'new', 'want', 'because', 'any', 'these', 'give', 'day', 'most', 'us', 'should', 'need', 'needs',
-  'proper', 'learning', 'learn', 'words', 'word', 'correct', 'misspellings', 'grammar', 'sentence',
-  'context', 'ideas', 'idea', 'recommendation', 'interesting', 'separating', 'separate', 'complaints',
-  'deactivate', 'install', 'plugin', 'extension', 'browser', 'writing', 'written', 'mistakes', 'mistake',
-  'works', 'working', 'really', 'actually', 'probably', 'definitely', 'different', 'important', 'better',
-  'through', 'thought', 'though', 'something', 'anything', 'everything', 'nothing', 'someone', 'everyone',
-  'already', 'always', 'never', 'still', 'again', 'before', 'between', 'without', 'around', 'another',
-  'while', 'where', 'might', 'must', 'does', 'doing', 'done', 'being', 'been', 'having',
-  'making', 'using', 'getting', 'going', 'trying', 'building', 'starting', 'helping', 'checking',
-]);
-
 export function qwertyDistance(a: string, b: string): number {
   const ca = QWERTY_COORDS[a.toLowerCase()];
   const cb = QWERTY_COORDS[b.toLowerCase()];
@@ -40,9 +29,14 @@ export function qwertyDistance(a: string, b: string): number {
 }
 
 /**
- * Weighted Damerau-Levenshtein distance that treats adjacent letter swaps (e.g., "ar"<->"ra"
- * in "leraning"->"learning", "dl"<->"ld" in "shoudl"->"should") as low-cost single slips,
- * and weights QWERTY-adjacent substitutions cheaper than distant keys.
+ * Weighted Damerau-Levenshtein distance calibrated to real QWERTY typing physics:
+ * - Restoring a dropped double letter ("seing"->"seeing", "setings"->"settings",
+ *   "acount"->"account", "isue"->"issue") is discounted (0.42).
+ * - Restoring a dropped apostrophe in an exact contraction ("doesnt"->"doesn't") is 0.25.
+ * - Deleting an accidental repeated key ("wizaard"->"wizard") is 0.45.
+ * - Deleting an immediately adjacent same-row fat-finger key ("opf"->"of", "oideas"->"ideas")
+ *   is 0.50; diagonal deletion ("seing"->"sing") costs 0.68 so it never beats dropped doubles.
+ * - Adjacent letter transpositions ("accuont"->"account", "leraning"->"learning") cost 0.48.
  */
 export function keyboardWeightedDistance(source: string, target: string): number {
   const a = source.toLowerCase();
@@ -54,6 +48,8 @@ export function keyboardWeightedDistance(source: string, target: string): number
   for (let i = 0; i <= m; i++) dp[i][0] = i;
   for (let j = 0; j <= n; j++) dp[0][j] = j;
 
+  const isExactDroppedApostrophe = !a.includes("'") && b.includes("'") && b.replace(/'/g, '') === a;
+
   for (let i = 1; i <= m; i++) {
     for (let j = 1; j <= n; j++) {
       const charA = a[i - 1];
@@ -62,29 +58,46 @@ export function keyboardWeightedDistance(source: string, target: string): number
       let subCost = 0;
       if (charA !== charB) {
         const keyDist = qwertyDistance(charA, charB);
-        subCost = keyDist <= 1.45 ? 0.55 : 1.0;
+        subCost = keyDist <= 1.15 ? 0.52 : keyDist <= 1.45 ? 0.62 : 1.0;
       }
 
-      // Deleting an accidental fat-fingered extra key adjacent to a neighbor in the word is cheap
+      // Deleting an extra fat-fingered key in source
       let delCost = 1.0;
-      const prevNeighbor = i > 1 ? a[i - 2] : '';
-      const nextNeighbor = i < m ? a[i] : '';
-      if (
-        (prevNeighbor && (prevNeighbor === charA || qwertyDistance(charA, prevNeighbor) <= 1.45)) ||
-        (nextNeighbor && (nextNeighbor === charA || qwertyDistance(charA, nextNeighbor) <= 1.45))
-      ) {
-        delCost = 0.55;
+      const prevA = i > 1 ? a[i - 2] : '';
+      const nextA = i < m ? a[i] : '';
+      if ((prevA && prevA === charA) || (nextA && nextA === charA)) {
+        delCost = 0.45;
+      } else {
+        const dPrev = prevA ? qwertyDistance(charA, prevA) : 9;
+        const dNext = nextA ? qwertyDistance(charA, nextA) : 9;
+        const minNeighborDist = Math.min(dPrev, dNext);
+        if (minNeighborDist <= 1.15) {
+          delCost = 0.5;
+        } else if (minNeighborDist <= 1.45) {
+          delCost = 0.68;
+        }
+      }
+
+      // Inserting a missing letter into source
+      let insCost = 0.95;
+      const prevB = j > 1 ? b[j - 2] : '';
+      const nextB = j < n ? b[j] : '';
+      if (charB === "'" && isExactDroppedApostrophe) {
+        insCost = 0.25;
+      } else if ((prevB && prevB === charB) || (nextB && nextB === charB)) {
+        // Dropped double letter (e->ee, t->tt, s->ss, c->cc, l->ll, p->pp, r->rr, o->oo)
+        insCost = 0.42;
       }
 
       dp[i][j] = Math.min(
         dp[i - 1][j] + delCost,
-        dp[i][j - 1] + 0.95,
+        dp[i][j - 1] + insCost,
         dp[i - 1][j - 1] + subCost,
       );
 
-      // Adjacent transposition (Damerau): "leraning" -> "learning", "shoudl" -> "should"
+      // Adjacent transposition (Damerau): "accuont" -> "account", "leraning" -> "learning", "shoudl" -> "should"
       if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-        dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 0.5);
+        dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 0.48);
       }
     }
   }
@@ -92,92 +105,108 @@ export function keyboardWeightedDistance(source: string, target: string): number
   return dp[m][n];
 }
 
-export interface RerankContext {
-  prevWord?: string;
-  nextWord?: string;
-}
+export type RerankContext = ContextWindow;
 
-export function extractNeighborWords(text: string, start: number, end: number): RerankContext {
-  const before = text.slice(Math.max(0, start - 32), start);
-  const after = text.slice(end, Math.min(text.length, end + 32));
-  const prevMatch = before.match(/([A-Za-z']+)[^A-Za-z']*$/);
-  const nextMatch = after.match(/^[^A-Za-z']*([A-Za-z']+)/);
-  return {
-    prevWord: prevMatch?.[1]?.toLowerCase(),
-    nextWord: nextMatch?.[1]?.toLowerCase(),
-  };
+export function extractNeighborWords(text: string, start: number, end: number): ContextWindow {
+  return extractContextWindow(text, start, end);
 }
 
 /**
- * Reranks spelling suggestions using QWERTY keyboard physics, adjacent-transposition awareness,
- * apostrophe sanity, word frequency, and immediate neighbor context.
+ * Computes the combined Gboard-style candidate score (lower = better) combining QWERTY
+ * physics, contraction sanity, Zipf unigram frequency, and 4-token contextual n-gram LM.
+ */
+export function scoreSpellingCandidate(
+  problemText: string,
+  candidate: string,
+  context: ContextWindow = {},
+  originalIndex = 0,
+): number {
+  const typedHasApostrophe = problemText.includes("'");
+  const typedLower = problemText.toLowerCase();
+  const candLower = candidate.toLowerCase();
+
+  let score = keyboardWeightedDistance(problemText, candidate);
+
+  // Preserve a gentle bias toward Harper's original order when scores tie
+  score += originalIndex * 0.06;
+
+  // Contraction vs. unsolicited possessive handling
+  if (!typedHasApostrophe && candidate.includes("'")) {
+    const stripped = candLower.replace(/'/g, '');
+    if (STANDARD_CONTRACTIONS.has(candLower) && stripped === typedLower) {
+      // Exact dropped-apostrophe contraction ("doesnt" -> "doesn't", "wasnt" -> "wasn't", "youre" -> "you're")
+      score -= 0.78;
+    } else if (
+      STANDARD_CONTRACTIONS.has(candLower) &&
+      keyboardWeightedDistance(typedLower, stripped) <= 0.65
+    ) {
+      // Minor slip in a standard contraction
+      score -= 0.2;
+    } else {
+      // Heavily penalize unsolicited possessive apostrophes ("oideas" -> "ode's", "mesage" -> "mesa's")
+      score += 2.2;
+    }
+  }
+
+  // Tiered Zipf English word-frequency prior
+  score += getUnigramBonus(candLower);
+
+  // Exact same length + same letter multiset (pure transposition like "leraning" -> "learning", "probelm" -> "problem")
+  if (
+    candLower.length === typedLower.length &&
+    !candLower.includes(' ') &&
+    candLower.split('').sort().join('') === typedLower.split('').sort().join('')
+  ) {
+    score -= 0.65;
+  }
+
+  // 4-token contextual bigram/trigram + morphological frame scorer
+  score += scoreContextualCandidate(candLower, context, typedLower);
+
+  return score;
+}
+
+/**
+ * Reranks spelling suggestions using QWERTY keyboard physics, dropped-double weighting,
+ * contraction awareness, tiered word frequency, and 4-token contextual n-gram LM.
  */
 export function rerankSpellingSuggestions(
   problemText: string,
   suggestions: IssueSuggestion[],
-  context: RerankContext = {},
+  context: ContextWindow = {},
 ): IssueSuggestion[] {
   if (suggestions.length <= 1) return suggestions;
 
-  const typedHasApostrophe = problemText.includes("'");
-  const typedLower = problemText.toLowerCase();
-
-  const scored = suggestions.map((sug, originalIndex) => {
-    const candidate = sug.replacementText;
-    const candLower = candidate.toLowerCase();
-
-    let score = keyboardWeightedDistance(problemText, candidate);
-
-    // Preserve a gentle bias toward Harper's original order when distances tie
-    score += originalIndex * 0.08;
-
-    // Heavily penalize unsolicited possessive/contraction apostrophes ("oideas" -> "ode's")
-    if (!typedHasApostrophe && candidate.includes("'")) {
-      score += 2.2;
-    }
-
-    // Common English vocabulary boost
-    if (COMMON_WORDS.has(candLower)) {
-      score -= 0.45;
-    }
-
-    // Exact same length + same letter multiset (pure anagram/transposition like "leraning" -> "learning")
-    if (
-      candLower.length === typedLower.length &&
-      candLower.split('').sort().join('') === typedLower.split('').sort().join('')
-    ) {
-      score -= 0.65;
-    }
-
-    // Immediate context clues
-    if (context.prevWord) {
-      // After plural determiners ("these", "other", "many", "some", "all", "several") prefer plural nouns over "'s"
-      if (
-        ['other', 'these', 'those', 'many', 'several', 'few', 'some', 'all'].includes(
-          context.prevWord,
-        ) &&
-        candLower.endsWith('s') &&
-        !candidate.includes("'")
-      ) {
-        score -= 0.3;
-      }
-
-      // After "of" / "for" / "about" / "by", gerund "-ing" words are very common
-      if (['of', 'for', 'about', 'by', 'without'].includes(context.prevWord) && candLower.endsWith('ing')) {
-        score -= 0.15;
-      }
-    }
-
-    // Preposition "of" between noun and determiner ("context opf the")
-    if (candLower === 'of' && context.nextWord && ['the', 'a', 'an', 'my', 'your', 'our', 'their', 'this', 'that'].includes(context.nextWord)) {
-      score -= 0.9;
-    }
-
-    return { sug, score };
-  });
+  const scored = suggestions.map((sug, originalIndex) => ({
+    sug,
+    score: scoreSpellingCandidate(problemText, sug.replacementText, context, originalIndex),
+  }));
 
   scored.sort((a, b) => a.score - b.score);
   return scored.map((s) => s.sug);
+}
+
+/**
+ * Resolves collisions when Harper emits BOTH `SplitWords` (e.g. "adress" -> "a dress",
+ * "mesage" -> "me sage", "bettr" -> "bet tr") and `SpellCheck` (e.g. "address", "message",
+ * "better") on the exact same token span. Uses the contextual LM + keyboard distance so
+ * real idioms ("alot" -> "a lot", "beable" -> "be able") still split while single-word
+ * typos never get mangled into nonsense two-word fragments.
+ */
+export function shouldPreferSpellCheckOverSplit(
+  problemText: string,
+  spellCandidate: string,
+  splitCandidate: string,
+  context: ContextWindow = {},
+): boolean {
+  const spellScore = scoreSpellingCandidate(problemText, spellCandidate, context, 0);
+  // Base cost for inserting a missing space is 0.55 + contextual LM score of the split phrase
+  const splitEditDist =
+    splitCandidate.replace(/\s+/g, '').toLowerCase() === problemText.toLowerCase()
+      ? 0.55
+      : keyboardWeightedDistance(problemText, splitCandidate);
+  const splitScore = splitEditDist + scoreContextualCandidate(splitCandidate, context, problemText);
+  return spellScore < splitScore;
 }
 
 export function matchLeadingCapitalization(source: string, replacement: string): string {

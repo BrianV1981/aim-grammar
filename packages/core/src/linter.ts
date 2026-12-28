@@ -19,9 +19,10 @@ import { getEnabledLexiconWords } from './lexicons.js';
 import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
 import { runCodeSwitchingShield } from './registerShield.js';
 import {
-  extractNeighborWords,
+  extractContextWindow,
   matchLeadingCapitalization,
   rerankSpellingSuggestions,
+  shouldPreferSpellCheckOverSplit,
 } from './reranker.js';
 import { buildGrammarLesson, mapLintKindToCategory } from './tutor.js';
 import type {
@@ -471,7 +472,7 @@ export class AimLinter {
             }
 
             if (category === 'spelling' && suggestions.length > 1) {
-              const neighborContext = extractNeighborWords(text, span.start, span.end);
+              const neighborContext = extractContextWindow(text, span.start, span.end);
               suggestions = rerankSpellingSuggestions(problemText, suggestions, neighborContext).map(
                 (s) => {
                   if (s.kind !== 'replace') return s;
@@ -592,7 +593,26 @@ export class AimLinter {
         }
       }
 
-      return resolveOverlappingIssues(issues);
+      // Resolve SplitWords vs. SpellCheck collisions on the exact same span using Gboard LM scoring
+      // (stops "adress"->"a dress", "mesage"->"me sage", "bettr"->"bet tr" while keeping "alot"->"a lot")
+      const spellBySpan = new Map<string, GrammarIssue>();
+      for (const iss of issues) {
+        if (iss.ruleId === 'SpellCheck' && iss.suggestions[0]?.replacementText) {
+          spellBySpan.set(`${iss.span.start}:${iss.span.end}`, iss);
+        }
+      }
+      const filteredIssues = issues.filter((iss) => {
+        if (iss.ruleId !== 'SplitWords') return true;
+        const key = `${iss.span.start}:${iss.span.end}`;
+        const spellMatch = spellBySpan.get(key);
+        const splitRep = iss.suggestions[0]?.replacementText;
+        const spellRep = spellMatch?.suggestions[0]?.replacementText;
+        if (!spellMatch || !splitRep || !spellRep) return true;
+        const ctx = extractContextWindow(text, iss.span.start, iss.span.end);
+        return !shouldPreferSpellCheckOverSplit(iss.problemText, spellRep, splitRep, ctx);
+      });
+
+      return resolveOverlappingIssues(filteredIssues);
     });
   }
 

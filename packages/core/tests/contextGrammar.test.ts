@@ -4,7 +4,10 @@ import {
   AimAIClient,
   AimLinter,
   computeBulkFix,
+  extractContextWindow,
   getDefaultProviderConfig,
+  keyboardWeightedDistance,
+  rerankSpellingSuggestions,
 } from '../src/index.js';
 
 describe('Context-Aware Grammar Overhaul (real messy typing samples)', () => {
@@ -177,5 +180,88 @@ describe('Context-Aware Grammar Overhaul (real messy typing samples)', () => {
     const verbEncounter = 'Some people can encounter with strangers online.';
     const verbBulk = computeBulkFix(verbEncounter, await linter.lint(verbEncounter), 'safe');
     expect(verbBulk.fixedText).toBe('Some people can encounter strangers online.');
+  });
+
+  it('#57: weights dropped doubles & fat-finger slips cleanly and respects sentence boundaries in 4-token context windows', () => {
+    // Dropped double letters beat diagonal deletions
+    expect(keyboardWeightedDistance('seing', 'seeing')).toBeLessThan(
+      keyboardWeightedDistance('seing', 'sing'),
+    );
+    expect(keyboardWeightedDistance('setings', 'settings')).toBeLessThan(
+      keyboardWeightedDistance('setings', 'stings'),
+    );
+    expect(keyboardWeightedDistance('isue', 'issue')).toBeLessThan(
+      keyboardWeightedDistance('isue', 'isle'),
+    );
+    expect(keyboardWeightedDistance('opf', 'of')).toBeLessThanOrEqual(0.55);
+    expect(keyboardWeightedDistance('doesnt', "doesn't")).toBeLessThanOrEqual(0.3);
+
+    // 4-token context extraction stops cleanly at sentence boundaries
+    const multi = 'First sentence ends here. Taking into the accuont opf the sentence!';
+    const start = multi.indexOf('accuont');
+    const ctx = extractContextWindow(multi, start, start + 'accuont'.length);
+    expect(ctx.prev2).toBe('into');
+    expect(ctx.prev1).toBe('the');
+    expect(ctx.next1).toBe('opf');
+    expect(ctx.next2).toBe('the');
+
+    const startOfSent = multi.indexOf('Taking');
+    const startCtx = extractContextWindow(multi, startOfSent, startOfSent + 6);
+    expect(startCtx.prev1).toBeUndefined();
+    expect(startCtx.prev2).toBeUndefined();
+    expect(startCtx.next1).toBe('into');
+    expect(startCtx.next2).toBe('the');
+
+    // Reranker latency well under 2ms budget (100 calls < 50ms)
+    const sugs = [
+      { kind: 'replace' as const, replacementText: 'sing', label: 'sing' },
+      { kind: 'replace' as const, replacementText: 'seine', label: 'seine' },
+      { kind: 'replace' as const, replacementText: 'seeing', label: 'seeing' },
+    ];
+    const t0 = performance.now();
+    for (let i = 0; i < 100; i++) {
+      const ranked = rerankSpellingSuggestions('seing', sugs, {
+        prev2: 'what',
+        prev1: 'i',
+        next1: 'right',
+        next2: 'now',
+      });
+      expect(ranked[0].replacementText).toBe('seeing');
+    }
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
+
+  it('#57: Gboard-grade contextual reranker fixes seing->seeing, accuont opf->account of, contractions, and SplitWords collisions offline', async () => {
+    const cases: Array<[string, string]> = [
+      ['This is what I seing right now.', 'This is what I seeing right now.'],
+      ['what I am seing in this test.', 'What I am seeing in this test.'],
+      ['taking into the accuont opf the sentence', 'Taking into the account of the sentence'],
+      [
+        'It doesnt work and he didnt know why she wasnt sure.',
+        "It doesn't work and he didn't know why she wasn't sure.",
+      ],
+      [
+        'I am runing into an isue with my acount and setings on my broswer.',
+        'I am running into an issue with my account and settings on my browser.',
+      ],
+      [
+        'I need to send the adress and mesage before tomorow, and we shouldnt ignore bettr results on his projct.',
+        "I need to send the address and message before tomorrow, and we shouldn't ignore better results on his project.",
+      ],
+      [
+        'Thanks alot for taking this into acount — I havent seen that befor!',
+        "Thanks a lot for taking this into account — I haven't seen that before!",
+      ],
+      [
+        'Youre going to love what hes doing with his projct.',
+        "You're going to love what he's doing with his project.",
+      ],
+    ];
+
+    for (const [input, expected] of cases) {
+      const issues = await linter.lint(input);
+      const bulk = computeBulkFix(input, issues, 'safe');
+      expect(bulk.fixedText).toBe(expected);
+    }
   });
 });
