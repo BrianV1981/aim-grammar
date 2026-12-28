@@ -6,52 +6,136 @@
   <title>AIM Grammar — Desktop Hotkey HUD</title>
   <style>
     :root, [data-theme="emerald"] {
-      --bg: #050505; --panel: #0a0f0d; --border: rgba(0,255,163,0.34);
+      --bg: #050505; --panel: #0a0f0d; --surface: #040706; --border: rgba(0,255,163,0.34);
       --accent: #00ffa3; --accent-fg: #030705; --text: #f3f4f6; --muted: #8b95a5;
+      --danger-soft: rgba(239,68,68,0.2); --danger-text: #fca5a5;
+      --ok-soft: rgba(0,255,163,0.16); --ok-text: #6ee7b7;
+    }
+    [data-theme="oled"] {
+      --bg: #000000; --panel: #040406; --surface: #09090b; --border: rgba(0,255,163,0.42);
+      --accent: #00ffa3; --accent-fg: #000000; --text: #ffffff; --muted: #737373;
+    }
+    [data-theme="light"] {
+      --bg: #f1f5f9; --panel: #ffffff; --surface: #f8fafc; --border: rgba(4,120,87,0.36);
+      --accent: #047857; --accent-fg: #ffffff; --text: #09090b; --muted: #64748b;
+      --danger-soft: rgba(220,38,38,0.12); --danger-text: #b91c1c;
+      --ok-soft: rgba(4,120,87,0.12); --ok-text: #065f46;
+    }
+    [data-theme="navy"] {
+      --bg: #060c1a; --panel: #0a1428; --surface: #070e1d; --border: rgba(255,87,34,0.45);
+      --accent: #ff5722; --accent-fg: #ffffff; --text: #e2e8f0; --muted: #8499ba;
+    }
+    [data-theme="cyber"] {
+      --bg: #090512; --panel: #110b22; --surface: #0b0717; --border: rgba(217,70,239,0.45);
+      --accent: #d946ef; --accent-fg: #ffffff; --text: #f5f3ff; --muted: #a78bfa;
+    }
+    [data-theme="amber"] {
+      --bg: #0c0905; --panel: #161108; --surface: #0f0b05; --border: rgba(245,158,11,0.45);
+      --accent: #f59e0b; --accent-fg: #090602; --text: #fef3c7; --muted: #b49a6a;
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; padding: 14px; background: var(--bg); color: var(--text);
-      font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0; padding: 12px; background: var(--bg); color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     }
     .hud {
       background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-      padding: 14px; display: flex; flex-direction: column; gap: 10px;
-      box-shadow: 0 22px 54px rgba(0,0,0,0.85);
+      padding: 13px; display: flex; flex-direction: column; gap: 9px;
+      box-shadow: 0 22px 54px rgba(0,0,0,0.82);
     }
-    .top { display: flex; justify-content: space-between; align-items: center; }
-    .brand { font-family: ui-monospace, monospace; font-weight: 800; font-size: 13px; }
+    .top {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      cursor: move; user-select: none;
+    }
+    .brand { font-family: ui-monospace, monospace; font-weight: 800; font-size: 13px; letter-spacing: 0.02em; }
     .brand span { color: var(--accent); }
+    .top-right { display: flex; align-items: center; gap: 8px; }
+    .badge {
+      font-family: ui-monospace, monospace; font-size: 10px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px; background: var(--ok-soft); color: var(--ok-text);
+      border: 1px solid var(--border);
+    }
+    select {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 2px 6px; font-size: 11px; font-family: ui-monospace, monospace;
+    }
     textarea {
-      width: 100%; min-height: 110px; resize: vertical; border-radius: 9px;
-      border: 1px solid rgba(255,255,255,0.12); background: #040706; color: var(--text);
-      padding: 10px; font-size: 13.5px; font-family: inherit; outline: none;
+      width: 100%; min-height: 112px; resize: vertical; border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.14); background: var(--surface); color: var(--text);
+      padding: 10px; font-size: 13.5px; line-height: 1.45; font-family: inherit; outline: none;
     }
     textarea:focus { border-color: var(--accent); }
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .issues {
+      display: flex; flex-wrap: wrap; gap: 6px; max-height: 76px; overflow-y: auto;
+    }
+    .issue-empty { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); }
+    .issue-chip {
+      border-radius: 7px; padding: 4px 8px; font-size: 11.5px; cursor: pointer;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--text);
+      font-family: ui-monospace, monospace;
+    }
+    .issue-chip:hover { border-color: var(--accent); background: rgba(255,255,255,0.09); }
+    .issue-bad { color: var(--danger-text); text-decoration: line-through; }
+    .issue-good { color: var(--ok-text); font-weight: 700; }
+    .diff-box {
+      display: none; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); padding: 8px 10px; font-size: 12.5px; line-height: 1.45;
+      max-height: 74px; overflow-y: auto;
+    }
+    .diff-del { background: var(--danger-soft); color: var(--danger-text); text-decoration: line-through; padding: 0 2px; border-radius: 3px; }
+    .diff-ins { background: var(--ok-soft); color: var(--ok-text); text-decoration: none; font-weight: 600; padding: 0 2px; border-radius: 3px; }
+    .actions { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
     button {
-      border-radius: 8px; padding: 7px 12px; font-family: ui-monospace, monospace;
+      border-radius: 8px; padding: 6px 11px; font-family: ui-monospace, monospace;
       font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid var(--border);
       background: rgba(255,255,255,0.06); color: var(--text);
     }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+    .footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .meta { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); }
+    label.restore-opt {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-family: ui-monospace, monospace; font-size: 10.5px; color: var(--muted); cursor: pointer;
+    }
   </style>
 </head>
 <body>
   <div class="hud">
-    <div class="top">
-      <div class="brand">AIM<span>GRAMMAR</span> // DESKTOP HUD</div>
-      <div class="meta" id="hud-stats">Alt+Shift+G · 100% Local</div>
+    <div class="top" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region>AIM<span>GRAMMAR</span> // DESKTOP HUD</div>
+      <div class="top-right">
+        <span class="badge">0 B WAN</span>
+        <select id="hud-theme" aria-label="Color Theme">
+          <option value="emerald">Emerald</option>
+          <option value="oled">OLED</option>
+          <option value="light">Light</option>
+          <option value="navy">Navy</option>
+          <option value="cyber">Cyber</option>
+          <option value="amber">Amber</option>
+        </select>
+        <button id="btn-dismiss" title="Dismiss HUD & restore prior clipboard (Esc)">✕</button>
+      </div>
     </div>
-    <textarea id="hud-input" placeholder="Highlight text in any desktop app and press Alt+Shift+G (or paste here)…"></textarea>
+    <div class="meta" id="hud-stats">Alt+Shift+G · 100% Local · 0 B WAN</div>
+    <textarea id="hud-input" placeholder="Highlight text in any native app (Slack, Word, Discord, IDE), copy or press Alt+Shift+G…"></textarea>
+    <div class="issues" id="hud-issues"></div>
+    <div class="diff-box" id="hud-diff" aria-label="Diff preview"></div>
     <div class="actions">
-      <button class="primary" id="btn-fix-safe">FIX ALL SAFE</button>
+      <button class="primary" id="btn-fix-safe" title="Ctrl+Enter">FIX ALL SAFE</button>
       <button id="btn-fix-typos">FIX TYPOS</button>
-      <button id="btn-copy-back">COPY &amp; CLOSE</button>
-      <span class="meta" id="hud-status" style="margin-left: auto;">Ready</span>
+      <button id="btn-ai-polish" title="Optional local loopback Ollama (Alt+Shift+A)">LOCAL AI</button>
+      <button id="btn-undo" title="Ctrl+Z" disabled>UNDO</button>
+      <button class="primary" id="btn-copy-back">COPY &amp; CLOSE</button>
+    </div>
+    <div class="footer">
+      <label class="restore-opt">
+        <input type="checkbox" id="chk-restore-clip" />
+        Restore prior clipboard after paste
+      </label>
+      <span class="meta" id="hud-status">Ready · Alt+Shift+G</span>
     </div>
   </div>
-  <script type="module" src="./dist/hud.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

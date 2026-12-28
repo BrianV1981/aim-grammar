@@ -1,34 +1,245 @@
 import {
+  AimAIClient,
+  AimLinter,
   computeBulkFix,
   computeReadabilityStats,
+  isLoopbackUrl,
+  resolveOverlappingIssues,
   runAiSlopRules,
   runContextGrammarRules,
   type BulkFixResult,
   type BulkFixScope,
   type GrammarIssue,
   type ReadabilityStats,
+  type RewritePreset,
 } from '@aim-grammar/core';
+import { binaryInlined as binary } from 'harper.js/binaryInlined';
 
 export interface DesktopHudAnalysis {
   issues: GrammarIssue[];
   stats: ReadabilityStats;
+  engine: 'sync-rules' | 'harper-wasm';
+  elapsedMs: number;
+}
+
+export interface DesktopDiffSegment {
+  type: 'same' | 'del' | 'ins';
+  text: string;
+}
+
+export interface DesktopOllamaOptions {
+  baseUrl: string;
+  model: string;
+  preset?: RewritePreset;
+}
+
+let sharedLinterPromise: Promise<AimLinter> | null = null;
+
+async function getDesktopLinter(): Promise<AimLinter> {
+  if (!sharedLinterPromise) {
+    sharedLinterPromise = (async () => {
+      const linter = new AimLinter({ binary });
+      await linter.setup();
+      return linter;
+    })().catch((err) => {
+      sharedLinterPromise = null;
+      throw err;
+    });
+  }
+  return sharedLinterPromise;
 }
 
 /**
- * Pure local desktop HUD analyzer sharing `@aim-grammar/core` offline rules,
- * Anti-AI-Slop shield, readability, and Tone Radar (zero external network calls).
+ * Synchronous zero-latency offline analyzer sharing `@aim-grammar/core` deterministic
+ * context/agreement/article rules, Anti-AI-Slop shield, readability, and Tone Radar.
  */
 export function analyzeDesktopDraft(text: string): DesktopHudAnalysis {
+  const t0 = performance.now();
   const disabled = new Set<string>();
   const contextIssues = runContextGrammarRules(text, text, disabled);
   const slopIssues = runAiSlopRules(text, text, disabled);
+  const issues = resolveOverlappingIssues([...contextIssues, ...slopIssues]);
   return {
-    issues: [...contextIssues, ...slopIssues],
+    issues,
     stats: computeReadabilityStats(text),
+    engine: 'sync-rules',
+    elapsedMs: Math.round((performance.now() - t0) * 10) / 10,
   };
 }
 
-export function applyDesktopBulkFix(text: string, scope: BulkFixScope = 'safe'): BulkFixResult {
-  const { issues } = analyzeDesktopDraft(text);
+/**
+ * Full offline Harper WASM + 21 deterministic context rules + Anti-AI-Slop + Code-Switching
+ * analyzer (0 B external egress). Gracefully falls back to `analyzeDesktopDraft` if WASM
+ * fails to initialize in a restricted environment.
+ */
+export async function analyzeDesktopDraftAsync(text: string): Promise<DesktopHudAnalysis> {
+  const t0 = performance.now();
+  if (!text.trim()) {
+    return {
+      issues: [],
+      stats: computeReadabilityStats(text),
+      engine: 'harper-wasm',
+      elapsedMs: 0,
+    };
+  }
+  try {
+    const linter = await getDesktopLinter();
+    const harperIssues = await linter.lint(text);
+    const disabled = new Set<string>();
+    const slopIssues = runAiSlopRules(text, text, disabled);
+    const issues = resolveOverlappingIssues([...harperIssues, ...slopIssues]);
+    return {
+      issues,
+      stats: computeReadabilityStats(text),
+      engine: 'harper-wasm',
+      elapsedMs: Math.round((performance.now() - t0) * 10) / 10,
+    };
+  } catch {
+    return analyzeDesktopDraft(text);
+  }
+}
+
+export function applyDesktopBulkFix(
+  text: string,
+  scope: BulkFixScope = 'safe',
+  precomputedIssues?: GrammarIssue[],
+): BulkFixResult {
+  const issues = precomputedIssues ?? analyzeDesktopDraft(text).issues;
   return computeBulkFix(text, issues, scope);
+}
+
+/**
+ * Word-preserving LCS diff for red/green HUD preview receipts.
+ */
+export function computeDesktopDiffPreview(before: string, after: string): DesktopDiffSegment[] {
+  if (before === after) {
+    return before ? [{ type: 'same', text: before }] : [];
+  }
+
+  const tokenize = (s: string) => s.match(/\S+|\s+/g) ?? [];
+  const a = tokenize(before);
+  const b = tokenize(after);
+
+  // Guard pathological huge paste sizes so HUD diff stays instant (<5ms)
+  if (a.length * b.length > 160_000) {
+    return [
+      ...(before ? [{ type: 'del' as const, text: before }] : []),
+      ...(after ? [{ type: 'ins' as const, text: after }] : []),
+    ];
+  }
+
+  const n = a.length;
+  const m = b.length;
+  const dp: Uint16Array[] = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+
+  const raw: DesktopDiffSegment[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) {
+      raw.push({ type: 'same', text: a[i] });
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      raw.push({ type: 'del', text: a[i] });
+      i++;
+    } else {
+      raw.push({ type: 'ins', text: b[j] });
+      j++;
+    }
+  }
+  while (i < n) raw.push({ type: 'del', text: a[i++] });
+  while (j < m) raw.push({ type: 'ins', text: b[j++] });
+
+  const merged: DesktopDiffSegment[] = [];
+  for (const seg of raw) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.type === seg.type) {
+      prev.text += seg.text;
+    } else {
+      merged.push({ ...seg });
+    }
+  }
+  return merged;
+}
+
+/**
+ * Non-destructive bounded Undo stack for HUD edits.
+ */
+export class DesktopUndoStack {
+  private readonly stack: string[] = [];
+  private readonly maxEntries: number;
+
+  constructor(maxEntries = 32) {
+    this.maxEntries = Math.max(1, maxEntries);
+  }
+
+  push(snapshot: string): void {
+    if (this.stack.length > 0 && this.stack[this.stack.length - 1] === snapshot) {
+      return;
+    }
+    if (this.stack.length >= this.maxEntries) {
+      this.stack.shift();
+    }
+    this.stack.push(snapshot);
+  }
+
+  pop(): string | undefined {
+    return this.stack.pop();
+  }
+
+  get size(): number {
+    return this.stack.length;
+  }
+
+  clear(): void {
+    this.stack.length = 0;
+  }
+}
+
+/**
+ * Strict 0 B WAN egress guard for Desktop HUD optional local AI polish.
+ * Only loopback Ollama / LM Studio endpoints are allowed.
+ */
+export function isDesktopEndpointAllowed(url: string): boolean {
+  return isLoopbackUrl(url);
+}
+
+/**
+ * Optional local-only Ollama polish strictly bounded to loopback (`127.0.0.1` / `localhost`).
+ * Defaults to `minimal_voice_lock` so edits preserve author voice and pass `applyMinimalEditGuard`.
+ */
+export async function runDesktopLocalOllamaPolish(
+  text: string,
+  options: DesktopOllamaOptions,
+): Promise<{ rewritten: string; elapsedMs: number }> {
+  const trimmedUrl = options.baseUrl.trim();
+  if (!isDesktopEndpointAllowed(trimmedUrl)) {
+    throw new Error(
+      `Desktop HUD blocks non-loopback endpoints to preserve 0 B WAN egress: "${trimmedUrl}"`,
+    );
+  }
+  const t0 = performance.now();
+  const client = new AimAIClient();
+  const result = await client.rewriteText(
+    text,
+    options.preset ?? 'minimal_voice_lock',
+    {
+      provider: 'ollama',
+      baseUrl: trimmedUrl,
+      apiKey: '',
+      model: options.model.trim() || 'qwen2.5vl:3b',
+    },
+    true,
+  );
+  return {
+    rewritten: result.rewrittenText,
+    elapsedMs: Math.round((performance.now() - t0) * 10) / 10,
+  };
 }

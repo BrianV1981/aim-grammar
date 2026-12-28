@@ -17,7 +17,10 @@ const jsonTargets = [
   resolve(repoRoot, 'apps/desktop/src-tauri/tauri.conf.json'),
 ];
 
-const cargoTomlTarget = resolve(repoRoot, 'apps/desktop/src-tauri/Cargo.toml');
+const cargoTomlTargets = [
+  resolve(repoRoot, 'apps/desktop/src-tauri/Cargo.toml'),
+  resolve(repoRoot, 'apps/desktop/src-tauri/hud-core/Cargo.toml'),
+];
 
 const rootPkg = JSON.parse(readFileSync(jsonTargets[0], 'utf8'));
 const explicit = process.argv[2];
@@ -38,14 +41,16 @@ for (const file of jsonTargets) {
   writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
 }
 
-const cargoToml = readFileSync(cargoTomlTarget, 'utf8');
-const updatedCargo = cargoToml.replace(
-  /(\[package\][\s\S]*?^version\s*=\s*")[^"]+(")/m,
-  `$1${nextVersion}$2`,
-);
-if (updatedCargo === cargoToml && !cargoToml.includes(`version = "${nextVersion}"`)) {
-  throw new Error(`Could not update [package] version in ${cargoTomlTarget}`);
+for (const cargoTomlTarget of cargoTomlTargets) {
+  const cargoToml = readFileSync(cargoTomlTarget, 'utf8');
+  const updatedCargo = cargoToml.replace(
+    /(\[package\][\s\S]*?^version\s*=\s*")[^"]+(")/m,
+    `$1${nextVersion}$2`,
+  );
+  if (updatedCargo === cargoToml && !cargoToml.includes(`version = "${nextVersion}"`)) {
+    throw new Error(`Could not update [package] version in ${cargoTomlTarget}`);
+  }
+  writeFileSync(cargoTomlTarget, updatedCargo, 'utf8');
 }
-writeFileSync(cargoTomlTarget, updatedCargo, 'utf8');
 
 console.log(`[aim-grammar] Bumped version to ${nextVersion}`);

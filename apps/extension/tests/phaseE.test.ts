@@ -65,8 +65,13 @@ describe('Phase E (#27/#28) & #46: Obsidian Masking, Desktop HUD & Workspace Ver
       expect(parsed.version, `${rel} version mismatch`).toBe(rootVersion);
     }
 
-    const cargoToml = readFileSync(resolve(repoRoot, 'apps/desktop/src-tauri/Cargo.toml'), 'utf8');
-    const match = cargoToml.match(/\[package\][\s\S]*?^version\s*=\s*"([^"]+)"/m);
-    expect(match?.[1], 'Cargo.toml [package] version mismatch').toBe(rootVersion);
+    for (const rel of [
+      'apps/desktop/src-tauri/Cargo.toml',
+      'apps/desktop/src-tauri/hud-core/Cargo.toml',
+    ]) {
+      const cargoToml = readFileSync(resolve(repoRoot, rel), 'utf8');
+      const match = cargoToml.match(/\[package\][\s\S]*?^version\s*=\s*"([^"]+)"/m);
+      expect(match?.[1], `${rel} [package] version mismatch`).toBe(rootVersion);
+    }
   });
 });

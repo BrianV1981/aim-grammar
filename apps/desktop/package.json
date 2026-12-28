@@ -4,8 +4,10 @@
   "private": true,
   "description": "System-Wide Desktop Hotkey HUD (Tauri v2 tray app) powered by @aim-grammar/core & AIM-Connect 6-theme UI.",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/build.mjs",
+    "build:ui": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:rust-core": "cargo test --manifest-path src-tauri/hud-core/Cargo.toml",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
   },

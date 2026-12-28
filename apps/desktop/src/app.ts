@@ -1,0 +1,335 @@
+import {
+  analyzeDesktopDraft,
+  analyzeDesktopDraftAsync,
+  applyDesktopBulkFix,
+  computeDesktopDiffPreview,
+  DesktopUndoStack,
+  runDesktopLocalOllamaPolish,
+  type DesktopHudAnalysis,
+} from './hud.js';
+import {
+  applySingleSuggestion,
+  type BulkFixScope,
+  type GrammarIssue,
+  type IssueSuggestion,
+} from '@aim-grammar/core';
+
+interface TauriCoreApi {
+  invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T>;
+}
+
+interface TauriEventApi {
+  listen<T = unknown>(
+    event: string,
+    handler: (ev: { payload: T }) => void,
+  ): Promise<() => void>;
+}
+
+interface TauriGlobal {
+  core?: TauriCoreApi;
+  event?: TauriEventApi;
+}
+
+interface HudCapturePayload {
+  text: string;
+  captured_from_clipboard: boolean;
+  had_prior_clipboard: boolean;
+  hotkey: string;
+}
+
+const THEMES = ['emerald', 'oled', 'light', 'navy', 'cyber', 'amber'] as const;
+type ThemeId = (typeof THEMES)[number];
+
+function getTauri(): TauriGlobal | null {
+  const win = window as unknown as { __TAURI__?: TauriGlobal };
+  return win.__TAURI__ ?? null;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function initHudApp(): void {
+  const input = document.getElementById('hud-input') as HTMLTextAreaElement | null;
+  const statsEl = document.getElementById('hud-stats');
+  const statusEl = document.getElementById('hud-status');
+  const issuesEl = document.getElementById('hud-issues');
+  const diffEl = document.getElementById('hud-diff');
+  const themeSelect = document.getElementById('hud-theme') as HTMLSelectElement | null;
+  const restoreToggle = document.getElementById('chk-restore-clip') as HTMLInputElement | null;
+  const btnFixSafe = document.getElementById('btn-fix-safe') as HTMLButtonElement | null;
+  const btnFixTypos = document.getElementById('btn-fix-typos') as HTMLButtonElement | null;
+  const btnUndo = document.getElementById('btn-undo') as HTMLButtonElement | null;
+  const btnAiPolish = document.getElementById('btn-ai-polish') as HTMLButtonElement | null;
+  const btnApply = document.getElementById('btn-copy-back') as HTMLButtonElement | null;
+  const btnDismiss = document.getElementById('btn-dismiss') as HTMLButtonElement | null;
+
+  if (!input) return;
+
+  const undoStack = new DesktopUndoStack(32);
+  let baselineText = '';
+  let latestAnalysis: DesktopHudAnalysis = analyzeDesktopDraft('');
+  let analyzeSeq = 0;
+
+  // Persist & apply AIM-Connect V4 6-theme selection locally
+  const savedTheme = (localStorage.getItem('aim-grammar-hud-theme') || 'emerald') as ThemeId;
+  if (THEMES.includes(savedTheme)) {
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    if (themeSelect) themeSelect.value = savedTheme;
+  }
+  themeSelect?.addEventListener('change', () => {
+    const next = themeSelect.value as ThemeId;
+    if (THEMES.includes(next)) {
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('aim-grammar-hud-theme', next);
+    }
+  });
+
+  function updateUndoButton(): void {
+    if (btnUndo) {
+      btnUndo.disabled = undoStack.size === 0;
+      btnUndo.textContent = undoStack.size > 0 ? `UNDO (${undoStack.size})` : 'UNDO';
+    }
+  }
+
+  function renderDiff(before: string, after: string): void {
+    if (!diffEl) return;
+    if (!before || before === after) {
+      diffEl.style.display = 'none';
+      diffEl.innerHTML = '';
+      return;
+    }
+    const segs = computeDesktopDiffPreview(before, after);
+    diffEl.style.display = 'block';
+    diffEl.innerHTML = segs
+      .map((seg) => {
+        const safe = escapeHtml(seg.text);
+        if (seg.type === 'del') return `<del class="diff-del">${safe}</del>`;
+        if (seg.type === 'ins') return `<ins class="diff-ins">${safe}</ins>`;
+        return safe;
+      })
+      .join('');
+  }
+
+  function renderAnalysis(analysis: DesktopHudAnalysis): void {
+    latestAnalysis = analysis;
+    const { stats, issues, elapsedMs, engine } = analysis;
+    if (statsEl) {
+      statsEl.textContent = `${stats.words}w · ${stats.tone} · G${stats.gradeLevel} · ${issues.length} issue${issues.length === 1 ? '' : 's'} · ${elapsedMs}ms (${engine === 'harper-wasm' ? 'Harper WASM' : 'Local'}) · 0 B WAN`;
+    }
+    if (!issuesEl) return;
+
+    if (issues.length === 0) {
+      issuesEl.innerHTML = '<div class="issue-empty">Clean — zero issues detected offline.</div>';
+      return;
+    }
+
+    issuesEl.innerHTML = '';
+    for (const issue of issues.slice(0, 8)) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `issue-chip cat-${issue.category}`;
+      const suggestion = issue.suggestions[0];
+      chip.title = issue.message;
+      chip.innerHTML = suggestion
+        ? `<span class="issue-bad">${escapeHtml(issue.problemText)}</span> → <span class="issue-good">${escapeHtml(suggestion.label || suggestion.replacementText)}</span>`
+        : `<span class="issue-bad">${escapeHtml(issue.problemText)}</span> · ${escapeHtml(issue.category)}`;
+
+      if (suggestion !== undefined) {
+        chip.addEventListener('click', () => applySingleIssue(issue, suggestion));
+      }
+      issuesEl.appendChild(chip);
+    }
+  }
+
+  async function runAnalysis(): Promise<void> {
+    const text = input!.value;
+    const seq = ++analyzeSeq;
+    // Instant synchronous pass (<5ms) first so UI responds on the very next frame
+    renderAnalysis(analyzeDesktopDraft(text));
+    // Full Harper WASM + context + Anti-AI-Slop pass (<50ms warm)
+    const full = await analyzeDesktopDraftAsync(text);
+    if (seq === analyzeSeq) {
+      renderAnalysis(full);
+    }
+  }
+
+  function applySingleIssue(issue: GrammarIssue, suggestion: IssueSuggestion): void {
+    const current = input!.value;
+    const next = applySingleSuggestion(current, issue, suggestion);
+    if (next === current) {
+      void runAnalysis();
+      return;
+    }
+    undoStack.push(current);
+    input!.value = next;
+    updateUndoButton();
+    renderDiff(baselineText || current, next);
+    if (statusEl) statusEl.textContent = `Fixed "${issue.problemText}" → "${suggestion.label || suggestion.replacementText}"`;
+    void runAnalysis();
+  }
+
+  function applyBulk(scope: BulkFixScope): void {
+    const current = input!.value;
+    if (!current.trim()) return;
+    if (!baselineText) baselineText = current;
+    const result = applyDesktopBulkFix(current, scope, latestAnalysis.issues);
+    if (result.applied.length === 0 || result.fixedText === current) {
+      if (statusEl) statusEl.textContent = 'No safe automated fixes remaining.';
+      return;
+    }
+    undoStack.push(current);
+    input!.value = result.fixedText;
+    updateUndoButton();
+    renderDiff(baselineText, result.fixedText);
+    if (statusEl) {
+      statusEl.textContent = `Applied ${result.applied.length} ${scope} fix${result.applied.length === 1 ? '' : 'es'} offline.`;
+    }
+    void runAnalysis();
+  }
+
+  function performUndo(): void {
+    const prev = undoStack.pop();
+    if (prev === undefined) return;
+    input!.value = prev;
+    updateUndoButton();
+    renderDiff(baselineText, prev);
+    if (statusEl) statusEl.textContent = 'Reverted last edit.';
+    void runAnalysis();
+  }
+
+  async function runLocalOllama(): Promise<void> {
+    const current = input!.value.trim();
+    if (!current) return;
+    if (!baselineText) baselineText = input!.value;
+    if (btnAiPolish) btnAiPolish.disabled = true;
+    if (statusEl) statusEl.textContent = 'Polishing via local loopback Ollama…';
+    try {
+      const { rewritten, elapsedMs } = await runDesktopLocalOllamaPolish(input!.value, {
+        baseUrl: localStorage.getItem('aim-grammar-hud-ollama-url') || 'http://127.0.0.1:11434',
+        model: localStorage.getItem('aim-grammar-hud-ollama-model') || 'qwen2.5vl:3b',
+        preset: 'minimal_voice_lock',
+      });
+      if (rewritten && rewritten !== input!.value) {
+        undoStack.push(input!.value);
+        input!.value = rewritten;
+        updateUndoButton();
+        renderDiff(baselineText, rewritten);
+        if (statusEl) statusEl.textContent = `Local AI polished in ${elapsedMs}ms (0 B WAN).`;
+        void runAnalysis();
+      } else if (statusEl) {
+        statusEl.textContent = `Already clean (${elapsedMs}ms, 0 B WAN).`;
+      }
+    } catch (err) {
+      if (statusEl) {
+        statusEl.textContent = `Local Ollama unavailable (${err instanceof Error ? err.message : 'offline'}). Offline rules remain active.`;
+      }
+    } finally {
+      if (btnAiPolish) btnAiPolish.disabled = false;
+    }
+  }
+
+  async function applyAndClose(): Promise<void> {
+    const fixed = input!.value;
+    const restorePrior = Boolean(restoreToggle?.checked);
+    const tauri = getTauri();
+    if (tauri?.core?.invoke) {
+      try {
+        const res = await tauri.core.invoke<{ applied: boolean; restored_prior_clipboard: boolean }>(
+          'apply_and_restore_clipboard',
+          { fixedText: fixed, restorePrior },
+        );
+        if (statusEl) {
+          statusEl.textContent = res.restored_prior_clipboard
+            ? 'Copied & restoring prior clipboard…'
+            : 'Copied fixed text to clipboard.';
+        }
+        return;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `IPC error: ${String(err)}`;
+      }
+    }
+    // Browser / standalone fallback
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(fixed).catch(() => {});
+    }
+    if (statusEl) statusEl.textContent = 'Copied to clipboard (0 B WAN).';
+  }
+
+  async function dismissHud(): Promise<void> {
+    const tauri = getTauri();
+    if (tauri?.core?.invoke) {
+      await tauri.core.invoke('dismiss_hud').catch(() => {});
+    }
+    if (statusEl) statusEl.textContent = 'Dismissed (clipboard preserved).';
+  }
+
+  function loadCapturedDraft(text: string, sourceLabel: string): void {
+    baselineText = text;
+    undoStack.clear();
+    updateUndoButton();
+    input!.value = text;
+    renderDiff(text, text);
+    if (statusEl) statusEl.textContent = sourceLabel;
+    input!.focus();
+    input!.select();
+    void runAnalysis();
+  }
+
+  input.addEventListener('input', () => {
+    renderDiff(baselineText, input.value);
+    void runAnalysis();
+  });
+
+  btnFixSafe?.addEventListener('click', () => applyBulk('safe'));
+  btnFixTypos?.addEventListener('click', () => applyBulk('spelling'));
+  btnUndo?.addEventListener('click', () => performUndo());
+  btnAiPolish?.addEventListener('click', () => void runLocalOllama());
+  btnApply?.addEventListener('click', () => void applyAndClose());
+  btnDismiss?.addEventListener('click', () => void dismissHud());
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      void dismissHud();
+    } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      applyBulk('safe');
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && undoStack.size > 0) {
+      e.preventDefault();
+      performUndo();
+    } else if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      void runLocalOllama();
+    }
+  });
+
+  // Subscribe to native Tauri hotkey capture events
+  const tauri = getTauri();
+  if (tauri?.event?.listen) {
+    void tauri.event.listen<HudCapturePayload>('hud-captured', (ev) => {
+      const payload = ev.payload;
+      loadCapturedDraft(
+        payload.text,
+        payload.captured_from_clipboard
+          ? `Captured via ${payload.hotkey} · prior clipboard snapshotted`
+          : `HUD ready (${payload.hotkey}) · paste or type draft`,
+      );
+    });
+  }
+
+  updateUndoButton();
+  void runAnalysis();
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initHudApp);
+  } else {
+    initHudApp();
+  }
+}
