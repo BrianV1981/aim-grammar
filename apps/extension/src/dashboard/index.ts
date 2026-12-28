@@ -2,6 +2,7 @@ import {
   COLOR_THEMES,
   CURATED_STYLE_CARTRIDGES,
   LEXICON_PACKS,
+  MULTILINGUAL_PACK_CATALOG,
   computeWeeklyWritingWrapped,
   createDefaultVoiceDna,
   exportStyleCartridgeJson,
@@ -22,6 +23,7 @@ import {
   type LexiconPackId,
   type LocalModelStatus,
   type MistakeLedger,
+  type MultilingualOptInId,
   type PracticeDrillQuestion,
   type SiteFilterMode,
   type SnippetEntry,
@@ -116,6 +118,12 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     tab: 'prefs',
     title: 'English Dialect & Syntax Masking',
     keywords: 'dialect american british canadian australian indian masking code blocks urls handles',
+  },
+  {
+    id: 'multilingualPacks',
+    tab: 'prefs',
+    title: 'Opt-In Multilingual Language Packs (Spanish, French, German)',
+    keywords: 'multilingual spanish french german es fr de espanol francais deutsch accents umlauts language packs auto detect',
   },
   {
     id: 'lexiconPacks',
@@ -624,6 +632,59 @@ function renderSettings(settings: UserSettings): void {
     settings.voiceDna.samplesAnalyzed > 0
       ? `Local Voice DNA (${settings.voiceDna.samplesAnalyzed} samples) · ~${settings.voiceDna.avgSentenceWords} words/sentence · ${Math.round(settings.voiceDna.contractionRatio * 100)}% contractions · Burstiness ${dnaBurstiness}/100`
       : 'Local Voice DNA: learns your natural cadence & sentence burstiness automatically as you accept fixes (0 samples yet)';
+
+  // Opt-In Multilingual Language Packs (es / fr / de)
+  const mlList = el<HTMLDivElement>('multilingual-packs-list');
+  const activeLangs = new Set<MultilingualOptInId>(settings.enabledLanguages ?? []);
+  const mlCount = el<HTMLSpanElement>('multilingual-pack-count');
+  if (mlCount) mlCount.textContent = `${activeLangs.size} OPT-IN`;
+  if (mlList) {
+    mlList.innerHTML = '';
+    for (const meta of MULTILINGUAL_PACK_CATALOG) {
+      const row = document.createElement('div');
+      row.className = 'setting-row';
+      const info = document.createElement('div');
+      const titleWrap = document.createElement('div');
+      titleWrap.style.display = 'flex';
+      titleWrap.style.alignItems = 'center';
+      titleWrap.style.gap = '8px';
+      const strong = document.createElement('strong');
+      strong.textContent = `${meta.name} (${meta.nativeName})`;
+      const codePill = document.createElement('span');
+      codePill.className = 'pill sky';
+      codePill.textContent = meta.code.toUpperCase();
+      titleWrap.append(strong, codePill);
+      const sub = document.createElement('div');
+      sub.className = 'muted';
+      sub.textContent = meta.tagline;
+      info.append(titleWrap, sub);
+
+      const toggleLbl = document.createElement('label');
+      toggleLbl.className = 'toggle';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = activeLangs.has(meta.code);
+      cb.addEventListener('change', async () => {
+        const next = new Set(stateSettings.enabledLanguages ?? []);
+        if (cb.checked) next.add(meta.code);
+        else next.delete(meta.code);
+        try {
+          const res = await sendRuntimeMessage({
+            type: 'UPDATE_SETTINGS',
+            settings: { enabledLanguages: Array.from(next) },
+          });
+          stateSettings = res.settings;
+          renderSettings(stateSettings);
+          showStickyToast(`${meta.name.toUpperCase()} PACK ${cb.checked ? 'ON' : 'OFF'} ✓`);
+        } catch {
+          // ignore
+        }
+      });
+      toggleLbl.append(cb, document.createElement('span'));
+      row.append(info, toggleLbl);
+      mlList.appendChild(row);
+    }
+  }
 
   // Living Language Dictionary Packs
   const packsList = el<HTMLDivElement>('lexicon-packs-list');

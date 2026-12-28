@@ -11,7 +11,9 @@ import type {
   HudDensity,
   LexiconPackId,
   MistakeLedger,
+  MultilingualOptInId,
   SiteFilterMode,
+  SiteLanguagePreference,
   SnippetEntry,
   UserSettings,
   VoiceDnaProfile,
@@ -112,6 +114,8 @@ const VALID_DIALECTS = new Set<EnglishDialect>([
   'Canadian',
   'Indian',
 ]);
+const VALID_OPT_IN_LANGS = new Set<MultilingualOptInId>(['es', 'fr', 'de']);
+const VALID_SITE_LANGS = new Set<SiteLanguagePreference>(['auto', 'en', 'es', 'fr', 'de']);
 const VALID_SITE_MODES = new Set<SiteFilterMode>(['blocklist', 'allowlist']);
 const VALID_PROVIDERS = new Set<AIProviderType>([
   'local_browser',
@@ -128,6 +132,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   mode: 'fast',
   theme: 'emerald',
   dialect: 'American',
+  enabledLanguages: [],
+  siteLanguages: {},
   offlineOnly: false,
   examSafeMode: false,
   autoContextAI: false,
@@ -306,6 +312,29 @@ function sanitizeSiteRegisters(val: unknown): Record<string, WritingRegister> {
   return out;
 }
 
+function sanitizeEnabledLanguages(val: unknown): MultilingualOptInId[] {
+  if (!Array.isArray(val)) return [];
+  const seen = new Set<MultilingualOptInId>();
+  for (const item of val) {
+    if (typeof item === 'string' && VALID_OPT_IN_LANGS.has(item as MultilingualOptInId)) {
+      seen.add(item as MultilingualOptInId);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeSiteLanguages(val: unknown): Record<string, SiteLanguagePreference> {
+  if (!val || typeof val !== 'object') return {};
+  const out: Record<string, SiteLanguagePreference> = {};
+  for (const [key, lang] of Object.entries(val as Record<string, unknown>)) {
+    const domain = normalizeDomain(key);
+    if (domain && typeof lang === 'string' && VALID_SITE_LANGS.has(lang as SiteLanguagePreference)) {
+      out[domain] = lang as SiteLanguagePreference;
+    }
+  }
+  return out;
+}
+
 export function mergeSettings(partial?: Partial<UserSettings> | null): UserSettings {
   if (!partial || typeof partial !== 'object') {
     return { ...DEFAULT_SETTINGS, ai: { ...DEFAULT_SETTINGS.ai } };
@@ -325,6 +354,8 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
       partial.dialect && VALID_DIALECTS.has(partial.dialect)
         ? partial.dialect
         : DEFAULT_SETTINGS.dialect,
+    enabledLanguages: sanitizeEnabledLanguages(partial.enabledLanguages),
+    siteLanguages: sanitizeSiteLanguages(partial.siteLanguages),
     offlineOnly:
       typeof partial.offlineOnly === 'boolean'
         ? partial.offlineOnly
@@ -437,6 +468,8 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
     mode: settings.mode,
     theme: settings.theme,
     dialect: settings.dialect,
+    enabledLanguages: [...settings.enabledLanguages],
+    siteLanguages: { ...settings.siteLanguages },
     offlineOnly: settings.offlineOnly,
     examSafeMode: settings.examSafeMode,
     autoContextAI: settings.autoContextAI,

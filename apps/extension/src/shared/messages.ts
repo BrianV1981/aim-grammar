@@ -11,6 +11,7 @@ import type {
   PracticeDrillQuestion,
   RewritePreset,
   RewriteResult,
+  SiteLanguagePreference,
   SlangLookupResult,
   TutorExplanationResult,
   UserSettings,
@@ -25,7 +26,14 @@ export type ExtensionRequest =
   | { type: 'SET_MODE'; mode: CheckMode }
   | { type: 'TOGGLE_SITE'; hostname: string }
   | { type: 'SET_SITE_REGISTER'; hostname: string; register: WritingRegister | 'auto' }
-  | { type: 'LINT_TEXT'; text: string; language?: 'plaintext' | 'markdown'; hostname?: string }
+  | { type: 'SET_SITE_LANGUAGE'; hostname: string; language: SiteLanguagePreference }
+  | {
+      type: 'LINT_TEXT';
+      text: string;
+      language?: 'plaintext' | 'markdown';
+      hostname?: string;
+      languageOverride?: SiteLanguagePreference;
+    }
   | { type: 'LOOKUP_SLANG'; term: string }
   | { type: 'ANALYZE_CONTEXT_AI'; text: string }
   | { type: 'SMART_FIX_CONTEXT'; text: string; hostname?: string; language?: 'plaintext' | 'markdown' }
@@ -92,6 +100,7 @@ export interface ExtensionResponseMap {
   SET_MODE: ContentStateResponse;
   TOGGLE_SITE: StateResponse;
   SET_SITE_REGISTER: StateResponse;
+  SET_SITE_LANGUAGE: ContentStateResponse;
   LINT_TEXT: LintResponse;
   LOOKUP_SLANG: {
     result: SlangLookupResult | null;

@@ -139,6 +139,13 @@ if (!wasmSource) {
 }
 copyFileSync(wasmSource, resolve(assetsDir, 'harper.wasm'));
 
+// Copy modular opt-in multilingual JSON packs (es/fr/de) as lazy runtime assets (0% English bundle bloat)
+const langPacksSrc = resolve(rootDir, '../../packages/core/packs');
+const langPacksDest = resolve(assetsDir, 'lang');
+if (existsSync(langPacksSrc)) {
+  cpSync(langPacksSrc, langPacksDest, { recursive: true });
+}
+
 // Copy single required ONNX Runtime WebGPU/SIMD WASM asset (jsep supports both WebGPU and SIMD WASM)
 const ortDistCandidates = [
   resolve(rootDir, '../../node_modules/onnxruntime-web/dist'),

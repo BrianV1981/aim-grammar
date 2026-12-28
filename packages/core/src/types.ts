@@ -74,6 +74,9 @@ export interface ColorThemeSpec {
 
 export type EnglishDialect = 'American' | 'British' | 'Australian' | 'Canadian' | 'Indian';
 
+export type MultilingualOptInId = 'es' | 'fr' | 'de';
+export type SiteLanguagePreference = 'auto' | 'en' | MultilingualOptInId;
+
 export type IssueCategory = 'spelling' | 'grammar' | 'punctuation' | 'style' | 'clarity';
 
 export type SuggestionActionKind = 'replace' | 'remove' | 'insert_after';
@@ -219,6 +222,8 @@ export interface UserSettings {
   mode: CheckMode;
   theme: ColorTheme;
   dialect: EnglishDialect;
+  enabledLanguages: MultilingualOptInId[];
+  siteLanguages: Record<string, SiteLanguagePreference>;
   offlineOnly: boolean;
   examSafeMode: boolean;
   autoContextAI: boolean;

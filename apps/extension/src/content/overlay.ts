@@ -11,6 +11,7 @@ import {
   type IssueSuggestion,
   type LocalModelStatus,
   type RewritePreset,
+  type SiteLanguagePreference,
   type SlangLookupResult,
   type TutorExplanationResult,
 } from '@aim-grammar/core';
@@ -28,6 +29,7 @@ export interface OverlayCallbacks {
   onDisableRule: (ruleId: string) => void;
   onToggleMode: (mode: CheckMode) => void;
   onToggleHidden: () => void;
+  onChangeLanguage?: (lang: SiteLanguagePreference) => void;
   onOpenSettings: (tab?: 'appearance' | 'tutor' | 'ai' | 'prefs') => void;
   onRequestRewrite: (preset: RewritePreset) => Promise<void>;
   onRequestAiExplain: (issue: GrammarIssue) => Promise<TutorExplanationResult>;
@@ -40,6 +42,7 @@ export interface OverlayRenderOptions {
   localStatus?: LocalModelStatus;
   checking?: boolean;
   overlayHidden?: boolean;
+  activeLanguage?: SiteLanguagePreference;
 }
 
 export class ShadowOverlay {
@@ -717,6 +720,23 @@ export class ShadowOverlay {
       this.callbacks.onToggleMode(settings.mode === 'tutor' ? 'fast' : 'tutor');
     });
     this.barEl.appendChild(modeBtn);
+
+    if (settings.enabledLanguages && settings.enabledLanguages.length > 0 && this.callbacks.onChangeLanguage) {
+      const cycle: SiteLanguagePreference[] = ['auto', 'en', ...settings.enabledLanguages];
+      const currentLang: SiteLanguagePreference = options.activeLanguage ?? 'auto';
+      const langBtn = document.createElement('button');
+      langBtn.className = 'ag-btn ag-secondary-ctrl';
+      langBtn.textContent = currentLang.toUpperCase();
+      langBtn.title = `Language for this site (${currentLang.toUpperCase()}) — click to switch (${cycle.map((c) => c.toUpperCase()).join(' → ')})`;
+      langBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const idx = cycle.indexOf(currentLang);
+        const nextLang = cycle[(idx + 1) % cycle.length];
+        this.callbacks.onChangeLanguage?.(nextLang);
+      });
+      this.barEl.appendChild(langBtn);
+    }
 
     const localReadyOrOnline =
       !settings.examSafeMode &&

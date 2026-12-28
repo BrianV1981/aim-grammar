@@ -11,22 +11,28 @@ import {
   getLocalBrowserModelSpec,
   importUserData,
   isLocalOnlyAIProvider,
+  lintWithMultilingualPack,
   lookupOfflineSlang,
   mergeSettings,
   normalizeDomain,
+  parseMultilingualPackJson,
   recordDrillOutcome,
   recordExamSafeEdit,
   recordFixInLedger,
   recordGenerativeRewriteEvent,
   recordIssueFixInLedger,
+  resolveEffectiveLanguage,
   resolveOverlappingIssues,
   resolveSiteRegister,
+  runStyleCartridges,
   signHumanAuthorshipReceipt,
   toContentScriptSettings,
   updateVoiceDna,
   type EnglishDialect,
   type GrammarIssue,
   type LocalModelStatus,
+  type MultilingualPack,
+  type OptInLanguageId,
   type SlangLookupResult,
   type UserSettings,
 } from '@aim-grammar/core';
@@ -166,6 +172,22 @@ let linterInstance: AimLinter | null = null;
 let linterInitPromise: Promise<AimLinter> | null = null;
 let currentDialect: EnglishDialect = 'American';
 const aiClient = new AimAIClient();
+const loadedLanguagePacks = new Map<OptInLanguageId, MultilingualPack>();
+
+async function loadLazyLanguagePack(code: OptInLanguageId): Promise<MultilingualPack | null> {
+  const cached = loadedLanguagePacks.get(code);
+  if (cached) return cached;
+  try {
+    const url = chrome.runtime.getURL(`assets/lang/${code}.json`);
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const pack = parseMultilingualPackJson(await res.text());
+    loadedLanguagePacks.set(code, pack);
+    return pack;
+  } catch {
+    return null;
+  }
+}
 
 let offscreenCreating: Promise<void> | null = null;
 let offscreenIdleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -560,9 +582,60 @@ export async function handleExtensionRequest(
       return { settings: next, ledger: await loadLedger() };
     }
 
+    case 'SET_SITE_LANGUAGE': {
+      const host = normalizeDomain(request.hostname);
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        if (!host) return current;
+        const nextLangs = { ...current.siteLanguages };
+        if (request.language === 'auto') {
+          delete nextLangs[host];
+        } else {
+          nextLangs[host] = request.language;
+        }
+        return saveSettings({ ...current, siteLanguages: nextLangs });
+      });
+      await broadcastSettings(next);
+      const localStatus = await getHydratedLocalStatus(next.ai.model);
+      return { settings: toContentScriptSettings(next), localStatus };
+    }
+
     case 'LINT_TEXT': {
       const settings = await loadSettings();
       const start = performance.now();
+      const host = normalizeDomain(request.hostname ?? '');
+      const sitePref =
+        request.languageOverride ?? (host ? settings.siteLanguages[host] : undefined) ?? 'auto';
+      const effectiveLang = resolveEffectiveLanguage(
+        request.text,
+        sitePref,
+        settings.enabledLanguages,
+      );
+
+      if (effectiveLang !== 'en') {
+        const pack = await loadLazyLanguagePack(effectiveLang);
+        if (pack) {
+          const langIssues = lintWithMultilingualPack(request.text, pack, {
+            syntaxMasking: settings.syntaxMasking,
+            personalDictionary: settings.personalDictionary,
+            disabledRules: settings.disabledRules,
+          });
+          const cartIssues =
+            settings.styleCartridges.length > 0
+              ? runStyleCartridges(
+                  request.text,
+                  request.text,
+                  settings.styleCartridges,
+                  new Set(settings.disabledRules),
+                )
+              : [];
+          return {
+            issues: resolveOverlappingIssues([...langIssues, ...cartIssues]),
+            elapsedMs: Math.round(performance.now() - start),
+          };
+        }
+      }
+
       const linter = await getLinter(settings.dialect);
       const { register } = resolveSiteRegister(request.hostname, settings.siteRegisters);
       const issues = await linter.lint(request.text, {

@@ -4,6 +4,7 @@ import {
   isDomainEnabled,
   issueMatchesText,
   lookupOfflineDictionary,
+  normalizeDomain,
   resolveOverlappingIssues,
   toContentScriptSettings,
   type BulkFixScope,
@@ -13,6 +14,7 @@ import {
   type IssueSuggestion,
   type LocalModelStatus,
   type RewritePreset,
+  type SiteLanguagePreference,
 } from '@aim-grammar/core';
 import { sendRuntimeMessage, type TabCommandMessage } from '../shared/messages.js';
 import {
@@ -88,11 +90,15 @@ function getSelectionMeta(editor: EditableElement | null): {
 function renderOverlayForActive(): void {
   const selMeta = getSelectionMeta(activeEditor);
   lastHasSelection = selMeta.hasSelection;
+  const host = normalizeDomain(window.location.hostname);
+  const activeLanguage: SiteLanguagePreference =
+    (host ? settings.siteLanguages?.[host] : undefined) ?? 'auto';
   overlay.render(activeEditor, activeIssues, settings, {
     ...selMeta,
     localStatus,
     checking: lintPending,
     overlayHidden,
+    activeLanguage,
   });
 }
 
@@ -291,6 +297,23 @@ const overlay = new ShadowOverlay({
 
   onToggleHidden: () => {
     toggleOverlayHidden();
+  },
+
+  onChangeLanguage: async (language: SiteLanguagePreference) => {
+    try {
+      const state = await sendRuntimeMessage({
+        type: 'SET_SITE_LANGUAGE',
+        hostname: window.location.hostname,
+        language,
+      });
+      settings = state.settings;
+      localStatus = state.localStatus;
+      renderOverlayForActive();
+      overlay.showToast(`Language for this site: ${language.toUpperCase()}`);
+      scheduleLint(40);
+    } catch (err) {
+      if (isContextInvalidatedError(err)) overlay.showReloadNotice();
+    }
   },
 
   onOpenSettings: (tab?: 'appearance' | 'tutor' | 'ai' | 'prefs') => {
