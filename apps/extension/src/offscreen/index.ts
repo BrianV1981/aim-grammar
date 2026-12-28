@@ -74,14 +74,43 @@ function publishStatus(patch: Partial<LocalModelStatus>): void {
     .catch(() => {});
 }
 
+const SOFTWARE_WEBGPU_RE = /(swiftshader|llvmpipe|softpipe|basic render|microsoft basic|warp)/i;
+
+interface GpuAdapterLike {
+  isFallbackAdapter?: boolean;
+  info?: {
+    vendor?: string;
+    architecture?: string;
+    device?: string;
+    description?: string;
+  };
+}
+
+export function isHardwareWebGpuAdapter(adapter: GpuAdapterLike | null | undefined): boolean {
+  if (!adapter) return false;
+  if (adapter.isFallbackAdapter) return false;
+  const meta = [
+    adapter.info?.vendor,
+    adapter.info?.architecture,
+    adapter.info?.device,
+    adapter.info?.description,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  if (meta && SOFTWARE_WEBGPU_RE.test(meta)) {
+    return false;
+  }
+  return true;
+}
+
 async function hasWebGpuAdapter(): Promise<boolean> {
   try {
     const nav = navigator as Navigator & {
-      gpu?: { requestAdapter?: () => Promise<unknown | null> };
+      gpu?: { requestAdapter?: () => Promise<GpuAdapterLike | null> };
     };
     if (nav.gpu && typeof nav.gpu.requestAdapter === 'function') {
       const adapter = await nav.gpu.requestAdapter();
-      return Boolean(adapter);
+      return isHardwareWebGpuAdapter(adapter);
     }
   } catch {
     // WebGPU unavailable
@@ -115,6 +144,17 @@ function extractAssistantText(
   return '';
 }
 
+const CAUSAL_PREAMBLE_RE =
+  /^(?:(?:here(?:'s| is)\s+)?(?:the\s+)?(?:corrected|revised|fixed|updated)\s+(?:sentence|text|version)|corrected|revised|answer|output|a)\s*:\s*/i;
+
+export function stripCausalPreamble(raw: string): string {
+  return raw
+    .trim()
+    .replace(CAUSAL_PREAMBLE_RE, '')
+    .replace(/^["'“”]+|["'“”]+$/g, '')
+    .trim();
+}
+
 async function runCausalPrompt(
   runner: DisposablePipeline,
   systemPrompt: string,
@@ -132,9 +172,7 @@ async function runCausalPrompt(
       repetition_penalty: 1.12,
     },
   );
-  return extractAssistantText(out)
-    .replace(/^["']|["']$/g, '')
-    .trim();
+  return stripCausalPreamble(extractAssistantText(out));
 }
 
 async function ensurePipelineLocked(
@@ -184,11 +222,15 @@ async function ensurePipelineLocked(
   };
 
   const tryLoad = async (device: 'webgpu' | 'wasm'): Promise<DisposablePipeline> => {
+    // Sub-400M causal SLMs (SmolLM2-360M) collapse instruction-following under 4-bit WASM
+    // quantization; pin them to q8 on WASM while keeping q4f16 on hardware WebGPU.
     const dtype =
       spec.pipelineTask === 'text-generation'
         ? device === 'webgpu'
           ? 'q4f16'
-          : 'q4'
+          : targetModel.includes('SmolLM2-360M')
+            ? 'q8'
+            : 'q4'
         : 'q8';
 
     const runner = (await pipeline(spec.pipelineTask, targetModel, {

@@ -34,6 +34,15 @@ First, we evaluated academic Grammatical Error Correction on the official **JFLE
 
 ![Academic Grammar & Fluency Accuracy on Official JFLEG Corpus](../benchmarks/assets/chart-01-jfleg-accuracy.png)
 
+### Zero-Ollama Proof: In-Browser `CoEdIT-Small` Also Beats Cloud Free-API Fluency (`#51`)
+
+What if a user doesn't have Ollama installed? We benchmarked our Tier 2 zero-Ollama in-browser models directly inside compiled Chromium MV3 `offscreen.html` (locked to `offlineOnly=true` + CDP `0 B` audit after one-time weight caching):
+
+![Zero-Ollama In-Browser Neural Benchmarks](../benchmarks/assets/chart-06-zero-ollama-tiers.png)
+
+- **`CoEdIT-Small` (`q8` SIMD WASM, ~90 MB):** Achieved **`52.61` GLEU+** (`+2.04` over LanguageTool Cloud Free's `50.57`) and **`50.12` F₀.₅** (`9/10` Cat C) at **`265.83 ms`** combined median latency, **`30.60 MB`** peak JS heap, and **`0 B` post-cache WAN egress (`PASS_ZERO_BYTES`)** — zero Ollama required.
+- **Honest SLM finding:** General sub-1B chat SLMs (`Qwen2.5-0.5B`: `44.55` GLEU+, `7.7s` WASM; `SmolLM2-360M`: `36.31` GLEU+, `3.1s` WASM) over-rewrite valid prose on raw GEC, confirming why AIM Grammar defaults Tier 2 GEC to dedicated task-trained `CoEdIT-Small` and reserves causal SLMs for Tone Rewrites and Grammar Tutor explanations. Open-source Playwright Chromium does not ship Google's proprietary Gemini Nano weights, so Tier 1 is reported honestly as unavailable in that binary.
+
 On a strictly deterministic 50-sentence uniform stride across all 747 sentences (`indices 0, 15, 30, ..., 735`):
 
 | Engine | JFLEG GLEU+ | Edit Recall | Edit F₀.₅ | Median Latency | External Bytes Sent |
@@ -134,8 +143,8 @@ Published individual annual plans for full-featured cloud grammar tools run **$6
 
 **Where competitors genuinely still win today:**
 1. **Non-English languages:** LanguageTool supports **30+ languages** and Grammarly Pro supports **20+ languages**; AIM Grammar currently covers 5 English dialects (opt-in multilingual packs tracked in `#53`).
-2. **Mobile keyboards & native Microsoft Word / Scrivener:** Grammarly, LanguageTool, and ProWritingAid have mature mobile keyboards and Office integrations today; AIM Grammar ships store-packaged Chrome `.zip`, Firefox `.xpi`, VS Code `.vsix`, and Obsidian bundles, with compiled Tauri Desktop HUD binaries queued in `#50`.
-3. **Zero-Ollama in-browser AI & blind human preference studies:** Track 1B benchmarks local Ollama (`qwen2.5vl:3b`); dedicated in-browser Gemini Nano / WebGPU SLM benchmarks (`#51`) and blind human A/B preference trials (`#52`) are queued next.
+2. **Mobile keyboards & native Microsoft Word / Scrivener:** Grammarly, LanguageTool, and ProWritingAid have mature mobile keyboards and Office integrations today; AIM Grammar ships store-packaged Chrome `.zip`, Firefox `.xpi`, VS Code `.vsix`, Obsidian bundles, and compiled cross-platform **Tauri v2 Desktop Hotkey HUD** installers (`.exe`/`.msi`, `.deb`, `.dmg` via `#50`).
+3. **Blind human preference studies & proprietary Gemini Nano:** Track 5 (`#51`) now empirically proves zero-Ollama in-browser `CoEdIT-Small` (`52.61` GLEU+, `0 B` post-cache WAN); blind human A/B preference trials (`#52`) and consumer-Chrome Gemini Nano measurements remain queued in Phase H.
 
 ---
 

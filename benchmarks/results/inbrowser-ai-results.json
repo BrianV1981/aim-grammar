@@ -1,0 +1,731 @@
+{
+  "startedAt": "2026-12-28T18:40:54.256658Z",
+  "completedAt": "2026-12-28T18:59:31.561Z",
+  "version": "1.1.0",
+  "extensionPath": "apps/extension/dist",
+  "environment": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.0.0 Safari/537.36",
+    "hardwareConcurrency": 16,
+    "webgpuAdapterAvailable": true,
+    "hardwareWebgpuAvailable": false,
+    "webgpuAdapterVendor": "google",
+    "webgpuAdapterArchitecture": "swiftshader"
+  },
+  "tier1ChromeBuiltin": {
+    "status": "unavailable_in_chromium_binary",
+    "probe": {
+      "available": false,
+      "availability": "unavailable",
+      "apis": {
+        "proofreader": "unavailable",
+        "rewriter": "unavailable",
+        "languageModel": "unavailable"
+      },
+      "message": "Chrome Built-In AI (Gemini Nano) is unavailable on this browser/device — use Built-In Neural (WASM/WebGPU) or Ollama."
+    },
+    "note": "Open-source Playwright Chromium does not bundle Google's proprietary Optimization Guide / Gemini Nano weights. Per zero-fabrication policy, Tier 1 accuracy is reported honestly as unavailable in this test binary."
+  },
+  "models": [
+    {
+      "tier": "Tier 0+2",
+      "modelId": "vikasghodke/quietchip-grammar-coedit-small-onnx",
+      "label": "CoEdIT-Small (q8 SIMD WASM)",
+      "pipelineTask": "text2text-generation",
+      "status": "completed",
+      "device": "wasm",
+      "coldLoadMs": 3447.26,
+      "peakHeapMB": 30.6,
+      "postCacheNetworkAudit": {
+        "offlineOnlyLocked": true,
+        "externalRequests": 0,
+        "externalBytesSent": 0,
+        "verdict": "PASS_ZERO_BYTES"
+      },
+      "jflegStride50": {
+        "gleu": 52.61,
+        "stdDev": 3.17,
+        "editMetrics": {
+          "precision": 54.55,
+          "recall": 37.84,
+          "f05": 50.12,
+          "tp": 42,
+          "fp": 35,
+          "fn": 69,
+          "exactMatchRate": 36
+        },
+        "latencyMs": {
+          "tierOnlyMedian": 255.59,
+          "tierOnlyP95": 563.39,
+          "combinedMedian": 265.83,
+          "combinedP95": 577.26
+        },
+        "samples": [
+          {
+            "index": 0,
+            "source": "New and new technology has been introduced to the society.",
+            "hypothesis": "The new and new technology has been introduced to society.",
+            "ref0": "New technology has been introduced to society.",
+            "latencyMs": 194.64
+          },
+          {
+            "index": 15,
+            "source": "They will not be able to compete with other similar brands and the product will fizzle out or die.",
+            "hypothesis": "They will not be able to compete with other similar brands, and the product will fizzle out or die.",
+            "ref0": "They will not be able to compete with other similar brands and the product will fizzle out or die.",
+            "latencyMs": 302.96
+          },
+          {
+            "index": 30,
+            "source": "When price of gas goes up, the consumer do not want buy gas for fuels.",
+            "hypothesis": "When the price of gas goes up, the consumer doesn't want to buy gas for fuel.",
+            "ref0": "When price of gas goes up, the consumers do not want buy gas for fuel.",
+            "latencyMs": 299.68
+          },
+          {
+            "index": 45,
+            "source": "For example, if you understand the idea that all diseases, caused by microorganisms, are treated with the antibiotics, you will never use antidepressants.",
+            "hypothesis": "For example, if you understand the idea that all diseases, caused by microorganisms, are treated with antibiotics, you will never use antidepressants.",
+            "ref0": "For example, if you understand the idea that all diseases, caused by micro organisms, are treated with antibiotics, you will never use antidepressants.",
+            "latencyMs": 524.92
+          },
+          {
+            "index": 60,
+            "source": "The time line about this danger, which i have already given in the above discussion is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
+            "hypothesis": "The timeline about this danger, which I have already given in the above discussion, is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
+            "ref0": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can even have calculations about it if he/she has both the population and existing fuel count.",
+            "latencyMs": 563.39
+          },
+          {
+            "index": 75,
+            "source": "I think most of the people will like that in a busy world, but I don`t thing it will happen the next twenty years.",
+            "hypothesis": "I think most of the people will like that in a busy world, but I don't know what will happen next twenty years.",
+            "ref0": "In my opinion, many people would like that in this busy world, but I don't think it will happen within the next twenty years.",
+            "latencyMs": 357.94
+          },
+          {
+            "index": 90,
+            "source": "This is supported by national and internation policy which is presenting attractively the advantages of going abroad, make self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
+            "hypothesis": "This is supported by national and inter nation policy, which is presenting attractively the advantages of going abroad, making self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
+            "ref0": "This is supported by national and international policy, which is presenting attractively the advantages of going abroad, making self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
+            "latencyMs": 576.66
+          },
+          {
+            "index": 105,
+            "source": "The cause of the Tunguska explosion is asteroid.",
+            "hypothesis": "The cause of the Tunguska explosion is asteroid.",
+            "ref0": "An asteroid caused the Tunguska explosion.",
+            "latencyMs": 145.7
+          },
+          {
+            "index": 120,
+            "source": "Actually it might not be true.",
+            "hypothesis": "Actually, it might not be true.",
+            "ref0": "Actually, it might not be true.",
+            "latencyMs": 143.05
+          },
+          {
+            "index": 135,
+            "source": "somebody who no give ans just take can not live within communities.",
+            "hypothesis": "Somebody who no give as just take can not live within communities.",
+            "ref0": "Someone who just takes and never gives can not live within communities.",
+            "latencyMs": 202.48
+          }
+        ]
+      },
+      "hostileCatC": {
+        "exactFixes": 9,
+        "total": 10,
+        "passRatePct": 90,
+        "details": [
+          {
+            "id": "messy-01",
+            "pass": true,
+            "output": "I should receive the final invoice tomorrow morning.",
+            "latencyMs": 184.38
+          },
+          {
+            "id": "messy-02",
+            "pass": true,
+            "output": "We met in the morning before the client demo started.",
+            "latencyMs": 154.7
+          },
+          {
+            "id": "messy-03",
+            "pass": true,
+            "output": "Thank you for sending the updated files quickly.",
+            "latencyMs": 125.45
+          },
+          {
+            "id": "messy-04",
+            "pass": true,
+            "output": "There are a lot of small bugs left in the checkout flow.",
+            "latencyMs": 207.68
+          },
+          {
+            "id": "messy-05",
+            "pass": true,
+            "output": "They're going to launch the beta release next Tuesday.",
+            "latencyMs": 175.58
+          },
+          {
+            "id": "messy-06",
+            "pass": true,
+            "output": "She could have finished the report before the noon deadline.",
+            "latencyMs": 215.4
+          },
+          {
+            "id": "messy-07",
+            "pass": true,
+            "output": "You're welcome to join our design review at three.",
+            "latencyMs": 213.55
+          },
+          {
+            "id": "messy-08",
+            "pass": false,
+            "output": "Please separate the logs and make sure the backup is complete.",
+            "latencyMs": 197.43
+          },
+          {
+            "id": "messy-09",
+            "pass": true,
+            "output": "I don't think the server restarted after the config change.",
+            "latencyMs": 235.07
+          },
+          {
+            "id": "messy-10",
+            "pass": true,
+            "output": "He waited in front of the office while the rain poured down.",
+            "latencyMs": 222.85
+          }
+        ]
+      },
+      "hostileCatE": null
+    },
+    {
+      "tier": "Tier 0+2",
+      "modelId": "onnx-community/SmolLM2-360M-Instruct-ONNX",
+      "label": "SmolLM2-360M-Instruct (In-Browser SLM)",
+      "pipelineTask": "text-generation",
+      "status": "completed",
+      "device": "wasm",
+      "coldLoadMs": 9898.62,
+      "peakHeapMB": 19.16,
+      "postCacheNetworkAudit": {
+        "offlineOnlyLocked": true,
+        "externalRequests": 0,
+        "externalBytesSent": 0,
+        "verdict": "PASS_ZERO_BYTES"
+      },
+      "jflegStride50": {
+        "gleu": 36.31,
+        "stdDev": 2.61,
+        "editMetrics": {
+          "precision": 22.68,
+          "recall": 19.64,
+          "f05": 22,
+          "tp": 22,
+          "fp": 75,
+          "fn": 90,
+          "exactMatchRate": 12
+        },
+        "latencyMs": {
+          "tierOnlyMedian": 3059.6,
+          "tierOnlyP95": 11208.53,
+          "combinedMedian": 3068.84,
+          "combinedP95": 11222.4
+        },
+        "samples": [
+          {
+            "index": 0,
+            "source": "New and new technology has been introduced to the society.",
+            "hypothesis": "The introduction of new technology in our society is a significant development that can have both positive and negative effects on various aspects of life.",
+            "ref0": "New technology has been introduced to society.",
+            "latencyMs": 3224.39
+          },
+          {
+            "index": 15,
+            "source": "They will not be able to compete with other similar brands and the product will fizzle out or die.",
+            "hypothesis": "No, they won't be able to compete with other similar brands . The product is unlikely to survive or even function properly without proper maintenance.",
+            "ref0": "They will not be able to compete with other similar brands and the product will fizzle out or die.",
+            "latencyMs": 3237.33
+          },
+          {
+            "index": 30,
+            "source": "When price of gas goes up, the consumer do not want buy gas for fuels.",
+            "hypothesis": "Price of Gas Goes Up: The Consumer Does Not Want to Buy Gas for Fuel.",
+            "ref0": "When price of gas goes up, the consumers do not want buy gas for fuel.",
+            "latencyMs": 2241.08
+          },
+          {
+            "index": 45,
+            "source": "For example, if you understand the idea that all diseases, caused by microorganisms, are treated with the antibiotics, you will never use antidepressants.",
+            "hypothesis": "For example, if you understand the idea that all diseases, caused by microorganisms, are treated with the antibiotics, you will never use antidepressants.",
+            "ref0": "For example, if you understand the idea that all diseases, caused by micro organisms, are treated with antibiotics, you will never use antidepressants.",
+            "latencyMs": 11846.3
+          },
+          {
+            "index": 60,
+            "source": "The time line about this danger, which i have already given in the above discussion is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
+            "hypothesis": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
+            "ref0": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can even have calculations about it if he/she has both the population and existing fuel count.",
+            "latencyMs": 11208.53
+          },
+          {
+            "index": 75,
+            "source": "I think most of the people will like that in a busy world, but I don`t thing it will happen the next twenty years.",
+            "hypothesis": "I think most of the people will like that in a busy world, but I don't thing it will happen the next twenty years.",
+            "ref0": "In my opinion, many people would like that in this busy world, but I don't think it will happen within the next twenty years.",
+            "latencyMs": 3742.97
+          },
+          {
+            "index": 90,
+            "source": "This is supported by national and internation policy which is presenting attractively the advantages of going abroad, make self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
+            "hypothesis": "Corrected sentence: This is supported by national and inter nation policy which is presenting attractively the advantages of going abroad, make self-experiences in other countries and culturesthrough speaking foreignlanguages while staying in a country where it's spoken.",
+            "ref0": "This is supported by national and international policy, which is presenting attractively the advantages of going abroad, making self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
+            "latencyMs": 5149.78
+          },
+          {
+            "index": 105,
+            "source": "The cause of the Tunguska explosion is asteroid.",
+            "hypothesis": "A: The cause of the Tunguska event was an asteroid.",
+            "ref0": "An asteroid caused the Tunguska explosion.",
+            "latencyMs": 2153.27
+          },
+          {
+            "index": 120,
+            "source": "Actually it might not be true.",
+            "hypothesis": "Actually, it might not be true.",
+            "ref0": "Actually, it might not be true.",
+            "latencyMs": 4816.26
+          },
+          {
+            "index": 135,
+            "source": "somebody who no give ans just take can not live within communities.",
+            "hypothesis": "Somebody who no give as just take can not live within communities.",
+            "ref0": "Someone who just takes and never gives can not live within communities.",
+            "latencyMs": 1679.93
+          }
+        ]
+      },
+      "hostileCatC": {
+        "exactFixes": 9,
+        "total": 10,
+        "passRatePct": 90,
+        "details": [
+          {
+            "id": "messy-01",
+            "pass": true,
+            "output": "Yes, I should receive the final invoice tomorrow morning.",
+            "latencyMs": 1255.72
+          },
+          {
+            "id": "messy-02",
+            "pass": true,
+            "output": "The corrected version is: We met in the morning before the client demo started.",
+            "latencyMs": 1778.01
+          },
+          {
+            "id": "messy-03",
+            "pass": true,
+            "output": "Thank you for sending the updated files so quickly.",
+            "latencyMs": 4910.16
+          },
+          {
+            "id": "messy-04",
+            "pass": false,
+            "output": "Here's the corrected text: There are many small bugs left in the checkout flow.",
+            "latencyMs": 1936.82
+          },
+          {
+            "id": "messy-05",
+            "pass": true,
+            "output": "They're going to launch the beta release next Tuesday.",
+            "latencyMs": 1151.21
+          },
+          {
+            "id": "messy-06",
+            "pass": true,
+            "output": "She could have finished the report before noon.",
+            "latencyMs": 1200.64
+          },
+          {
+            "id": "messy-07",
+            "pass": true,
+            "output": "You're welcome to join our design review at three.",
+            "latencyMs": 4295.24
+          },
+          {
+            "id": "messy-08",
+            "pass": true,
+            "output": "Please separate the logs and make sure the backup is definitely complete.",
+            "latencyMs": 6022.83
+          },
+          {
+            "id": "messy-09",
+            "pass": true,
+            "output": "I don't think the server restarted after the config change.",
+            "latencyMs": 5315.03
+          },
+          {
+            "id": "messy-10",
+            "pass": true,
+            "output": "He waited in front of the office while the rain poured down.",
+            "latencyMs": 1549.02
+          }
+        ]
+      },
+      "hostileCatE": {
+        "typosFixedPct": 10,
+        "meanVoiceJaccardPct": 85.9,
+        "meanContractionRetentionPct": 100,
+        "meanSentenceLenDriftWords": 0.37,
+        "slopInjectedCount": 0,
+        "details": [
+          {
+            "id": "voice-01",
+            "typoFixed": false,
+            "jaccard": 0.92,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "I don't buy the hype. We shoudl ship the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now."
+          },
+          {
+            "id": "voice-02",
+            "typoFixed": false,
+            "jaccard": 0.923,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "Look, we can't keep bolting band-aids onto the billing cron becuase it's already fragile. Rip it out, write twenty clean lines, and move on."
+          },
+          {
+            "id": "voice-03",
+            "typoFixed": false,
+            "jaccard": 0.467,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "I'm sorry for the whole outage came from one missing semicolon. Ten engineers, three hours, one definately tiny typo. Thank you for bringing this to my attention!"
+          },
+          {
+            "id": "voice-04",
+            "typoFixed": false,
+            "jaccard": 0.889,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "We shouldn't overcomplicate onboarding. If a user can't finish setup in ninety seconds, we've allready lost them."
+          },
+          {
+            "id": "voice-05",
+            "typoFixed": false,
+            "jaccard": 0.92,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "I've tried four paid grammar tools and they all turn my emails into stiff LinkedIn soup. I just want my typos fixed—leave my voice allone."
+          },
+          {
+            "id": "voice-06",
+            "typoFixed": false,
+            "jaccard": 0.9,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "Short version: latency dropped by 40%, memory's flat, and nobody recieved a page over the weekend. Call that a win."
+          },
+          {
+            "id": "voice-07",
+            "typoFixed": false,
+            "jaccard": 0.75,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, it's older than our interns, and we're replacing it tommorow. Thank you for your understanding!"
+          },
+          {
+            "id": "voice-08",
+            "typoFixed": false,
+            "jaccard": 0.9,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "Here's the deal—either we seperate scope today or we miss the launch window. I'd rather ship something sharp than something bloated."
+          },
+          {
+            "id": "voice-09",
+            "typoFixed": true,
+            "jaccard": 1,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "She didn't hesitate for a second. She closed the laptop, grabbed her coat, and walked straight into the boardroom because time was up."
+          },
+          {
+            "id": "voice-10",
+            "typoFixed": false,
+            "jaccard": 0.92,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts untill you cut the cord."
+          }
+        ]
+      }
+    },
+    {
+      "tier": "Tier 0+2",
+      "modelId": "onnx-community/Qwen2.5-0.5B-Instruct-ONNX",
+      "label": "Qwen2.5-0.5B-Instruct (In-Browser SLM)",
+      "pipelineTask": "text-generation",
+      "status": "completed",
+      "device": "wasm",
+      "coldLoadMs": 22226.3,
+      "peakHeapMB": 40.21,
+      "postCacheNetworkAudit": {
+        "offlineOnlyLocked": true,
+        "externalRequests": 0,
+        "externalBytesSent": 0,
+        "verdict": "PASS_ZERO_BYTES"
+      },
+      "jflegStride50": {
+        "gleu": 44.55,
+        "stdDev": 2.21,
+        "editMetrics": {
+          "precision": 31.06,
+          "recall": 35.65,
+          "f05": 31.88,
+          "tp": 41,
+          "fp": 91,
+          "fn": 74,
+          "exactMatchRate": 18
+        },
+        "latencyMs": {
+          "tierOnlyMedian": 7704.86,
+          "tierOnlyP95": 19213.77,
+          "combinedMedian": 7712.81,
+          "combinedP95": 19225.93
+        },
+        "samples": [
+          {
+            "index": 0,
+            "source": "New and new technology has been introduced to the society.",
+            "hypothesis": "New and new technologies have been introduced to the society.",
+            "ref0": "New technology has been introduced to society.",
+            "latencyMs": 5149.92
+          },
+          {
+            "index": 15,
+            "source": "They will not be able to compete with other similar brands and the product will fizzle out or die.",
+            "hypothesis": "They will not be able to compete with other similar brands and the product will fizz out or die.",
+            "ref0": "They will not be able to compete with other similar brands and the product will fizzle out or die.",
+            "latencyMs": 8541.71
+          },
+          {
+            "index": 30,
+            "source": "When price of gas goes up, the consumer do not want buy gas for fuels.",
+            "hypothesis": "When prices of gasoline go up, consumers do not want to purchase fuel products.",
+            "ref0": "When price of gas goes up, the consumers do not want buy gas for fuel.",
+            "latencyMs": 7164.29
+          },
+          {
+            "index": 45,
+            "source": "For example, if you understand the idea that all diseases, caused by microorganisms, are treated with the antibiotics, you will never use antidepressants.",
+            "hypothesis": "For example, if you understand the idea that all diseasescaused by microorganismsare treated with antibiotics, you will never use antidepressants.",
+            "ref0": "For example, if you understand the idea that all diseases, caused by micro organisms, are treated with antibiotics, you will never use antidepressants.",
+            "latencyMs": 10881.51
+          },
+          {
+            "index": 60,
+            "source": "The time line about this danger, which i have already given in the above discussion is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
+            "hypothesis": "The timeline about this danger, as mentioned in our previous discussions, is so predictable that one can have even calculations about it if he/she has both the current population and existing fuel count.",
+            "ref0": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can even have calculations about it if he/she has both the population and existing fuel count.",
+            "latencyMs": 13359.73
+          },
+          {
+            "index": 75,
+            "source": "I think most of the people will like that in a busy world, but I don`t thing it will happen the next twenty years.",
+            "hypothesis": "I think most people will like that in a busy world, but I don’t think it will happen the next twenty years.",
+            "ref0": "In my opinion, many people would like that in this busy world, but I don't think it will happen within the next twenty years.",
+            "latencyMs": 12467.69
+          },
+          {
+            "index": 90,
+            "source": "This is supported by national and internation policy which is presenting attractively the advantages of going abroad, make self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
+            "hypothesis": "This is supported by national and inter nation policy which is presenting attractively the advantages of going abroad, allowing individuals to experience different cultures and languages through self-improvement, as well as acquiring knowledge about the use of theselanguages within their own country.",
+            "ref0": "This is supported by national and international policy, which is presenting attractively the advantages of going abroad, making self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
+            "latencyMs": 22259.79
+          },
+          {
+            "index": 105,
+            "source": "The cause of the Tunguska explosion is asteroid.",
+            "hypothesis": "The cause of the Tunguska explosion was an asteroid.",
+            "ref0": "An asteroid caused the Tunguska explosion.",
+            "latencyMs": 6230.57
+          },
+          {
+            "index": 120,
+            "source": "Actually it might not be true.",
+            "hypothesis": "Actually, it may not be true.",
+            "ref0": "Actually, it might not be true.",
+            "latencyMs": 4442.63
+          },
+          {
+            "index": 135,
+            "source": "somebody who no give ans just take can not live within communities.",
+            "hypothesis": "Someone who does not provide is unable to reside in communities.",
+            "ref0": "Someone who just takes and never gives can not live within communities.",
+            "latencyMs": 6258.56
+          }
+        ]
+      },
+      "hostileCatC": {
+        "exactFixes": 5,
+        "total": 10,
+        "passRatePct": 50,
+        "details": [
+          {
+            "id": "messy-01",
+            "pass": true,
+            "output": "I should receive my final invoice by tomorrow morning.",
+            "latencyMs": 6256.35
+          },
+          {
+            "id": "messy-02",
+            "pass": true,
+            "output": "We met in the morning before the client demo started.",
+            "latencyMs": 5534.93
+          },
+          {
+            "id": "messy-03",
+            "pass": true,
+            "output": "Thank you for sending the updated files promptly.",
+            "latencyMs": 4878.19
+          },
+          {
+            "id": "messy-04",
+            "pass": true,
+            "output": "There are a lot of minor issues remaining in the checkout flow.",
+            "latencyMs": 6900.08
+          },
+          {
+            "id": "messy-05",
+            "pass": false,
+            "output": "They’re going to launch the beta release on Tuesday.",
+            "latencyMs": 6363.81
+          },
+          {
+            "id": "messy-06",
+            "pass": false,
+            "output": "She had completed the report by noon.",
+            "latencyMs": 5289.31
+          },
+          {
+            "id": "messy-07",
+            "pass": true,
+            "output": "You're welcome to join our design review at three.",
+            "latencyMs": 6256.93
+          },
+          {
+            "id": "messy-08",
+            "pass": false,
+            "output": "Make sure to separate the logs before making any changes that could affect the backup process.",
+            "latencyMs": 8701.9
+          },
+          {
+            "id": "messy-09",
+            "pass": false,
+            "output": "I don’t think the server restarted after the configuration change.",
+            "latencyMs": 6480.96
+          },
+          {
+            "id": "messy-10",
+            "pass": false,
+            "output": "He stood by the office window as the rain fell.",
+            "latencyMs": 5549.39
+          }
+        ]
+      },
+      "hostileCatE": {
+        "typosFixedPct": 60,
+        "meanVoiceJaccardPct": 66.5,
+        "meanContractionRetentionPct": 69.2,
+        "meanSentenceLenDriftWords": 0.8,
+        "slopInjectedCount": 0,
+        "details": [
+          {
+            "id": "voice-01",
+            "typoFixed": true,
+            "jaccard": 1,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "I don't buy the hype. We should ship the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now."
+          },
+          {
+            "id": "voice-02",
+            "typoFixed": false,
+            "jaccard": 0.353,
+            "contractionRet": 0.5,
+            "slopInjected": 0,
+            "rewritten": "Look, we can’t keep the billing cron becuase it's already fragile. Remove them and write 20 clear lines, then proceed."
+          },
+          {
+            "id": "voice-03",
+            "typoFixed": true,
+            "jaccard": 0.433,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "You're going to laugh, but the whole outage was caused by a single missing semicolon. Ten engineersworked for three hours, resulting in a tiny typo."
+          },
+          {
+            "id": "voice-04",
+            "typoFixed": false,
+            "jaccard": 0.545,
+            "contractionRet": 0.667,
+            "slopInjected": 0,
+            "rewritten": "We should simplify onboarding. If a user can't finish setup within 90 seconds, we've allready lost them."
+          },
+          {
+            "id": "voice-05",
+            "typoFixed": false,
+            "jaccard": 0.531,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "I've tried four paid grammar tools to fix my emails , turning them into stiff LinkedIn soup. I only need your typos fixed—leave my voice allone."
+          },
+          {
+            "id": "voice-06",
+            "typoFixed": false,
+            "jaccard": 0.542,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "Latency dropped by 40%, memory remained stable, and nobody recieved a page over the weekend. That was a win."
+          },
+          {
+            "id": "voice-07",
+            "typoFixed": true,
+            "jaccard": 1,
+            "contractionRet": 0.75,
+            "slopInjected": 0,
+            "rewritten": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, older than our interns, and we're replacing it tomorrow."
+          },
+          {
+            "id": "voice-08",
+            "typoFixed": true,
+            "jaccard": 0.81,
+            "contractionRet": 1,
+            "slopInjected": 0,
+            "rewritten": "Here’s the deal—we separate scope today or we miss the launch window. I'd rather ship something sharp than something bloated."
+          },
+          {
+            "id": "voice-09",
+            "typoFixed": true,
+            "jaccard": 0.87,
+            "contractionRet": 0,
+            "slopInjected": 0,
+            "rewritten": "She didn’t hesitate for a second. She closed the laptop, grabbed her coat, and walked straight into the boardroom because time was up."
+          },
+          {
+            "id": "voice-10",
+            "typoFixed": true,
+            "jaccard": 0.563,
+            "contractionRet": 0,
+            "slopInjected": 0,
+            "rewritten": "Honestly, local-first isn’t a luxury any more. If my writing tool phones home on every keystroke, I don’t own my drafts until I disconnect the cord."
+          }
+        ]
+      }
+    }
+  ]
+}

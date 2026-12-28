@@ -129,6 +129,27 @@ Raw outputs: [`results/browser-telemetry.json`](./results/browser-telemetry.json
 
 ---
 
+## 5b. Track 5 — Zero-Ollama In-Browser Neural Benchmarks (`#51`)
+
+Raw outputs: [`results/inbrowser-ai-results.json`](./results/inbrowser-ai-results.json) (captured live inside compiled Chromium MV3 `offscreen.html` + `offscreen.js` with `offlineOnly=true` and CDP `Network` auditing after one-time model caching).
+
+![Track 5 — Zero-Ollama In-Browser Neural Benchmarks](./assets/chart-06-zero-ollama-tiers.png)
+
+| In-Browser Engine (Zero Ollama Installed) | Device | Cold Cache Load | Peak JS Heap | JFLEG Stride 50 GLEU+ | Edit F₀.₅ | Hostile Cat C | Combined Median Latency | Post-Cache WAN (CDP) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **AIM Tier 0+2: `CoEdIT-Small` (`q8` SIMD WASM)** | `wasm` | `3.45 s` | **`30.60 MB`** | **`52.61 ± 3.17`** (+2.04 vs. LT Free) | **`50.12`** | **`9/10`** | **`265.83 ms`** | **`0 B` (`PASS_ZERO_BYTES`)** |
+| AIM Tier 0+2: `Qwen2.5-0.5B-Instruct` (`q4` WASM) | `wasm` | `22.23 s` | `40.21 MB` | `44.55 ± 2.21` | `31.88` | `5/10` | `7,712.81 ms` | **`0 B` (`PASS_ZERO_BYTES`)** |
+| AIM Tier 0+2: `SmolLM2-360M-Instruct` (`q8` WASM) | `wasm` | `9.90 s` | `19.16 MB` | `36.31 ± 2.61` | `22.00` | `9/10` | `3,068.84 ms` | **`0 B` (`PASS_ZERO_BYTES`)** |
+| AIM Tier 1: Chrome Built-In AI (`Gemini Nano`) | live probe | — | — | *Unavailable in open-source Chromium binary* | — | — | — | — |
+
+### Key Empirical Discoveries from Track 5 (`#51`)
+1. **Zero-Ollama Beats Cloud Fluency:** `CoEdIT-Small` (`~90 MB`, `q8` SIMD WASM) running entirely inside Chromium MV3 offscreen achieved **`52.61` GLEU+** (beating LanguageTool Cloud Free API's `50.57` by **`+2.04` GLEU+**) at **`265.83 ms`** combined median latency, **`30.60 MB`** peak JS heap, and **`0 B`** post-cache external WAN egress.
+2. **Task-Trained Seq2Seq GEC Outperforms Sub-1B Chat SLMs for Grammar:** Dedicated 60M-param `CoEdIT-Small` outperformed general-purpose causal chat SLMs (`Qwen2.5-0.5B`: `44.55` GLEU+, `31.88` F₀.₅; `SmolLM2-360M`: `36.31` GLEU+, `22.00` F₀.₅) by **`+8.06` to `+16.30` GLEU+** and **`11×–29×` faster** on CPU WASM because sub-1B chat SLMs frequently over-rewrite valid prose or prepend chatty preambles. This empirically validates keeping `CoEdIT-Small` as the default Tier 2 GEC engine while reserving causal SLMs for Tone Rewrites and Grammar Tutor explanations.
+3. **Production Bugs Caught & Fixed via Benchmarking:** Live Chromium profiling uncovered two real bugs fixed in `apps/extension/src/offscreen/index.ts`: (a) `isHardwareWebGpuAdapter()` now rejects software fallback WebGPU adapters (`swiftshader`, `llvmpipe`, `softpipe`, `Microsoft Basic Render Driver`), preventing a 25× slowdown on WSL2/VM/headless hosts; (b) `SmolLM2-360M-Instruct` is pinned to `q8` on WASM because 4-bit `q4` collapsed instruction adherence during warmup.
+4. **Honest Tier 1 (`chrome_builtin` Gemini Nano) Disclosure:** Open-source Playwright Chromium (`HeadlessChrome/151`) does not ship Google's proprietary Optimization Guide / Gemini Nano weights (`proofreader: unavailable`, `rewriter: unavailable`, `languageModel: unavailable`). Per our zero-fabrication mandate, Tier 1 is reported honestly as unavailable in this binary rather than simulated.
+
+---
+
 ## 6. Verified Economic & Capability Comparison (Verified `2026-12-28`)
 
 ![Economic Reality — Annual TCO Comparison](./assets/chart-04-tco-pricing.png)
@@ -146,8 +167,8 @@ Raw outputs: [`results/browser-telemetry.json`](./results/browser-telemetry.json
 ## 7. Honest Limitations & Open Roadmap
 
 1. **Non-English Languages:** LanguageTool supports 30+ languages and Grammarly Pro supports 20+ languages; AIM Grammar currently covers 5 English dialects (opt-in multilingual packs tracked in `#53`).
-2. **Mobile Keyboards & Native MS Word Add-Ins:** Grammarly, LanguageTool, and ProWritingAid offer mature mobile keyboards and Office/Scrivener integrations; AIM Grammar ships store-packaged Chrome `.zip`, Firefox `.xpi`, VS Code `.vsix`, and Obsidian bundles (`npm run package:all`), with compiled Tauri Desktop HUD binaries queued in `#50`.
-3. **Zero-Ollama In-Browser AI Benchmarks:** Track 1B currently benchmarks Tier 3 via local Ollama (`qwen2.5vl:3b`); dedicated in-browser Chrome Built-In Gemini Nano and WebGPU SLM benchmarks are queued in `#51`.
+2. **Mobile Keyboards & Native MS Word Add-Ins:** Grammarly, LanguageTool, and ProWritingAid offer mature mobile keyboards and Office/Scrivener integrations; AIM Grammar ships store-packaged Chrome `.zip`, Firefox `.xpi`, VS Code `.vsix`, Obsidian bundles (`npm run package:all`), and compiled cross-platform **Tauri v2 Desktop Hotkey HUD** installers (`.exe`/`.msi`, `.deb`, `.dmg` via `#50`).
+3. **Chrome Built-In Gemini Nano & Blind Human Preference Studies:** Track 5 (`#51`) now empirically benchmarks zero-Ollama in-browser Tier 2 models (`CoEdIT-Small`, `SmolLM2-360M`, `Qwen2.5-0.5B`) with `0 B` post-cache CDP proof; proprietary Chrome Built-In Gemini Nano still requires a consumer Google Chrome profile with Optimization Guide weights, and blind human A/B preference trials (`#52`) are queued in Phase H.
 4. **Corpus Scope:** Track 2 (`hostile-corpus.json`) was authored to test modern technical/casual writing failure modes; independent external benchmarks (such as JFLEG in Track 1) and blind human A/B preference studies (`#52`) remain essential to prevent overfitting.
 
 ---
@@ -157,4 +178,5 @@ Raw outputs: [`results/browser-telemetry.json`](./results/browser-telemetry.json
 ```bash
 npm run build
 npm run benchmark
+npm run benchmark:inbrowser
 ```
