@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "description": "40 real-world drafts for randomized blind human A/B evaluation across AIM Grammar, Grammarly Pro, LanguageTool Premium, and QuillBot Premium (interactive human capture respecting vendor ToS; zero scraping).",
+  "drafts": [
+    { "id": "email-01", "category": "work_email", "text": "Hi Sarah, I shoudl have sent the Q3 numbers yesterday but our billing export broke mid-run. I'm re-running it now and will drop the clean CSV in your inbox before noon." },
+    { "id": "email-02", "category": "work_email", "text": "Quick heads up: we wont be able to ship the SSO patch until Thursday because staging certs expired. Let me know if we need to notify enterprise accounts early." },
+    { "id": "email-03", "category": "work_email", "text": "Thanks alot for jumping on that customer call on short notice. Your walkthrough made the migration path way clearer then the old PDF." },
+    { "id": "email-04", "category": "work_email", "text": "Can yo take a quick look at the attached SOW before I send it to legal? I think section 4 still has a few rough edges on SLA credits." },
+    { "id": "email-05", "category": "work_email", "text": "We should of caught this regression in code review, not after the Monday deploy. I'm writing a postmortem doc today and adding a smoke test so it doesnt happen again." },
+    { "id": "email-06", "category": "work_email", "text": "Following up on the vendor renewal—their quote jumped 28% with zero new seats. Unless they match last year's rate, I'd rather switch to an open-source option." },
+    { "id": "email-07", "category": "work_email", "text": "Hey team, I'll be out Friday morning for a dentist appointment. Ping Alex if anything urgent pops up in the support queue while Im away." },
+    { "id": "email-08", "category": "work_email", "text": "Please check the setings on your staging workspace before tomorrow's demo. Two of the webhooks were still pointing at an old ngrok tunnel." },
+
+    { "id": "pr-01", "category": "github_pr", "text": "This PR fixes a race condition where rapid keystrokes could apply stale spans after the editor text changed. Added a sequence counter and unit tests covering async debounce cancellation." },
+    { "id": "pr-02", "category": "github_pr", "text": "Nit: we can simplify `resolveSpan()` by bailing early when `text.length === 0`. Also, this comment says 'sync' even tho the helper is now async." },
+    { "id": "pr-03", "category": "github_pr", "text": "I'm seeing a subtle memory leak when the offscreen worker reloads twice without calling `.dispose()`. Could we guard that inside a `try/finally` block?" },
+    { "id": "pr-04", "category": "github_pr", "text": "LGTM overall! One small ask: lets keep the `wasm` asset path relative so Windows and Linux builds both resolve cleanly in CI." },
+    { "id": "pr-05", "category": "github_pr", "text": "Breaking change: removed the unused `api.dictionaryapi.dev` host permission from `manifest.json` so the store listing matches our 0 B network claim 1:1." },
+    { "id": "pr-06", "category": "github_pr", "text": "Wait—if `config.offlineOnly` is true, shouldn't `http://127.0.0.1:11434` still work for local Ollama? Right now the guard blocks loopback too." },
+    { "id": "pr-07", "category": "github_pr", "text": "Tested locally on Firefox MV3 and Chrome 134. The shadow DOM composer keeps caret position intact and native Ctrl+Z works without losing bold tags." },
+    { "id": "pr-08", "category": "github_pr", "text": "Can we split this 900-line diff into two smaller PRs? Reviewing the parser refactor seperately from the UI CSS tweaks will make this way faster to merge." },
+
+    { "id": "social-01", "category": "x_reddit", "text": "Unpopular opinion: paying $144/yr just to have a cloud extension upload every private email and Slack DM you type is wild when WASM runs locally in 12ms." },
+    { "id": "social-02", "category": "x_reddit", "text": "Just shipped v1.3 of our open-source grammar checker—zero paywalls, zero telemetry, and it doesn't flatten your writing into generic corporate LinkedIn slop." },
+    { "id": "social-03", "category": "x_reddit", "text": "Anyone else notice how AI rewriters love the words 'delve', 'tapestry', and 'seamlessly'? The moment I see those three words in a cold email I archive it." },
+    { "id": "social-04", "category": "x_reddit", "text": "Hot take: most dev tools dont need a subscription tier. Give people a clean local binary, MIT license, and optional BYOK if they want cloud models." },
+    { "id": "social-05", "category": "x_reddit", "text": "Spent 3 hours debugging why Playwright headless missed our MV3 service worker—turns out you need `--headless=new` with `headless=False`. Posting so nobody else loses an afternoon." },
+    { "id": "social-06", "category": "x_reddit", "text": "My biggest pet peeve with modern spellcheckers is when they 'correct' slang like `lgtm` or `nerf` on Discord but miss real typos like `seing` -> `sing`." },
+    { "id": "social-07", "category": "x_reddit", "text": "Built a tiny stealth mode for our browser HUD because giant glowing badges covering half of a chat box drive me crazy. One eyeball click and it vanishes." },
+    { "id": "social-08", "category": "x_reddit", "text": "Why do universities ban spellcheckers? Because generative tools silently rewrite whole paragraphs and trigger false AI flags. Students just need deterministic typo fixes with a receipt." },
+
+    { "id": "doc-01", "category": "tech_doc", "text": "Before running the benchmark suite, verify that Node 22 and Playwright Chromium are installed locally. All raw JSON artifacts are written under `benchmarks/results/` for independent inspection." },
+    { "id": "doc-02", "category": "tech_doc", "text": "When `offlineOnly` is enabled, the background router blocks every non-loopback HTTP request and logs `0 B` external egress in the verifiable privacy firewall." },
+    { "id": "doc-03", "category": "tech_doc", "text": "To enforce team terminology across repositories, commit a `.aim-grammar.pack.json` file at the repo root. VS Code and Obsidian auto-discover it without any central server." },
+    { "id": "doc-04", "category": "tech_doc", "text": "Note that Chrome MV3 Service Workers disallow dynamic `import()`, so opt-in language packs (`es`, `fr`, `de`) are loaded lazily as local JSON assets only when enabled." },
+    { "id": "doc-05", "category": "tech_doc", "text": "If an editor lives inside an open ShadowRoot, never rely on `document.contains(node)` because it returns false for shadow children; always check `node.isConnected` instead." },
+    { "id": "doc-06", "category": "tech_doc", "text": "Our minimal-edit guard rejects unnecessary synonym swaps and contraction churn so local neural models fix real agreement and article errors without rewriting the author's voice." },
+    { "id": "doc-07", "category": "tech_doc", "text": "For Spanish, French, and German drafts, enable the corresponding opt-in pack in Settings. Language auto-detection routes eligible text automatically while keeping English bundles slim." },
+    { "id": "doc-08", "category": "tech_doc", "text": "Each release artifact (Chrome `.zip`, Firefox `.xpi`, VS Code `.vsix`, Obsidian bundle, and desktop installers) is published with deterministic SHA-256 checksums." },
+
+    { "id": "note-01", "category": "casual_note", "text": "This is what I seing when taking into the accuont opf the sentence—it needs to understand context instead of blindly picking the shortest dictionary word." },
+    { "id": "note-02", "category": "casual_note", "text": "I am runing into an isue with my acount and need to send the adress and mesage before tomorow morning." },
+    { "id": "note-03", "category": "casual_note", "text": "She wasnt sure if they were geting bettr results after we tweaked the keyboard distance weights, so we ran a quick side-by-side check." },
+    { "id": "note-04", "category": "casual_note", "text": "We shouldnt ignore the realy obvious mispelling in the onboarding banner—first impressions matter alot when people try a new tool." },
+    { "id": "note-05", "category": "casual_note", "text": "Youre going to love what hes doing with his projct. It runs completely offline on an old laptop and still feels instant." },
+    { "id": "note-06", "category": "casual_note", "text": "I havent seen that befor in my life! The desktop hotkey grabbed my draft from Slack, fixed three typos, and restored my clipboard cleanly." },
+    { "id": "note-07", "category": "casual_note", "text": "Okay, I think its works decent on short messages, but we definitely need to test longer multi-paragraph essays with lots of commas and quotes." },
+    { "id": "note-08", "category": "casual_note", "text": "Reminder for Monday: grab coffee, review the blind A/B study sheet without peeking at the vendor key, and tag the release once CI turns green." }
+  ]
+}
