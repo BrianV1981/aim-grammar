@@ -26,23 +26,30 @@ AIM Grammar is an open-source, zero-paywall, local-first grammar and writing ass
 
 ## 2. Permission Justifications (Chrome Web Store & Firefox AMO)
 
-| Permission | Justification |
-|-----------|---------------|
-| `storage` | Persists user preferences, personal dictionary, Slash Snippets, Style Cartridges, Mistake Ledger, and the local Privacy Firewall ring buffer locally in `chrome.storage.local`. |
-| `activeTab` | Allows popup quick actions and diagnostics on the currently active tab when invoked by the user. |
-| `offscreen` *(Chromium only; stripped in Firefox MV3)* | Hosts local in-browser WebGPU/WASM neural models (`@huggingface/transformers`) and Chrome Built-In AI (`LanguageModel`) in an isolated extension document without injecting model runtimes into web pages. |
-| `host_permissions` (`localhost`, `127.0.0.1`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.anthropic.com`, `huggingface.co`) | Used **strictly on explicit opt-in**: loopback hosts for local Ollama/LM Studio, `huggingface.co` only when the user clicks Download for an on-device neural model, and cloud AI APIs only when the user disables Offline-Only mode and supplies their own API key. |
+Every entry in `apps/extension/public/manifest.json` (`permissions`, `host_permissions`, and `optional_host_permissions`) is mapped 1:1 below:
+
+| Permission / Host Pattern | Scope | Justification |
+|-----------|-------|---------------|
+| `storage` | Permission | Persists user preferences, personal dictionary, Slash Snippets, Style Cartridges, Mistake Ledger, and the local Privacy Firewall ring buffer locally in `chrome.storage.local`. |
+| `unlimitedStorage` | Permission | Stores locally cached on-device WebGPU/WASM neural model weights (`~90–340 MB` once downloaded on user opt-in) plus local Mistake Ledger / Style Cartridge data without hitting Chrome's default 10 MB quota. |
+| `activeTab` | Permission | Allows popup quick actions and diagnostics on the currently active tab when explicitly invoked by the user. |
+| `offscreen` *(Chromium only; stripped in Firefox MV3)* | Permission | Hosts local in-browser WebGPU/WASM neural models (`@huggingface/transformers`) and Chrome Built-In AI (`LanguageModel`) in an isolated extension document without injecting model runtimes into web pages. |
+| `http://localhost/*`, `http://127.0.0.1/*` | Host permission | Strictly loopback connections to the user's local Ollama (`:11434`) or LM Studio (`:1234`) server (`0 B` external WAN egress; permitted under Offline-Only Mode). |
+| `https://huggingface.co/*`, `https://*.hf.co/*` | Host permission | Used **only** when the user clicks Download for an on-device neural model (`CoEdIT Small`, `SmolLM2-360M`, `Qwen2.5-0.5B`) to fetch ONNX weights and CDN redirects into browser cache; hard-blocked when Offline-Only Mode is active. |
+| `https://api.openai.com/*`, `https://generativelanguage.googleapis.com/*`, `https://api.anthropic.com/*`, `https://openrouter.ai/*` | Host permission | Opt-in BYOK cloud AI endpoints used **only** when the user explicitly disables Offline-Only Mode, selects a cloud provider, and supplies their own API key; every outbound request is UTF-8 byte-logged in the Privacy Firewall. |
+| `https://api.urbandictionary.com/*` | Host permission | Opt-in live fallback for the `Alt+Click` Slang Decoder lens when the user explicitly toggles **Live Slang Lookup** on (disabled by default; offline bundled slang glossary handles lookups with `0 B` egress). |
+| `http://*/*`, `https://*/*` | `optional_host_permissions` | Requested only at runtime if the user explicitly configures a custom self-hosted OpenAI-compatible or remote Ollama base URL outside the default allowlisted hosts. |
 
 ---
 
 ## 3. Store Screenshots & Visual Proof Assets
 
-All store screenshots are reproducible from live Chromium MV3 runs:
-- `benchmarks/screenshots/01-dashboard-cockpit.png` — AIM-Connect V4 Settings Cockpit & 6 Live Color Themes
-- `benchmarks/screenshots/02-privacy-firewall-zero-bytes.png` — Verifiable `0 B` Privacy Firewall & Audit Log
-- `benchmarks/screenshots/03-live-messy-typing-before.png` — Live Webpage Underlines & Floating Pill
-- `benchmarks/screenshots/04-live-bulk-fix-after.png` — 1-Click Bulk Fix + Non-Destructive Undo Toast
-- `benchmarks/screenshots/05-live-hostile-code-masking.png` — Zero False Positives on Technical Code & Markdown
+All store screenshots are reproducible from live Chromium MV3 runs via `npm run benchmark`:
+- `benchmarks/assets/01-inline-code-masking.png` — Live Syntax Masking & Real-Time Underlines (zero code corruption)
+- `benchmarks/assets/02-bulk-fix-diff-receipt.png` — 1-Click Safe Bulk Fix + Non-Destructive Red/Green Diff Receipt & Undo Toast
+- `benchmarks/assets/03-slang-decoder-lens.png` — Offline Living Language `Alt+Click` Slang Decoder Lens
+- `benchmarks/assets/04-micro-thesaurus-ai-slop.png` — Offline Micro-Thesaurus & Anti-AI-Slop Shield
+- `benchmarks/assets/05-cockpit-privacy-firewall.png` — AIM-Connect V4 Settings Cockpit & Verifiable `0 B` Privacy Firewall
 
 ---
 
@@ -53,5 +60,5 @@ All store screenshots are reproducible from live Chromium MV3 runs:
 
 1. **Zero Data Collection by Default:** AIM Grammar operates 100% locally on your device in Offline-Only mode. Zero keystrokes, drafts, URLs, analytics, crash reports, or telemetry bytes are transmitted to any external server (`0 B` verified via Chrome DevTools Protocol network audits).
 2. **Local-Only Storage:** Settings, personal dictionary entries, Slash Snippets, Style Cartridges, Mistake Ledger records, and Privacy Firewall logs are stored exclusively on your device via browser/editor local storage and can be exported or deleted at any time.
-3. **Opt-In Local & BYOK Cloud AI:** If you explicitly disable Offline-Only mode and configure a third-party API key (OpenAI, Google Gemini, Anthropic, or a custom endpoint), only the text you submit for an AI action is sent directly from your browser to that provider under their privacy policy. AIM Grammar operates no proxy server and never sees your API keys or text.
+3. **Opt-In Local, Slang & BYOK Cloud Calls:** If you explicitly disable Offline-Only mode and configure a third-party API key (OpenAI, Google Gemini, Anthropic, OpenRouter, or a custom endpoint) or enable Live Slang Lookup (`api.urbandictionary.com`), only the text/term you submit for that action is sent directly from your browser to that provider under their privacy policy and logged with exact UTF-8 byte counts in your local Privacy Firewall. AIM Grammar operates no proxy server and never sees your API keys or text.
 4. **Open-Source Verification:** All source code, build scripts, and release packages (`SHA256SUMS.txt`) are MIT-licensed and publicly auditable at `https://github.com/BrianV1981/aim-grammar`.

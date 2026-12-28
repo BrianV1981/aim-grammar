@@ -131,4 +131,34 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(typeof vscodeBundle.deactivate).toBe('function');
     expect(typeof vscodeBundle.createVsCodeGrammarController).toBe('function');
   }, 60_000);
+
+  it('#56 (GRAM-010): docs/STORE_LISTING.md documents every manifest.json permission 1:1 and only references existing screenshot assets', () => {
+    const manifest = JSON.parse(
+      readFileSync(resolve(repoRoot, 'apps/extension/public/manifest.json'), 'utf8'),
+    ) as {
+      permissions?: string[];
+      host_permissions?: string[];
+      optional_host_permissions?: string[];
+    };
+    const storeDoc = readFileSync(resolve(repoRoot, 'docs/STORE_LISTING.md'), 'utf8');
+
+    const allDeclared = [
+      ...(manifest.permissions ?? []),
+      ...(manifest.host_permissions ?? []),
+      ...(manifest.optional_host_permissions ?? []),
+    ];
+    for (const perm of allDeclared) {
+      expect(storeDoc, `Missing manifest permission justification in docs/STORE_LISTING.md: ${perm}`).toContain(
+        `\`${perm}\``,
+      );
+    }
+
+    const screenshotPaths = storeDoc.match(/benchmarks\/[A-Za-z0-9_./-]+\.png/g) ?? [];
+    expect(screenshotPaths.length).toBeGreaterThanOrEqual(5);
+    for (const relPath of screenshotPaths) {
+      expect(existsSync(resolve(repoRoot, relPath)), `Missing store screenshot asset: ${relPath}`).toBe(
+        true,
+      );
+    }
+  });
 });
