@@ -75,6 +75,12 @@
       },
       "description": "Fix all safe spelling and grammar errors in the active text field"
     },
+    "smart-fix": {
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      },
+      "description": "Run sentence-context Smart Fix (offline context + configured AI)"
+    },
     "toggle-mode": {
       "suggested_key": {
         "default": "Alt+Shift+M"

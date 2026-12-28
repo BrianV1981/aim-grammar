@@ -23,6 +23,7 @@ let settings: UserSettings = { ...DEFAULT_SETTINGS };
 let activeEditor: EditableElement | null = null;
 let activeIssues: GrammarIssue[] = [];
 let lintDebounceTimer: number | null = null;
+let contextAiTimer: number | null = null;
 let lintSeq = 0;
 let lastUndoSnapshot: { editor: EditableElement; text: string } | null = null;
 
@@ -55,6 +56,10 @@ const overlay = new ShadowOverlay({
 
   onBulkFix: async (scope: BulkFixScope) => {
     await runBulkFix(scope);
+  },
+
+  onSmartFix: async () => {
+    await runSmartFix();
   },
 
   onUndoLastBulk: () => {
@@ -185,9 +190,43 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
   }
 }
 
+async function runSmartFix(): Promise<void> {
+  if (!activeEditor) return;
+  const currentText = getEditorText(activeEditor);
+  if (!currentText.trim()) return;
+
+  try {
+    const { result, usedAI, aiError } = await sendRuntimeMessage({
+      type: 'SMART_FIX_CONTEXT',
+      text: currentText,
+    });
+
+    if (result.applied.length === 0) {
+      if (aiError) {
+        overlay.showToast(`Offline check clean (AI unreachable: ${aiError.slice(0, 70)})`);
+      } else {
+        overlay.showToast(usedAI ? 'Context AI check: looks clean!' : 'Context check: looks clean!');
+      }
+      return;
+    }
+
+    lastUndoSnapshot = { editor: activeEditor, text: currentText };
+    applyBulkFixesToEditor(activeEditor, result.applied, result.fixedText);
+    const suffix = usedAI ? ' (Context AI)' : aiError ? ' (offline fallback)' : '';
+    overlay.showToast(`${result.summary}${suffix}`, { canUndo: true, applied: result.applied });
+    scheduleLint(80);
+  } catch (err) {
+    overlay.showToast(err instanceof Error ? err.message : 'Smart Fix failed.');
+  }
+}
+
 function scheduleLint(delayMs = 260): void {
   if (lintDebounceTimer !== null) {
     window.clearTimeout(lintDebounceTimer);
+  }
+  if (contextAiTimer !== null) {
+    window.clearTimeout(contextAiTimer);
+    contextAiTimer = null;
   }
   if (!activeEditor || !isEnabledOnCurrentSite()) {
     activeIssues = [];
@@ -210,6 +249,39 @@ function scheduleLint(delayMs = 260): void {
       if (seq !== lintSeq || target !== activeEditor) return;
       activeIssues = issues;
       overlay.render(target, issues, settings);
+
+      // Optional Auto Context AI pass after user pauses typing
+      if (
+        settings.autoContextAI &&
+        !settings.offlineOnly &&
+        settings.ai.provider !== 'none' &&
+        text.trim().length >= 15
+      ) {
+        contextAiTimer = window.setTimeout(async () => {
+          if (seq !== lintSeq || target !== activeEditor || getEditorText(target) !== text) return;
+          try {
+            const { issues: aiIssues } = await sendRuntimeMessage({
+              type: 'ANALYZE_CONTEXT_AI',
+              text,
+            });
+            if (seq !== lintSeq || target !== activeEditor || getEditorText(target) !== text) return;
+            if (aiIssues.length === 0) return;
+
+            const merged: GrammarIssue[] = [...aiIssues];
+            for (const base of activeIssues) {
+              const overlaps = merged.some(
+                (m) => base.span.start < m.span.end && base.span.end > m.span.start,
+              );
+              if (!overlaps) merged.push(base);
+            }
+            merged.sort((a, b) => a.span.start - b.span.start);
+            activeIssues = merged;
+            overlay.render(target, merged, settings);
+          } catch {
+            // Silently ignore transient AI hiccups during background auto-check
+          }
+        }, 1050);
+      }
     } catch {
       // Service worker might be waking up or extension reloaded
     }
@@ -269,6 +341,10 @@ chrome.runtime.onMessage.addListener((msg: TabCommandMessage) => {
   }
   if (msg.type === 'CMD_FIX_ALL_SAFE') {
     void runBulkFix('safe');
+    return;
+  }
+  if (msg.type === 'CMD_SMART_FIX') {
+    void runSmartFix();
   }
 });
 

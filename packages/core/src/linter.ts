@@ -8,13 +8,20 @@ import {
   type Linter,
   type Suggestion,
 } from 'harper.js';
+import { detectStrayPunctuationWords, runContextGrammarRules } from './contextRules.js';
 import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
+import {
+  extractNeighborWords,
+  matchLeadingCapitalization,
+  rerankSpellingSuggestions,
+} from './reranker.js';
 import { buildGrammarLesson, mapLintKindToCategory } from './tutor.js';
 import type {
   EnglishDialect,
   GrammarIssue,
   IssueSuggestion,
   SuggestionActionKind,
+  TextSpan,
 } from './types.js';
 
 const SAFE_BULK_FIX_KINDS = new Set([
@@ -75,6 +82,66 @@ function mapSuggestion(s: Suggestion, problemText: string): IssueSuggestion {
     label = `${problemText}${replacementText}`;
   }
   return { kind, replacementText, label };
+}
+
+function spansOverlap(a: TextSpan, b: TextSpan): boolean {
+  return a.start < b.end && a.end > b.start;
+}
+
+function issuePriority(issue: GrammarIssue): number {
+  if (issue.ruleId === 'StrayInWordPunctuation') return 100;
+  if (issue.ruleId.startsWith('Context')) return 90;
+  if (issue.lintKind === 'Typo' || issue.ruleId === 'SplitWords' || issue.ruleId === 'TransposedSpace') {
+    return 85;
+  }
+  if (issue.category === 'spelling') return 80;
+  if (issue.ruleId === 'SentenceCapitalization' || issue.lintKind === 'Capitalization') return 35;
+  if (issue.category === 'grammar' || issue.category === 'punctuation') return 60;
+  return 20;
+}
+
+function resolveOverlappingIssues(rawIssues: GrammarIssue[]): GrammarIssue[] {
+  // First, merge SentenceCapitalization into any spelling issue on the exact same span
+  // so e.g. sentence-initial "shoudl" becomes "Should" instead of "Shoudl"!
+  const capSpans = new Set<string>();
+  for (const issue of rawIssues) {
+    if (issue.ruleId === 'SentenceCapitalization' || issue.lintKind === 'Capitalization') {
+      capSpans.add(`${issue.span.start}:${issue.span.end}`);
+    }
+  }
+
+  const normalized = rawIssues.map((issue) => {
+    const key = `${issue.span.start}:${issue.span.end}`;
+    if (issue.category === 'spelling' && capSpans.has(key) && issue.suggestions.length > 0) {
+      const suggestions = issue.suggestions.map((s) => {
+        if (s.kind !== 'replace' || !s.replacementText) return s;
+        const cap = s.replacementText[0].toUpperCase() + s.replacementText.slice(1);
+        return { ...s, replacementText: cap, label: cap };
+      });
+      return { ...issue, suggestions };
+    }
+    return issue;
+  });
+
+  // Sort by priority descending, then wider span first, then start ascending
+  const ranked = [...normalized].sort((a, b) => {
+    const prioDiff = issuePriority(b) - issuePriority(a);
+    if (prioDiff !== 0) return prioDiff;
+    const lenDiff = b.span.end - b.span.start - (a.span.end - a.span.start);
+    if (lenDiff !== 0) return lenDiff;
+    return a.span.start - b.span.start;
+  });
+
+  const accepted: GrammarIssue[] = [];
+  for (const candidate of ranked) {
+    if (accepted.some((existing) => spansOverlap(existing.span, candidate.span))) {
+      continue;
+    }
+    accepted.push(candidate);
+  }
+
+  accepted.sort((a, b) => a.span.start - b.span.start || a.span.end - b.span.end);
+  return accepted;
 }
 
 export interface AimLinterOptions {
@@ -151,6 +218,24 @@ export class AimLinter {
     }
   }
 
+  private async isDictionaryWord(candidate: string): Promise<boolean> {
+    const organized = await this.linter.organizedLints(`The ${candidate}.`, {
+      language: 'plaintext',
+      dedup: true,
+    });
+    let hasSpellingError = false;
+    for (const [ruleId, lints] of Object.entries(organized)) {
+      for (const lint of lints) {
+        const kind = lint.lint_kind();
+        if (ruleId === 'SpellCheck' || kind === 'Spelling' || kind === 'Typo') {
+          hasSpellingError = true;
+        }
+        this.safeFree(lint);
+      }
+    }
+    return !hasSpellingError;
+  }
+
   async lint(text: string, options: LintRequestOptions = {}): Promise<GrammarIssue[]> {
     if (!text.trim()) return [];
     await this.setup();
@@ -171,7 +256,7 @@ export class AimLinter {
 
     const organized = await this.linter.organizedLints(maskedText, {
       language: options.language ?? 'plaintext',
-      dedup: true,
+      dedup: false,
     });
 
     const issues: GrammarIssue[] = [];
@@ -204,11 +289,22 @@ export class AimLinter {
           }
 
           const rawSuggestions = lint.suggestions();
-          const suggestions: IssueSuggestion[] = rawSuggestions.map((s) => {
+          let suggestions: IssueSuggestion[] = rawSuggestions.map((s) => {
             const mapped = mapSuggestion(s, problemText);
             this.safeFree(s);
             return mapped;
           });
+
+          if (category === 'spelling' && suggestions.length > 1) {
+            const neighborContext = extractNeighborWords(text, span.start, span.end);
+            suggestions = rerankSpellingSuggestions(problemText, suggestions, neighborContext).map(
+              (s) => {
+                if (s.kind !== 'replace') return s;
+                const matched = matchLeadingCapitalization(problemText, s.replacementText);
+                return { ...s, replacementText: matched, label: matched };
+              },
+            );
+          }
 
           const message = lint.message();
           const isSpelling = category === 'spelling';
@@ -249,18 +345,26 @@ export class AimLinter {
       }
     }
 
-    // Deduplicate identical spans and sort in reading order
-    issues.sort((a, b) => a.span.start - b.span.start || a.span.end - b.span.end);
-    const deduped: GrammarIssue[] = [];
-    for (const issue of issues) {
-      const prev = deduped[deduped.length - 1];
-      if (prev && prev.span.start === issue.span.start && prev.span.end === issue.span.end) {
+    // Add embedded stray-punctuation healer (e.g., "comp;laints" -> "complaints")
+    const strayIssues = await detectStrayPunctuationWords(
+      text,
+      maskedText,
+      (word) => this.isDictionaryWord(word),
+      disabledRules,
+    );
+    issues.push(...strayIssues);
+
+    // Add offline sentence-context grammar & real-word typo rules
+    const contextIssues = runContextGrammarRules(text, maskedText, disabledRules);
+    for (const ci of contextIssues) {
+      if (useMasking && overlapsMaskedRange(ci.span, maskedRanges)) continue;
+      if (ci.category === 'spelling' && dictionaryLower.has(ci.problemText.trim().toLowerCase())) {
         continue;
       }
-      deduped.push(issue);
+      issues.push(ci);
     }
 
-    return deduped;
+    return resolveOverlappingIssues(issues);
   }
 
   async dispose(): Promise<void> {

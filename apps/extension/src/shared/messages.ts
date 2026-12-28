@@ -15,6 +15,8 @@ export type ExtensionRequest =
   | { type: 'UPDATE_SETTINGS'; settings: Partial<UserSettings> }
   | { type: 'TOGGLE_SITE'; hostname: string }
   | { type: 'LINT_TEXT'; text: string; language?: 'plaintext' | 'markdown' }
+  | { type: 'ANALYZE_CONTEXT_AI'; text: string }
+  | { type: 'SMART_FIX_CONTEXT'; text: string }
   | { type: 'APPLY_BULK_FIX'; text: string; issues: GrammarIssue[]; scope: BulkFixScope }
   | {
       type: 'RECORD_SINGLE_FIX';
@@ -34,6 +36,7 @@ export type ExtensionRequest =
 export type TabCommandMessage =
   | { type: 'CMD_FIX_ALL_SPELLING' }
   | { type: 'CMD_FIX_ALL_SAFE' }
+  | { type: 'CMD_SMART_FIX' }
   | { type: 'CMD_TOGGLE_MODE' }
   | { type: 'SETTINGS_UPDATED'; settings: UserSettings };
 
@@ -57,6 +60,13 @@ export interface ExtensionResponseMap {
   UPDATE_SETTINGS: StateResponse;
   TOGGLE_SITE: StateResponse;
   LINT_TEXT: LintResponse;
+  ANALYZE_CONTEXT_AI: { issues: GrammarIssue[] };
+  SMART_FIX_CONTEXT: {
+    result: BulkFixResult;
+    usedAI: boolean;
+    aiError?: string;
+    ledger: MistakeLedger;
+  };
   APPLY_BULK_FIX: BulkFixResponse;
   RECORD_SINGLE_FIX: { ledger: MistakeLedger };
   ADD_TO_DICTIONARY: StateResponse;

@@ -13,6 +13,7 @@ import { getSpanClientRects, type EditableElement } from './editorAdapter.js';
 export interface OverlayCallbacks {
   onApplySuggestion: (issue: GrammarIssue, suggestion: IssueSuggestion) => void;
   onBulkFix: (scope: BulkFixScope) => void;
+  onSmartFix: () => Promise<void>;
   onUndoLastBulk: () => void;
   onAddToDictionary: (word: string) => void;
   onDisableRule: (ruleId: string) => void;
@@ -484,6 +485,29 @@ export class ShadowOverlay {
       this.callbacks.onToggleMode(settings.mode === 'tutor' ? 'fast' : 'tutor');
     });
     this.barEl.appendChild(modeBtn);
+
+    if (!settings.offlineOnly && settings.ai.provider !== 'none') {
+      const smartBtn = document.createElement('button');
+      smartBtn.className = 'ag-btn ai';
+      smartBtn.disabled = this.aiRewriteBusy;
+      smartBtn.textContent = this.aiRewriteBusy ? 'Checking…' : '✨ Smart Fix';
+      smartBtn.title = 'Sentence-context grammar & typo fix using your AI model (Alt+Shift+A)';
+      smartBtn.addEventListener('mousedown', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closePopover();
+        this.closeAiMenu();
+        this.aiRewriteBusy = true;
+        this.render(editor, issues, settings);
+        try {
+          await this.callbacks.onSmartFix();
+        } finally {
+          this.aiRewriteBusy = false;
+          this.render(editor, issues, settings);
+        }
+      });
+      this.barEl.appendChild(smartBtn);
+    }
 
     const aiBtn = document.createElement('button');
     aiBtn.className = 'ag-btn ai';

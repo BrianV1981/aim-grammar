@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   mode: 'fast',
   dialect: 'American',
   offlineOnly: false,
+  autoContextAI: false,
   syntaxMasking: true,
   showFloatingBadge: true,
   siteFilterMode: 'blocklist',

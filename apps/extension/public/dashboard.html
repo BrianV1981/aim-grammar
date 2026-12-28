@@ -102,14 +102,25 @@
 
     <!-- TAB 2: LOCAL & CLOUD AI -->
     <section class="panel" id="tab-ai">
-      <div class="card">
+      <div class="card" style="display: flex; flex-direction: column; gap: 14px;">
         <div class="row">
           <div>
             <strong>Offline-Only Privacy Kill Switch</strong>
-            <div class="muted">When enabled, AIM Grammar makes zero network requests — 100% local Harper WASM only.</div>
+            <div class="muted">When enabled, AIM Grammar makes zero network requests — 100% local Harper WASM + offline context rules only.</div>
           </div>
           <label class="toggle">
             <input type="checkbox" id="ai-offline-only" />
+            <span></span>
+          </label>
+        </div>
+
+        <div class="row">
+          <div>
+            <strong>Auto Sentence-Context AI Checking</strong>
+            <div class="muted">Automatically asks your configured local Ollama / LM Studio or BYOK cloud model to catch subtle real-word typos &amp; grammar after you pause typing (~1s).</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="ai-auto-context" />
             <span></span>
           </label>
         </div>

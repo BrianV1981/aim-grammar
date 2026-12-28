@@ -13,6 +13,9 @@ function render(settings: UserSettings, ledger: MistakeLedger): void {
 
   el<HTMLInputElement>('toggle-enabled').checked = settings.enabled;
   el<HTMLInputElement>('toggle-offline').checked = settings.offlineOnly;
+  const autoAiEl = el<HTMLInputElement>('toggle-auto-ai');
+  autoAiEl.checked = settings.autoContextAI && !settings.offlineOnly;
+  autoAiEl.disabled = settings.offlineOnly || settings.ai.provider === 'none';
 
   const fastBtn = el<HTMLButtonElement>('mode-fast');
   const tutorBtn = el<HTMLButtonElement>('mode-tutor');
@@ -66,6 +69,12 @@ async function init(): Promise<void> {
   el<HTMLInputElement>('toggle-offline').addEventListener('change', async (e) => {
     const offlineOnly = (e.target as HTMLInputElement).checked;
     const next = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { offlineOnly } });
+    render(next.settings, next.ledger);
+  });
+
+  el<HTMLInputElement>('toggle-auto-ai').addEventListener('change', async (e) => {
+    const autoContextAI = (e.target as HTMLInputElement).checked;
+    const next = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { autoContextAI } });
     render(next.settings, next.ledger);
   });
 

@@ -1,0 +1,109 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { binary } from 'harper.js/binary';
+import {
+  AimAIClient,
+  AimLinter,
+  computeBulkFix,
+  getDefaultProviderConfig,
+} from '../src/index.js';
+
+describe('Context-Aware Grammar Overhaul (real messy typing samples)', () => {
+  let linter: AimLinter;
+
+  beforeAll(async () => {
+    linter = new AimLinter({ binary, dialect: 'American' });
+    await linter.setup();
+  }, 20000);
+
+  afterAll(async () => {
+    await linter.dispose();
+  });
+
+  it('catches "its works decent" and "wort\'s" in full sentence context offline', async () => {
+    const input =
+      "Okay, I think its works decent but it does make some mistakes on horribly typed wort's (just like word)";
+    const issues = await linter.lint(input);
+    const bulk = computeBulkFix(input, issues, 'safe');
+
+    expect(bulk.fixedText).toContain('it works decently');
+    expect(bulk.fixedText).toContain('horribly typed words');
+  });
+
+  it('ranks "learning" over "leaning" and "ideas" over "ode\'s" via QWERTY + transposition reranker', async () => {
+    const s1 = 'I am sick of their paywall and gating of leraning poroper grammar';
+    const b1 = computeBulkFix(s1, await linter.lint(s1), 'spelling');
+    expect(b1.fixedText).toBe('I am sick of their paywall and gating of learning proper grammar');
+
+    const s2 = 'expand into thes eother oideas later?';
+    const b2 = computeBulkFix(s2, await linter.lint(s2), 'spelling');
+    expect(b2.fixedText).toBe('expand into these other ideas later?');
+  });
+
+  it('merges SentenceCapitalization into SpellCheck ("shoudl" -> "Should") and heals "comp;laints"', async () => {
+    const s1 = 'shoudl beable to corect all misspells';
+    const b1 = computeBulkFix(s1, await linter.lint(s1), 'safe');
+    expect(b1.fixedText).toContain('Should be able to correct');
+
+    const s2 = 'We saw some of teh comp;laints and started seperating them.';
+    const b2 = computeBulkFix(s2, await linter.lint(s2), 'safe');
+    expect(b2.fixedText).toBe('We saw some of the complaints and started separating them.');
+  });
+
+  it('fixes "can yo", "context opf the", "should of", "your going", and "faster then"', async () => {
+    const s1 = 'can yo install it and decativatye grammarly?';
+    const b1 = computeBulkFix(s1, await linter.lint(s1), 'spelling');
+    expect(b1.fixedText).toBe('can you install it and deactivate Grammarly?');
+
+    const s2 = 'it needs to take the context opf the sentence into account';
+    const b2 = computeBulkFix(s2, await linter.lint(s2), 'spelling');
+    expect(b2.fixedText).toBe('it needs to take the context of the sentence into account');
+
+    const s3 = 'We should of noticed your going faster then them and it doesn\'t works.';
+    const b3 = computeBulkFix(s3, await linter.lint(s3), 'safe');
+    expect(b3.fixedText).toBe(
+      "We should have noticed you're going faster than them and it doesn't work.",
+    );
+  });
+
+  it('aligns structured Context AI diff edits to exact spans and ignores hallucinated substrings', async () => {
+    const payload = [
+      {
+        problemText: 'its works decent',
+        replacementText: 'it works decently',
+        category: 'grammar',
+        ruleTitle: 'Subject Pronoun & Adverb',
+        message: 'Use "it works decently".',
+        whyItMatters: 'Use subject pronoun "it" before verbs and adverb "decently".',
+        tip: 'Check subject-verb and adverb form.',
+      },
+      {
+        problemText: 'nonexistent hallucinated phrase',
+        replacementText: 'ignored',
+        category: 'grammar',
+      },
+      {
+        problemText: "wort's",
+        replacementText: 'words',
+        category: 'spelling',
+        ruleTitle: 'Context Typo',
+        message: 'Use "words" in a writing context.',
+      },
+    ];
+
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ message: { content: JSON.stringify(payload) } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    const client = new AimAIClient(fetchMock as unknown as typeof fetch);
+    const text = "I think its works decent on horribly typed wort's.";
+    const issues = await client.analyzeWithContext(text, getDefaultProviderConfig('ollama'), false);
+
+    expect(issues).toHaveLength(2);
+    const bulk = computeBulkFix(text, issues, 'safe');
+    expect(bulk.fixedText).toBe('I think it works decently on horribly typed words.');
+    expect(issues[0].lesson.title).toBe('Subject Pronoun & Adverb');
+  });
+});

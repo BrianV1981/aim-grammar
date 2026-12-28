@@ -108,6 +108,7 @@ export interface UserSettings {
   mode: CheckMode;
   dialect: EnglishDialect;
   offlineOnly: boolean;
+  autoContextAI: boolean;
   syntaxMasking: boolean;
   showFloatingBadge: boolean;
   siteFilterMode: SiteFilterMode;

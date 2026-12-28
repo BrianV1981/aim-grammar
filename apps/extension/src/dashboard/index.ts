@@ -158,6 +158,7 @@ function renderLedger(ledger: MistakeLedger): void {
 
 function renderSettings(settings: UserSettings): void {
   el<HTMLInputElement>('ai-offline-only').checked = settings.offlineOnly;
+  el<HTMLInputElement>('ai-auto-context').checked = settings.autoContextAI;
   el<HTMLSelectElement>('ai-provider').value = settings.ai.provider;
   el<HTMLInputElement>('ai-model').value = settings.ai.model;
   el<HTMLInputElement>('ai-base-url').value = settings.ai.baseUrl;
@@ -287,6 +288,18 @@ async function init(): Promise<void> {
       offlineOnly
         ? 'Offline-Only privacy mode enabled. Zero network requests will be made.'
         : 'Offline-Only disabled. Configured local or cloud AI is now available.',
+      true,
+    );
+  });
+
+  el<HTMLInputElement>('ai-auto-context').addEventListener('change', async (e) => {
+    const autoContextAI = (e.target as HTMLInputElement).checked;
+    const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { autoContextAI } });
+    stateSettings = res.settings;
+    setAiStatus(
+      autoContextAI
+        ? 'Auto Sentence-Context AI enabled. Your configured model will underline deep context errors after you pause typing.'
+        : 'Auto Sentence-Context AI disabled. Use ✨ Smart Fix (Alt+Shift+A) on demand.',
       true,
     );
   });

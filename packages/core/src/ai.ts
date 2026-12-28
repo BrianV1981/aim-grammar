@@ -1,6 +1,7 @@
 import type {
   AIProviderConfig,
   GrammarIssue,
+  IssueCategory,
   RewritePreset,
   RewriteResult,
   TutorExplanationResult,
@@ -183,6 +184,115 @@ export class AimAIClient {
         model: config.model,
       };
     }
+  }
+
+  /**
+   * Context-aware sentence grammar & real-word typo analyzer.
+   * Returns pinpoint inline GrammarIssue edits aligned deterministically to exact spans
+   * in the input text (never hallucinates offsets, preserves personal voice).
+   */
+  async analyzeWithContext(
+    text: string,
+    config: AIProviderConfig,
+    offlineOnly = false,
+  ): Promise<GrammarIssue[]> {
+    if (!text.trim()) return [];
+
+    const systemPrompt = [
+      'You are the sentence-context grammar and spelling engine for aim-grammar.',
+      'Read the FULL sentence context to catch real-word typos (e.g. "wort\'s" -> "words", "can yo" -> "can you", "leaning" -> "learning"), missing spaces, wrong homophones, subject-verb agreement, adverb/adjective errors, and broken grammar.',
+      'STRICT VOICE-LOCK: Fix ONLY genuine spelling, grammar, punctuation, or obvious clarity errors. Do NOT rewrite good informal prose into corporate-speak. Keep every edit as short and surgical as possible.',
+      'Return ONLY a JSON array (no markdown fences, no commentary). Return [] if no genuine errors exist.',
+      'Each item MUST have keys: "problemText" (EXACT substring from the input), "replacementText", "category" ("spelling"|"grammar"|"punctuation"|"clarity"), "ruleTitle", "message", "whyItMatters", "tip".',
+    ].join('\n');
+
+    const raw = await this.complete(config, systemPrompt, text, offlineOnly);
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+
+    let items: Array<{
+      problemText?: string;
+      replacementText?: string;
+      category?: string;
+      ruleTitle?: string;
+      message?: string;
+      whyItMatters?: string;
+      tip?: string;
+    }>;
+
+    try {
+      const parsed = JSON.parse(cleaned);
+      items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.issues) ? parsed.issues : [];
+    } catch {
+      return [];
+    }
+
+    const validCategories = new Set<IssueCategory>([
+      'spelling',
+      'grammar',
+      'punctuation',
+      'style',
+      'clarity',
+    ]);
+
+    const issues: GrammarIssue[] = [];
+    let searchCursor = 0;
+
+    for (const item of items) {
+      const problemText = typeof item.problemText === 'string' ? item.problemText : '';
+      const replacementText = typeof item.replacementText === 'string' ? item.replacementText : '';
+      if (!problemText || problemText === replacementText) continue;
+
+      // Prefer finding at or after searchCursor (reading order), falling back to full-text search
+      let idx = text.indexOf(problemText, searchCursor);
+      if (idx === -1) idx = text.indexOf(problemText);
+      if (idx === -1) continue;
+
+      const start = idx;
+      const end = idx + problemText.length;
+      if (issues.some((existing) => start < existing.span.end && end > existing.span.start)) {
+        continue;
+      }
+      searchCursor = end;
+
+      const category: IssueCategory = validCategories.has(item.category as IssueCategory)
+        ? (item.category as IssueCategory)
+        : 'grammar';
+      const ruleTitle = item.ruleTitle?.trim() || 'Context Grammar';
+      const message = item.message?.trim() || `Replace "${problemText}" with "${replacementText}".`;
+
+      issues.push({
+        id: `ContextAI:${start}:${end}`,
+        ruleId: 'ContextAI',
+        lintKind: 'ContextAI',
+        category,
+        severity: category === 'spelling' ? 'error' : 'warning',
+        span: { start, end },
+        problemText,
+        message,
+        suggestions: [
+          {
+            kind: replacementText.length === 0 ? 'remove' : 'replace',
+            replacementText,
+            label: replacementText || `Remove "${problemText}"`,
+          },
+        ],
+        safeForSpellingFix: category === 'spelling',
+        safeForBulkFix: true,
+        lesson: {
+          ruleId: 'ContextAI',
+          title: ruleTitle,
+          summary: message,
+          whyItMatters:
+            item.whyItMatters?.trim() ||
+            'Using sentence context catches real-word typos and grammar slips that dictionary checks miss.',
+          tip: item.tip?.trim() || 'Compare the original phrase against the corrected sentence aloud.',
+          examples: [{ wrong: problemText, right: replacementText }],
+        },
+      });
+    }
+
+    issues.sort((a, b) => a.span.start - b.span.start);
+    return issues;
   }
 
   private async callOllama(

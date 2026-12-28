@@ -9,6 +9,7 @@ import {
   recordFixInLedger,
   recordIssueFixInLedger,
   type EnglishDialect,
+  type GrammarIssue,
   type UserSettings,
 } from '@aim-grammar/core';
 import type { ExtensionRequest, MessageEnvelope, TabCommandMessage } from '../shared/messages.js';
@@ -121,6 +122,66 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
         language: request.language ?? 'plaintext',
       });
       return { issues, elapsedMs: Math.round(performance.now() - start) };
+    }
+
+    case 'ANALYZE_CONTEXT_AI': {
+      const settings = await loadSettings();
+      if (settings.offlineOnly || settings.ai.provider === 'none') {
+        return { issues: [] };
+      }
+      const issues = await aiClient.analyzeWithContext(
+        request.text,
+        settings.ai,
+        settings.offlineOnly,
+      );
+      return { issues };
+    }
+
+    case 'SMART_FIX_CONTEXT': {
+      const settings = await loadSettings();
+      const linter = await getLinter(settings.dialect);
+      const offlineIssues = await linter.lint(request.text, {
+        syntaxMasking: settings.syntaxMasking,
+        personalDictionary: settings.personalDictionary,
+        disabledRules: settings.disabledRules,
+      });
+
+      let aiIssues: GrammarIssue[] = [];
+      let usedAI = false;
+      let aiError: string | undefined;
+
+      if (!settings.offlineOnly && settings.ai.provider !== 'none' && settings.ai.model.trim()) {
+        try {
+          aiIssues = await aiClient.analyzeWithContext(
+            request.text,
+            settings.ai,
+            settings.offlineOnly,
+          );
+          usedAI = true;
+        } catch (err) {
+          aiError = err instanceof Error ? err.message : String(err);
+        }
+      }
+
+      // Context AI edits take priority on overlapping spans; keep non-overlapping offline fixes too
+      const merged: GrammarIssue[] = [...aiIssues];
+      for (const off of offlineIssues) {
+        const overlaps = merged.some(
+          (m) => off.span.start < m.span.end && off.span.end > m.span.start,
+        );
+        if (!overlaps) merged.push(off);
+      }
+      merged.sort((a, b) => a.span.start - b.span.start);
+
+      const result = computeBulkFix(request.text, merged, 'safe');
+      let ledger = await loadLedger();
+      for (const applied of result.applied) {
+        ledger = recordFixInLedger(ledger, applied, request.text);
+      }
+      if (result.applied.length > 0) {
+        await saveLedger(ledger);
+      }
+      return { result, usedAI, aiError, ledger };
     }
 
     case 'APPLY_BULK_FIX': {
@@ -268,7 +329,9 @@ chrome.commands.onCommand.addListener(async (command) => {
       ? { type: 'CMD_FIX_ALL_SPELLING' }
       : command === 'fix-all-safe'
         ? { type: 'CMD_FIX_ALL_SAFE' }
-        : null;
+        : command === 'smart-fix'
+          ? { type: 'CMD_SMART_FIX' }
+          : null;
 
   if (msg) {
     chrome.tabs.sendMessage(activeTab.id, msg).catch(() => {
