@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIM Grammar — Tutor &amp; Settings</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .container { max-width: 920px; margin: 0 auto; padding: 24px 18px 48px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    .brand h1 { margin: 0; font-size: 20px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab-btn { border: none; background: transparent; color: var(--muted); font-weight: 700; padding: 8px 14px; border-radius: 8px; cursor: pointer; }
+    .tab-btn.active { background: var(--surface-2); color: var(--text); }
+    .panel { display: none; flex-direction: column; gap: 16px; }
+    .panel.active { display: flex; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .stat-card .num { font-size: 26px; font-weight: 800; color: #6ee7b7; }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .field label { font-weight: 600; font-size: 12.5px; color: #cbd5e1; }
+    .drill-sentence { font-size: 15px; background: #020617; border: 1px solid var(--border); padding: 12px; border-radius: 9px; margin: 10px 0; }
+    .drill-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .drill-opt { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .drill-opt:hover { border-color: var(--sky); }
+    .drill-opt.correct { background: rgba(16, 185, 129, 0.22); border-color: #10b981; color: #6ee7b7; }
+    .drill-opt.wrong { background: rgba(239, 68, 68, 0.22); border-color: #ef4444; color: #fca5a5; }
+    .ledger-row { border-top: 1px solid var(--border); padding: 10px 0; }
+    .ledger-row:first-child { border-top: none; padding-top: 0; }
+    .status-banner { padding: 9px 12px; border-radius: 8px; font-size: 12.5px; display: none; }
+    .status-banner.ok { display: block; background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .status-banner.err { display: block; background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <img src="assets/icon-48.png" alt="AIM Grammar" />
+        <div>
+          <h1>AIM Grammar</h1>
+          <div class="muted">Free local-first grammar checker, 1-click typo fixer &amp; Grammar Tutor</div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn" id="btn-export-json">Export JSON Backup</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tutor">🎓 Grammar Tutor &amp; Drills</button>
+      <button class="tab-btn" data-tab="ai">🤖 Local &amp; Cloud AI</button>
+      <button class="tab-btn" data-tab="prefs">⚙️ Dictionary, Sites &amp; Rules</button>
+    </div>
+
+    <!-- TAB 1: TUTOR & DRILLS -->
+    <section class="panel active" id="tab-tutor">
+      <div class="grid-4">
+        <div class="stat-card">
+          <div class="num" id="d-total">0</div>
+          <div class="muted">Total Fixes Logged</div>
+        </div>
+        <div class="stat-card">
+          <div class="num" id="d-spelling">0</div>
+          <div class="muted">Typos Fixed</div>
+        </div>
+        <div class="stat-card">
+          <div class="num" id="d-grammar">0</div>
+          <div class="muted">Grammar &amp; Clarity</div>
+        </div>
+        <div class="stat-card">
+          <div class="num" id="d-patterns">0</div>
+          <div class="muted">Tracked Patterns</div>
+        </div>
+      </div>
+
+      <div class="card" id="drill-card">
+        <div class="row">
+          <div>
+            <strong>60-Second Personal Practice Drill</strong>
+            <div class="muted">Built from your own recurring fixes + core grammar rules</div>
+          </div>
+          <span class="pill sky" id="drill-progress">1 / 5</span>
+        </div>
+        <div id="drill-body" style="margin-top: 12px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom: 10px;">
+          <div>
+            <strong>Personal Mistake Ledger</strong>
+            <div class="muted">Stored 100% locally on your device — never uploaded</div>
+          </div>
+          <button class="btn danger" id="btn-reset-ledger">Clear Ledger</button>
+        </div>
+        <div id="ledger-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: LOCAL & CLOUD AI -->
+    <section class="panel" id="tab-ai">
+      <div class="card">
+        <div class="row">
+          <div>
+            <strong>Offline-Only Privacy Kill Switch</strong>
+            <div class="muted">When enabled, AIM Grammar makes zero network requests — 100% local Harper WASM only.</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="ai-offline-only" />
+            <span></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin: 0 0 12px 0;">AI Engine (Local Ollama / LM Studio or Cloud BYOK)</h3>
+        <div class="grid-2">
+          <div class="field">
+            <label for="ai-provider">Provider</label>
+            <select id="ai-provider">
+              <option value="ollama">Ollama (Local — localhost:11434)</option>
+              <option value="openai_compatible">OpenAI-Compatible (LM Studio / OpenRouter / OpenAI / vLLM)</option>
+              <option value="gemini">Google Gemini (BYOK)</option>
+              <option value="anthropic">Anthropic Claude (BYOK)</option>
+              <option value="none">None (Deterministic Harper Only)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ai-model">Model Name</label>
+            <input type="text" id="ai-model" placeholder="e.g. llama3.2, gemini-2.5-flash, gpt-4o-mini" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="ai-base-url">Base URL</label>
+            <input type="url" id="ai-base-url" placeholder="http://localhost:11434" />
+          </div>
+          <div class="field">
+            <label for="ai-api-key">API Key (blank for local Ollama / LM Studio)</label>
+            <input type="password" id="ai-api-key" placeholder="Optional for local models" />
+          </div>
+        </div>
+
+        <div class="row" style="justify-content: flex-start;">
+          <button class="btn primary" id="btn-save-ai">Save AI Settings</button>
+          <button class="btn" id="btn-test-ai">Test Connection</button>
+        </div>
+        <div id="ai-status" class="status-banner" style="margin-top: 10px;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DICTIONARY, SITES & RULES -->
+    <section class="panel" id="tab-prefs">
+      <div class="card grid-2">
+        <div>
+          <div class="field">
+            <label for="pref-dialect">English Dialect</label>
+            <select id="pref-dialect">
+              <option value="American">American English</option>
+              <option value="British">British English</option>
+              <option value="Canadian">Canadian English</option>
+              <option value="Australian">Australian English</option>
+              <option value="Indian">Indian English</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pref-mode">Default Mode</label>
+            <select id="pref-mode">
+              <option value="fast">Fast Mode ("Just Get It Done")</option>
+              <option value="tutor">Tutor Mode ("Learn Grammar")</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px; justify-content: center;">
+          <div class="row">
+            <div>
+              <strong>Syntax-Aware Masking</strong>
+              <div class="muted">Ignore code blocks, URLs, @handles &amp; snake_case</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="pref-masking" />
+              <span></span>
+            </label>
+          </div>
+          <div class="row">
+            <div>
+              <strong>Floating Action Bar</strong>
+              <div class="muted">Show 1-click Fix Typos &amp; AI pill next to editors</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="pref-badge" />
+              <span></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin: 0 0 8px 0;">Personal Dictionary</h3>
+          <div class="row">
+            <input type="text" id="input-dict-word" placeholder="Add word or name…" />
+            <button class="btn primary" id="btn-add-dict">Add</button>
+          </div>
+          <div class="chip-list" id="dict-list"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin: 0 0 8px 0;">Site Controls</h3>
+          <div class="field">
+            <label for="pref-site-mode">Mode</label>
+            <select id="pref-site-mode">
+              <option value="blocklist">Blocklist (Run everywhere except listed sites)</option>
+              <option value="allowlist">Allowlist (Run ONLY on listed sites)</option>
+            </select>
+          </div>
+          <div class="row">
+            <input type="text" id="input-domain" placeholder="e.g. bank.example.com" />
+            <button class="btn primary" id="btn-add-domain">Add</button>
+          </div>
+          <div class="chip-list" id="domain-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin: 0 0 6px 0;">Ignored Rules</h3>
+        <div class="muted">Click × to re-enable a rule you previously ignored.</div>
+        <div class="chip-list" id="disabled-rules-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>

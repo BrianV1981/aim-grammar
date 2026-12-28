@@ -4,3 +4,8 @@ aim.ps1
 aim.cmd
 workspace/
 archive/
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIM Grammar</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    body { width: 330px; padding: 14px; }
+    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+    .brand img { width: 24px; height: 24px; border-radius: 6px; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+    .stat-box { background: #020617; border: 1px solid var(--border); border-radius: 9px; padding: 8px 4px; }
+    .stat-num { font-size: 17px; font-weight: 800; color: #6ee7b7; }
+    .stat-lbl { font-size: 10.5px; color: var(--muted); }
+    .kbd { font-family: ui-monospace, monospace; font-size: 11px; background: #020617; border: 1px solid var(--border); padding: 1px 5px; border-radius: 4px; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <img src="assets/icon-32.png" alt="AIM Grammar" />
+      <span>AIM Grammar</span>
+    </div>
+    <span class="pill emerald">100% Free</span>
+  </div>
+
+  <div class="stack">
+    <div class="card stack">
+      <div class="row">
+        <div>
+          <strong>Checker Active</strong>
+          <div class="muted">Offline Harper WASM engine</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-enabled" />
+          <span></span>
+        </label>
+      </div>
+
+      <div class="row" id="site-row">
+        <div>
+          <strong id="site-name">Current Site</strong>
+          <div class="muted" id="site-status">Checking enabled</div>
+        </div>
+        <button class="btn" id="btn-toggle-site">Pause Site</button>
+      </div>
+
+      <div class="row">
+        <div>
+          <strong>Offline-Only Privacy</strong>
+          <div class="muted">Hard-blocks all AI network calls</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-offline" />
+          <span></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="margin-bottom: 6px;"><strong>Workflow Mode</strong></div>
+      <div class="segmented">
+        <button id="mode-fast">⚡ Fast (Get It Done)</button>
+        <button id="mode-tutor">🎓 Tutor (Learn)</button>
+      </div>
+      <div class="muted" style="margin-top: 7px;">
+        Fix all typos: <span class="kbd">Alt+Shift+S</span> · Safe all: <span class="kbd">Alt+Shift+F</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom: 8px;">
+        <strong>Your Progress</strong>
+        <span class="muted" id="top-weakness">Start typing to track</span>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-num" id="stat-total">0</div>
+          <div class="stat-lbl">Total Fixed</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stat-spelling">0</div>
+          <div class="stat-lbl">Typos</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stat-grammar">0</div>
+          <div class="stat-lbl">Grammar</div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn primary full" id="btn-open-dashboard">
+      Open Grammar Tutor, Drills &amp; AI Settings
+    </button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

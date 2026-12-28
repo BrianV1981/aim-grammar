@@ -1,0 +1,85 @@
+{
+  "manifest_version": 3,
+  "name": "AIM Grammar — Free Local Grammar & Tutor",
+  "short_name": "AIM Grammar",
+  "version": "0.1.0",
+  "description": "Free, local-first grammar checker, 1-click bulk typo fixer, voice-preserving AI assistant, and Grammar Tutor. Zero paywalls.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.openai.com/*",
+    "https://api.anthropic.com/*",
+    "https://openrouter.ai/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
+  "icons": {
+    "16": "assets/icon-16.png",
+    "32": "assets/icon-32.png",
+    "48": "assets/icon-48.png",
+    "128": "assets/icon-128.png"
+  },
+  "action": {
+    "default_title": "AIM Grammar",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "assets/icon-16.png",
+      "32": "assets/icon-32.png",
+      "48": "assets/icon-48.png"
+    }
+  },
+  "options_page": "dashboard.html",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/harper.wasm"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "commands": {
+    "fix-all-spelling": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Fix all misspellings in the active text field in one click"
+    },
+    "fix-all-safe": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      },
+      "description": "Fix all safe spelling and grammar errors in the active text field"
+    },
+    "toggle-mode": {
+      "suggested_key": {
+        "default": "Alt+Shift+M"
+      },
+      "description": "Toggle between Fast Mode and Grammar Tutor Mode"
+    }
+  }
+}

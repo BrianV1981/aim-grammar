@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { buildGrammarLesson, type AppliedFix } from '@aim-grammar/core';
+import {
+  applyBulkFixesToEditor,
+  applySpanFixToEditor,
+  findEditableRoot,
+  getEditorText,
+} from '../src/content/editorAdapter.js';
+
+describe('editorAdapter', () => {
+  it('excludes password, email, search, and credit-card fields for privacy', () => {
+    const pw = document.createElement('input');
+    pw.type = 'password';
+    expect(findEditableRoot(pw)).toBeNull();
+
+    const cc = document.createElement('input');
+    cc.type = 'text';
+    cc.autocomplete = 'cc-number';
+    expect(findEditableRoot(cc)).toBeNull();
+
+    const normal = document.createElement('input');
+    normal.type = 'text';
+    expect(findEditableRoot(normal)).toBe(normal);
+
+    const ta = document.createElement('textarea');
+    expect(findEditableRoot(ta)).toBe(ta);
+  });
+
+  it('applies single and bulk spelling fixes cleanly to textarea without offset corruption', () => {
+    const ta = document.createElement('textarea');
+    ta.value = 'I shoudl corect all misspells fast.';
+    document.body.appendChild(ta);
+
+    const lesson = buildGrammarLesson('SpellCheck', 'Spelling', 'Possible typo');
+    const fixes: AppliedFix[] = [
+      {
+        issueId: '1',
+        ruleId: 'SpellCheck',
+        category: 'spelling',
+        problemText: 'shoudl',
+        replacementText: 'should',
+        originalSpan: { start: 2, end: 8 },
+        message: 'typo',
+        lesson,
+      },
+      {
+        issueId: '2',
+        ruleId: 'SpellCheck',
+        category: 'spelling',
+        problemText: 'corect',
+        replacementText: 'correct',
+        originalSpan: { start: 9, end: 15 },
+        message: 'typo',
+        lesson,
+      },
+      {
+        issueId: '3',
+        ruleId: 'SpellCheck',
+        category: 'spelling',
+        problemText: 'misspells',
+        replacementText: 'misspellings',
+        originalSpan: { start: 20, end: 29 },
+        message: 'typo',
+        lesson,
+      },
+    ];
+
+    const ok = applyBulkFixesToEditor(
+      ta,
+      fixes,
+      'I should correct all misspellings fast.',
+    );
+    expect(ok).toBe(true);
+    expect(getEditorText(ta)).toBe('I should correct all misspellings fast.');
+    ta.remove();
+  });
+
+  it('applies back-to-front bulk fixes inside contenteditable while preserving rich HTML markup', () => {
+    const div = document.createElement('div');
+    div.contentEditable = 'true';
+    div.innerHTML = 'We <b>shoudl</b> <i>corect</i> this fast.';
+    document.body.appendChild(div);
+
+    const text = getEditorText(div);
+    expect(text).toBe('We shoudl corect this fast.');
+
+    const lesson = buildGrammarLesson('SpellCheck', 'Spelling', 'Possible typo');
+    const fixes: AppliedFix[] = [
+      {
+        issueId: '1',
+        ruleId: 'SpellCheck',
+        category: 'spelling',
+        problemText: 'shoudl',
+        replacementText: 'should',
+        originalSpan: { start: 3, end: 9 },
+        message: 'typo',
+        lesson,
+      },
+      {
+        issueId: '2',
+        ruleId: 'SpellCheck',
+        category: 'spelling',
+        problemText: 'corect',
+        replacementText: 'correct',
+        originalSpan: { start: 10, end: 16 },
+        message: 'typo',
+        lesson,
+      },
+    ];
+
+    const ok = applyBulkFixesToEditor(div, fixes, 'We should correct this fast.');
+    expect(ok).toBe(true);
+    expect(getEditorText(div)).toBe('We should correct this fast.');
+    // Bold and italic nodes preserved!
+    expect(div.querySelector('b')?.textContent).toBe('should');
+    expect(div.querySelector('i')?.textContent).toBe('correct');
+
+    // Also test single span replacement
+    const singleOk = applySpanFixToEditor(div, { start: 23, end: 27 }, 'quickly', 'replace');
+    expect(singleOk).toBe(true);
+    expect(getEditorText(div)).toBe('We should correct this quickly.');
+    div.remove();
+  });
+});

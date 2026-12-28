@@ -1,0 +1,154 @@
+export type CheckMode = 'fast' | 'tutor';
+
+export type EnglishDialect = 'American' | 'British' | 'Australian' | 'Canadian' | 'Indian';
+
+export type IssueCategory = 'spelling' | 'grammar' | 'punctuation' | 'style' | 'clarity';
+
+export type SuggestionActionKind = 'replace' | 'remove' | 'insert_after';
+
+export interface TextSpan {
+  start: number;
+  end: number;
+}
+
+export interface IssueSuggestion {
+  kind: SuggestionActionKind;
+  replacementText: string;
+  label: string;
+}
+
+export interface GrammarExample {
+  wrong: string;
+  right: string;
+}
+
+export interface GrammarLesson {
+  ruleId: string;
+  title: string;
+  summary: string;
+  whyItMatters: string;
+  tip: string;
+  examples: GrammarExample[];
+}
+
+export interface GrammarIssue {
+  id: string;
+  ruleId: string;
+  lintKind: string;
+  category: IssueCategory;
+  severity: 'error' | 'warning' | 'suggestion';
+  span: TextSpan;
+  problemText: string;
+  message: string;
+  suggestions: IssueSuggestion[];
+  safeForBulkFix: boolean;
+  safeForSpellingFix: boolean;
+  lesson: GrammarLesson;
+}
+
+export type BulkFixScope = 'spelling' | 'safe';
+
+export interface AppliedFix {
+  issueId: string;
+  ruleId: string;
+  category: IssueCategory;
+  problemText: string;
+  replacementText: string;
+  originalSpan: TextSpan;
+  message: string;
+  lesson: GrammarLesson;
+}
+
+export interface BulkFixResult {
+  originalText: string;
+  fixedText: string;
+  applied: AppliedFix[];
+  skipped: GrammarIssue[];
+  summary: string;
+}
+
+export type AIProviderType = 'none' | 'ollama' | 'openai_compatible' | 'gemini' | 'anthropic';
+
+export interface AIProviderConfig {
+  provider: AIProviderType;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+}
+
+export type RewritePreset =
+  | 'minimal_voice_lock'
+  | 'concise'
+  | 'formal'
+  | 'casual'
+  | 'direct';
+
+export interface RewriteResult {
+  originalText: string;
+  rewrittenText: string;
+  preset: RewritePreset;
+  provider: AIProviderType;
+  model: string;
+  notes?: string;
+}
+
+export interface TutorExplanationResult {
+  issueId: string;
+  explanation: string;
+  correctedSentence: string;
+  ruleTakeaway: string;
+  provider: AIProviderType;
+  model: string;
+}
+
+export type SiteFilterMode = 'blocklist' | 'allowlist';
+
+export interface UserSettings {
+  enabled: boolean;
+  mode: CheckMode;
+  dialect: EnglishDialect;
+  offlineOnly: boolean;
+  syntaxMasking: boolean;
+  showFloatingBadge: boolean;
+  siteFilterMode: SiteFilterMode;
+  blockedDomains: string[];
+  allowedDomains: string[];
+  personalDictionary: string[];
+  disabledRules: string[];
+  ai: AIProviderConfig;
+}
+
+export interface MistakeSample {
+  problemText: string;
+  fixedText: string;
+  contextSnippet: string;
+  timestamp: number;
+}
+
+export interface MistakeLedgerEntry {
+  ruleId: string;
+  category: IssueCategory;
+  title: string;
+  count: number;
+  lastSeen: number;
+  samples: MistakeSample[];
+}
+
+export interface MistakeLedger {
+  totalFixes: number;
+  totalSpellingFixes: number;
+  totalGrammarFixes: number;
+  entries: Record<string, MistakeLedgerEntry>;
+}
+
+export interface PracticeDrillQuestion {
+  id: string;
+  ruleId: string;
+  category: IssueCategory;
+  prompt: string;
+  sentence: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  lesson: GrammarLesson;
+}
