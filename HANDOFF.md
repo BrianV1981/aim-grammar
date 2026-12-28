@@ -2,7 +2,7 @@
 
 > **Updated:** 2026-12-28 17:23 EST
 > **Updated by:** Antigravity (`8b7bcb0f-d3b0-4053-9bc9-ebf7e1635fae`)
-> **Priority Mission:** Dispatch **`aim-auditor` Pass 10** delta audit on `v1.4.0` (`2042829`), tag & publish **`v1.4.0`** GitHub Release upon `A+` clearance, and execute Operator interactive capture + blind rating for **`#52`** (40-draft Blind Human A/B Study) to close master tracker **`#55`**
+> **Priority Mission:** Dispatch **`aim-auditor` Pass 10** delta audit on `v1.4.0` (`2042829`) and tag & publish **`v1.4.0`** GitHub Release upon `A+` clearance (`#52` is explicitly **on-hold** per Operator)
 > **Operator:** Brian Vasquez (`@BrianV1981`)
 
 ---
@@ -59,7 +59,7 @@
 
 ---
 
-## 2. YOUR MISSION: `aim-auditor` PASS 10, `v1.4.0` RELEASE & `#52` BLIND HUMAN STUDY
+## 2. YOUR MISSION: `aim-auditor` PASS 10 & `v1.4.0` RELEASE
 `v1.4.0` (`2042829`, `#65`–`#66`) is live on `main` with `114/114` Vitest + `6/6` Rust + full Playwright E2E + green GitHub Actions `CI` (`52394498867`), and Windows/Firefox mirrors are synced.
 
 ### Execution Queue
@@ -67,14 +67,8 @@
 **Problem:** `v1.3.1` (`#65`) and `v1.4.0` (`#66` — Tier 0 Do-No-Harm Shield + System-One Decision Router + Track 6 benchmark) have not yet undergone `aim-auditor` Pass 10 delta certification prior to cutting the `v1.4.0` GitHub Release tag.
 **Fix:** Confirm Brian wants to cut `v1.4.0`, dispatch `aim-auditor` Pass 10 via A-Mail (`amail send --from aim-grammar --to aim-auditor ... --operator-approved --wake`), remediate any findings in a worktree if flagged, confirm `A+` + green CI & 3-OS Desktop HUD, and tag/push `v1.4.0` (triggering `release.yml` + `desktop.yml`).
 
-#### 2️⃣ `#52` — Interactive Human Capture & Blind Rating (40-Draft Study)
-**Problem:** `benchmarks/blind-study/captures-template.json` is now populated with `v1.4.0` zero-corruption AIM Grammar Tier 0 outputs (`0%` Do-No-Harm corruption), awaiting interactive human capture from Brian's licensed Grammarly Pro, LanguageTool Premium, and QuillBot Premium accounts (respecting vendor ToS — zero scraping and zero fabricated numbers).
-**Fix:** Once Brian pastes competitor outputs into `captures-template.json`, run `--blind-pack benchmarks/blind-study/captures-template.json 20261228`, have Brian score `blind-sheet.json` blind, run `--score` to populate Wilson 95% CIs into `benchmarks/BLIND_HUMAN_STUDY.md`, and close `#52` & master tracker `#55`.
-**Key files:**
-- `benchmarks/BLIND_HUMAN_STUDY.md`
-- `benchmarks/blind-study/captures-template.json`
-- `benchmarks/blind-study/drafts.json`
-- `benchmarks/blind-study/run-blind-study.mjs`
+#### 2️⃣ `#52` — On Hold (Do Not Push)
+**Status:** Explicitly labeled `on-hold` per Operator directive. The reproducible 40-draft protocol (`benchmarks/BLIND_HUMAN_STUDY.md`) and `v1.4.0` zero-corruption baseline (`benchmarks/blind-study/captures-template.json`) remain ready in-repo if Brian or contributors ever choose to run it later.
 
 #### 3️⃣ Future Moat Candidate (Post-`v1.4.0`, Optional When Operator Asks)
 - **Tier 2 In-Browser ONNX System-1 (`convaiinnovations/laya` & `laya-multilingual`):** Quantize Apache-2.0 ModernBERT/mmBERT Laya (`322M–421M`, `~33 ms`, 512–1,024 tok, 100+ languages) to ONNX for Zero-Ollama single-pass in-browser System-1 decisions + 100-language coverage.
@@ -147,7 +141,7 @@
 | **UX, Moats & Phase H (`#53`–`#54`, `#57`–`#61`, `#64`)** | Stealth HUD + Eyeball (`#61`), Gboard 4-Token Reranker (`#57`), Exam-Safe + SHA-256 Receipt (`#58`), Burstiness Cadence (`#59`), Repo Cartridges (`#60`), 5-Cartridge Gallery (`#54`), `es`/`fr`/`de` Packs (`#53`), Pass 9 **`A+`** (`16/16` closed) | Yes | ✅ Shipped (`v1.3.0` Release Live) |
 | **Docs & Playground (`#65`)** | Built-in Settings User Guide & Sandbox, Offline Interactive Browser Playground, Live `@2x` Screenshots & Animated GIF, `README.md` Overhaul & `#52` Baseline Template | Yes | ✅ Shipped (`v1.3.1`) |
 | **System-One Precision Leap (`#66`)** | Tier 0 Do-No-Harm Shield (`0%` corruption, `51.21`/`52.33` beating LT Free at `5ms`), Universal System-One Router (Local Ollama `d1:3b` + BYOK OpenRouter `Clef`/`Jev`, `75.76%` S1 prec, `63.86` Hybrid F₀.₅ w/ 70% fewer S2 calls) & Track 6 Benchmark | Yes | ✅ Shipped (`v1.4.0`, CI Green — Awaiting Pass 10 & Tag) |
-| **Blind Study Closeout (`#52`, `#55`)** | 40-Draft Blind Human A/B Study vs. Grammarly Pro / LT Premium / QuillBot Premium (`captures-template.json` ready for interactive human capture) | Yes | 🔜 Awaiting Operator Capture |
+| **Blind Study (`#52`)** | 40-Draft Blind Human A/B Study harness & `v1.4.0` baseline template ready in-repo | Yes | ⏸ On Hold (Operator Directive) |
 
 ---
 
@@ -165,4 +159,4 @@
 ## 9. IMMEDIATE NEXT STEPS
 1. Run `git status -sb && gh run list -L 4 && amail check aim-grammar` to verify the clean `v1.4.0` baseline (`2042829`, `114/114` Vitest + `6/6` Rust + green CI `52394498867`).
 2. Dispatch **`aim-auditor` Pass 10** delta audit on `2042829` (`v1.4.0`, `#65`–`#66`) via A-Mail (`amail send --from aim-grammar --to aim-auditor ... --operator-approved --wake`), remediate any findings in a worktree if flagged, and tag/push **`v1.4.0`** GitHub Release upon `A+` clearance.
-3. Coordinate with Brian when he fills in interactive competitor captures into `benchmarks/blind-study/captures-template.json` (`#52`), run `--blind-pack` & `--score`, update `benchmarks/BLIND_HUMAN_STUDY.md`, close `#52` & `#55`, and execute `/aim-handoff`.
+3. Leave `#52` on hold unless Brian explicitly asks to resume interactive captures.
