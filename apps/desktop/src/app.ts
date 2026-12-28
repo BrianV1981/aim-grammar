@@ -56,6 +56,7 @@ function escapeHtml(text: string): string {
 function initHudApp(): void {
   const input = document.getElementById('hud-input') as HTMLTextAreaElement | null;
   const statsEl = document.getElementById('hud-stats');
+  const cadenceBadgeEl = document.getElementById('hud-cadence-badge');
   const statusEl = document.getElementById('hud-status');
   const issuesEl = document.getElementById('hud-issues');
   const diffEl = document.getElementById('hud-diff');
@@ -118,8 +119,25 @@ function initHudApp(): void {
   function renderAnalysis(analysis: DesktopHudAnalysis): void {
     latestAnalysis = analysis;
     const { stats, issues, elapsedMs, engine } = analysis;
+    if (cadenceBadgeEl) {
+      if (stats.sentences < 3) {
+        cadenceBadgeEl.textContent = 'CADENCE · SHORT';
+        cadenceBadgeEl.title = 'Write 3+ sentences to measure burstiness & human rhythm variance.';
+      } else {
+        const shortLbl =
+          stats.cadenceLabel === 'Natural Human'
+            ? 'HUMAN'
+            : stats.cadenceLabel === 'Balanced'
+              ? 'BALANCED'
+              : 'UNIFORM';
+        cadenceBadgeEl.textContent = `${shortLbl} ${stats.burstinessScore}`;
+        cadenceBadgeEl.title = `Burstiness ${stats.burstinessScore}/100 · ${stats.cadenceLabel} · Sentence length σ=${stats.sentenceLengthStdDev}w`;
+      }
+    }
     if (statsEl) {
-      statsEl.textContent = `${stats.words}w · ${stats.tone} · G${stats.gradeLevel} · ${issues.length} issue${issues.length === 1 ? '' : 's'} · ${elapsedMs}ms (${engine === 'harper-wasm' ? 'Harper WASM' : 'Local'}) · 0 B WAN`;
+      const cadencePart =
+        stats.sentences >= 3 ? ` · ${stats.cadenceLabel} (${stats.burstinessScore})` : '';
+      statsEl.textContent = `${stats.words}w · ${stats.tone} · G${stats.gradeLevel}${cadencePart} · ${issues.length} issue${issues.length === 1 ? '' : 's'} · ${elapsedMs}ms (${engine === 'harper-wasm' ? 'Harper WASM' : 'Local'}) · 0 B WAN`;
     }
     if (!issuesEl) return;
 

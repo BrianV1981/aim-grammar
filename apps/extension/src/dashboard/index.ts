@@ -616,11 +616,13 @@ function renderSettings(settings: UserSettings): void {
   el<HTMLInputElement>('pref-anti-slop').checked = settings.antiAiSlop;
   el<HTMLInputElement>('pref-dblclick-thesaurus').checked = settings.doubleClickThesaurus;
   el<HTMLInputElement>('pref-tone-radar').checked = settings.showToneRadar;
-  el<HTMLSpanElement>('voice-dna-tag').textContent = settings.voiceDna.styleTag.toUpperCase();
+  const dnaBurstiness = settings.voiceDna.burstinessScore ?? 72;
+  el<HTMLSpanElement>('voice-dna-tag').textContent =
+    `${settings.voiceDna.styleTag.toUpperCase()} · HUMANITY ${dnaBurstiness}`;
   el<HTMLElement>('voice-dna-stats').textContent =
     settings.voiceDna.samplesAnalyzed > 0
-      ? `Local Voice DNA (${settings.voiceDna.samplesAnalyzed} samples) · ~${settings.voiceDna.avgSentenceWords} words/sentence · ${Math.round(settings.voiceDna.contractionRatio * 100)}% contractions`
-      : 'Local Voice DNA: learns your natural cadence automatically as you accept fixes (0 samples yet)';
+      ? `Local Voice DNA (${settings.voiceDna.samplesAnalyzed} samples) · ~${settings.voiceDna.avgSentenceWords} words/sentence · ${Math.round(settings.voiceDna.contractionRatio * 100)}% contractions · Burstiness ${dnaBurstiness}/100`
+      : 'Local Voice DNA: learns your natural cadence & sentence burstiness automatically as you accept fixes (0 samples yet)';
 
   // Living Language Dictionary Packs
   const packsList = el<HTMLDivElement>('lexicon-packs-list');

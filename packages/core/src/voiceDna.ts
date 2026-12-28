@@ -1,3 +1,4 @@
+import { computeBurstiness } from './readability.js';
 import type { VoiceDnaProfile } from './types.js';
 
 export function createDefaultVoiceDna(): VoiceDnaProfile {
@@ -7,6 +8,7 @@ export function createDefaultVoiceDna(): VoiceDnaProfile {
     contractionRatio: 0.65,
     exclamationRate: 0.08,
     formalityScore: 0.45,
+    burstinessScore: 72,
     styleTag: 'Balanced & Human',
   };
 }
@@ -65,12 +67,20 @@ export function updateVoiceDna(current: VoiceDnaProfile, sampleText: string): Vo
   const blend = (prev: number, next: number) =>
     Math.round((prev * (1 - alpha) + next * alpha) * 100) / 100;
 
+  const burstiness = computeBurstiness(trimmed);
+  const prevBurstiness = typeof current.burstinessScore === 'number' ? current.burstinessScore : 72;
+  const nextBurstiness =
+    sentCount >= 3
+      ? Math.round(prevBurstiness * (1 - alpha) + burstiness.burstinessScore * alpha)
+      : prevBurstiness;
+
   const nextBase = {
     samplesAnalyzed: current.samplesAnalyzed + 1,
     avgSentenceWords: Math.round((current.avgSentenceWords * (1 - alpha) + sampleAvgLen * alpha) * 10) / 10,
     contractionRatio: blend(current.contractionRatio, sampleContraction),
     exclamationRate: blend(current.exclamationRate, sampleExcl),
     formalityScore: blend(current.formalityScore, sampleFormality),
+    burstinessScore: nextBurstiness,
   };
 
   return {
@@ -100,5 +110,10 @@ export function formatVoiceDnaConstraint(dna?: VoiceDnaProfile | null): string {
         ? 'Preserve the writer\'s fuller sentence rhythm where clear.'
         : `Target natural ~${Math.round(dna.avgSentenceWords)}-word sentence cadence.`;
 
-  return `Voice DNA (${dna.styleTag}): ${contractionHint} ${lengthHint} Strictly avoid AI clichés ("delve", "tapestry", "seamlessly", "testament to").`;
+  const cadenceHint =
+    (dna.burstinessScore ?? 72) >= 55
+      ? 'Preserve varied human sentence rhythm (mix short and longer sentences).'
+      : 'Keep phrasing natural without flattening rhythm.';
+
+  return `Voice DNA (${dna.styleTag}): ${contractionHint} ${lengthHint} ${cadenceHint} Strictly avoid AI clichés ("delve", "tapestry", "seamlessly", "testament to").`;
 }

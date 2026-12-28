@@ -625,12 +625,20 @@ export class ShadowOverlay {
       clarity.className = 'ag-clarity-tag';
       const tonePart =
         settings.showToneRadar && stats.tone !== 'Neutral' ? ` · ${stats.tone}` : '';
-      clarity.textContent = `${stats.words}w · ${stats.clarityLabel}${tonePart}`;
+      const cadencePart =
+        settings.showToneRadar && stats.sentences >= 3 && stats.cadenceLabel === 'Uniform / AI-Like'
+          ? ` · Uniform (${stats.burstinessScore})`
+          : '';
+      clarity.textContent = `${stats.words}w · ${stats.clarityLabel}${tonePart}${cadencePart}`;
       const echoNote =
         stats.wordEchoes.length > 0
           ? ` · echoes: ${stats.wordEchoes.map((e) => `${e.word}(${e.count}x)`).join(', ')}`
           : '';
-      clarity.title = `${stats.words} words · ${stats.sentences} sentences · Grade ${stats.gradeLevel} (${stats.clarityLabel}) · Tone: ${stats.tone} · Glue: ${stats.glueIndexPct}% · ${stats.readingTimeLabel}${stats.passiveVoiceCount > 0 ? ` · ${stats.passiveVoiceCount} passive` : ''}${echoNote}`;
+      const cadenceNote =
+        stats.sentences >= 3
+          ? ` · Cadence: ${stats.cadenceLabel} (Burstiness ${stats.burstinessScore}/100, σ=${stats.sentenceLengthStdDev}w)`
+          : '';
+      clarity.title = `${stats.words} words · ${stats.sentences} sentences · Grade ${stats.gradeLevel} (${stats.clarityLabel}) · Tone: ${stats.tone}${cadenceNote} · Glue: ${stats.glueIndexPct}% · ${stats.readingTimeLabel}${stats.passiveVoiceCount > 0 ? ` · ${stats.passiveVoiceCount} passive` : ''}${echoNote}`;
       this.barEl.appendChild(clarity);
     }
 

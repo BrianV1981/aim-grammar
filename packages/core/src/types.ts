@@ -56,6 +56,7 @@ export interface VoiceDnaProfile {
   contractionRatio: number;
   exclamationRate: number;
   formalityScore: number;
+  burstinessScore?: number;
   styleTag: string;
 }
 

@@ -286,6 +286,10 @@ function sanitizeVoiceDna(val: unknown): VoiceDnaProfile {
       typeof v.formalityScore === 'number' && v.formalityScore >= 0 && v.formalityScore <= 1
         ? v.formalityScore
         : def.formalityScore,
+    burstinessScore:
+      typeof v.burstinessScore === 'number' && v.burstinessScore >= 0 && v.burstinessScore <= 100
+        ? Math.round(v.burstinessScore)
+        : def.burstinessScore,
     styleTag: typeof v.styleTag === 'string' && v.styleTag.trim() ? v.styleTag.trim() : def.styleTag,
   };
 }

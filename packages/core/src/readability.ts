@@ -7,9 +7,17 @@ export type ToneLabel =
   | 'Hedging'
   | 'Neutral';
 
+export type CadenceLabel = 'Natural Human' | 'Balanced' | 'Uniform / AI-Like' | 'Short Draft';
+
 export interface WordEcho {
   word: string;
   count: number;
+}
+
+export interface BurstinessMetrics {
+  burstinessScore: number;
+  sentenceLengthStdDev: number;
+  cadenceLabel: CadenceLabel;
 }
 
 export interface ReadabilityStats {
@@ -23,6 +31,9 @@ export interface ReadabilityStats {
   tone: ToneLabel;
   glueIndexPct: number;
   wordEchoes: WordEcho[];
+  burstinessScore: number;
+  sentenceLengthStdDev: number;
+  cadenceLabel: CadenceLabel;
 }
 
 function countSyllablesInWord(word: string): number {
@@ -127,6 +138,60 @@ export function computeGlueIndex(text: string): number {
   return Math.round((glue / words.length) * 100);
 }
 
+export function computeBurstiness(text: string): BurstinessMetrics {
+  const sentences = text
+    .trim()
+    .split(/[.!?\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (sentences.length < 3) {
+    return {
+      burstinessScore: 72,
+      sentenceLengthStdDev: 0,
+      cadenceLabel: 'Short Draft',
+    };
+  }
+
+  const lengths = sentences.map((s) => (s.match(/[A-Za-z0-9']+/g) ?? []).length).filter((n) => n > 0);
+  if (lengths.length < 3) {
+    return {
+      burstinessScore: 72,
+      sentenceLengthStdDev: 0,
+      cadenceLabel: 'Short Draft',
+    };
+  }
+
+  const mean = lengths.reduce((sum, n) => sum + n, 0) / lengths.length;
+  const variance = lengths.reduce((sum, n) => sum + (n - mean) ** 2, 0) / lengths.length;
+  const stdDev = Math.sqrt(variance);
+  const cv = stdDev / Math.max(1, mean);
+
+  // Measure opening-word diversity (AI drafts often repeat "This...", "The...", "Furthermore...")
+  const openers = sentences
+    .map((s) => (s.match(/[A-Za-z]+/)?.[0] ?? '').toLowerCase())
+    .filter(Boolean);
+  const openerDiversity = openers.length > 0 ? new Set(openers).size / openers.length : 1;
+
+  // Coefficient of variation ~0.05-0.15 => robotic uniformity; ~0.45-0.75 => natural human burstiness
+  const rawScore = cv * 125 + (openerDiversity - 0.6) * 28;
+  const burstinessScore = Math.max(0, Math.min(100, Math.round(rawScore)));
+  const sentenceLengthStdDev = Math.round(stdDev * 10) / 10;
+
+  const cadenceLabel: CadenceLabel =
+    burstinessScore >= 62
+      ? 'Natural Human'
+      : burstinessScore >= 36
+        ? 'Balanced'
+        : 'Uniform / AI-Like';
+
+  return {
+    burstinessScore,
+    sentenceLengthStdDev,
+    cadenceLabel,
+  };
+}
+
 export function computeReadabilityStats(text: string): ReadabilityStats {
   const trimmed = text.trim();
   if (!trimmed) {
@@ -141,6 +206,9 @@ export function computeReadabilityStats(text: string): ReadabilityStats {
       tone: 'Neutral',
       glueIndexPct: 0,
       wordEchoes: [],
+      burstinessScore: 72,
+      sentenceLengthStdDev: 0,
+      cadenceLabel: 'Short Draft',
     };
   }
 
@@ -171,6 +239,7 @@ export function computeReadabilityStats(text: string): ReadabilityStats {
     seconds < 60 ? `${seconds}s read` : `${Math.round(seconds / 60)}m read`;
 
   const passiveMatches = trimmed.match(PASSIVE_VOICE_RE) ?? [];
+  const burstiness = computeBurstiness(trimmed);
 
   return {
     words,
@@ -183,5 +252,6 @@ export function computeReadabilityStats(text: string): ReadabilityStats {
     tone: detectTone(trimmed),
     glueIndexPct: computeGlueIndex(trimmed),
     wordEchoes: detectWordEchoes(trimmed),
+    ...burstiness,
   };
 }
