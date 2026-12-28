@@ -112,6 +112,7 @@ export interface BulkFixResult {
 
 export type AIProviderType =
   | 'local_browser'
+  | 'chrome_builtin'
   | 'none'
   | 'ollama'
   | 'openai_compatible'
@@ -121,7 +122,9 @@ export type AIProviderType =
 export type LocalBrowserModelId =
   | 'Xenova/t5-base-grammar-correction'
   | 'Xenova/grammar-synthesis-small'
-  | 'vikasghodke/quietchip-grammar-coedit-small-onnx';
+  | 'vikasghodke/quietchip-grammar-coedit-small-onnx'
+  | 'onnx-community/SmolLM2-360M-Instruct-ONNX'
+  | 'onnx-community/Qwen2.5-0.5B-Instruct-ONNX';
 
 export interface LocalModelStatus {
   state: 'idle' | 'downloading' | 'loading' | 'ready' | 'error';

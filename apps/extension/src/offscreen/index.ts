@@ -1,13 +1,24 @@
 import { env, pipeline } from '@huggingface/transformers';
 import {
+  PRESET_INSTRUCTIONS,
   diffCorrectedTextToIssues,
+  formatVoiceDnaConstraint,
   getLocalBrowserModelSpec,
   isDegenerateNeuralOutput,
   maskTechnicalSyntax,
   splitIntoSentences,
   type GrammarIssue,
   type LocalModelStatus,
+  type RewritePreset,
+  type TutorExplanationResult,
+  type VoiceDnaProfile,
 } from '@aim-grammar/core';
+import {
+  getChromeBuiltinStatus,
+  runChromeBuiltinExplain,
+  runChromeBuiltinProofread,
+  runChromeBuiltinRewrite,
+} from './chromeBuiltin.js';
 
 // Configure Transformers.js strictly for local Chrome MV3 CSP compliance
 env.allowLocalModels = false;
@@ -18,15 +29,22 @@ if (env.backends.onnx.wasm) {
 }
 
 interface DisposablePipeline {
-  (input: string, options?: Record<string, unknown>): Promise<Array<{ generated_text?: string }>>;
+  (
+    input: string | Array<{ role: string; content: string }>,
+    options?: Record<string, unknown>,
+  ): Promise<
+    Array<{
+      generated_text?: string | Array<{ role?: string; content?: string }>;
+    }>
+  >;
   dispose?: () => Promise<void> | void;
 }
 
 let loadedModelId = '';
+let loadedTask: 'text2text-generation' | 'text-generation' = 'text2text-generation';
 let loadedPipeline: DisposablePipeline | null = null;
 let opQueue: Promise<unknown> = Promise.resolve();
 
-// Bounded LRU cache for sentence-level neural outputs (eliminates re-running untouched sentences)
 const MAX_SENTENCE_CACHE = 128;
 const MAX_DIRTY_SENTENCES_PER_CALL = 15;
 const sentenceCache = new Map<string, string>();
@@ -36,7 +54,7 @@ let currentStatus: LocalModelStatus = {
   modelId: 'vikasghodke/quietchip-grammar-coedit-small-onnx',
   device: 'unknown',
   progress: 0,
-  message: 'Not downloaded yet. Click Download & Warm Up to cache locally (~90 MB once).',
+  message: 'Not downloaded yet. Click Download & Cache Model to cache locally (~90 MB once).',
 };
 
 function enqueueOp<T>(fn: () => Promise<T>): Promise<T> {
@@ -52,15 +70,22 @@ function publishStatus(patch: Partial<LocalModelStatus>): void {
   currentStatus = { ...currentStatus, ...patch };
   chrome.runtime
     .sendMessage({ type: 'OFFSCREEN_MODEL_STATUS', status: currentStatus })
-    .catch(() => {
-      // Background/dashboard may not be listening right now
-    });
+    .catch(() => {});
 }
 
-// Quantized INT8 (q8) T5 ONNX merged decoders are built for SIMD WASM; WebGPU EP triggers
-// KV-cache repetition loops ("this this this...") on Windows Dawn/D3D12 drivers.
-async function detectPreferredDevice(): Promise<'webgpu' | 'wasm'> {
-  return 'wasm';
+async function hasWebGpuAdapter(): Promise<boolean> {
+  try {
+    const nav = navigator as Navigator & {
+      gpu?: { requestAdapter?: () => Promise<unknown | null> };
+    };
+    if (nav.gpu && typeof nav.gpu.requestAdapter === 'function') {
+      const adapter = await nav.gpu.requestAdapter();
+      return Boolean(adapter);
+    }
+  } catch {
+    // WebGPU unavailable
+  }
+  return false;
 }
 
 async function disposeLoadedPipeline(): Promise<void> {
@@ -77,25 +102,62 @@ async function disposeLoadedPipeline(): Promise<void> {
   }
 }
 
+function extractAssistantText(
+  rawOut: Array<{ generated_text?: string | Array<{ role?: string; content?: string }> }>,
+): string {
+  const first = rawOut?.[0]?.generated_text;
+  if (typeof first === 'string') return first.trim();
+  if (Array.isArray(first)) {
+    const last = first[first.length - 1];
+    return String(last?.content ?? '').trim();
+  }
+  return '';
+}
+
+async function runCausalPrompt(
+  runner: DisposablePipeline,
+  systemPrompt: string,
+  userPrompt: string,
+  maxNewTokens: number,
+): Promise<string> {
+  const out = await runner(
+    [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ],
+    {
+      max_new_tokens: maxNewTokens,
+      do_sample: false,
+      repetition_penalty: 1.12,
+    },
+  );
+  return extractAssistantText(out)
+    .replace(/^["']|["']$/g, '')
+    .trim();
+}
+
 async function ensurePipelineLocked(
   modelId: string,
   offlineOnly: boolean,
 ): Promise<DisposablePipeline> {
-  const targetModel = getLocalBrowserModelSpec(modelId).id;
+  const spec = getLocalBrowserModelSpec(modelId);
+  const targetModel = spec.id;
 
-  // Enforce strict Offline-Only invariant: never contact Hugging Face when offlineOnly is true
   env.allowRemoteModels = !offlineOnly;
 
   if (loadedPipeline && loadedModelId === targetModel) {
     return loadedPipeline;
   }
 
-  // Properly dispose previous ONNX WebGPU/WASM session to prevent VRAM leaks
   if (loadedPipeline) {
     await disposeLoadedPipeline();
   }
 
-  const preferredDevice = await detectPreferredDevice();
+  // Quantized q8 T5 seq2seq models run on SIMD WASM (avoids Dawn WebGPU INT8 T5 KV-cache bug);
+  // Modern causal SLMs (SmolLM2 / Qwen2.5) prefer WebGPU q4f16 with automatic WASM fallback.
+  const preferredDevice: 'webgpu' | 'wasm' =
+    spec.pipelineTask === 'text-generation' && (await hasWebGpuAdapter()) ? 'webgpu' : 'wasm';
+
   publishStatus({
     state: 'downloading',
     modelId: targetModel,
@@ -120,24 +182,41 @@ async function ensurePipelineLocked(
     }
   };
 
-  const spec = getLocalBrowserModelSpec(modelId);
   const tryLoad = async (device: 'webgpu' | 'wasm'): Promise<DisposablePipeline> => {
-    const runner = (await pipeline('text2text-generation', targetModel, {
+    const dtype =
+      spec.pipelineTask === 'text-generation'
+        ? device === 'webgpu'
+          ? 'q4f16'
+          : 'q4'
+        : 'q8';
+
+    const runner = (await pipeline(spec.pipelineTask, targetModel, {
       device,
-      dtype: 'q8',
+      dtype,
       progress_callback: onProgress,
     })) as unknown as DisposablePipeline;
 
-    // Built-in 1-sentence sanity self-test to catch runtime/driver decoder corruption immediately
+    // Mandatory 1-sentence warmup self-test to catch driver/KV-cache corruption immediately
     const smokeInput = "She don't like paywalls.";
-    const smokeOut = await runner(`${spec.grammarPrefix}${smokeInput}`, {
-      max_new_tokens: 32,
-      do_sample: false,
-      num_beams: 1,
-      repetition_penalty: 1.15,
-      no_repeat_ngram_size: 3,
-    });
-    const smokeText = smokeOut?.[0]?.generated_text?.trim() || '';
+    let smokeText = '';
+    if (spec.pipelineTask === 'text-generation') {
+      smokeText = await runCausalPrompt(
+        runner,
+        'Fix spelling and grammar errors minimally. Return ONLY the corrected sentence.',
+        smokeInput,
+        32,
+      );
+    } else {
+      const smokeOut = await runner(`${spec.grammarPrefix}${smokeInput}`, {
+        max_new_tokens: 32,
+        do_sample: false,
+        num_beams: 1,
+        repetition_penalty: 1.15,
+        no_repeat_ngram_size: 3,
+      });
+      smokeText = extractAssistantText(smokeOut);
+    }
+
     if (isDegenerateNeuralOutput(smokeInput, smokeText)) {
       await runner.dispose?.();
       throw new Error(`Neural runtime produced degenerate output on ${device.toUpperCase()}`);
@@ -151,16 +230,13 @@ async function ensurePipelineLocked(
     try {
       runner = await tryLoad(preferredDevice);
     } catch (firstErr) {
-      if (preferredDevice === 'webgpu' && !offlineOnly) {
+      if (preferredDevice === 'webgpu') {
         activeDevice = 'wasm';
         publishStatus({
           state: 'loading',
           device: 'wasm',
-          message: 'WebGPU unavailable for this model; falling back to local WASM CPU…',
+          message: 'WebGPU unavailable or failed self-test; falling back to local SIMD WASM…',
         });
-        runner = await tryLoad('wasm');
-      } else if (preferredDevice === 'webgpu' && offlineOnly) {
-        activeDevice = 'wasm';
         runner = await tryLoad('wasm');
       } else {
         throw firstErr;
@@ -169,6 +245,7 @@ async function ensurePipelineLocked(
 
     loadedPipeline = runner;
     loadedModelId = targetModel;
+    loadedTask = spec.pipelineTask;
     publishStatus({
       state: 'ready',
       modelId: targetModel,
@@ -194,7 +271,6 @@ async function ensurePipelineLocked(
 function getCachedSentence(key: string): string | undefined {
   const val = sentenceCache.get(key);
   if (val !== undefined) {
-    // Refresh LRU recency
     sentenceCache.delete(key);
     sentenceCache.set(key, val);
   }
@@ -234,33 +310,44 @@ async function runNeuralCorrectionLocked(
   for (const chunk of chunks) {
     if (chunk.text.length < 4) continue;
 
-    // Skip sentences that are predominantly masked technical syntax (e.g. fenced code blocks)
     const maskedChars = maskedRanges.reduce((acc, r) => {
       const overlapStart = Math.max(chunk.start, r.start);
       const overlapEnd = Math.min(chunk.end, r.end);
       return acc + Math.max(0, overlapEnd - overlapStart);
     }, 0);
-    if (maskedChars > chunk.text.length * 0.5) {
-      continue;
-    }
+    if (maskedChars > chunk.text.length * 0.5) continue;
 
     const cacheKey = `${spec.id}|${mode}|${chunk.text}`;
     let generated = getCachedSentence(cacheKey);
 
     if (generated === undefined) {
-      if (dirtyExecuted >= MAX_DIRTY_SENTENCES_PER_CALL) {
-        continue;
-      }
+      if (dirtyExecuted >= MAX_DIRTY_SENTENCES_PER_CALL) continue;
       dirtyExecuted++;
-      const prompt = `${prefix}${chunk.text}`;
-      const out = await runner(prompt, {
-        max_new_tokens: Math.min(256, Math.max(48, Math.ceil(chunk.text.length * 0.6) + 32)),
-        do_sample: false,
-        num_beams: 1,
-        repetition_penalty: 1.15,
-        no_repeat_ngram_size: 3,
-      });
-      const candidate = out?.[0]?.generated_text?.trim() || chunk.text;
+
+      let candidate = chunk.text;
+      if (loadedTask === 'text-generation') {
+        const sys =
+          mode === 'simplify'
+            ? 'Make this sentence simpler and clearer while keeping the author’s meaning. Return ONLY the revised sentence.'
+            : 'Fix only genuine spelling, punctuation, and grammar errors. Return ONLY the corrected sentence with no explanation.';
+        candidate =
+          (await runCausalPrompt(
+            runner,
+            sys,
+            chunk.text,
+            Math.min(256, Math.max(48, Math.ceil(chunk.text.length * 0.6) + 32)),
+          )) || chunk.text;
+      } else {
+        const out = await runner(`${prefix}${chunk.text}`, {
+          max_new_tokens: Math.min(256, Math.max(48, Math.ceil(chunk.text.length * 0.6) + 32)),
+          do_sample: false,
+          num_beams: 1,
+          repetition_penalty: 1.15,
+          no_repeat_ngram_size: 3,
+        });
+        candidate = extractAssistantText(out) || chunk.text;
+      }
+
       generated = isDegenerateNeuralOutput(chunk.text, candidate) ? chunk.text : candidate;
       setCachedSentence(cacheKey, generated);
     }
@@ -284,15 +371,74 @@ async function runNeuralCorrectionLocked(
   return { correctedText: rebuilt, issues: allIssues, status: currentStatus };
 }
 
+async function runLocalSlmRewriteLocked(
+  text: string,
+  modelId: string,
+  preset: RewritePreset,
+  offlineOnly: boolean,
+  voiceDna?: VoiceDnaProfile,
+): Promise<string> {
+  const spec = getLocalBrowserModelSpec(modelId);
+  const runner = await ensurePipelineLocked(spec.id, offlineOnly);
+  if (loadedTask !== 'text-generation') {
+    throw new Error('Selected local model does not support full tone rewrites.');
+  }
+  const sys = `${PRESET_INSTRUCTIONS[preset]}\n${formatVoiceDnaConstraint(voiceDna)}\nReturn ONLY the rewritten text with no preamble.`;
+  const out = await runCausalPrompt(
+    runner,
+    sys,
+    text,
+    Math.min(384, Math.max(80, Math.ceil(text.length * 0.7) + 48)),
+  );
+  return isDegenerateNeuralOutput(text, out) ? text : out;
+}
+
+async function runLocalSlmExplainLocked(
+  sentence: string,
+  issue: GrammarIssue,
+  modelId: string,
+  offlineOnly: boolean,
+): Promise<TutorExplanationResult> {
+  const spec = getLocalBrowserModelSpec(modelId);
+  const runner = await ensurePipelineLocked(spec.id, offlineOnly);
+  if (loadedTask !== 'text-generation') {
+    throw new Error('Selected local model does not support custom AI tutoring.');
+  }
+  const out = await runCausalPrompt(
+    runner,
+    'You are a friendly Grammar Tutor. Briefly explain why the flagged phrase should be fixed in 2 plain-English sentences.',
+    `Sentence: "${sentence}"\nFlagged: "${issue.problemText}"\nIssue: ${issue.message}`,
+    120,
+  );
+  return {
+    issueId: issue.id,
+    explanation: out && !isDegenerateNeuralOutput(sentence, out) ? out : issue.lesson.summary,
+    correctedSentence: sentence,
+    ruleTakeaway: issue.lesson.tip,
+    provider: 'local_browser',
+    model: spec.id,
+  };
+}
+
 interface OffscreenMessage {
   target?: string;
   type:
     | 'OFFSCREEN_PRELOAD'
     | 'OFFSCREEN_GET_STATUS'
     | 'OFFSCREEN_CORRECT_TEXT'
+    | 'OFFSCREEN_REWRITE_TEXT'
+    | 'OFFSCREEN_EXPLAIN_ISSUE'
+    | 'OFFSCREEN_CHROME_BUILTIN_STATUS'
+    | 'OFFSCREEN_CHROME_BUILTIN_PROOFREAD'
+    | 'OFFSCREEN_CHROME_BUILTIN_REWRITE'
+    | 'OFFSCREEN_CHROME_BUILTIN_EXPLAIN'
     | 'OFFSCREEN_DISPOSE';
   modelId?: string;
   text?: string;
+  sentence?: string;
+  issue?: GrammarIssue;
+  preset?: RewritePreset;
+  voiceDna?: VoiceDnaProfile;
   mode?: 'grammar' | 'simplify';
   offlineOnly?: boolean;
   syntaxMasking?: boolean;
@@ -309,6 +455,60 @@ chrome.runtime.onMessage.addListener(
     if (msg.type === 'OFFSCREEN_GET_STATUS') {
       sendResponse({ ok: true, data: currentStatus });
       return false;
+    }
+
+    if (msg.type === 'OFFSCREEN_CHROME_BUILTIN_STATUS') {
+      getChromeBuiltinStatus()
+        .then((data) => sendResponse({ ok: true, data }))
+        .catch((err) =>
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+        );
+      return true;
+    }
+
+    if (msg.type === 'OFFSCREEN_CHROME_BUILTIN_PROOFREAD') {
+      enqueueOp(async () => {
+        const text = msg.text || '';
+        const correctedText = await runChromeBuiltinProofread(text, Boolean(msg.offlineOnly));
+        const issues = diffCorrectedTextToIssues(text, correctedText, {
+          ruleId: 'NeuralGEC',
+          engineLabel: 'Chrome Built-In AI (Gemini Nano)',
+        });
+        return { correctedText, issues };
+      })
+        .then((data) => sendResponse({ ok: true, data }))
+        .catch((err) =>
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+        );
+      return true;
+    }
+
+    if (msg.type === 'OFFSCREEN_CHROME_BUILTIN_REWRITE') {
+      enqueueOp(async () => {
+        const rewrittenText = await runChromeBuiltinRewrite(
+          msg.text || '',
+          msg.preset || 'minimal_voice_lock',
+          Boolean(msg.offlineOnly),
+          msg.voiceDna,
+        );
+        return { rewrittenText };
+      })
+        .then((data) => sendResponse({ ok: true, data }))
+        .catch((err) =>
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+        );
+      return true;
+    }
+
+    if (msg.type === 'OFFSCREEN_CHROME_BUILTIN_EXPLAIN') {
+      enqueueOp(() =>
+        runChromeBuiltinExplain(msg.sentence || '', msg.issue!, Boolean(msg.offlineOnly)),
+      )
+        .then((data) => sendResponse({ ok: true, data }))
+        .catch((err) =>
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+        );
+      return true;
     }
 
     if (msg.type === 'OFFSCREEN_DISPOSE') {
@@ -344,6 +544,40 @@ chrome.runtime.onMessage.addListener(
           msg.mode || 'grammar',
           Boolean(msg.offlineOnly),
           msg.syntaxMasking ?? true,
+        ),
+      )
+        .then((data) => sendResponse({ ok: true, data }))
+        .catch((err) =>
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+        );
+      return true;
+    }
+
+    if (msg.type === 'OFFSCREEN_REWRITE_TEXT') {
+      enqueueOp(async () => {
+        const rewrittenText = await runLocalSlmRewriteLocked(
+          msg.text || '',
+          msg.modelId || currentStatus.modelId,
+          msg.preset || 'minimal_voice_lock',
+          Boolean(msg.offlineOnly),
+          msg.voiceDna,
+        );
+        return { rewrittenText };
+      })
+        .then((data) => sendResponse({ ok: true, data }))
+        .catch((err) =>
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+        );
+      return true;
+    }
+
+    if (msg.type === 'OFFSCREEN_EXPLAIN_ISSUE') {
+      enqueueOp(() =>
+        runLocalSlmExplainLocked(
+          msg.sentence || '',
+          msg.issue!,
+          msg.modelId || currentStatus.modelId,
+          Boolean(msg.offlineOnly),
         ),
       )
         .then((data) => sendResponse({ ok: true, data }))

@@ -20,9 +20,12 @@ export interface LocalBrowserModelSpec {
   id: LocalBrowserModelId;
   label: string;
   sizeLabel: string;
+  pipelineTask: 'text2text-generation' | 'text-generation';
   grammarPrefix: string;
   simplifyPrefix: string;
   supportsSimplify: boolean;
+  supportsToneRewrite: boolean;
+  supportsExplain: boolean;
   description: string;
 }
 
@@ -31,27 +34,60 @@ export const LOCAL_BROWSER_MODELS: Record<LocalBrowserModelId, LocalBrowserModel
     id: 'vikasghodke/quietchip-grammar-coedit-small-onnx',
     label: 'CoEdIT Small (Recommended — Compact Grammar + Split)',
     sizeLabel: '~90 MB cached once',
+    pipelineTask: 'text2text-generation',
     grammarPrefix: 'Fix grammatical errors in this sentence: ',
     simplifyPrefix: 'Make this sentence simpler and clearer: ',
     supportsSimplify: true,
-    description: 'Compact instruction-tuned model supporting both contextual grammar fixes and splitting long sentences.',
+    supportsToneRewrite: false,
+    supportsExplain: false,
+    description: 'Compact instruction-tuned T5 model on SIMD WASM for fast contextual grammar fixes and splitting long sentences.',
+  },
+  'onnx-community/SmolLM2-360M-Instruct-ONNX': {
+    id: 'onnx-community/SmolLM2-360M-Instruct-ONNX',
+    label: 'SmolLM2-360M Instruct (WebGPU — Full Offline Tone & Tutor)',
+    sizeLabel: '~230 MB cached once',
+    pipelineTask: 'text-generation',
+    grammarPrefix: '',
+    simplifyPrefix: '',
+    supportsSimplify: true,
+    supportsToneRewrite: true,
+    supportsExplain: true,
+    description: 'Modern causal SLM running on WebGPU (q4f16) — unlocks 100% offline Formal/Casual/Concise rewrites and AI Grammar Tutor.',
+  },
+  'onnx-community/Qwen2.5-0.5B-Instruct-ONNX': {
+    id: 'onnx-community/Qwen2.5-0.5B-Instruct-ONNX',
+    label: 'Qwen2.5-0.5B Instruct (WebGPU — High-Precision Tone & Tutor)',
+    sizeLabel: '~340 MB cached once',
+    pipelineTask: 'text-generation',
+    grammarPrefix: '',
+    simplifyPrefix: '',
+    supportsSimplify: true,
+    supportsToneRewrite: true,
+    supportsExplain: true,
+    description: 'High-precision sub-1B WebGPU SLM with strict instruction adherence for offline tone rewrites and sentence tutoring.',
   },
   'Xenova/t5-base-grammar-correction': {
     id: 'Xenova/t5-base-grammar-correction',
     label: 'T5-Base Grammar Correction (Higher Accuracy)',
     sizeLabel: '~238 MB cached once',
+    pipelineTask: 'text2text-generation',
     grammarPrefix: 'grammar: ',
     simplifyPrefix: 'grammar: ',
     supportsSimplify: false,
-    description: 'Larger grammar-focused model for messy typing and real-word errors (grammar correction only).',
+    supportsToneRewrite: false,
+    supportsExplain: false,
+    description: 'Larger grammar-focused T5 model for messy typing and real-word errors (grammar correction only).',
   },
   'Xenova/grammar-synthesis-small': {
     id: 'Xenova/grammar-synthesis-small',
     label: 'Grammar Synthesis Small (Fastest)',
     sizeLabel: '~91 MB cached once',
+    pipelineTask: 'text2text-generation',
     grammarPrefix: '',
     simplifyPrefix: '',
     supportsSimplify: false,
+    supportsToneRewrite: false,
+    supportsExplain: false,
     description: 'Lightweight seq2seq grammar model for quick sentence cleanup (grammar correction only).',
   },
 };
@@ -67,19 +103,22 @@ export function getEngineCapabilities(config: AIProviderConfig): EngineCapabilit
   if (config.provider === 'none') {
     return { grammar: false, simplify: false, toneRewrite: false, explain: false };
   }
+  if (config.provider === 'chrome_builtin') {
+    return { grammar: true, simplify: true, toneRewrite: true, explain: true };
+  }
   if (config.provider === 'local_browser') {
     const spec = getLocalBrowserModelSpec(config.model);
     return {
       grammar: true,
       simplify: spec.supportsSimplify,
-      toneRewrite: false,
-      explain: false,
+      toneRewrite: spec.supportsToneRewrite,
+      explain: spec.supportsExplain,
     };
   }
   return { grammar: true, simplify: true, toneRewrite: true, explain: true };
 }
 
-const PRESET_INSTRUCTIONS: Record<RewritePreset, string> = {
+export const PRESET_INSTRUCTIONS: Record<RewritePreset, string> = {
   minimal_voice_lock:
     'VOICE-LOCK MINIMAL EDIT: Fix only genuine grammar, spelling, and awkward clarity issues. Strictly preserve the author’s unique personality, word choice, cadence, slang, and sentence length. Do NOT turn this into corporate-speak or generic AI prose. Make the smallest possible edits.',
   concise:
@@ -140,6 +179,13 @@ export function getDefaultProviderConfig(provider: AIProviderConfig['provider'])
         apiKey: '',
         model: 'vikasghodke/quietchip-grammar-coedit-small-onnx',
       };
+    case 'chrome_builtin':
+      return {
+        provider: 'chrome_builtin',
+        baseUrl: '',
+        apiKey: '',
+        model: 'gemini-nano',
+      };
     case 'ollama':
       return {
         provider: 'ollama',
@@ -192,9 +238,9 @@ export class AimAIClient {
     if (offlineOnly) {
       throw new Error('Offline-Only mode is enabled. Disable Offline-Only mode to use AI features.');
     }
-    if (config.provider === 'local_browser') {
+    if (config.provider === 'local_browser' || config.provider === 'chrome_builtin') {
       throw new Error(
-        'Built-In Browser Neural Grammar runs in the extension offscreen engine, not HTTP fetch.',
+        'On-device browser AI runs inside the extension offscreen engine, not HTTP fetch.',
       );
     }
     if (config.provider === 'none') {

@@ -1101,7 +1101,11 @@ export class ShadowOverlay {
 
     // Honest live active engine badge
     const engineTag = document.createElement('span');
-    if (settings.ai.provider === 'local_browser') {
+    if (settings.ai.provider === 'chrome_builtin') {
+      engineTag.className = 'ag-engine-tag neural';
+      engineTag.textContent = 'Gemini Nano';
+      engineTag.title = 'Chrome Built-In On-Device AI (Gemini Nano)';
+    } else if (settings.ai.provider === 'local_browser') {
       const st = options.localStatus;
       engineTag.className = 'ag-engine-tag neural';
       if (st?.state === 'ready' && st.device === 'webgpu') {
@@ -1170,11 +1174,13 @@ export class ShadowOverlay {
     const localReadyOrOnline =
       settings.ai.provider === 'local_browser' &&
       (!settings.offlineOnly || options.localStatus?.state === 'ready');
+    const chromeBuiltinAvailable = settings.ai.provider === 'chrome_builtin';
     const externalAvailable =
       !settings.offlineOnly &&
       settings.ai.provider !== 'none' &&
-      settings.ai.provider !== 'local_browser';
-    const aiAvailable = localReadyOrOnline || externalAvailable;
+      settings.ai.provider !== 'local_browser' &&
+      settings.ai.provider !== 'chrome_builtin';
+    const aiAvailable = localReadyOrOnline || chromeBuiltinAvailable || externalAvailable;
 
     if (aiAvailable) {
       const smartBtn = document.createElement('button');

@@ -100,6 +100,7 @@ const VALID_DIALECTS = new Set<EnglishDialect>([
 const VALID_SITE_MODES = new Set<SiteFilterMode>(['blocklist', 'allowlist']);
 const VALID_PROVIDERS = new Set<AIProviderType>([
   'local_browser',
+  'chrome_builtin',
   'none',
   'ollama',
   'openai_compatible',

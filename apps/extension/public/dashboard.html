@@ -889,7 +889,8 @@
                   <span class="info-bubble align-left" tabindex="0" data-tip="Built-In Browser Neural runs locally on WebGPU or CPU WASM after a one-time download (grammar + split only; no API key). Ollama/LM Studio connect to local LLMs. Gemini/Anthropic/OpenAI use your own API key for full tone rewrites and custom AI tutoring.">?</span>
                 </label>
                 <select id="ai-provider">
-                  <option value="local_browser">Built-In Browser Neural Grammar (Free Local WebGPU/WASM — One-Time Download)</option>
+                  <option value="local_browser">Built-In Browser Neural Grammar (Free Local WASM / WebGPU — One-Time Download)</option>
+                  <option value="chrome_builtin">Chrome Built-In AI (Gemini Nano — 0 MB Download on Chrome 138+)</option>
                   <option value="ollama">Ollama (Local Server — localhost:11434)</option>
                   <option value="openai_compatible">OpenAI-Compatible (LM Studio / OpenRouter / OpenAI / vLLM)</option>
                   <option value="gemini">Google Gemini (Bring Your Own Key)</option>
@@ -905,9 +906,11 @@
                     <span class="info-bubble align-left" tabindex="0" data-tip="Downloaded once from Hugging Face and cached permanently in your browser. CoEdIT Small handles both grammar and sentence splitting (~90 MB); T5-Base focuses on higher grammar accuracy (~238 MB).">?</span>
                   </label>
                   <select id="local-model-select">
-                    <option value="vikasghodke/quietchip-grammar-coedit-small-onnx">CoEdIT Small — Recommended: Grammar + Split Long Sentences (~90 MB cached once)</option>
-                    <option value="Xenova/t5-base-grammar-correction">T5-Base Grammar Correction — Higher Grammar Accuracy (~238 MB cached once)</option>
-                    <option value="Xenova/grammar-synthesis-small">Grammar Synthesis Small — Fastest (~91 MB cached once)</option>
+                    <option value="vikasghodke/quietchip-grammar-coedit-small-onnx">CoEdIT Small — Recommended Fast Grammar + Split (~90 MB SIMD WASM)</option>
+                    <option value="onnx-community/SmolLM2-360M-Instruct-ONNX">SmolLM2-360M Instruct — Full Offline Tone Rewrites &amp; AI Tutor (~230 MB WebGPU)</option>
+                    <option value="onnx-community/Qwen2.5-0.5B-Instruct-ONNX">Qwen2.5-0.5B Instruct — High-Precision Tone Rewrites &amp; Tutor (~340 MB WebGPU)</option>
+                    <option value="Xenova/t5-base-grammar-correction">T5-Base Grammar Correction — Higher Grammar Accuracy (~238 MB SIMD WASM)</option>
+                    <option value="Xenova/grammar-synthesis-small">Grammar Synthesis Small — Lightweight (~91 MB SIMD WASM)</option>
                   </select>
                 </div>
                 <div class="muted" id="local-model-desc"></div>

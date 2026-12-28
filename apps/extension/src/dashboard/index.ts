@@ -237,6 +237,8 @@ function updateRailEngineBadge(settings: UserSettings): void {
   const badge = el<HTMLSpanElement>('rail-engine-badge');
   if (settings.ai.provider === 'local_browser') {
     badge.textContent = settings.offlineOnly ? 'OFFLINE LOCAL AI' : 'HARPER + LOCAL AI';
+  } else if (settings.ai.provider === 'chrome_builtin') {
+    badge.textContent = 'HARPER + GEMINI NANO';
   } else if (settings.offlineOnly || settings.ai.provider === 'none') {
     badge.textContent = 'OFFLINE HARPER ONLY';
   } else if (settings.ai.provider === 'ollama') {
@@ -426,9 +428,11 @@ function renderLocalModelStatus(status: LocalModelStatus): void {
 
 function syncProviderVisibility(provider: AIProviderType, model: string): void {
   const isLocal = provider === 'local_browser';
+  const isBuiltin = provider === 'chrome_builtin';
   const isNone = provider === 'none';
   el<HTMLDivElement>('local-model-box').style.display = isLocal ? 'flex' : 'none';
-  el<HTMLDivElement>('external-ai-fields').style.display = isLocal || isNone ? 'none' : 'flex';
+  el<HTMLDivElement>('external-ai-fields').style.display =
+    isLocal || isBuiltin || isNone ? 'none' : 'flex';
   if (isLocal) {
     const spec = getLocalBrowserModelSpec(model);
     el<HTMLSelectElement>('local-model-select').value = spec.id;

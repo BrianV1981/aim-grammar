@@ -163,7 +163,7 @@ describe('background router security, Offline-Only, capabilities, and storage mu
         { type: 'EXPLAIN_ISSUE_AI', sentence: 'tset this', issue: sampleIssue },
         PAGE_SENDER,
       ),
-    ).rejects.toThrow(/require Ollama/i);
+    ).rejects.toThrow(/require .*Ollama/i);
   });
 
   it('M5: serializes concurrent RECORD_SINGLE_FIX writes without dropping ledger increments', async () => {

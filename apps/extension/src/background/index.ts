@@ -347,6 +347,25 @@ async function runConfiguredContextAI(
   settings: UserSettings,
   mode: 'grammar' | 'simplify' = 'grammar',
 ): Promise<{ issues: GrammarIssue[]; correctedText?: string; engineLabel: string }> {
+  if (settings.ai.provider === 'chrome_builtin') {
+    const data = await callOffscreen<{ correctedText: string; issues: GrammarIssue[] }>({
+      type: 'OFFSCREEN_CHROME_BUILTIN_PROOFREAD',
+      text,
+      offlineOnly: settings.offlineOnly,
+    });
+    const filtered = filterIssuesByContext(data.issues, text, {
+      syntaxMasking: settings.syntaxMasking,
+      personalDictionary: settings.personalDictionary,
+      enabledLexiconPacks: settings.enabledLexiconPacks,
+      disabledRules: settings.disabledRules,
+    });
+    return {
+      issues: filtered,
+      correctedText: data.correctedText,
+      engineLabel: 'Chrome Built-In AI (Gemini Nano)',
+    };
+  }
+
   if (settings.ai.provider === 'local_browser') {
     const modelId = getLocalBrowserModelSpec(settings.ai.model).id;
     const cachedIds = await loadCachedModelIds();
@@ -718,7 +737,51 @@ export async function handleExtensionRequest(
     case 'REWRITE_TEXT': {
       const settings = await loadSettings();
       const caps = getEngineCapabilities(settings.ai);
+      if (settings.ai.provider === 'chrome_builtin') {
+        const { rewrittenText } = await callOffscreen<{ rewrittenText: string }>({
+          type: 'OFFSCREEN_CHROME_BUILTIN_REWRITE',
+          text: request.text,
+          preset: request.preset,
+          offlineOnly: settings.offlineOnly,
+          voiceDna: settings.voiceDna,
+        });
+        return {
+          result: {
+            originalText: request.text,
+            rewrittenText: rewrittenText || request.text,
+            preset: request.preset,
+            provider: 'chrome_builtin',
+            model: 'gemini-nano',
+          },
+        };
+      }
       if (settings.ai.provider === 'local_browser') {
+        if (caps.toneRewrite && request.preset !== 'minimal_voice_lock') {
+          const modelId = getLocalBrowserModelSpec(settings.ai.model).id;
+          const cachedIds = await loadCachedModelIds();
+          if (settings.offlineOnly && !cachedIds.includes(modelId)) {
+            throw new Error(
+              'Offline-Only mode is active and the local SLM is not cached yet. Disable Offline-Only once to download it.',
+            );
+          }
+          const { rewrittenText } = await callOffscreen<{ rewrittenText: string }>({
+            type: 'OFFSCREEN_REWRITE_TEXT',
+            modelId,
+            text: request.text,
+            preset: request.preset,
+            offlineOnly: settings.offlineOnly,
+            voiceDna: settings.voiceDna,
+          });
+          return {
+            result: {
+              originalText: request.text,
+              rewrittenText: rewrittenText || request.text,
+              preset: request.preset,
+              provider: 'local_browser',
+              model: modelId,
+            },
+          };
+        }
         if (request.preset !== 'minimal_voice_lock' && !caps.toneRewrite) {
           if ((request.preset === 'concise' || request.preset === 'direct') && caps.simplify) {
             const aiRes = await runConfiguredContextAI(request.text, settings, 'simplify');
@@ -763,8 +826,28 @@ export async function handleExtensionRequest(
       const caps = getEngineCapabilities(settings.ai);
       if (!caps.explain) {
         throw new Error(
-          'Custom sentence-level AI explanations require Ollama, LM Studio, or a cloud API key in Settings.',
+          'Custom sentence-level AI explanations require SmolLM2/Qwen2.5, Chrome Gemini Nano, Ollama, LM Studio, or a cloud API key in Settings.',
         );
+      }
+      if (settings.ai.provider === 'chrome_builtin') {
+        const result = await callOffscreen({
+          type: 'OFFSCREEN_CHROME_BUILTIN_EXPLAIN',
+          sentence: request.sentence,
+          issue: request.issue,
+          offlineOnly: settings.offlineOnly,
+        });
+        return { result };
+      }
+      if (settings.ai.provider === 'local_browser') {
+        const modelId = getLocalBrowserModelSpec(settings.ai.model).id;
+        const result = await callOffscreen({
+          type: 'OFFSCREEN_EXPLAIN_ISSUE',
+          modelId,
+          sentence: request.sentence,
+          issue: request.issue,
+          offlineOnly: settings.offlineOnly,
+        });
+        return { result };
       }
       const result = await aiClient.explainIssue(
         request.sentence,
@@ -845,7 +928,7 @@ export async function handleExtensionRequest(
 
     case 'TEST_AI_CONNECTION': {
       const settings = await loadSettings();
-      if (settings.ai.provider === 'local_browser') {
+      if (settings.ai.provider === 'local_browser' || settings.ai.provider === 'chrome_builtin') {
         const aiRes = await runConfiguredContextAI(
           "She don't like paywalls and its not working decent.",
           settings,
