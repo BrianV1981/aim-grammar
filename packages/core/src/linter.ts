@@ -49,8 +49,7 @@ const SAFE_BULK_FIX_RULES = new Set([
   'UnclosedQuotes',
 ]);
 
-// Common developer & everyday technical acronyms that should never be mangled into unrelated words ("cli"->"Chi", "md"->"me")
-const TECH_ACRONYM_SAFELIST = new Set([
+export const TECH_ACRONYM_SAFELIST = new Set([
   'md', 'cli', 'ui', 'ux', 'api', 'apis', 'sdk', 'wasm', 'onnx', 'llm', 'llms',
   'gpu', 'gpus', 'cpu', 'cpus', 'ts', 'js', 'tsx', 'jsx', 'json', 'yaml', 'yml',
   'toml', 'html', 'css', 'repo', 'repos', 'cron', 'wsl', 'wsl2', 'tmux', 'oauth',
@@ -103,7 +102,8 @@ function spansOverlap(a: TextSpan, b: TextSpan): boolean {
 }
 
 function issuePriority(issue: GrammarIssue): number {
-  if (issue.ruleId === 'StrayInWordPunctuation') return 100;
+  if (issue.ruleId === 'StrayInWordPunctuation') return 105;
+  if (issue.ruleId === 'NeuralGEC' || issue.ruleId === 'ContextAI') return 100;
   if (issue.ruleId === 'MergedWordSplit') return 95;
   if (issue.ruleId.startsWith('Context')) return 90;
   if (issue.lintKind === 'Typo' || issue.ruleId === 'SplitWords' || issue.ruleId === 'TransposedSpace') {
@@ -115,9 +115,11 @@ function issuePriority(issue: GrammarIssue): number {
   return 20;
 }
 
-function resolveOverlappingIssues(rawIssues: GrammarIssue[]): GrammarIssue[] {
-  // First, merge SentenceCapitalization into any spelling issue on the exact same span
-  // so e.g. sentence-initial "shoudl" becomes "Should" instead of "Shoudl"!
+/**
+ * Shared single-pipeline span conflict resolver used across Harper, offline context rules,
+ * Local Neural GEC, and external LLM context issues.
+ */
+export function resolveOverlappingIssues(rawIssues: GrammarIssue[]): GrammarIssue[] {
   const capSpans = new Set<string>();
   for (const issue of rawIssues) {
     if (issue.ruleId === 'SentenceCapitalization' || issue.lintKind === 'Capitalization') {
@@ -138,7 +140,6 @@ function resolveOverlappingIssues(rawIssues: GrammarIssue[]): GrammarIssue[] {
     return issue;
   });
 
-  // Sort by priority descending, then wider span first, then start ascending
   const ranked = [...normalized].sort((a, b) => {
     const prioDiff = issuePriority(b) - issuePriority(a);
     if (prioDiff !== 0) return prioDiff;
@@ -159,6 +160,40 @@ function resolveOverlappingIssues(rawIssues: GrammarIssue[]): GrammarIssue[] {
   return accepted;
 }
 
+/**
+ * Filters AI/Neural issues against syntax-masked ranges, personal dictionary, tech acronyms,
+ * and disabled rules so every checking tier honors the exact same user protections.
+ */
+export function filterIssuesByContext(
+  issues: GrammarIssue[],
+  originalText: string,
+  options: {
+    syntaxMasking?: boolean;
+    personalDictionary?: string[];
+    disabledRules?: string[];
+  } = {},
+): GrammarIssue[] {
+  const useMasking = options.syntaxMasking ?? true;
+  const maskedRanges = useMasking ? maskTechnicalSyntax(originalText).maskedRanges : [];
+  const disabled = new Set(options.disabledRules ?? []);
+  const dictLower = new Set(
+    (options.personalDictionary ?? []).map((w) => w.trim().toLowerCase()).filter(Boolean),
+  );
+
+  return issues.filter((issue) => {
+    if (disabled.has(issue.ruleId)) return false;
+    if (useMasking && overlapsMaskedRange(issue.span, maskedRanges)) return false;
+    const trimmedLower = issue.problemText.trim().toLowerCase();
+    if (
+      issue.category === 'spelling' &&
+      (dictLower.has(trimmedLower) || TECH_ACRONYM_SAFELIST.has(trimmedLower))
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
+
 export interface AimLinterOptions {
   binary?: BinaryModule;
   wasmUrl?: string;
@@ -176,8 +211,11 @@ export interface LintRequestOptions {
 export class AimLinter {
   private readonly linter: Linter;
   private initialized = false;
+  private setupPromise: Promise<void> | null = null;
+  private opChain: Promise<unknown> = Promise.resolve();
   private ruleDescriptions: Record<string, string> = {};
   private importedDictionary = new Set<string>();
+  private wordCache = new Map<string, { valid: boolean; topSuggestion?: string }>();
 
   constructor(options: AimLinterOptions = {}) {
     if (options.linter) {
@@ -198,24 +236,50 @@ export class AimLinter {
     }
   }
 
+  private enqueue<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.opChain.then(fn, fn);
+    this.opChain = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+
   async setup(): Promise<void> {
     if (this.initialized) return;
-    await this.linter.setup();
-    try {
-      this.ruleDescriptions = await this.linter.getLintDescriptions();
-    } catch {
-      this.ruleDescriptions = {};
+    if (!this.setupPromise) {
+      this.setupPromise = (async () => {
+        await this.linter.setup();
+        try {
+          this.ruleDescriptions = await this.linter.getLintDescriptions();
+        } catch {
+          this.ruleDescriptions = {};
+        }
+        this.initialized = true;
+      })().catch((err) => {
+        this.setupPromise = null;
+        throw err;
+      });
     }
-    this.initialized = true;
+    return this.setupPromise;
   }
 
   async setDialect(dialect: EnglishDialect): Promise<void> {
     await this.setup();
-    await this.linter.setDialect(toHarperDialect(dialect));
+    return this.enqueue(async () => {
+      await this.linter.setDialect(toHarperDialect(dialect));
+      this.wordCache.clear();
+    });
   }
 
   async syncDictionary(words: string[]): Promise<void> {
     await this.setup();
+    return this.enqueue(async () => {
+      await this.syncDictionaryLocked(words);
+    });
+  }
+
+  private async syncDictionaryLocked(words: string[]): Promise<void> {
     const cleaned = Array.from(new Set(words.map((w) => w.trim()).filter(Boolean)));
     const needsReset =
       cleaned.length < this.importedDictionary.size ||
@@ -224,198 +288,220 @@ export class AimLinter {
     if (needsReset) {
       await this.linter.clearWords();
       this.importedDictionary.clear();
+      this.wordCache.clear();
     }
 
     const toAdd = cleaned.filter((w) => !this.importedDictionary.has(w));
     if (toAdd.length > 0) {
       await this.linter.importWords(toAdd);
       for (const w of toAdd) this.importedDictionary.add(w);
+      this.wordCache.clear();
     }
   }
 
-  private async inspectWord(word: string): Promise<{ valid: boolean; topSuggestion?: string }> {
-    if (TECH_ACRONYM_SAFELIST.has(word.toLowerCase())) {
+  private async inspectWordLocked(
+    word: string,
+  ): Promise<{ valid: boolean; topSuggestion?: string }> {
+    const key = word.toLowerCase();
+    if (TECH_ACRONYM_SAFELIST.has(key)) {
       return { valid: true };
     }
+    const cached = this.wordCache.get(key);
+    if (cached) return cached;
+
     const organized = await this.linter.organizedLints(`The ${word}.`, {
       language: 'plaintext',
       dedup: true,
     });
     let hasSpellingError = false;
     let topSuggestion: string | undefined;
-    for (const [ruleId, lints] of Object.entries(organized)) {
-      for (const lint of lints) {
-        const kind = lint.lint_kind();
-        if (ruleId === 'SpellCheck' || kind === 'Spelling' || kind === 'Typo') {
-          hasSpellingError = true;
-          if (!topSuggestion) {
-            const raw = lint.suggestions();
-            const mapped = raw.map((s) => {
-              const m = mapSuggestion(s, word);
-              this.safeFree(s);
-              return m;
-            });
-            const reranked = rerankSpellingSuggestions(word, mapped);
-            topSuggestion = reranked[0]?.replacementText;
+
+    try {
+      for (const [ruleId, lints] of Object.entries(organized)) {
+        for (const lint of lints) {
+          const kind = lint.lint_kind();
+          if (ruleId === 'SpellCheck' || kind === 'Spelling' || kind === 'Typo') {
+            hasSpellingError = true;
+            if (!topSuggestion) {
+              const raw = lint.suggestions();
+              try {
+                const mapped = raw.map((s) => mapSuggestion(s, word));
+                const reranked = rerankSpellingSuggestions(word, mapped);
+                topSuggestion = reranked[0]?.replacementText;
+              } finally {
+                for (const s of raw) this.safeFree(s);
+              }
+            }
           }
         }
-        this.safeFree(lint);
+      }
+    } finally {
+      for (const lints of Object.values(organized)) {
+        for (const lint of lints) this.safeFree(lint);
       }
     }
-    return { valid: !hasSpellingError, topSuggestion };
-  }
 
-  private async isDictionaryWord(candidate: string): Promise<boolean> {
-    const res = await this.inspectWord(candidate);
-    return res.valid;
+    const result = { valid: !hasSpellingError, topSuggestion };
+    if (this.wordCache.size >= 500) {
+      const firstKey = this.wordCache.keys().next().value;
+      if (firstKey !== undefined) this.wordCache.delete(firstKey);
+    }
+    this.wordCache.set(key, result);
+    return result;
   }
 
   async lint(text: string, options: LintRequestOptions = {}): Promise<GrammarIssue[]> {
     if (!text.trim()) return [];
     await this.setup();
 
-    const useMasking = options.syntaxMasking ?? true;
-    const disabledRules = new Set(options.disabledRules ?? []);
-    const dictionaryLower = new Set(
-      (options.personalDictionary ?? []).map((w) => w.trim().toLowerCase()).filter(Boolean),
-    );
+    return this.enqueue(async () => {
+      const useMasking = options.syntaxMasking ?? true;
+      const disabledRules = new Set(options.disabledRules ?? []);
+      const dictionaryLower = new Set(
+        (options.personalDictionary ?? []).map((w) => w.trim().toLowerCase()).filter(Boolean),
+      );
 
-    if (options.personalDictionary) {
-      await this.syncDictionary(options.personalDictionary);
-    }
-
-    const { maskedText, maskedRanges } = useMasking
-      ? maskTechnicalSyntax(text)
-      : { maskedText: text, maskedRanges: [] };
-
-    const organized = await this.linter.organizedLints(maskedText, {
-      language: options.language ?? 'plaintext',
-      dedup: false,
-    });
-
-    const issues: GrammarIssue[] = [];
-
-    for (const [ruleId, lints] of Object.entries(organized)) {
-      if (disabledRules.has(ruleId)) {
-        for (const l of lints) this.safeFree(l);
-        continue;
+      if (options.personalDictionary) {
+        await this.syncDictionaryLocked(options.personalDictionary);
       }
 
-      for (const lint of lints) {
-        try {
-          const spanObj = lint.span();
-          const span = { start: spanObj.start, end: spanObj.end };
-          this.safeFree(spanObj);
+      const { maskedText, maskedRanges } = useMasking
+        ? maskTechnicalSyntax(text)
+        : { maskedText: text, maskedRanges: [] };
 
-          if (useMasking && overlapsMaskedRange(span, maskedRanges)) {
-            continue;
-          }
+      const organized = await this.linter.organizedLints(maskedText, {
+        language: options.language ?? 'plaintext',
+        dedup: false,
+      });
 
-          const problemText = text.slice(span.start, span.end);
-          const lintKind = lint.lint_kind();
-          const category = mapLintKindToCategory(lintKind, ruleId);
+      const issues: GrammarIssue[] = [];
+      const misspelledSpans: Array<{ span: TextSpan; text: string }> = [];
 
-          if (
-            category === 'spelling' &&
-            (dictionaryLower.has(problemText.trim().toLowerCase()) ||
-              TECH_ACRONYM_SAFELIST.has(problemText.trim().toLowerCase()))
-          ) {
-            continue;
-          }
+      try {
+        for (const [ruleId, lints] of Object.entries(organized)) {
+          if (disabledRules.has(ruleId)) continue;
 
-          const rawSuggestions = lint.suggestions();
-          let suggestions: IssueSuggestion[] = rawSuggestions.map((s) => {
-            const mapped = mapSuggestion(s, problemText);
-            this.safeFree(s);
-            return mapped;
-          });
+          for (const lint of lints) {
+            const spanObj = lint.span();
+            const span = { start: spanObj.start, end: spanObj.end };
+            this.safeFree(spanObj);
 
-          if (category === 'spelling' && suggestions.length > 1) {
-            const neighborContext = extractNeighborWords(text, span.start, span.end);
-            suggestions = rerankSpellingSuggestions(problemText, suggestions, neighborContext).map(
-              (s) => {
-                if (s.kind !== 'replace') return s;
-                const matched = matchLeadingCapitalization(problemText, s.replacementText);
-                return { ...s, replacementText: matched, label: matched };
-              },
+            if (useMasking && overlapsMaskedRange(span, maskedRanges)) {
+              continue;
+            }
+
+            const problemText = text.slice(span.start, span.end);
+            const lintKind = lint.lint_kind();
+            const category = mapLintKindToCategory(lintKind, ruleId);
+
+            if (
+              category === 'spelling' &&
+              (dictionaryLower.has(problemText.trim().toLowerCase()) ||
+                TECH_ACRONYM_SAFELIST.has(problemText.trim().toLowerCase()))
+            ) {
+              continue;
+            }
+
+            if (ruleId === 'SpellCheck' || lintKind === 'Spelling') {
+              misspelledSpans.push({ span, text: problemText });
+            }
+
+            const rawSuggestions = lint.suggestions();
+            let suggestions: IssueSuggestion[];
+            try {
+              suggestions = rawSuggestions.map((s) => mapSuggestion(s, problemText));
+            } finally {
+              for (const s of rawSuggestions) this.safeFree(s);
+            }
+
+            if (category === 'spelling' && suggestions.length > 1) {
+              const neighborContext = extractNeighborWords(text, span.start, span.end);
+              suggestions = rerankSpellingSuggestions(problemText, suggestions, neighborContext).map(
+                (s) => {
+                  if (s.kind !== 'replace') return s;
+                  const matched = matchLeadingCapitalization(problemText, s.replacementText);
+                  return { ...s, replacementText: matched, label: matched };
+                },
+              );
+            }
+
+            const message = lint.message();
+            const isSpelling = category === 'spelling';
+            const isSafeGrammar =
+              SAFE_BULK_FIX_RULES.has(ruleId) || SAFE_BULK_FIX_KINDS.has(lintKind);
+
+            const severity: GrammarIssue['severity'] =
+              category === 'spelling'
+                ? 'error'
+                : category === 'grammar' || category === 'punctuation'
+                  ? 'warning'
+                  : 'suggestion';
+
+            const lesson = buildGrammarLesson(
+              ruleId,
+              lintKind,
+              message,
+              this.ruleDescriptions[ruleId],
             );
+
+            issues.push({
+              id: `${ruleId}:${span.start}:${span.end}`,
+              ruleId,
+              lintKind,
+              category,
+              severity,
+              span,
+              problemText,
+              message,
+              suggestions: suggestions.slice(0, 5),
+              safeForSpellingFix: isSpelling && suggestions.length > 0,
+              safeForBulkFix: (isSpelling || isSafeGrammar) && suggestions.length > 0,
+              lesson,
+            });
           }
-
-          const message = lint.message();
-          const isSpelling = category === 'spelling';
-          const isSafeGrammar =
-            SAFE_BULK_FIX_RULES.has(ruleId) || SAFE_BULK_FIX_KINDS.has(lintKind);
-
-          const severity: GrammarIssue['severity'] =
-            category === 'spelling'
-              ? 'error'
-              : category === 'grammar' || category === 'punctuation'
-                ? 'warning'
-                : 'suggestion';
-
-          const lesson = buildGrammarLesson(
-            ruleId,
-            lintKind,
-            message,
-            this.ruleDescriptions[ruleId],
-          );
-
-          issues.push({
-            id: `${ruleId}:${span.start}:${span.end}`,
-            ruleId,
-            lintKind,
-            category,
-            severity,
-            span,
-            problemText,
-            message,
-            suggestions: suggestions.slice(0, 5),
-            safeForSpellingFix: isSpelling && suggestions.length > 0,
-            safeForBulkFix: (isSpelling || isSafeGrammar) && suggestions.length > 0,
-            lesson,
-          });
-        } finally {
-          this.safeFree(lint);
+        }
+      } finally {
+        for (const lints of Object.values(organized)) {
+          for (const lint of lints) this.safeFree(lint);
         }
       }
-    }
 
-    // Add embedded stray-punctuation healer (e.g., "comp;laints" -> "complaints")
-    const strayIssues = await detectStrayPunctuationWords(
-      text,
-      maskedText,
-      (word) => this.isDictionaryWord(word),
-      disabledRules,
-    );
-    issues.push(...strayIssues);
+      const strayIssues = await detectStrayPunctuationWords(
+        text,
+        maskedText,
+        async (word) => (await this.inspectWordLocked(word)).valid,
+        disabledRules,
+      );
+      issues.push(...strayIssues);
 
-    // Add merged-word splitter (e.g., "completlyin" -> "completely in", "inthe" -> "in the")
-    const mergedIssues = await detectMergedWords(
-      text,
-      maskedText,
-      (word) => this.inspectWord(word),
-      disabledRules,
-    );
-    for (const mi of mergedIssues) {
-      if (dictionaryLower.has(mi.problemText.trim().toLowerCase())) continue;
-      issues.push(mi);
-    }
-
-    // Add offline sentence-context grammar & real-word typo rules
-    const contextIssues = runContextGrammarRules(text, maskedText, disabledRules);
-    for (const ci of contextIssues) {
-      if (useMasking && overlapsMaskedRange(ci.span, maskedRanges)) continue;
-      if (ci.category === 'spelling' && dictionaryLower.has(ci.problemText.trim().toLowerCase())) {
-        continue;
+      // Only inspect tokens Harper already flagged as misspelled (O(misspelled) instead of O(words))
+      const mergedIssues = await detectMergedWords(
+        misspelledSpans,
+        (word) => this.inspectWordLocked(word),
+        disabledRules,
+      );
+      for (const mi of mergedIssues) {
+        if (dictionaryLower.has(mi.problemText.trim().toLowerCase())) continue;
+        issues.push(mi);
       }
-      issues.push(ci);
-    }
 
-    return resolveOverlappingIssues(issues);
+      const contextIssues = runContextGrammarRules(text, maskedText, disabledRules);
+      for (const ci of contextIssues) {
+        if (useMasking && overlapsMaskedRange(ci.span, maskedRanges)) continue;
+        if (ci.category === 'spelling' && dictionaryLower.has(ci.problemText.trim().toLowerCase())) {
+          continue;
+        }
+        issues.push(ci);
+      }
+
+      return resolveOverlappingIssues(issues);
+    });
   }
 
   async dispose(): Promise<void> {
-    await this.linter.dispose();
+    return this.enqueue(async () => {
+      await this.linter.dispose();
+    });
   }
 
   private safeFree(obj: { free?: () => void } | Lint): void {

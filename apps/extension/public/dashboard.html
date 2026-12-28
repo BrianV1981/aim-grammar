@@ -46,7 +46,9 @@
         </div>
       </div>
       <div class="row">
-        <span class="pill emerald" id="dashboard-version">v0.2.0</span>
+        <span class="pill emerald" id="dashboard-version">v0.3.0</span>
+        <button class="btn" id="btn-import-json">Import JSON</button>
+        <input type="file" id="input-import-json" accept="application/json" style="display: none;" />
         <button class="btn" id="btn-export-json">Export JSON Backup</button>
       </div>
     </div>
@@ -108,9 +110,9 @@
           <div>
             <span class="label-with-info">
               <strong>Offline-Only Privacy Kill Switch</strong>
-              <span class="info-bubble align-left below" tabindex="0" data-tip="Hard-blocks every outbound HTTP request to cloud APIs or external servers. Local Harper WASM and cached Built-In Browser Neural models continue working completely offline.">i</span>
+              <span class="info-bubble align-left below" tabindex="0" data-tip="Blocks all outbound HTTP requests—including cloud APIs, external servers, and Hugging Face model downloads. Harper and already-cached local browser models continue working offline.">i</span>
             </span>
-            <div class="muted">When enabled, AIM Grammar makes zero network requests — 100% local Harper WASM + offline context rules only.</div>
+            <div class="muted">Zero outbound network requests. Local Harper + already-cached browser models stay usable offline.</div>
           </div>
           <label class="toggle">
             <input type="checkbox" id="ai-offline-only" />
@@ -122,9 +124,9 @@
           <div>
             <span class="label-with-info">
               <strong>Auto Sentence-Context AI Checking</strong>
-              <span class="info-bubble align-left" tabindex="0" data-tip="Runs your configured Local Neural, Ollama, or Cloud model automatically ~1 second after you pause typing so real-word typos and subtle grammar slips get underlined inline.">i</span>
+              <span class="info-bubble align-left" tabindex="0" data-tip="Runs your configured cached Built-In Neural, Ollama, LM Studio, or Bring-Your-Own-Key cloud model automatically ~1 second after you pause typing so subtle real-word typos get underlined inline.">i</span>
             </span>
-            <div class="muted">Automatically asks your configured local Ollama / LM Studio or BYOK cloud model to catch subtle real-word typos &amp; grammar after you pause typing (~1s).</div>
+            <div class="muted">Automatically checks full sentence context ~1s after you pause typing (using cached Local Neural, Ollama, LM Studio, or Cloud AI).</div>
           </div>
           <label class="toggle">
             <input type="checkbox" id="ai-auto-context" />
@@ -134,19 +136,19 @@
       </div>
 
       <div class="card">
-        <h3 style="margin: 0 0 12px 0;">AI &amp; Neural Grammar Engine (Built-In WebGPU, Local Ollama, or Cloud BYOK)</h3>
+        <h3 style="margin: 0 0 12px 0;">AI &amp; Neural Grammar Engine (Built-In Local WebGPU/WASM, Ollama, or Bring-Your-Own-Key Cloud)</h3>
         <div class="field">
           <label for="ai-provider" class="label-with-info">
             <span>Provider</span>
-            <span class="info-bubble align-left" tabindex="0" data-tip="Built-In Browser Neural runs locally on WebGPU/WASM with zero setup. Ollama/LM Studio connect to local LLMs on your PC. Gemini/Anthropic/OpenAI use your own API key.">i</span>
+            <span class="info-bubble align-left" tabindex="0" data-tip="Built-In Browser Neural runs locally on WebGPU or CPU WASM after a one-time download (grammar + split only; no API key). Ollama/LM Studio connect to local LLMs. Gemini/Anthropic/OpenAI use your own API key for full tone rewrites and custom AI tutoring.">i</span>
           </label>
           <select id="ai-provider">
-            <option value="local_browser">🧠 Built-In Browser Neural Grammar (Free Local WebGPU/WASM — Zero Setup)</option>
-            <option value="ollama">Ollama (Local — localhost:11434)</option>
+            <option value="local_browser">🧠 Built-In Browser Neural Grammar (Free Local WebGPU/WASM — One-Time Download)</option>
+            <option value="ollama">Ollama (Local Server — localhost:11434)</option>
             <option value="openai_compatible">OpenAI-Compatible (LM Studio / OpenRouter / OpenAI / vLLM)</option>
-            <option value="gemini">Google Gemini (BYOK)</option>
-            <option value="anthropic">Anthropic Claude (BYOK)</option>
-            <option value="none">None (Deterministic Harper + Offline Context Rules Only)</option>
+            <option value="gemini">Google Gemini (Bring Your Own Key)</option>
+            <option value="anthropic">Anthropic Claude (Bring Your Own Key)</option>
+            <option value="none">None (Offline Harper + Context Rules Only)</option>
           </select>
         </div>
 
@@ -154,12 +156,12 @@
           <div class="field" style="margin-bottom: 8px;">
             <label for="local-model-select" class="label-with-info">
               <span>Built-In Neural Grammar Model (Cached Locally in Browser)</span>
-              <span class="info-bubble align-left" tabindex="0" data-tip="Downloaded once from Hugging Face and cached permanently in your browser. T5-Base is most accurate; Grammar Synthesis Small is lightest; CoEdIT excels at splitting long sentences.">i</span>
+              <span class="info-bubble align-left" tabindex="0" data-tip="Downloaded once from Hugging Face and cached permanently in your browser. CoEdIT Small handles both grammar and sentence splitting (~90 MB); T5-Base focuses on higher grammar accuracy (~238 MB).">i</span>
             </label>
             <select id="local-model-select">
-              <option value="Xenova/t5-base-grammar-correction">T5-Base Grammar Correction — Best Accuracy (~238 MB cached once)</option>
+              <option value="vikasghodke/quietchip-grammar-coedit-small-onnx">CoEdIT Small — Recommended: Grammar + Split Long Sentences (~90 MB cached once)</option>
+              <option value="Xenova/t5-base-grammar-correction">T5-Base Grammar Correction — Higher Grammar Accuracy (~238 MB cached once)</option>
               <option value="Xenova/grammar-synthesis-small">Grammar Synthesis Small — Fastest (~91 MB cached once)</option>
-              <option value="vikasghodke/quietchip-grammar-coedit-small-onnx">CoEdIT Small — Grammar + Split Long Sentences (~90 MB cached once)</option>
             </select>
           </div>
           <div class="muted" id="local-model-desc" style="margin-bottom: 8px;"></div>
@@ -168,7 +170,7 @@
           </div>
           <div class="row">
             <span class="muted" id="local-model-status">Not downloaded yet.</span>
-            <button class="btn primary" id="btn-preload-local">Download &amp; Warm Up Model</button>
+            <button class="btn primary" id="btn-preload-local">Download &amp; Cache Model</button>
           </div>
         </div>
 
@@ -177,14 +179,14 @@
             <div class="field">
               <label for="ai-model" class="label-with-info">
                 <span>Model Name</span>
-                <span class="info-bubble align-left" tabindex="0" data-tip="Exact model tag served by your provider, such as llama3.2 or qwen2.5:3b for Ollama, gemini-2.5-flash for Gemini, or gpt-4o-mini for OpenAI.">i</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Exact model identifier served by your provider: e.g. llama3.2 (Ollama), gemini-2.5-flash (Gemini), claude-3-5-haiku-latest (Anthropic), or gpt-4o-mini (OpenAI).">i</span>
               </label>
-              <input type="text" id="ai-model" placeholder="e.g. llama3.2, gemini-2.5-flash, gpt-4o-mini" />
+              <input type="text" id="ai-model" placeholder="e.g. llama3.2, gemini-2.5-flash, claude-3-5-haiku-latest" />
             </div>
             <div class="field">
               <label for="ai-base-url" class="label-with-info">
                 <span>Base URL</span>
-                <span class="info-bubble align-left" tabindex="0" data-tip="HTTP endpoint for your AI server. Defaults: http://localhost:11434 for Ollama, http://localhost:1234/v1 for LM Studio, or your cloud API base URL.">i</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Auto-filled per provider (localhost:11434 for Ollama, localhost:1234/v1 for LM Studio, or official cloud API URL). Custom LAN/self-hosted URLs prompt for one-time Chrome host permission.">i</span>
               </label>
               <input type="url" id="ai-base-url" placeholder="http://localhost:11434" />
             </div>
@@ -193,7 +195,7 @@
           <div class="field">
             <label for="ai-api-key" class="label-with-info">
               <span>API Key (blank for local Ollama / LM Studio)</span>
-              <span class="info-bubble align-left" tabindex="0" data-tip="Saved locally in Chrome extension storage only and automatically redacted when exporting JSON backups. Not needed for local Ollama or LM Studio.">i</span>
+              <span class="info-bubble align-left" tabindex="0" data-tip="Saved locally in extension storage only, never sent to webpage scripts, and automatically stripped from exported JSON backups.">i</span>
             </label>
             <input type="password" id="ai-api-key" placeholder="Optional for local models" />
           </div>

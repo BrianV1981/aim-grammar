@@ -9,12 +9,13 @@ if (!existsSync(distDir)) {
   throw new Error(`Extension dist folder not found at ${distDir}. Run "npm run build" first.`);
 }
 
-const winUser = process.env.AIM_WIN_USER || process.env.USER || 'kingb';
-const targetDir = process.env.AIM_WIN_EXT_DIR || `/mnt/c/Users/${winUser}/aim-grammar-ext`;
+const winUser = process.env.AIM_WIN_USER || process.env.USER || '';
+const targetDir =
+  process.env.AIM_WIN_EXT_DIR || (winUser ? `/mnt/c/Users/${winUser}/aim-grammar-ext` : '');
 
-if (!existsSync(`/mnt/c/Users/${winUser}`) && !process.env.AIM_WIN_EXT_DIR) {
+if (!targetDir || (!process.env.AIM_WIN_EXT_DIR && !existsSync(`/mnt/c/Users/${winUser}`))) {
   throw new Error(
-    `Windows user folder /mnt/c/Users/${winUser} not found. Set AIM_WIN_EXT_DIR to override.`,
+    `Could not locate Windows user folder. Set AIM_WIN_USER=<windows-username> or AIM_WIN_EXT_DIR=/mnt/c/Users/<name>/aim-grammar-ext.`,
   );
 }
 
@@ -24,6 +25,8 @@ if (existsSync(targetDir)) {
 mkdirSync(targetDir, { recursive: true });
 cpSync(distDir, targetDir, { recursive: true });
 
-const winPath = targetDir.replace(/^\/mnt\/([a-z])\//i, (_, d) => `${d.toUpperCase()}:\\`).replace(/\//g, '\\');
+const winPath = targetDir
+  .replace(/^\/mnt\/([a-z])\//i, (_, d) => `${d.toUpperCase()}:\\`)
+  .replace(/\//g, '\\');
 console.log(`[aim-grammar] Synced unpacked extension to ${targetDir}`);
 console.log(`[aim-grammar] Windows Load Unpacked path: ${winPath}`);

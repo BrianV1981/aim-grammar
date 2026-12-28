@@ -3,13 +3,14 @@ import {
   type AppliedFix,
   type BulkFixScope,
   type CheckMode,
+  type ContentScriptSettings,
   type GrammarIssue,
   type IssueSuggestion,
+  type LocalModelStatus,
   type RewritePreset,
   type TutorExplanationResult,
-  type UserSettings,
 } from '@aim-grammar/core';
-import { getEditorText, getSpanClientRects, type EditableElement } from './editorAdapter.js';
+import { getAllSpanClientRects, getEditorText, type EditableElement } from './editorAdapter.js';
 
 export interface OverlayCallbacks {
   onApplySuggestion: (issue: GrammarIssue, suggestion: IssueSuggestion) => void;
@@ -40,25 +41,22 @@ const SHADOW_STYLES = `
   position: fixed;
   pointer-events: auto;
   cursor: pointer;
-  border-radius: 2px;
+  border-radius: 1px;
   transition: background-color 0.12s ease;
 }
 .ag-underline:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.16);
 }
 .ag-underline.spelling {
   border-bottom: 2px solid #ef4444;
-  background: rgba(239, 68, 68, 0.08);
 }
 .ag-underline.grammar,
 .ag-underline.punctuation {
   border-bottom: 2px solid #f59e0b;
-  background: rgba(245, 158, 11, 0.08);
 }
 .ag-underline.style,
 .ag-underline.clarity {
   border-bottom: 2px dashed #38bdf8;
-  background: rgba(56, 189, 248, 0.07);
 }
 
 .ag-bar {
@@ -256,7 +254,7 @@ const SHADOW_STYLES = `
 .ag-ai-menu {
   position: fixed;
   pointer-events: auto;
-  width: 245px;
+  width: 265px;
   background: #0f172a;
   border: 1px solid rgba(168, 85, 247, 0.35);
   border-radius: 11px;
@@ -276,7 +274,8 @@ const SHADOW_STYLES = `
   cursor: pointer;
   font-size: 12px;
 }
-.ag-ai-item:hover { background: rgba(168, 85, 247, 0.18); }
+.ag-ai-item:hover:not(:disabled) { background: rgba(168, 85, 247, 0.18); }
+.ag-ai-item:disabled { opacity: 0.45; cursor: not-allowed; }
 .ag-ai-item small { display: block; color: #94a3b8; font-size: 10.5px; margin-top: 1px; }
 
 .ag-toast {
@@ -289,7 +288,7 @@ const SHADOW_STYLES = `
   border-radius: 12px;
   padding: 10px 13px;
   box-shadow: 0 12px 30px rgba(2, 6, 23, 0.55);
-  max-width: 360px;
+  max-width: 380px;
   font-size: 12.5px;
 }
 .ag-toast-row {
@@ -352,6 +351,12 @@ const SHADOW_STYLES = `
 }
 `;
 
+export interface OverlayRenderOptions {
+  hasSelection?: boolean;
+  selectionLength?: number;
+  localStatus?: LocalModelStatus;
+}
+
 export class ShadowOverlay {
   private host: HTMLDivElement;
   private shadow: ShadowRoot;
@@ -376,6 +381,11 @@ export class ShadowOverlay {
   private hoverCloseTimer: number | null = null;
   private popoverPinned = false;
   private contextInvalidated = false;
+
+  private lastEditor: EditableElement | null = null;
+  private lastIssues: GrammarIssue[] = [];
+  private lastSettings: ContentScriptSettings | null = null;
+  private lastOptions: OverlayRenderOptions = {};
 
   constructor(private readonly callbacks: OverlayCallbacks) {
     const existing = document.getElementById('aim-grammar-root');
@@ -425,6 +435,17 @@ export class ShadowOverlay {
       this.toastEl,
     );
     document.documentElement.appendChild(this.host);
+  }
+
+  isBusy(): boolean {
+    return this.aiRewriteBusy;
+  }
+
+  setBusy(busy: boolean): void {
+    this.aiRewriteBusy = busy;
+    if (this.lastEditor && this.lastSettings) {
+      this.render(this.lastEditor, this.lastIssues, this.lastSettings, this.lastOptions);
+    }
   }
 
   hideAll(): void {
@@ -506,10 +527,15 @@ export class ShadowOverlay {
   render(
     editor: EditableElement | null,
     issues: GrammarIssue[],
-    settings: UserSettings,
-    options: { hasSelection?: boolean; selectionLength?: number } = {},
+    settings: ContentScriptSettings,
+    options: OverlayRenderOptions = {},
   ): void {
     if (this.contextInvalidated) return;
+    this.lastEditor = editor;
+    this.lastIssues = issues;
+    this.lastSettings = settings;
+    this.lastOptions = options;
+
     this.underlinesLayer.innerHTML = '';
     if (!editor || !document.contains(editor)) {
       this.hideAll();
@@ -522,16 +548,21 @@ export class ShadowOverlay {
       return;
     }
 
-    // 1. Render non-destructive underlines (hover-to-fix in Fast Mode, click-to-lock always)
-    for (const issue of issues) {
-      const rects = getSpanClientRects(editor, issue.span);
+    // 1. Batched single-reflow measurement + thin 6px bottom hit rail (preserves native caret & drag-selection)
+    const allRects = getAllSpanClientRects(
+      editor,
+      issues.map((i) => i.span),
+    );
+    issues.forEach((issue, idx) => {
+      const rects = allRects[idx] ?? [];
       for (const rect of rects) {
+        const railHeight = Math.min(6, Math.max(4, rect.height));
         const mark = document.createElement('div');
         mark.className = `ag-underline ${issue.category}`;
-        mark.style.top = `${rect.top}px`;
+        mark.style.top = `${rect.top + rect.height - railHeight + 1}px`;
         mark.style.left = `${rect.left}px`;
         mark.style.width = `${rect.width}px`;
-        mark.style.height = `${rect.height}px`;
+        mark.style.height = `${railHeight}px`;
         mark.title = `${issue.lesson.title}: ${issue.message}`;
         mark.addEventListener('mousedown', (e) => {
           e.preventDefault();
@@ -564,9 +595,9 @@ export class ShadowOverlay {
         }
         this.underlinesLayer.appendChild(mark);
       }
-    }
+    });
 
-    // 2. Render Floating Action Pill (with 1-Click Fix Typos / Fix Safe / Fast-Tutor toggle)
+    // 2. Render Floating Action Pill
     if (!settings.showFloatingBadge) {
       this.barEl.style.display = 'none';
       return;
@@ -585,39 +616,45 @@ export class ShadowOverlay {
     if (issues.length === 0) {
       counts.textContent = 'Clean';
     } else if (spellingCount > 0 && grammarCount > 0) {
-      counts.textContent = `${spellingCount} typo${spellingCount === 1 ? '' : 's'} · ${grammarCount} note${grammarCount === 1 ? '' : 's'}`;
+      counts.textContent = `${spellingCount} typo${spellingCount === 1 ? '' : 's'} · ${grammarCount} grammar`;
     } else if (spellingCount > 0) {
       counts.textContent = `${spellingCount} typo${spellingCount === 1 ? '' : 's'}`;
     } else {
-      counts.textContent = `${grammarCount} note${grammarCount === 1 ? '' : 's'}`;
+      counts.textContent = `${grammarCount} grammar`;
     }
-
     this.barEl.append(dot, counts);
 
-    // Offline clarity stats tag for longer drafts
     const editorText = getEditorText(editor);
     const stats = computeReadabilityStats(editorText);
     if (stats.words >= 8) {
       const clarity = document.createElement('span');
       clarity.className = 'ag-clarity-tag';
       clarity.textContent = `${stats.words}w · ${stats.clarityLabel}`;
-      clarity.title = `${stats.words} words · ${stats.sentences} sentences · Grade ${stats.gradeLevel} (${stats.clarityLabel}) · ${stats.readingTimeLabel}${stats.passiveVoiceCount > 0 ? ` · ${stats.passiveVoiceCount} passive` : ''}`;
+      clarity.title = `${stats.words} words · ${stats.sentences} sentences · Flesch-Kincaid Grade ${stats.gradeLevel} (${stats.clarityLabel}) · ${stats.readingTimeLabel}${stats.passiveVoiceCount > 0 ? ` · ${stats.passiveVoiceCount} passive` : ''}`;
       this.barEl.appendChild(clarity);
     }
 
-    // Live active engine tier badge
+    // Honest live active engine badge
     const engineTag = document.createElement('span');
     if (settings.ai.provider === 'local_browser') {
+      const st = options.localStatus;
       engineTag.className = 'ag-engine-tag neural';
-      engineTag.textContent = 'WebGPU';
-      engineTag.title = `Built-In Browser Neural Grammar (${settings.ai.model})`;
+      if (st?.state === 'ready' && st.device === 'webgpu') {
+        engineTag.textContent = 'WebGPU';
+      } else if (st?.state === 'ready' && st.device === 'wasm') {
+        engineTag.textContent = 'WASM AI';
+      } else {
+        engineTag.textContent = 'Local AI';
+      }
+      engineTag.title = st?.message || `Built-In Browser Neural (${settings.ai.model})`;
     } else if (!settings.offlineOnly && settings.ai.provider === 'ollama') {
       engineTag.className = 'ag-engine-tag ollama';
       engineTag.textContent = 'Ollama';
       engineTag.title = `Local Ollama (${settings.ai.model})`;
     } else if (!settings.offlineOnly && settings.ai.provider !== 'none') {
       engineTag.className = 'ag-engine-tag cloud';
-      engineTag.textContent = settings.ai.provider === 'openai_compatible' ? 'API' : settings.ai.provider;
+      engineTag.textContent =
+        settings.ai.provider === 'openai_compatible' ? 'API' : settings.ai.provider;
       engineTag.title = `Configured AI (${settings.ai.model})`;
     } else {
       engineTag.className = 'ag-engine-tag';
@@ -643,8 +680,8 @@ export class ShadowOverlay {
     if (safeCount > spellingCount) {
       const fixSafeBtn = document.createElement('button');
       fixSafeBtn.className = 'ag-btn primary';
-      fixSafeBtn.textContent = `Fix All (${safeCount})`;
-      fixSafeBtn.title = 'Fix all safe spelling & grammar errors (Alt+Shift+F)';
+      fixSafeBtn.textContent = `Fix Safe (${safeCount})`;
+      fixSafeBtn.title = 'Fix all high-confidence spelling & grammar errors (Alt+Shift+F)';
       fixSafeBtn.addEventListener('mousedown', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -657,7 +694,7 @@ export class ShadowOverlay {
     const modeBtn = document.createElement('button');
     modeBtn.className = `ag-btn ${settings.mode === 'tutor' ? 'mode-tutor' : ''}`;
     modeBtn.textContent = settings.mode === 'tutor' ? 'Tutor' : 'Fast';
-    modeBtn.title = 'Switch between Fast Mode and Grammar Tutor Mode (Alt+Shift+M)';
+    modeBtn.title = 'Switch between Fast Mode (hover fixes) and Tutor Mode (grammar lessons) (Alt+Shift+M)';
     modeBtn.addEventListener('mousedown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -665,15 +702,20 @@ export class ShadowOverlay {
     });
     this.barEl.appendChild(modeBtn);
 
-    const aiAvailable =
-      settings.ai.provider === 'local_browser' ||
-      (!settings.offlineOnly && settings.ai.provider !== 'none');
+    const localReadyOrOnline =
+      settings.ai.provider === 'local_browser' &&
+      (!settings.offlineOnly || options.localStatus?.state === 'ready');
+    const externalAvailable =
+      !settings.offlineOnly &&
+      settings.ai.provider !== 'none' &&
+      settings.ai.provider !== 'local_browser';
+    const aiAvailable = localReadyOrOnline || externalAvailable;
 
     if (aiAvailable) {
       const smartBtn = document.createElement('button');
       smartBtn.className = 'ag-btn ai';
       smartBtn.disabled = this.aiRewriteBusy;
-      const selSuffix = options.hasSelection ? ' (Sel)' : '';
+      const selSuffix = options.hasSelection ? ' (Selection)' : '';
       smartBtn.textContent = this.aiRewriteBusy ? 'Checking…' : `✨ Smart Fix${selSuffix}`;
       smartBtn.title = options.hasSelection
         ? 'Run sentence-context Smart Fix on your selected text only (Alt+Shift+A)'
@@ -681,15 +723,14 @@ export class ShadowOverlay {
       smartBtn.addEventListener('mousedown', async (e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (this.aiRewriteBusy) return;
         this.closePopover();
         this.closeAiMenu();
-        this.aiRewriteBusy = true;
-        this.render(editor, issues, settings, options);
+        this.setBusy(true);
         try {
           await this.callbacks.onSmartFix();
         } finally {
-          this.aiRewriteBusy = false;
-          this.render(editor, issues, settings, options);
+          this.setBusy(false);
         }
       });
       this.barEl.appendChild(smartBtn);
@@ -698,19 +739,22 @@ export class ShadowOverlay {
     const aiBtn = document.createElement('button');
     aiBtn.className = 'ag-btn ai';
     aiBtn.disabled = this.aiRewriteBusy;
-    aiBtn.textContent = this.aiRewriteBusy
-      ? 'Working…'
-      : !aiAvailable
-        ? 'Offline'
-        : options.hasSelection
-          ? 'AI Sel ▾'
-          : 'AI ▾';
+    if (this.aiRewriteBusy) {
+      aiBtn.textContent = 'Working…';
+    } else if (!aiAvailable) {
+      aiBtn.textContent = settings.offlineOnly ? 'Offline' : 'AI Off';
+    } else {
+      aiBtn.textContent = options.hasSelection ? 'AI Selection ▾' : 'AI ▾';
+    }
     aiBtn.title = !aiAvailable
-      ? 'Offline-Only privacy mode active'
-      : 'Voice-Lock minimal edits & tone rewrites';
+      ? settings.offlineOnly
+        ? 'Offline-Only privacy switch is active — click to open AI settings'
+        : 'No AI provider enabled — click to configure Local Neural, Ollama, or Cloud AI'
+      : 'Voice-preserving minimal edits & tone rewrites';
     aiBtn.addEventListener('mousedown', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      if (this.aiRewriteBusy) return;
       if (!aiAvailable) {
         this.callbacks.onOpenSettings('ai');
         return;
@@ -718,7 +762,7 @@ export class ShadowOverlay {
       if (this.aiMenuOpen) {
         this.closeAiMenu();
       } else {
-        this.openAiMenu();
+        this.openAiMenu(settings);
       }
     });
     this.barEl.appendChild(aiBtn);
@@ -747,7 +791,6 @@ export class ShadowOverlay {
     this.barEl.style.top = `${Math.max(8, top)}px`;
     this.barEl.style.left = `${left}px`;
 
-    // Re-sync open popover if its issue disappeared
     if (this.activeIssue && !issues.some((i) => i.id === this.activeIssue?.id)) {
       this.closePopover();
     }
@@ -756,7 +799,7 @@ export class ShadowOverlay {
   private openPopover(
     issue: GrammarIssue,
     anchor: { top: number; left: number; width: number; height: number },
-    settings: UserSettings,
+    settings: ContentScriptSettings,
   ): void {
     this.closeAiMenu();
     this.activeIssue = issue;
@@ -773,7 +816,7 @@ export class ShadowOverlay {
   private renderPopoverContent(
     issue: GrammarIssue,
     anchor: { top: number; left: number; width: number; height: number },
-    settings: UserSettings,
+    settings: ContentScriptSettings,
   ): void {
     this.popoverEl.innerHTML = '';
 
@@ -815,9 +858,9 @@ export class ShadowOverlay {
       }
       this.popoverEl.appendChild(chips);
     } else {
-      // Advisory issue with 0 deterministic fixes (e.g. LongSentences) -> 1-click AI/Neural Fix & Split!
       const advisoryBox = document.createElement('div');
       advisoryBox.style.marginBottom = '10px';
+      const isLongSentence = issue.ruleId === 'LongSentences';
 
       if (this.advisoryFixResult) {
         const preview = document.createElement('div');
@@ -845,25 +888,29 @@ export class ShadowOverlay {
         });
         advisoryBox.append(preview, applyBtn);
       } else {
-        const aiReady =
-          settings.ai.provider === 'local_browser' ||
-          (!settings.offlineOnly && settings.ai.provider !== 'none');
+        const canSimplify =
+          settings.ai.capabilities.simplify &&
+          (settings.ai.provider === 'local_browser'
+            ? !settings.offlineOnly || this.lastOptions.localStatus?.state === 'ready'
+            : !settings.offlineOnly);
 
         const fixBtn = document.createElement('button');
         fixBtn.className = 'ag-chip';
         fixBtn.disabled = this.advisoryFixLoading;
         fixBtn.textContent = this.advisoryFixLoading
           ? 'Generating fix…'
-          : !aiReady
-            ? '⚙ Configure Local Neural / AI to Auto-Split'
-            : issue.ruleId === 'LongSentences'
+          : !canSimplify
+            ? isLongSentence
+              ? '⚙ Configure CoEdIT / Ollama / Cloud AI to Split'
+              : '⚙ Configure AI in Settings to Auto-Fix'
+            : isLongSentence
               ? '✨ Split & Fix Sentence with AI'
               : '✨ Generate Fix with AI';
         fixBtn.addEventListener('mousedown', async (e) => {
           e.preventDefault();
           e.stopPropagation();
           if (this.advisoryFixLoading) return;
-          if (!aiReady) {
+          if (!canSimplify) {
             this.closePopover();
             this.callbacks.onOpenSettings('ai');
             return;
@@ -903,12 +950,14 @@ export class ShadowOverlay {
       title.textContent = `Grammar Tutor · ${issue.lesson.title}`;
 
       const why = document.createElement('p');
-      why.innerHTML = `<strong>Why:</strong> `;
-      why.append(document.createTextNode(issue.lesson.whyItMatters));
+      const whyLabel = document.createElement('strong');
+      whyLabel.textContent = 'Why: ';
+      why.append(whyLabel, document.createTextNode(issue.lesson.whyItMatters));
 
       const tip = document.createElement('p');
-      tip.innerHTML = `<strong>Tip:</strong> `;
-      tip.append(document.createTextNode(issue.lesson.tip));
+      const tipLabel = document.createElement('strong');
+      tipLabel.textContent = 'Tip: ';
+      tip.append(tipLabel, document.createTextNode(issue.lesson.tip));
 
       lessonBox.append(title, why, tip);
 
@@ -931,17 +980,25 @@ export class ShadowOverlay {
         aiBox.className = 'ag-example';
         const exp = document.createElement('p');
         exp.textContent = this.aiExplanation.explanation;
+        aiBox.append(exp);
+        if (this.aiExplanation.correctedSentence) {
+          const corr = document.createElement('span');
+          corr.className = 'ag-ex-good';
+          corr.textContent = `✓ ${this.aiExplanation.correctedSentence}`;
+          aiBox.append(corr);
+        }
         const takeaway = document.createElement('p');
-        takeaway.innerHTML = `<strong>Takeaway:</strong> `;
-        takeaway.append(document.createTextNode(this.aiExplanation.ruleTakeaway));
-        aiBox.append(exp, takeaway);
+        const tLabel = document.createElement('strong');
+        tLabel.textContent = 'Takeaway: ';
+        takeaway.append(tLabel, document.createTextNode(this.aiExplanation.ruleTakeaway));
+        aiBox.append(takeaway);
         lessonBox.appendChild(aiBox);
       } else if (this.aiExplainError) {
         const err = document.createElement('p');
         err.style.color = '#fca5a5';
         err.textContent = this.aiExplainError;
         lessonBox.appendChild(err);
-      } else if (!settings.offlineOnly && settings.ai.provider !== 'none') {
+      } else if (!settings.offlineOnly && settings.ai.capabilities.explain) {
         const askAiBtn = document.createElement('button');
         askAiBtn.className = 'ag-link tutor';
         askAiBtn.style.marginTop = '6px';
@@ -1019,36 +1076,68 @@ export class ShadowOverlay {
     this.popoverEl.style.left = `${left}px`;
   }
 
-  private openAiMenu(): void {
+  private openAiMenu(settings: ContentScriptSettings): void {
     this.closePopover();
     this.aiMenuOpen = true;
     this.aiMenuEl.innerHTML = '';
 
-    const presets: Array<{ id: RewritePreset; title: string; desc: string }> = [
+    const caps = settings.ai.capabilities;
+    const presets: Array<{
+      id: RewritePreset;
+      title: string;
+      desc: string;
+      supported: boolean;
+    }> = [
       {
         id: 'minimal_voice_lock',
         title: '🔒 Minimal Fix (Keep My Voice)',
         desc: 'Fixes errors without making you sound robotic',
+        supported: caps.grammar,
       },
-      { id: 'concise', title: '✂️ Concise', desc: 'Trim filler words, keep meaning' },
-      { id: 'direct', title: '⚡ Direct', desc: 'Clear, punchy, action-focused' },
-      { id: 'formal', title: '💼 Professional', desc: 'Polished workplace / academic tone' },
-      { id: 'casual', title: '💬 Casual', desc: 'Relaxed, natural human tone' },
+      {
+        id: 'concise',
+        title: '✂️ Concise',
+        desc: caps.simplify ? 'Trim filler words, keep meaning' : 'Requires CoEdIT, Ollama, or Cloud AI',
+        supported: caps.simplify,
+      },
+      {
+        id: 'direct',
+        title: '⚡ Direct',
+        desc: caps.simplify ? 'Clear, punchy, action-focused' : 'Requires CoEdIT, Ollama, or Cloud AI',
+        supported: caps.simplify,
+      },
+      {
+        id: 'formal',
+        title: '💼 Professional',
+        desc: caps.toneRewrite ? 'Polished workplace / academic tone' : 'Requires Ollama or Cloud AI',
+        supported: caps.toneRewrite,
+      },
+      {
+        id: 'casual',
+        title: '💬 Casual',
+        desc: caps.toneRewrite ? 'Relaxed, natural human tone' : 'Requires Ollama or Cloud AI',
+        supported: caps.toneRewrite,
+      },
     ];
 
     for (const preset of presets) {
       const btn = document.createElement('button');
       btn.className = 'ag-ai-item';
-      btn.innerHTML = `${preset.title}<small>${preset.desc}</small>`;
+      btn.disabled = !preset.supported || this.aiRewriteBusy;
+      const titleNode = document.createTextNode(preset.title);
+      const sub = document.createElement('small');
+      sub.textContent = preset.desc;
+      btn.append(titleNode, sub);
       btn.addEventListener('mousedown', async (e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (!preset.supported || this.aiRewriteBusy) return;
         this.closeAiMenu();
-        this.aiRewriteBusy = true;
+        this.setBusy(true);
         try {
           await this.callbacks.onRequestRewrite(preset.id);
         } finally {
-          this.aiRewriteBusy = false;
+          this.setBusy(false);
         }
       });
       this.aiMenuEl.appendChild(btn);
@@ -1059,7 +1148,10 @@ export class ShadowOverlay {
     cfgBtn.style.borderTop = '1px solid rgba(148, 163, 184, 0.2)';
     cfgBtn.style.marginTop = '3px';
     cfgBtn.style.paddingTop = '8px';
-    cfgBtn.innerHTML = '⚙ Configure Local &amp; Cloud AI…<small>Switch WebGPU Neural, Ollama, Gemini, OpenAI</small>';
+    const cfgTitle = document.createTextNode('⚙ Configure Local & Cloud AI…');
+    const cfgSub = document.createElement('small');
+    cfgSub.textContent = 'Switch Built-In Neural, Ollama, Gemini, OpenAI';
+    cfgBtn.append(cfgTitle, cfgSub);
     cfgBtn.addEventListener('mousedown', (e) => {
       e.preventDefault();
       e.stopPropagation();

@@ -1,6 +1,8 @@
 import type {
   BulkFixResult,
   BulkFixScope,
+  CheckMode,
+  ContentScriptSettings,
   GrammarIssue,
   LocalModelStatus,
   MistakeLedger,
@@ -13,7 +15,9 @@ import type {
 
 export type ExtensionRequest =
   | { type: 'GET_STATE' }
+  | { type: 'GET_CONTENT_STATE' }
   | { type: 'UPDATE_SETTINGS'; settings: Partial<UserSettings> }
+  | { type: 'SET_MODE'; mode: CheckMode }
   | { type: 'TOGGLE_SITE'; hostname: string }
   | { type: 'LINT_TEXT'; text: string; language?: 'plaintext' | 'markdown' }
   | { type: 'ANALYZE_CONTEXT_AI'; text: string }
@@ -25,6 +29,7 @@ export type ExtensionRequest =
       replacementText: string;
       sourceText: string;
     }
+  | { type: 'RECORD_DRILL_OUTCOME'; ruleId: string; correct: boolean }
   | { type: 'ADD_TO_DICTIONARY'; word: string }
   | { type: 'REMOVE_FROM_DICTIONARY'; word: string }
   | { type: 'DISABLE_RULE'; ruleId: string }
@@ -36,18 +41,27 @@ export type ExtensionRequest =
   | { type: 'OPEN_DASHBOARD'; tab?: 'tutor' | 'ai' | 'prefs' }
   | { type: 'GET_DRILLS'; limit?: number }
   | { type: 'RESET_LEDGER' }
+  | { type: 'IMPORT_BACKUP'; json: string }
   | { type: 'TEST_AI_CONNECTION' };
 
 export type TabCommandMessage =
   | { type: 'CMD_FIX_ALL_SPELLING' }
   | { type: 'CMD_FIX_ALL_SAFE' }
   | { type: 'CMD_SMART_FIX' }
-  | { type: 'CMD_TOGGLE_MODE' }
-  | { type: 'SETTINGS_UPDATED'; settings: UserSettings };
+  | {
+      type: 'SETTINGS_UPDATED';
+      settings: ContentScriptSettings;
+      localStatus: LocalModelStatus;
+    };
 
 export interface StateResponse {
   settings: UserSettings;
   ledger: MistakeLedger;
+}
+
+export interface ContentStateResponse {
+  settings: ContentScriptSettings;
+  localStatus: LocalModelStatus;
 }
 
 export interface LintResponse {
@@ -57,12 +71,13 @@ export interface LintResponse {
 
 export interface BulkFixResponse {
   result: BulkFixResult;
-  ledger: MistakeLedger;
 }
 
 export interface ExtensionResponseMap {
   GET_STATE: StateResponse;
+  GET_CONTENT_STATE: ContentStateResponse;
   UPDATE_SETTINGS: StateResponse;
+  SET_MODE: ContentStateResponse;
   TOGGLE_SITE: StateResponse;
   LINT_TEXT: LintResponse;
   ANALYZE_CONTEXT_AI: { issues: GrammarIssue[] };
@@ -70,13 +85,13 @@ export interface ExtensionResponseMap {
     result: BulkFixResult;
     usedAI: boolean;
     aiError?: string;
-    ledger: MistakeLedger;
   };
   APPLY_BULK_FIX: BulkFixResponse;
-  RECORD_SINGLE_FIX: { ledger: MistakeLedger };
-  ADD_TO_DICTIONARY: StateResponse;
+  RECORD_SINGLE_FIX: { recorded: boolean };
+  RECORD_DRILL_OUTCOME: { ledger: MistakeLedger };
+  ADD_TO_DICTIONARY: ContentStateResponse;
   REMOVE_FROM_DICTIONARY: StateResponse;
-  DISABLE_RULE: StateResponse;
+  DISABLE_RULE: ContentStateResponse;
   REWRITE_TEXT: { result: RewriteResult };
   FIX_ADVISORY_ISSUE: { replacementText: string; engineLabel: string };
   EXPLAIN_ISSUE_AI: { result: TutorExplanationResult };
@@ -85,6 +100,7 @@ export interface ExtensionResponseMap {
   OPEN_DASHBOARD: { opened: boolean };
   GET_DRILLS: { drills: PracticeDrillQuestion[] };
   RESET_LEDGER: { ledger: MistakeLedger };
+  IMPORT_BACKUP: StateResponse;
   TEST_AI_CONNECTION: { ok: boolean; reply: string };
 }
 

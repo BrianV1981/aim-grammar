@@ -28,7 +28,7 @@ const COMMON_WORDS = new Set([
   'works', 'working', 'really', 'actually', 'probably', 'definitely', 'different', 'important', 'better',
   'through', 'thought', 'though', 'something', 'anything', 'everything', 'nothing', 'someone', 'everyone',
   'already', 'always', 'never', 'still', 'again', 'before', 'between', 'without', 'around', 'another',
-  'because', 'while', 'where', 'might', 'must', 'does', 'doing', 'done', 'being', 'been', 'having',
+  'while', 'where', 'might', 'must', 'does', 'doing', 'done', 'being', 'been', 'having',
   'making', 'using', 'getting', 'going', 'trying', 'building', 'starting', 'helping', 'checking',
 ]);
 

@@ -7,17 +7,28 @@ import type {
 } from './types.js';
 
 /**
- * Applies a single suggestion to a string, respecting Replace, Remove, and InsertAfter.
+ * Verifies that an issue's recorded problemText still matches the exact slice in `text`
+ * so stale spans from a debounced lint can never splice into the wrong word.
+ */
+export function issueMatchesText(text: string, issue: GrammarIssue): boolean {
+  const { start, end } = issue.span;
+  if (start < 0 || end > text.length || start > end) return false;
+  return text.slice(start, end) === issue.problemText;
+}
+
+/**
+ * Applies a single suggestion to a string, respecting Replace, Remove, and InsertAfter,
+ * and refusing to mutate if the span no longer matches `issue.problemText`.
  */
 export function applySingleSuggestion(
   text: string,
   issue: GrammarIssue,
   suggestion: IssueSuggestion,
 ): string {
-  const { start, end } = issue.span;
-  if (start < 0 || end > text.length || start > end) {
+  if (!issueMatchesText(text, issue)) {
     return text;
   }
+  const { start, end } = issue.span;
 
   switch (suggestion.kind) {
     case 'replace':
@@ -35,7 +46,8 @@ export function applySingleSuggestion(
  * - 'safe': fixes all high-confidence spelling + deterministic grammar/punctuation errors
  *   while leaving subjective style/clarity rewrites untouched.
  *
- * Edits are sorted and applied back-to-front so string indices never drift.
+ * Verifies every span still matches `issue.problemText` and applies back-to-front so
+ * string indices never drift.
  */
 export function computeBulkFix(
   text: string,
@@ -47,7 +59,7 @@ export function computeBulkFix(
 
   for (const issue of issues) {
     const allowed = scope === 'spelling' ? issue.safeForSpellingFix : issue.safeForBulkFix;
-    if (allowed && issue.suggestions.length > 0) {
+    if (allowed && issue.suggestions.length > 0 && issueMatchesText(text, issue)) {
       eligible.push(issue);
     } else {
       skipped.push(issue);

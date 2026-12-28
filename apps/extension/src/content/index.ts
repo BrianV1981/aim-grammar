@@ -1,33 +1,57 @@
 import {
   DEFAULT_SETTINGS,
   isDomainEnabled,
+  issueMatchesText,
+  resolveOverlappingIssues,
+  toContentScriptSettings,
   type BulkFixScope,
   type CheckMode,
+  type ContentScriptSettings,
   type GrammarIssue,
   type IssueSuggestion,
+  type LocalModelStatus,
   type RewritePreset,
-  type UserSettings,
 } from '@aim-grammar/core';
 import { sendRuntimeMessage, type TabCommandMessage } from '../shared/messages.js';
 import {
   applyBulkFixesToEditor,
+  applyInversePatchesToEditor,
   applySpanFixToEditor,
+  buildInversePatches,
   findEditableRoot,
   getEditorSelection,
   getEditorText,
   replaceEditorSelection,
   replaceEntireEditorText,
   type EditableElement,
+  type InverseSpanPatch,
 } from './editorAdapter.js';
 import { ShadowOverlay } from './overlay.js';
 
-let settings: UserSettings = { ...DEFAULT_SETTINGS };
+let settings: ContentScriptSettings = toContentScriptSettings(DEFAULT_SETTINGS);
+let localStatus: LocalModelStatus = {
+  state: 'idle',
+  modelId: settings.ai.model,
+  device: 'unknown',
+  progress: 0,
+  message: 'Not downloaded yet.',
+};
+
 let activeEditor: EditableElement | null = null;
 let activeIssues: GrammarIssue[] = [];
 let lintDebounceTimer: number | null = null;
 let contextAiTimer: number | null = null;
+let rafRenderId: number | null = null;
+let lastHasSelection = false;
 let lintSeq = 0;
-let lastUndoSnapshot: { editor: EditableElement; text: string } | null = null;
+
+interface UndoSnapshot {
+  editor: EditableElement;
+  text: string;
+  inversePatches?: InverseSpanPatch[];
+}
+
+let lastUndoSnapshot: UndoSnapshot | null = null;
 
 function isContextInvalidatedError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
@@ -55,17 +79,50 @@ function getSelectionMeta(editor: EditableElement | null): {
 }
 
 function renderOverlayForActive(): void {
-  overlay.render(activeEditor, activeIssues, settings, getSelectionMeta(activeEditor));
+  const selMeta = getSelectionMeta(activeEditor);
+  lastHasSelection = selMeta.hasSelection;
+  overlay.render(activeEditor, activeIssues, settings, {
+    ...selMeta,
+    localStatus,
+  });
+}
+
+function scheduleRafReposition(): void {
+  if (rafRenderId !== null) return;
+  rafRenderId = window.requestAnimationFrame(() => {
+    rafRenderId = null;
+    if (activeEditor && document.contains(activeEditor) && isEnabledOnCurrentSite()) {
+      renderOverlayForActive();
+    } else if (activeEditor && !document.contains(activeEditor)) {
+      activeEditor = null;
+      activeIssues = [];
+      overlay.hideAll();
+    }
+  });
 }
 
 function isEnabledOnCurrentSite(): boolean {
   return isDomainEnabled(window.location.hostname, settings);
 }
 
+function resolveEventTarget(e: Event): EventTarget | null {
+  if (typeof e.composedPath === 'function') {
+    const path = e.composedPath();
+    if (path.length > 0) return path[0];
+  }
+  return e.target;
+}
+
 const overlay = new ShadowOverlay({
   onApplySuggestion: async (issue: GrammarIssue, suggestion: IssueSuggestion) => {
     if (!activeEditor) return;
     const beforeText = getEditorText(activeEditor);
+    if (!issueMatchesText(beforeText, issue)) {
+      overlay.showToast('Text changed — re-checking…');
+      scheduleLint(40);
+      return;
+    }
+
     const applied = applySpanFixToEditor(
       activeEditor,
       issue.span,
@@ -74,13 +131,41 @@ const overlay = new ShadowOverlay({
     );
     if (!applied) return;
 
-    lastUndoSnapshot = { editor: activeEditor, text: beforeText };
+    const effectiveReplacement =
+      suggestion.kind === 'remove'
+        ? ''
+        : suggestion.kind === 'insert_after'
+          ? issue.problemText + suggestion.replacementText
+          : suggestion.replacementText;
+
+    lastUndoSnapshot = {
+      editor: activeEditor,
+      text: beforeText,
+      inversePatches: buildInversePatches([
+        {
+          issueId: issue.id,
+          ruleId: issue.ruleId,
+          category: issue.category,
+          problemText: issue.problemText,
+          replacementText: effectiveReplacement,
+          originalSpan: issue.span,
+          message: issue.message,
+          lesson: issue.lesson,
+        },
+      ]),
+    };
+
+    activeIssues = [];
+    renderOverlayForActive();
+
     sendRuntimeMessage({
       type: 'RECORD_SINGLE_FIX',
       issue,
       replacementText: suggestion.replacementText,
       sourceText: beforeText,
-    }).catch(() => {});
+    }).catch((err) => {
+      if (isContextInvalidatedError(err)) overlay.showReloadNotice();
+    });
 
     scheduleLint(60);
   },
@@ -94,19 +179,30 @@ const overlay = new ShadowOverlay({
   },
 
   onFixAdvisoryIssue: async (issue: GrammarIssue) => {
-    const sentence = issue.problemText || (activeEditor ? getEditorText(activeEditor) : '');
+    if (!issue.problemText) {
+      throw new Error('Cannot auto-fix an empty text span.');
+    }
     return sendRuntimeMessage({
       type: 'FIX_ADVISORY_ISSUE',
-      sentence,
+      sentence: issue.problemText,
       issue,
     });
   },
 
   onUndoLastBulk: () => {
     if (!lastUndoSnapshot || !document.contains(lastUndoSnapshot.editor)) return;
-    replaceEntireEditorText(lastUndoSnapshot.editor, lastUndoSnapshot.text);
+    if (lastUndoSnapshot.inversePatches && lastUndoSnapshot.inversePatches.length > 0) {
+      applyInversePatchesToEditor(
+        lastUndoSnapshot.editor,
+        lastUndoSnapshot.inversePatches,
+        lastUndoSnapshot.text,
+      );
+    } else {
+      replaceEntireEditorText(lastUndoSnapshot.editor, lastUndoSnapshot.text);
+    }
     activeEditor = lastUndoSnapshot.editor;
     lastUndoSnapshot = null;
+    activeIssues = [];
     scheduleLint(60);
   },
 
@@ -114,10 +210,11 @@ const overlay = new ShadowOverlay({
     try {
       const state = await sendRuntimeMessage({ type: 'ADD_TO_DICTIONARY', word });
       settings = state.settings;
+      localStatus = state.localStatus;
       overlay.showToast(`Added "${word}" to your personal dictionary.`);
       scheduleLint(40);
     } catch (err) {
-      overlay.showToast(err instanceof Error ? err.message : 'Failed to add word.');
+      handleRuntimeError(err, 'Failed to add word.');
     }
   },
 
@@ -125,36 +222,41 @@ const overlay = new ShadowOverlay({
     try {
       const state = await sendRuntimeMessage({ type: 'DISABLE_RULE', ruleId });
       settings = state.settings;
+      localStatus = state.localStatus;
       overlay.showToast(`Disabled rule: ${ruleId}`);
       scheduleLint(40);
     } catch (err) {
-      overlay.showToast(err instanceof Error ? err.message : 'Failed to disable rule.');
+      handleRuntimeError(err, 'Failed to disable rule.');
     }
   },
 
   onToggleMode: async (mode: CheckMode) => {
     try {
-      const state = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { mode } });
+      const state = await sendRuntimeMessage({ type: 'SET_MODE', mode });
       settings = state.settings;
-      overlay.render(activeEditor, activeIssues, settings);
+      localStatus = state.localStatus;
+      renderOverlayForActive();
       overlay.showToast(
         mode === 'tutor'
           ? 'Tutor Mode active: click any underline to learn the rule.'
-          : 'Fast Mode active: quick 1-click fixes.',
+          : 'Fast Mode active: hover any underline for instant fixes.',
       );
-    } catch {
-      // ignore
+    } catch (err) {
+      if (isContextInvalidatedError(err)) overlay.showReloadNotice();
     }
   },
 
   onOpenSettings: (tab?: 'tutor' | 'ai' | 'prefs') => {
-    sendRuntimeMessage({ type: 'OPEN_DASHBOARD', tab }).catch(() => {});
+    sendRuntimeMessage({ type: 'OPEN_DASHBOARD', tab }).catch((err) => {
+      if (isContextInvalidatedError(err)) overlay.showReloadNotice();
+    });
   },
 
   onRequestRewrite: async (preset: RewritePreset) => {
     if (!activeEditor) return;
-    const beforeFull = getEditorText(activeEditor);
-    const sel = getEditorSelection(activeEditor);
+    const targetEditor = activeEditor;
+    const beforeFull = getEditorText(targetEditor);
+    const sel = getEditorSelection(targetEditor);
     const useSelection = !sel.isCollapsed && sel.text.trim().length >= 3;
     const targetText = useSelection ? sel.text : beforeFull.trim();
 
@@ -168,12 +270,24 @@ const overlay = new ShadowOverlay({
         text: targetText,
         preset,
       });
-      lastUndoSnapshot = { editor: activeEditor, text: beforeFull };
-      if (useSelection) {
-        replaceEditorSelection(activeEditor, sel, result.rewrittenText);
-      } else {
-        replaceEntireEditorText(activeEditor, result.rewrittenText);
+
+      // Guard against stale edits if user kept typing or switched inputs during async AI call
+      if (
+        targetEditor !== activeEditor ||
+        !document.contains(targetEditor) ||
+        getEditorText(targetEditor) !== beforeFull
+      ) {
+        overlay.showToast('Text changed while rewriting — try again.');
+        return;
       }
+
+      lastUndoSnapshot = { editor: targetEditor, text: beforeFull };
+      if (useSelection) {
+        replaceEditorSelection(targetEditor, sel, result.rewrittenText);
+      } else {
+        replaceEntireEditorText(targetEditor, result.rewrittenText);
+      }
+      activeIssues = [];
       const scopeLabel = useSelection ? ' selection' : '';
       overlay.showToast(`Polished${scopeLabel} (${preset.replace(/_/g, ' ')})`, { canUndo: true });
       scheduleLint(100);
@@ -204,17 +318,27 @@ function extractSentenceAround(text: string, start: number, end: number): string
 
 async function runBulkFix(scope: BulkFixScope): Promise<void> {
   if (!activeEditor) return;
-  const currentText = getEditorText(activeEditor);
+  const targetEditor = activeEditor;
+  const currentText = getEditorText(targetEditor);
   if (!currentText.trim()) return;
 
-  // Ensure fresh lints if user triggered keyboard shortcut immediately after typing
+  // Re-lint if activeIssues is empty OR any issue span no longer matches currentText
   let issues = activeIssues;
-  if (issues.length === 0) {
+  const stale = issues.length === 0 || issues.some((i) => !issueMatchesText(currentText, i));
+  if (stale) {
     try {
       const fresh = await sendRuntimeMessage({ type: 'LINT_TEXT', text: currentText });
+      if (
+        targetEditor !== activeEditor ||
+        !document.contains(targetEditor) ||
+        getEditorText(targetEditor) !== currentText
+      ) {
+        return;
+      }
       issues = fresh.issues;
       activeIssues = issues;
-    } catch {
+    } catch (err) {
+      handleRuntimeError(err);
       return;
     }
   }
@@ -227,6 +351,15 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
       scope,
     });
 
+    if (
+      targetEditor !== activeEditor ||
+      !document.contains(targetEditor) ||
+      getEditorText(targetEditor) !== currentText
+    ) {
+      overlay.showToast('Text changed during bulk fix — try again.');
+      return;
+    }
+
     if (result.applied.length === 0) {
       overlay.showToast(
         scope === 'spelling' ? 'No misspellings to bulk fix.' : 'No safe bulk fixes found.',
@@ -234,21 +367,28 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
       return;
     }
 
-    lastUndoSnapshot = { editor: activeEditor, text: currentText };
-    applyBulkFixesToEditor(activeEditor, result.applied, result.fixedText);
+    lastUndoSnapshot = {
+      editor: targetEditor,
+      text: currentText,
+      inversePatches: buildInversePatches(result.applied),
+    };
+    applyBulkFixesToEditor(targetEditor, result.applied, result.fixedText);
+    activeIssues = [];
+    renderOverlayForActive();
     overlay.showToast(result.summary, { canUndo: true, applied: result.applied });
     scheduleLint(80);
   } catch (err) {
-    overlay.showToast(err instanceof Error ? err.message : 'Bulk fix failed.');
+    handleRuntimeError(err, 'Bulk fix failed.');
   }
 }
 
 async function runSmartFix(): Promise<void> {
   if (!activeEditor) return;
-  const fullText = getEditorText(activeEditor);
+  const targetEditor = activeEditor;
+  const fullText = getEditorText(targetEditor);
   if (!fullText.trim()) return;
 
-  const sel = getEditorSelection(activeEditor);
+  const sel = getEditorSelection(targetEditor);
   const useSelection = !sel.isCollapsed && sel.text.trim().length >= 3;
   const targetText = useSelection ? sel.text : fullText;
 
@@ -257,6 +397,15 @@ async function runSmartFix(): Promise<void> {
       type: 'SMART_FIX_CONTEXT',
       text: targetText,
     });
+
+    if (
+      targetEditor !== activeEditor ||
+      !document.contains(targetEditor) ||
+      getEditorText(targetEditor) !== fullText
+    ) {
+      overlay.showToast('Text changed while checking — try again.');
+      return;
+    }
 
     if (result.applied.length === 0) {
       if (aiError) {
@@ -271,12 +420,18 @@ async function runSmartFix(): Promise<void> {
       return;
     }
 
-    lastUndoSnapshot = { editor: activeEditor, text: fullText };
+    lastUndoSnapshot = {
+      editor: targetEditor,
+      text: fullText,
+      inversePatches: useSelection ? undefined : buildInversePatches(result.applied),
+    };
     if (useSelection) {
-      replaceEditorSelection(activeEditor, sel, result.fixedText);
+      replaceEditorSelection(targetEditor, sel, result.fixedText);
     } else {
-      applyBulkFixesToEditor(activeEditor, result.applied, result.fixedText);
+      applyBulkFixesToEditor(targetEditor, result.applied, result.fixedText);
     }
+    activeIssues = [];
+    renderOverlayForActive();
     const scopeTag = useSelection ? ' in selection' : '';
     const suffix = usedAI ? ' · Context AI' : aiError ? ' · offline fallback' : '';
     overlay.showToast(`${result.summary}${scopeTag}${suffix}`, {
@@ -310,16 +465,15 @@ function scheduleLint(delayMs = 260): void {
     const text = getEditorText(target);
     if (!text.trim()) {
       activeIssues = [];
-      overlay.render(target, [], settings);
+      renderOverlayForActive();
       return;
     }
     try {
       const { issues } = await sendRuntimeMessage({ type: 'LINT_TEXT', text });
-      if (seq !== lintSeq || target !== activeEditor) return;
+      if (seq !== lintSeq || target !== activeEditor || getEditorText(target) !== text) return;
       activeIssues = issues;
       renderOverlayForActive();
 
-      // Optional Auto Context AI pass after user pauses typing
       const canAutoAI =
         settings.autoContextAI &&
         text.trim().length >= 15 &&
@@ -336,15 +490,7 @@ function scheduleLint(delayMs = 260): void {
             if (seq !== lintSeq || target !== activeEditor || getEditorText(target) !== text) return;
             if (aiIssues.length === 0) return;
 
-            const merged: GrammarIssue[] = [...aiIssues];
-            for (const base of activeIssues) {
-              const overlaps = merged.some(
-                (m) => base.span.start < m.span.end && base.span.end > m.span.start,
-              );
-              if (!overlaps) merged.push(base);
-            }
-            merged.sort((a, b) => a.span.start - b.span.start);
-            activeIssues = merged;
+            activeIssues = resolveOverlappingIssues([...aiIssues, ...activeIssues]);
             renderOverlayForActive();
           } catch (err) {
             if (isContextInvalidatedError(err)) overlay.showReloadNotice();
@@ -360,9 +506,12 @@ function scheduleLint(delayMs = 260): void {
 }
 
 function handleFocusIn(e: FocusEvent): void {
-  const editable = findEditableRoot(e.target);
+  const editable = findEditableRoot(resolveEventTarget(e));
   if (!editable) return;
-  activeEditor = editable;
+  if (editable !== activeEditor) {
+    activeEditor = editable;
+    activeIssues = [];
+  }
   if (!isEnabledOnCurrentSite()) {
     overlay.hideAll();
     return;
@@ -371,28 +520,39 @@ function handleFocusIn(e: FocusEvent): void {
 }
 
 function handleInput(e: Event): void {
-  const editable = findEditableRoot(e.target);
+  const editable = findEditableRoot(resolveEventTarget(e));
   if (!editable) return;
   activeEditor = editable;
+  // Invalidate cached spans immediately so stale offsets can never be applied during debounce
+  activeIssues = [];
   if (!isEnabledOnCurrentSite()) return;
   scheduleLint(260);
 }
 
-function handleReposition(): void {
-  if (activeEditor && isEnabledOnCurrentSite()) {
-    renderOverlayForActive();
-  }
-}
-
 document.addEventListener('focusin', handleFocusIn, true);
 document.addEventListener('input', handleInput, true);
+document.addEventListener(
+  'focusout',
+  () => {
+    window.setTimeout(() => {
+      if (activeEditor && !document.contains(activeEditor)) {
+        activeEditor = null;
+        activeIssues = [];
+        overlay.hideAll();
+      }
+    }, 150);
+  },
+  true,
+);
+window.addEventListener('scroll', scheduleRafReposition, { capture: true, passive: true });
+window.addEventListener('resize', scheduleRafReposition, { passive: true });
 document.addEventListener('selectionchange', () => {
-  if (activeEditor && isEnabledOnCurrentSite()) {
-    renderOverlayForActive();
+  if (!activeEditor || !isEnabledOnCurrentSite()) return;
+  const { hasSelection } = getSelectionMeta(activeEditor);
+  if (hasSelection !== lastHasSelection) {
+    scheduleRafReposition();
   }
 });
-window.addEventListener('scroll', handleReposition, true);
-window.addEventListener('resize', handleReposition, { passive: true });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     overlay.closePopover();
@@ -400,9 +560,22 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// Clean up orphaned overlay if an SPA modal/composer unmounts the active editor
+const removalObserver = new MutationObserver(() => {
+  if (activeEditor && !document.contains(activeEditor)) {
+    activeEditor = null;
+    activeIssues = [];
+    overlay.hideAll();
+  }
+});
+if (document.body) {
+  removalObserver.observe(document.body, { childList: true, subtree: true });
+}
+
 chrome.runtime.onMessage.addListener((msg: TabCommandMessage) => {
   if (msg.type === 'SETTINGS_UPDATED') {
     settings = msg.settings;
+    localStatus = msg.localStatus;
     if (!isEnabledOnCurrentSite()) {
       activeIssues = [];
       overlay.hideAll();
@@ -420,14 +593,18 @@ chrome.runtime.onMessage.addListener((msg: TabCommandMessage) => {
     return;
   }
   if (msg.type === 'CMD_SMART_FIX') {
-    void runSmartFix();
+    if (!overlay.isBusy()) {
+      overlay.setBusy(true);
+      void runSmartFix().finally(() => overlay.setBusy(false));
+    }
   }
 });
 
-// Hydrate settings on load
-sendRuntimeMessage({ type: 'GET_STATE' })
+// Hydrate sanitized settings (no secrets/ledger) on load
+sendRuntimeMessage({ type: 'GET_CONTENT_STATE' })
   .then((state) => {
     settings = state.settings;
+    localStatus = state.localStatus;
     const focused = findEditableRoot(document.activeElement);
     if (focused && isEnabledOnCurrentSite()) {
       activeEditor = focused;

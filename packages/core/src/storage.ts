@@ -1,6 +1,32 @@
-import { getDefaultProviderConfig } from './ai.js';
-import type { MistakeLedger, UserSettings } from './types.js';
+import { getDefaultProviderConfig, getEngineCapabilities } from './ai.js';
+import type {
+  AIProviderType,
+  CheckMode,
+  ContentScriptSettings,
+  EnglishDialect,
+  MistakeLedger,
+  SiteFilterMode,
+  UserSettings,
+} from './types.js';
 import { createEmptyLedger } from './tutor.js';
+
+const VALID_MODES = new Set<CheckMode>(['fast', 'tutor']);
+const VALID_DIALECTS = new Set<EnglishDialect>([
+  'American',
+  'British',
+  'Australian',
+  'Canadian',
+  'Indian',
+]);
+const VALID_SITE_MODES = new Set<SiteFilterMode>(['blocklist', 'allowlist']);
+const VALID_PROVIDERS = new Set<AIProviderType>([
+  'local_browser',
+  'none',
+  'ollama',
+  'openai_compatible',
+  'gemini',
+  'anthropic',
+]);
 
 export const DEFAULT_SETTINGS: UserSettings = {
   enabled: true,
@@ -29,7 +55,7 @@ export function normalizeDomain(hostOrUrl: string): string {
   }
 }
 
-export function isDomainEnabled(hostname: string, settings: UserSettings): boolean {
+export function isDomainEnabled(hostname: string, settings: Pick<UserSettings, 'enabled' | 'siteFilterMode' | 'allowedDomains' | 'blockedDomains'>): boolean {
   if (!settings.enabled) return false;
   const host = normalizeDomain(hostname);
   if (!host) return false;
@@ -46,26 +72,91 @@ export function isDomainEnabled(hostname: string, settings: UserSettings): boole
   return !matches(settings.blockedDomains);
 }
 
+function sanitizeStringArray(val: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(val)) return [...fallback];
+  return val.filter((x): x is string => typeof x === 'string').map((x) => x.trim()).filter(Boolean);
+}
+
 export function mergeSettings(partial?: Partial<UserSettings> | null): UserSettings {
-  if (!partial) return { ...DEFAULT_SETTINGS, ai: { ...DEFAULT_SETTINGS.ai } };
+  if (!partial || typeof partial !== 'object') {
+    return { ...DEFAULT_SETTINGS, ai: { ...DEFAULT_SETTINGS.ai } };
+  }
+
+  const provider =
+    partial.ai?.provider && VALID_PROVIDERS.has(partial.ai.provider)
+      ? partial.ai.provider
+      : DEFAULT_SETTINGS.ai.provider;
+
   return {
-    ...DEFAULT_SETTINGS,
-    ...partial,
-    blockedDomains: Array.isArray(partial.blockedDomains)
-      ? partial.blockedDomains
-      : DEFAULT_SETTINGS.blockedDomains,
-    allowedDomains: Array.isArray(partial.allowedDomains)
-      ? partial.allowedDomains
-      : DEFAULT_SETTINGS.allowedDomains,
-    personalDictionary: Array.isArray(partial.personalDictionary)
-      ? partial.personalDictionary
-      : DEFAULT_SETTINGS.personalDictionary,
-    disabledRules: Array.isArray(partial.disabledRules)
-      ? partial.disabledRules
-      : DEFAULT_SETTINGS.disabledRules,
+    enabled: typeof partial.enabled === 'boolean' ? partial.enabled : DEFAULT_SETTINGS.enabled,
+    mode: partial.mode && VALID_MODES.has(partial.mode) ? partial.mode : DEFAULT_SETTINGS.mode,
+    dialect:
+      partial.dialect && VALID_DIALECTS.has(partial.dialect)
+        ? partial.dialect
+        : DEFAULT_SETTINGS.dialect,
+    offlineOnly:
+      typeof partial.offlineOnly === 'boolean'
+        ? partial.offlineOnly
+        : DEFAULT_SETTINGS.offlineOnly,
+    autoContextAI:
+      typeof partial.autoContextAI === 'boolean'
+        ? partial.autoContextAI
+        : DEFAULT_SETTINGS.autoContextAI,
+    syntaxMasking:
+      typeof partial.syntaxMasking === 'boolean'
+        ? partial.syntaxMasking
+        : DEFAULT_SETTINGS.syntaxMasking,
+    showFloatingBadge:
+      typeof partial.showFloatingBadge === 'boolean'
+        ? partial.showFloatingBadge
+        : DEFAULT_SETTINGS.showFloatingBadge,
+    siteFilterMode:
+      partial.siteFilterMode && VALID_SITE_MODES.has(partial.siteFilterMode)
+        ? partial.siteFilterMode
+        : DEFAULT_SETTINGS.siteFilterMode,
+    blockedDomains: sanitizeStringArray(partial.blockedDomains, DEFAULT_SETTINGS.blockedDomains),
+    allowedDomains: sanitizeStringArray(partial.allowedDomains, DEFAULT_SETTINGS.allowedDomains),
+    personalDictionary: sanitizeStringArray(
+      partial.personalDictionary,
+      DEFAULT_SETTINGS.personalDictionary,
+    ),
+    disabledRules: sanitizeStringArray(partial.disabledRules, DEFAULT_SETTINGS.disabledRules),
     ai: {
-      ...DEFAULT_SETTINGS.ai,
-      ...(partial.ai ?? {}),
+      provider,
+      baseUrl:
+        typeof partial.ai?.baseUrl === 'string'
+          ? partial.ai.baseUrl
+          : getDefaultProviderConfig(provider).baseUrl,
+      apiKey: typeof partial.ai?.apiKey === 'string' ? partial.ai.apiKey : '',
+      model:
+        typeof partial.ai?.model === 'string'
+          ? partial.ai.model
+          : getDefaultProviderConfig(provider).model,
+    },
+  };
+}
+
+/**
+ * Strips secrets (apiKey, baseUrl) before sending settings to untrusted webpage content scripts.
+ */
+export function toContentScriptSettings(settings: UserSettings): ContentScriptSettings {
+  return {
+    enabled: settings.enabled,
+    mode: settings.mode,
+    dialect: settings.dialect,
+    offlineOnly: settings.offlineOnly,
+    autoContextAI: settings.autoContextAI,
+    syntaxMasking: settings.syntaxMasking,
+    showFloatingBadge: settings.showFloatingBadge,
+    siteFilterMode: settings.siteFilterMode,
+    blockedDomains: [...settings.blockedDomains],
+    allowedDomains: [...settings.allowedDomains],
+    personalDictionary: [...settings.personalDictionary],
+    disabledRules: [...settings.disabledRules],
+    ai: {
+      provider: settings.ai.provider,
+      model: settings.ai.model,
+      capabilities: getEngineCapabilities(settings.ai),
     },
   };
 }
@@ -91,4 +182,53 @@ export function exportUserData(settings: UserSettings, ledger: MistakeLedger): P
     },
     ledger: ledger ?? createEmptyLedger(),
   };
+}
+
+/**
+ * Safely imports a PortableUserBackup JSON string, preserving the existing local API key
+ * and sanitizing all enums/arrays.
+ */
+export function importUserData(
+  rawJson: string,
+  currentSettings: UserSettings,
+): { settings: UserSettings; ledger: MistakeLedger } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new Error('Invalid JSON backup file.');
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Backup file must contain a JSON object.');
+  }
+
+  const obj = parsed as Partial<PortableUserBackup>;
+  if (obj.version !== 1 || !obj.settings) {
+    throw new Error('Unsupported backup format (expected version 1).');
+  }
+
+  const mergedSettings = mergeSettings({
+    ...obj.settings,
+    ai: {
+      ...(obj.settings.ai as UserSettings['ai']),
+      apiKey: currentSettings.ai.apiKey,
+    },
+  });
+
+  const rawLedger = obj.ledger;
+  const ledger: MistakeLedger =
+    rawLedger && typeof rawLedger === 'object'
+      ? {
+          totalFixes: typeof rawLedger.totalFixes === 'number' ? rawLedger.totalFixes : 0,
+          totalSpellingFixes:
+            typeof rawLedger.totalSpellingFixes === 'number' ? rawLedger.totalSpellingFixes : 0,
+          totalGrammarFixes:
+            typeof rawLedger.totalGrammarFixes === 'number' ? rawLedger.totalGrammarFixes : 0,
+          entries:
+            rawLedger.entries && typeof rawLedger.entries === 'object' ? rawLedger.entries : {},
+        }
+      : createEmptyLedger();
+
+  return { settings: mergedSettings, ledger };
 }

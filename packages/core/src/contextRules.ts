@@ -26,6 +26,25 @@ function preserveCase(source: string, replacement: string): string {
   return replacement;
 }
 
+/**
+ * Computes the exact span of the trailing captured word `m[2]` inside a multi-whitespace match
+ * so multiple spaces or `\r\n` between `m[1]` and `m[2]` never corrupt offsets.
+ */
+function secondWordSpan(m: RegExpExecArray): TextSpan {
+  const start = m.index + m[0].length - m[2].length;
+  return { start, end: start + m[2].length };
+}
+
+/**
+ * Computes the exact span of the middle captured word `m[2]` in a 3-group match (`m[1] \s+ m[2] \s+ m[3]`).
+ */
+function middleWordSpan(m: RegExpExecArray): TextSpan {
+  const afterFirst = m[0].slice(m[1].length);
+  const wsLen = afterFirst.length - afterFirst.trimStart().length;
+  const start = m.index + m[1].length + wsLen;
+  return { start, end: start + m[2].length };
+}
+
 const WRITING_CONTEXT_RE =
   /\b(type|typed|typing|word|words|spell|spelled|spelling|misspell\w*|typo\w*|grammar|sentence\w*|write|wrote|written|writing|text|draft|fix|fixed|autocorrect|correct\w*|mistake\w*)\b/i;
 
@@ -34,13 +53,11 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     ruleId: 'ContextItsVerb',
     lintKind: 'Grammar',
     category: 'grammar',
-    // Matches "its works", "its makes", "its needs", "its has", "its does", "its seems", "its is", "its was", "its can", "its will", etc.
     regex:
       /\b(its)\s+(works|makes|needs|does|seems|looks|feels|takes|helps|gives|comes|goes|runs|uses|shows|keeps|gets|has|is|was|can|will|should|would|could|might)\b/gi,
     guard: (match, fullText) => {
       const afterEnd = match.index + match[0].length;
       const tail = fullText.slice(afterEnd, afterEnd + 24);
-      // Avoid flagging true noun-phrase uses like "its works of art" or "its works are"
       if (match[2].toLowerCase() === 'works' && /^\s+(of|are|were|include|remain)\b/i.test(tail)) {
         return false;
       }
@@ -65,23 +82,16 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     ruleId: 'ContextItsContraction',
     lintKind: 'Grammar',
     category: 'grammar',
-    regex: /\b(its)\s+(going|working|not|been|just|really|pretty|very|a|an|the|hard|easy|fine|good|great|better|worse|ready|time|possible|clear|working)\b/gi,
-    guard: (match) => {
-      // Only trigger when "its" starts a clause or follows a conjunction/verb like "think", "believe", "know", "guess", "seems", "means", "because", "that", ","
-      const word2 = match[2].toLowerCase();
-      return ['going', 'not', 'been', 'really', 'pretty', 'ready', 'possible'].includes(word2);
-    },
+    regex: /\b(its)\s+(going|not|been|really|pretty|ready|possible)\b/gi,
     getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
     getReplacement: (m) => preserveCase(m[1], "it's"),
     message: (m) => `Did you mean the contraction "it's" ("it is" / "it has") before "${m[2]}"?`,
     lesson: {
       title: 'Contraction "it\'s" vs. Possessive "its"',
       summary: 'Use "it\'s" when you mean "it is" or "it has". Use "its" only for ownership.',
-      whyItMatters: 'It\'s/its is one of the most noticed punctuation errors in English.',
+      whyItMatters: "It's/its is one of the most noticed punctuation errors in English.",
       tip: 'Expand it to "it is" or "it has": if the sentence still makes sense, add the apostrophe.',
-      examples: [
-        { wrong: 'Its going to work.', right: "It's going to work." },
-      ],
+      examples: [{ wrong: 'Its going to work.', right: "It's going to work." }],
     },
     safeForBulkFix: true,
   },
@@ -90,20 +100,15 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     lintKind: 'Punctuation',
     category: 'punctuation',
     regex: /\b(in|at|on|by|for|with|from)\s+(it's)\s+(own|way|best|worst|place|core|base|name|title)\b/gi,
-    getTargetSpan: (m) => {
-      const start = m.index + m[1].length + 1;
-      return { start, end: start + m[2].length };
-    },
+    getTargetSpan: middleWordSpan,
     getReplacement: (m) => preserveCase(m[2], 'its'),
     message: () => 'Use possessive "its" (no apostrophe) here instead of "it\'s" ("it is").',
     lesson: {
       title: 'Possessive "its" Has No Apostrophe',
       summary: 'Unlike possessive nouns, possessive pronouns (its, hers, yours, theirs) never take an apostrophe.',
-      whyItMatters: '"It\'s own" literally reads as "it is own".',
+      whyItMatters: '"It\'s own" reads as "it is own".',
       tip: 'Try substituting "it is": "on it is own" fails, so drop the apostrophe.',
-      examples: [
-        { wrong: 'It runs on it\'s own.', right: 'It runs on its own.' },
-      ],
+      examples: [{ wrong: "It runs on it's own.", right: 'It runs on its own.' }],
     },
     safeForBulkFix: true,
   },
@@ -112,10 +117,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     lintKind: 'Grammar',
     category: 'grammar',
     regex: /\b(works|worked|runs|ran|acts|performs|speaks|writes)\s+(decent|quick|proper|horrible|terrible|fluent)\b/gi,
-    getTargetSpan: (m) => {
-      const start = m.index + m[1].length + 1;
-      return { start, end: start + m[2].length };
-    },
+    getTargetSpan: secondWordSpan,
     getReplacement: (m) => {
       const map: Record<string, string> = {
         decent: 'decently',
@@ -154,9 +156,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
       summary: 'Spellcheckers miss typos that accidentally spell a real (but unrelated) dictionary word.',
       whyItMatters: 'Standard dictionary checks pass "wort\'s" silently because "wort" is an obscure real noun.',
       tip: 'Check plural nouns vs. possessives: plural "words" takes no apostrophe.',
-      examples: [
-        { wrong: 'It misses horribly typed wort\'s.', right: 'It misses horribly typed words.' },
-      ],
+      examples: [{ wrong: "It misses horribly typed wort's.", right: 'It misses horribly typed words.' }],
     },
     safeForSpellingFix: true,
     safeForBulkFix: true,
@@ -166,10 +166,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     lintKind: 'Typo',
     category: 'spelling',
     regex: /\b(can|could|will|would|should|do|did|are|were|have|had|if|when|thank|let|help|show|tell|give|ask)\s+(yo)\b/gi,
-    getTargetSpan: (m) => {
-      const start = m.index + m[1].length + 1;
-      return { start, end: start + m[2].length };
-    },
+    getTargetSpan: secondWordSpan,
     getReplacement: (m) => preserveCase(m[2], 'you'),
     message: () => 'Missing letter "u": did you mean "you"?',
     lesson: {
@@ -177,9 +174,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
       summary: '"Yo" is a valid slang greeting, so basic spellcheckers ignore it even when you meant "you".',
       whyItMatters: 'Following helper verbs like "can", "do", or "will", the pronoun is almost certainly "you".',
       tip: 'Watch for missing trailing letters on short high-frequency words.',
-      examples: [
-        { wrong: 'Can yo install it?', right: 'Can you install it?' },
-      ],
+      examples: [{ wrong: 'Can yo install it?', right: 'Can you install it?' }],
     },
     safeForSpellingFix: true,
     safeForBulkFix: true,
@@ -190,15 +185,13 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     category: 'spelling',
     regex: /\b(opf)\b/gi,
     getReplacement: (m) => preserveCase(m[1], 'of'),
-    message: () => 'Possible fat-finger typo ("p" is next to "o"): did you mean "of"?',
+    message: () => 'Possible adjacent-key typo ("p" is next to "o"): did you mean "of"?',
     lesson: {
-      title: 'Adjacent-Key Fat-Finger Typo',
+      title: 'Adjacent-Key Typo',
       summary: 'Pressing an adjacent key on QWERTY ("o"+"p") turns "of" into "opf".',
       whyItMatters: 'Short function-word typos interrupt reading flow disproportionately.',
-      tip: 'Look out for extra neighbor keys like "opf", "teh", and "y9ou".',
-      examples: [
-        { wrong: 'The context opf the sentence.', right: 'The context of the sentence.' },
-      ],
+      tip: 'Watch for extra neighbor keys like "opf", "teh", and "y9ou".',
+      examples: [{ wrong: 'The context opf the sentence.', right: 'The context of the sentence.' }],
     },
     safeForSpellingFix: true,
     safeForBulkFix: true,
@@ -208,10 +201,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     lintKind: 'Grammar',
     category: 'grammar',
     regex: /\b(should|could|would|must|might)\s+(of)\b/gi,
-    getTargetSpan: (m) => {
-      const start = m.index + m[1].length + 1;
-      return { start, end: start + m[2].length };
-    },
+    getTargetSpan: secondWordSpan,
     getReplacement: (m) => preserveCase(m[2], 'have'),
     message: (m) => `Use "${m[1]} have" instead of "${m[1]} of".`,
     lesson: {
@@ -219,9 +209,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
       summary: 'In speech, "should\'ve" sounds like "should of", but the verb is always "have".',
       whyItMatters: '"Of" is a preposition and cannot pair with modal verbs like should, could, or would.',
       tip: 'Either write the full form ("should have") or the contraction ("should\'ve").',
-      examples: [
-        { wrong: 'We should of tested that first.', right: 'We should have tested that first.' },
-      ],
+      examples: [{ wrong: 'We should of tested that first.', right: 'We should have tested that first.' }],
     },
     safeForBulkFix: true,
   },
@@ -238,9 +226,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
       summary: '"You\'re" means "you are"; "your" shows ownership.',
       whyItMatters: 'Confusing "your" and "you\'re" is one of the most common homophone slips.',
       tip: 'Replace with "you are": if "you are welcome" or "you are going" works, use "you\'re".',
-      examples: [
-        { wrong: 'Your going to love this.', right: "You're going to love this." },
-      ],
+      examples: [{ wrong: 'Your going to love this.', right: "You're going to love this." }],
     },
     safeForBulkFix: true,
   },
@@ -249,20 +235,15 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     lintKind: 'WordChoice',
     category: 'grammar',
     regex: /\b(more|less|better|worse|faster|slower|bigger|smaller|higher|lower|easier|harder|rather|other)\s+(then)\b/gi,
-    getTargetSpan: (m) => {
-      const start = m.index + m[1].length + 1;
-      return { start, end: start + m[2].length };
-    },
+    getTargetSpan: secondWordSpan,
     getReplacement: (m) => preserveCase(m[2], 'than'),
     message: (m) => `Use "than" for comparisons after "${m[1]}" ("then" refers to time/order).`,
     lesson: {
       title: '"Than" (Comparison) vs. "Then" (Time)',
       summary: 'Use "than" with an "a" for comparisons; use "then" with an "e" for time or sequence.',
-      whyItMatters: 'Mixing "then" and "than" blurs whether you are comparing two things or describing what happened next.',
+      whyItMatters: 'Mixing "then" and "than" blurs whether you are comparing two things or describing order.',
       tip: 'Memory trick: compArison = thAn; timE = thEn.',
-      examples: [
-        { wrong: 'Harper is faster then cloud tools.', right: 'Harper is faster than cloud tools.' },
-      ],
+      examples: [{ wrong: 'Harper is faster then cloud tools.', right: 'Harper is faster than cloud tools.' }],
     },
     safeForBulkFix: true,
   },
@@ -279,9 +260,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
       summary: '"They\'re" = they are, "their" = belonging to them, "there" = a place or existence.',
       whyItMatters: 'Each spelling carries a completely different grammatical role.',
       tip: 'If "they are" fits in the sentence, use "they\'re".',
-      examples: [
-        { wrong: 'Their going to ship it.', right: "They're going to ship it." },
-      ],
+      examples: [{ wrong: 'Their going to ship it.', right: "They're going to ship it." }],
     },
     safeForBulkFix: true,
   },
@@ -299,9 +278,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
       summary: 'Always capitalize "I" and include the apostrophe in "I\'m".',
       whyItMatters: 'Missing the apostrophe in "Im" causes spellcheckers to misread it as "I" or "Id".',
       tip: 'Use "I\'m" whenever you can expand it to "I am".',
-      examples: [
-        { wrong: 'Im wondering if we should add this.', right: "I'm wondering if we should add this." },
-      ],
+      examples: [{ wrong: 'Im wondering if we should add this.', right: "I'm wondering if we should add this." }],
     },
     safeForSpellingFix: true,
     safeForBulkFix: true,
@@ -315,10 +292,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
       /\b(system|app|script|service|background|server|code|tool|command|job|task|process|model|locally|offline)\b/i.test(
         fullText,
       ),
-    getTargetSpan: (m) => {
-      const idx = m[0].toLowerCase().lastIndexOf('round');
-      return { start: m.index + idx, end: m.index + idx + 5 };
-    },
+    getTargetSpan: secondWordSpan,
     getReplacement: (m) => preserveCase(m[2], 'run'),
     message: () => 'Context typo: in a software/system sentence, did you mean "be run" instead of "be round"?',
     lesson: {
@@ -326,9 +300,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
       summary: '"Round" is an adjective for shape; the passive past participle of "run" is "run".',
       whyItMatters: 'Because "round" is a valid dictionary word, spellcheckers pass it silently.',
       tip: 'Use "can be run" when describing a system, program, or task executing.',
-      examples: [
-        { wrong: 'The system can be round in the background.', right: 'The system can be run in the background.' },
-      ],
+      examples: [{ wrong: 'The system can be round in the background.', right: 'The system can be run in the background.' }],
     },
     safeForBulkFix: true,
   },
@@ -337,10 +309,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     lintKind: 'Agreement',
     category: 'grammar',
     regex: /\b(doesn't|does not|didn't|did not|don't|do not)\s+(works|makes|needs|has|goes|runs|uses|takes|gives|looks|seems)\b/gi,
-    getTargetSpan: (m) => {
-      const start = m.index + m[1].length + 1;
-      return { start, end: start + m[2].length };
-    },
+    getTargetSpan: secondWordSpan,
     getReplacement: (m) => {
       const baseMap: Record<string, string> = {
         works: 'work',
@@ -361,12 +330,10 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     message: (m, rep) => `After "${m[1]}", use the base verb form "${rep}".`,
     lesson: {
       title: 'Base Verb After Do / Does / Did',
-      summary: 'Auxiliary verbs (do, does, did) already carry the tense and agreement, so the main verb stays in base form.',
-      whyItMatters: 'Double-marking agreement ("doesn\'t works") is a common slip when editing a sentence mid-thought.',
+      summary: 'Auxiliary verbs (do, does, did) already carry tense and agreement, so the main verb stays in base form.',
+      whyItMatters: 'Double-marking agreement ("doesn\'t works") is a common slip when editing mid-sentence.',
       tip: 'Drop the trailing -s on the main verb whenever "does/doesn\'t" or "did/didn\'t" is in front.',
-      examples: [
-        { wrong: "It doesn't works offline.", right: "It doesn't work offline." },
-      ],
+      examples: [{ wrong: "It doesn't works offline.", right: "It doesn't work offline." }],
     },
     safeForBulkFix: true,
   },
@@ -426,8 +393,8 @@ export function runContextGrammarRules(
 }
 
 /**
- * Detects fat-fingered semicolons embedded inside a single word (e.g. "comp;laints" -> "complaints")
- * using a validator callback (backed by Harper) to ensure the healed word is genuinely valid.
+ * Detects stray semicolons embedded inside a single word (e.g. "comp;laints" -> "complaints")
+ * using a validator callback backed by Harper.
  */
 export async function detectStrayPunctuationWords(
   originalText: string,
@@ -475,46 +442,40 @@ export async function detectStrayPunctuationWords(
 const MERGED_SUFFIX_WORDS = ['in', 'the', 'to', 'of', 'on', 'at', 'is', 'it', 'by', 'or', 'as', 'an'];
 
 /**
- * Detects accidentally merged words where a trailing function word got glued onto the previous
- * word (e.g. "completlyin" -> "completely in", "inthe" -> "in the", "ofthe" -> "of the").
+ * Inspects ONLY tokens already flagged by Harper's primary SpellCheck pass (avoiding O(W)
+ * redundant WASM passes on valid words) to detect accidentally merged words like
+ * "completlyin" -> "completely in" or "INTHE" -> "IN THE".
  */
 export async function detectMergedWords(
-  originalText: string,
-  maskedText: string,
+  misspelledSpans: Array<{ span: TextSpan; text: string }>,
   suggestWord: (word: string) => Promise<{ valid: boolean; topSuggestion?: string }>,
   disabledRules: Set<string>,
 ): Promise<GrammarIssue[]> {
-  if (disabledRules.has('MergedWordSplit')) return [];
+  if (disabledRules.has('MergedWordSplit') || misspelledSpans.length === 0) return [];
   const issues: GrammarIssue[] = [];
-  const regex = /\b([A-Za-z]{5,})\b/g;
-  let match: RegExpExecArray | null;
 
-  while ((match = regex.exec(maskedText)) !== null) {
-    const start = match.index;
-    const end = match.index + match[0].length;
-    const token = originalText.slice(start, end);
+  for (const { span, text: token } of misspelledSpans) {
+    if (!/^[A-Za-z]{5,}$/.test(token)) continue;
     const lower = token.toLowerCase();
-
-    // Only check tokens that Harper considers misspelled
-    const whole = await suggestWord(token);
-    if (whole.valid) continue;
+    const isAllCaps = token === token.toUpperCase() && token.length > 1;
 
     for (const suffix of MERGED_SUFFIX_WORDS) {
       if (lower.length < suffix.length + 3 || !lower.endsWith(suffix)) continue;
       const prefix = token.slice(0, token.length - suffix.length);
       const prefixCheck = await suggestWord(prefix);
+      const casedSuffix = isAllCaps ? suffix.toUpperCase() : suffix;
 
       if (prefixCheck.valid) {
-        const replacement = `${prefix} ${suffix}`;
+        const replacement = `${prefix} ${casedSuffix}`;
         issues.push({
-          id: `MergedWordSplit:${start}:${end}`,
+          id: `MergedWordSplit:${span.start}:${span.end}`,
           ruleId: 'MergedWordSplit',
           lintKind: 'Typo',
           category: 'spelling',
           severity: 'error',
-          span: { start, end },
+          span,
           problemText: token,
-          message: `Missing space between "${prefix}" and "${suffix}".`,
+          message: `Missing space between "${prefix}" and "${casedSuffix}".`,
           suggestions: [{ kind: 'replace', replacementText: replacement, label: replacement }],
           safeForSpellingFix: true,
           safeForBulkFix: true,
@@ -533,15 +494,15 @@ export async function detectMergedWords(
         Math.abs(prefixCheck.topSuggestion.length - prefix.length) <= 1 &&
         prefixCheck.topSuggestion.toLowerCase().startsWith(prefix.slice(0, 3).toLowerCase())
       ) {
-        // Handles double-slip like "completlyin" -> ("completly" -> "completely") + " in"
-        const replacement = `${prefixCheck.topSuggestion} ${suffix}`;
+        const fixedPrefix = preserveCase(prefix, prefixCheck.topSuggestion);
+        const replacement = `${fixedPrefix} ${casedSuffix}`;
         issues.push({
-          id: `MergedWordSplit:${start}:${end}`,
+          id: `MergedWordSplit:${span.start}:${span.end}`,
           ruleId: 'MergedWordSplit',
           lintKind: 'Typo',
           category: 'spelling',
           severity: 'error',
-          span: { start, end },
+          span,
           problemText: token,
           message: `Missing space and spelling slip: did you mean "${replacement}"?`,
           suggestions: [{ kind: 'replace', replacementText: replacement, label: replacement }],

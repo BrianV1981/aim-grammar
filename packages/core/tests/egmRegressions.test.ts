@@ -1,0 +1,176 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  AimAIClient,
+  DEFAULT_SETTINGS,
+  applySingleSuggestion,
+  buildGrammarLesson,
+  computeBulkFix,
+  createEmptyLedger,
+  diffCorrectedTextToIssues,
+  exportUserData,
+  filterIssuesByContext,
+  generatePracticeDrills,
+  getDefaultProviderConfig,
+  getEngineCapabilities,
+  importUserData,
+  mergeSettings,
+  recordDrillOutcome,
+  recordFixInLedger,
+  runContextGrammarRules,
+  splitIntoSentences,
+  toContentScriptSettings,
+  type GrammarIssue,
+} from '../src/index.js';
+
+describe('EGM Audit Regressions (@aim-grammar/core)', () => {
+  it('B3: refuses to splice stale spans whose text no longer matches problemText', () => {
+    const staleIssue: GrammarIssue = {
+      id: 'SpellCheck:2:8',
+      ruleId: 'SpellCheck',
+      lintKind: 'Spelling',
+      category: 'spelling',
+      severity: 'error',
+      span: { start: 2, end: 8 },
+      problemText: 'shoudl',
+      message: 'typo',
+      suggestions: [{ kind: 'replace', replacementText: 'should', label: 'should' }],
+      safeForSpellingFix: true,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson('SpellCheck', 'Spelling', 'typo'),
+    };
+
+    const editedText = 'I already rewrote this whole sentence.';
+    expect(applySingleSuggestion(editedText, staleIssue, staleIssue.suggestions[0])).toBe(editedText);
+    const bulk = computeBulkFix(editedText, [staleIssue], 'spelling');
+    expect(bulk.fixedText).toBe(editedText);
+    expect(bulk.applied).toHaveLength(0);
+  });
+
+  it('B3: computes exact second-word spans across multiple spaces and newlines in contextRules', () => {
+    const text =
+      "We should  of seen it's faster\nthen before, it works   decent on  it's  own, can   yo confirm it doesn't   works?";
+    const issues = runContextGrammarRules(text, text, new Set());
+    const bulk = computeBulkFix(text, issues, 'safe');
+
+    expect(bulk.fixedText).toBe(
+      "We should  have seen it's faster\nthan before, it works   decently on  its  own, can   you confirm it doesn't   work?",
+    );
+  });
+
+  it('respects negative guards ("its works of art", non-writing "wort\'s")', () => {
+    const art = 'The museum displays its works of art daily.';
+    expect(runContextGrammarRules(art, art, new Set())).toHaveLength(0);
+
+    const beer = "The brewer checked the wort's gravity before fermentation.";
+    expect(runContextGrammarRules(beer, beer, new Set())).toHaveLength(0);
+  });
+
+  it('M7: preserves abbreviations, decimals, Unicode words, curly apostrophes, and clean space removals in diffToIssues', () => {
+    const abbrevText = 'Dr. Smith released v0.3.0 with a 3.14 speedup. Next sentence works.';
+    const chunks = splitIntoSentences(abbrevText);
+    expect(chunks).toHaveLength(2);
+    expect(chunks[0].text).toBe('Dr. Smith released v0.3.0 with a 3.14 speedup.');
+
+    const uniOrig = 'We went to the café and I’m really really tired.';
+    const uniFixed = 'We went to the café and I’m really tired.';
+    const issues = diffCorrectedTextToIssues(uniOrig, uniFixed);
+    expect(issues).toHaveLength(1);
+    const bulk = computeBulkFix(uniOrig, issues, 'safe');
+    expect(bulk.fixedText).toBe('We went to the café and I’m really tired.');
+    expect(bulk.fixedText).not.toContain('  ');
+  });
+
+  it('B2/B6/M6: sends Gemini key via header (not URL), masks code on AI calls, and checks word boundaries', async () => {
+    const geminiFetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify([
+                      { problemText: 'a', replacementText: 'an', category: 'grammar' },
+                      { problemText: 'const a', replacementText: 'let a', category: 'grammar' },
+                    ]),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    const client = new AimAIClient(geminiFetch as unknown as typeof fetch);
+    const input = 'My cat ate a apple near `const a = 1;`.';
+    const issues = await client.analyzeWithContext(input, {
+      provider: 'gemini',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+      apiKey: 'secret-gemini-key',
+      model: 'gemini-2.5-flash',
+    });
+
+    const [url, init] = geminiFetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).not.toContain('secret-gemini-key');
+    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('secret-gemini-key');
+
+    // Must NOT match the letter "a" inside "cat" and MUST reject `const a` inside masked inline code
+    expect(issues).toHaveLength(1);
+    expect(issues[0].span.start).toBe(input.indexOf('a apple'));
+    expect(issues[0].problemText).toBe('a');
+
+    // Filter also honors personal dictionary & disabled rules
+    const filtered = filterIssuesByContext(issues, input, { disabledRules: ['ContextAI'] });
+    expect(filtered).toHaveLength(0);
+  });
+
+  it('M4/M9/B2: enforces honest capabilities, deduplicates capitalization drills, sanitizes content-script settings, and supports JSON backup import', () => {
+    const coeditCaps = getEngineCapabilities(getDefaultProviderConfig('local_browser'));
+    expect(coeditCaps).toEqual({
+      grammar: true,
+      simplify: true,
+      toneRewrite: false,
+      explain: false,
+    });
+
+    // Capitalization drill must not create duplicate "should" options
+    let ledger = createEmptyLedger();
+    ledger = recordFixInLedger(
+      ledger,
+      {
+        ruleId: 'SentenceCapitalization',
+        category: 'grammar',
+        problemText: 'should',
+        replacementText: 'Should',
+        originalSpan: { start: 0, end: 6 },
+        lesson: buildGrammarLesson('SentenceCapitalization', 'Capitalization', 'Capitalize'),
+      },
+      'should work fine.',
+      1000,
+    );
+    const drills = generatePracticeDrills(ledger, 2);
+    expect(new Set(drills[0].options).size).toBe(drills[0].options.length);
+
+    ledger = recordDrillOutcome(ledger, 'SentenceCapitalization', true);
+    expect(ledger.entries.SentenceCapitalization.correctStreak).toBe(1);
+
+    // Content-script settings must never leak apiKey or baseUrl
+    const full = mergeSettings({
+      ...DEFAULT_SETTINGS,
+      siteFilterMode: 'bogus' as unknown as 'blocklist',
+      ai: { provider: 'gemini', baseUrl: 'https://example.com', apiKey: 'top-secret', model: 'gemini-2.5-flash' },
+    });
+    expect(full.siteFilterMode).toBe('blocklist');
+    const safeForTab = toContentScriptSettings(full);
+    expect('apiKey' in safeForTab.ai).toBe(false);
+    expect('baseUrl' in safeForTab.ai).toBe(false);
+
+    // JSON export -> import restores settings/ledger while keeping existing local apiKey
+    const exported = JSON.stringify(exportUserData(full, ledger));
+    const restored = importUserData(exported, full);
+    expect(restored.settings.ai.apiKey).toBe('top-secret');
+    expect(restored.ledger.totalFixes).toBe(1);
+  });
+});

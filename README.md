@@ -2,17 +2,21 @@
 
 Free, local-first grammar checker, **1-click bulk typo fixer**, voice-preserving AI writing assistant, and **Grammar Tutor**. Zero paywalls, zero upsells, zero cloud keylogging.
 
-## Architecture (Shared Core + Platform Adapters)
-- **`packages/core` (`@aim-grammar/core`)** — Platform-agnostic TypeScript engine:
-  - Offline **Harper (`harper.js`)** Rust → WebAssembly grammar & spellcheck engine
-  - **Syntax-Aware Masking** (automatically skips fenced code blocks, inline `` `code` ``, URLs, emails, `@handles`, and `camelCase`/`snake_case` identifiers)
-  - **One-Click Bulk Fix Engine** (`spelling` or `safe` scope, applied atomically back-to-front)
-  - **Grammar Tutor & Local Mistake Ledger** (plain-English rule lessons + personalized 60-second practice drills)
-  - **Unified Local + Cloud AI Client** (Ollama, LM Studio / OpenAI-compatible, Gemini, Anthropic) with **Voice-Lock Minimal Edit** and hard **Offline-Only** kill switch
-- **`apps/extension` (`@aim-grammar/extension`)** — Chromium Manifest V3 extension (Chrome, Edge, Brave, Arc):
-  - Shared off-thread Harper WASM service worker (low memory, bypasses host-page CSP)
-  - Isolated Shadow DOM underlines, floating action bar (`Fix Typos`, `Fix All`, `Fast/Tutor` toggle, `AI ▾`), Undo + "See why" receipt toast
-  - Popup + full Grammar Tutor Dashboard (60-second drills, mistake ledger, AI connection tester, personal dictionary, blocklist/allowlist site controls, JSON export)
+## Prerequisites
+- **Node.js 20+** and **npm 10+** (no Rust/Cargo required—precompiled Harper WebAssembly is installed via npm)
+- Chromium-based browser (**Chrome**, **Edge**, **Brave**, or **Arc**)
+
+## Architecture (3-Tier Local-First Stack)
+- **Tier 1 — Instant Offline Core (`packages/core`):**
+  - **Harper (`harper.js`)** Rust → WebAssembly grammar & spellcheck engine running in the extension background service worker
+  - **QWERTY + Transposition Reranker** and **Offline Context Rules** (catches real-word slips like `its works`, `Im wondering`, `comp;laints`, `completlyin`)
+  - **Syntax-Aware Masking** (skips fenced code blocks, inline `` `code` ``, URLs, emails, `@handles`, file paths, and `camelCase`/`snake_case` identifiers across both offline and AI passes)
+  - **Grammar Tutor, Mistake Ledger & Practice Drills** + **Offline Flesch-Kincaid Readability Stats**
+- **Tier 2 — Built-In Browser Neural Grammar (`apps/extension/src/offscreen/`):**
+  - Optional quantized ONNX grammar models (`CoEdIT Small ~90 MB`, `T5-Base Grammar ~238 MB`, `Grammar Synthesis Small ~91 MB`) running locally via `@huggingface/transformers` on **WebGPU** (with SIMD WASM fallback) inside an idle-reaped MV3 Offscreen Document
+  - Downloaded once from Hugging Face and cached in browser storage; blocked strictly when **Offline-Only** is enabled and uncached
+- **Tier 3 — Local LLM or Bring-Your-Own-Key Cloud AI (`packages/core/src/ai.ts`):**
+  - Connects to **Ollama** (`http://localhost:11434`), **LM Studio / vLLM / OpenRouter / OpenAI**, **Google Gemini** (`x-goog-api-key` header), or **Anthropic Claude** for tone rewrites (`Minimal Fix`, `Concise`, `Direct`, `Professional`, `Casual`) and sentence-specific AI tutoring
 
 ## Quick Start
 ```bash
@@ -22,12 +26,19 @@ npm run build
 ```
 
 ### Load Unpacked in Chrome / Edge / Brave / Arc
-- **WSL Linux browsers:** Open `chrome://extensions` → enable **Developer mode** → click **Load unpacked** → select `apps/extension/dist`.
-- **Windows 11 browsers (from WSL):** Run `npm run sync:win` to mirror the build to `C:\Users\<user>\aim-grammar-ext`, then open `chrome://extensions` / `brave://extensions` / `edge://extensions` → enable **Developer mode** → click **Load unpacked** → select `C:\Users\<user>\aim-grammar-ext`.
-- **Deactivate Grammarly:** Open `chrome://extensions/?id=kbfnbcaeplbcioakkpcpgfkobkghlhen` (or `brave://extensions/?id=kbfnbcaeplbcioakkpcpgfkobkghlhen`) and toggle it **Off**.
+- **macOS / Native Linux / Native Windows:** Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`) → enable **Developer mode** → click **Load unpacked** → select `apps/extension/dist`.
+- **Windows 11 browser from WSL2:** Run `npm run sync:win` (set `AIM_WIN_USER=<windows-user>` if your Windows username differs from WSL) to mirror the build to `C:\Users\<user>\aim-grammar-ext`, then load unpacked from that folder.
+- **Note on existing Grammarly installations:** If Grammarly is installed, disable it at `chrome://extensions/?id=kbfnbcaeplbcioakkpcpgfkobkghlhen` so both overlays do not overlap on the same text fields.
+
+### Post-Install Configuration
+1. Click the **AIM Grammar** toolbar icon (or click **`⚙`** on the floating bar next to any text box) to open the **Dashboard**.
+2. In **🤖 Local & Cloud AI**:
+   - **Zero-API-Key Local Neural:** Select **Built-In Browser Neural Grammar** → click **Download & Cache Model** (one-time ~90 MB download for CoEdIT Small).
+   - **Local Ollama:** Start Ollama with `OLLAMA_ORIGINS="chrome-extension://*" ollama serve`, select **Ollama**, enter your model (e.g., `llama3.2`), and click **Test Engine**.
+   - **Cloud BYOK:** Select **Gemini**, **Anthropic**, or **OpenAI-Compatible**, paste your API key (stored locally, never sent to webpage scripts), and click **Test Engine**.
 
 ### Keyboard Shortcuts
-- `Alt+Shift+S` — Fix all misspellings in the active field in one shot
-- `Alt+Shift+F` — Fix all safe spelling + offline context grammar errors in the active field
-- `Alt+Shift+A` — Run **✨ Smart Fix** (Built-In Local WebGPU/WASM Neural Grammar or Ollama/Cloud AI + offline rules)
-- `Alt+Shift+M` — Toggle between **Fast Mode** ("Just Get It Done") and **Tutor Mode** ("Learn Grammar")
+- `Alt+Shift+S` — Fix all misspellings in the active text field
+- `Alt+Shift+F` — Fix all safe spelling + offline context grammar errors
+- `Alt+Shift+A` — Run **✨ Smart Fix** (context-aware neural/AI + offline rules; targets selection when text is highlighted)
+- `Alt+Shift+M` — Toggle between **Fast Mode** (hover-to-fix) and **Tutor Mode** (grammar lessons)

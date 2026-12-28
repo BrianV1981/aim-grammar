@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AIM Grammar — Free Local Grammar & Tutor",
   "short_name": "AIM Grammar",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Free, local-first grammar checker, 1-click bulk typo fixer, voice-preserving AI assistant, and Grammar Tutor. Zero paywalls.",
   "permissions": [
     "storage",
@@ -19,6 +19,10 @@
     "https://api.openai.com/*",
     "https://api.anthropic.com/*",
     "https://openrouter.ai/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
@@ -56,23 +60,12 @@
       "all_frames": false
     }
   ],
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "assets/harper.wasm",
-        "assets/ort/*"
-      ],
-      "matches": [
-        "<all_urls>"
-      ]
-    }
-  ],
   "commands": {
     "fix-all-spelling": {
       "suggested_key": {
         "default": "Alt+Shift+S"
       },
-      "description": "Fix all misspellings in the active text field in one click"
+      "description": "Fix all misspellings in the active text field"
     },
     "fix-all-safe": {
       "suggested_key": {

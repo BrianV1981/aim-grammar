@@ -1,5 +1,7 @@
+import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
 import type {
   AIProviderConfig,
+  EngineCapabilities,
   GrammarIssue,
   IssueCategory,
   LocalBrowserModelId,
@@ -10,23 +12,36 @@ import type {
 
 export type FetchLike = typeof fetch;
 
+const DEFAULT_FETCH_TIMEOUT_MS = 30_000;
+
 export interface LocalBrowserModelSpec {
   id: LocalBrowserModelId;
   label: string;
   sizeLabel: string;
   grammarPrefix: string;
   simplifyPrefix: string;
+  supportsSimplify: boolean;
   description: string;
 }
 
 export const LOCAL_BROWSER_MODELS: Record<LocalBrowserModelId, LocalBrowserModelSpec> = {
+  'vikasghodke/quietchip-grammar-coedit-small-onnx': {
+    id: 'vikasghodke/quietchip-grammar-coedit-small-onnx',
+    label: 'CoEdIT Small (Recommended — Compact Grammar + Split)',
+    sizeLabel: '~90 MB cached once',
+    grammarPrefix: 'Fix grammatical errors in this sentence: ',
+    simplifyPrefix: 'Make this sentence simpler and clearer: ',
+    supportsSimplify: true,
+    description: 'Compact instruction-tuned model supporting both contextual grammar fixes and splitting long sentences.',
+  },
   'Xenova/t5-base-grammar-correction': {
     id: 'Xenova/t5-base-grammar-correction',
-    label: 'T5-Base Grammar Correction (Recommended)',
+    label: 'T5-Base Grammar Correction (Higher Accuracy)',
     sizeLabel: '~238 MB cached once',
     grammarPrefix: 'grammar: ',
     simplifyPrefix: 'grammar: ',
-    description: 'Best offline neural grammar accuracy for messy typing and real-word errors.',
+    supportsSimplify: false,
+    description: 'Larger grammar-focused model for messy typing and real-word errors (grammar correction only).',
   },
   'Xenova/grammar-synthesis-small': {
     id: 'Xenova/grammar-synthesis-small',
@@ -34,15 +49,8 @@ export const LOCAL_BROWSER_MODELS: Record<LocalBrowserModelId, LocalBrowserModel
     sizeLabel: '~91 MB cached once',
     grammarPrefix: '',
     simplifyPrefix: '',
-    description: 'Compact and super fast; great for lighter laptops and instant sentence cleanup.',
-  },
-  'vikasghodke/quietchip-grammar-coedit-small-onnx': {
-    id: 'vikasghodke/quietchip-grammar-coedit-small-onnx',
-    label: 'CoEdIT Small (Grammar + Split/Clarity)',
-    sizeLabel: '~90 MB cached once',
-    grammarPrefix: 'Fix grammatical errors in this sentence: ',
-    simplifyPrefix: 'Make this sentence simpler and clearer: ',
-    description: 'Instruction-tuned on Grammarly CoEdIT for both grammar fixes and splitting long sentences.',
+    supportsSimplify: false,
+    description: 'Lightweight seq2seq grammar model for quick sentence cleanup (grammar correction only).',
   },
 };
 
@@ -50,7 +58,23 @@ export function getLocalBrowserModelSpec(modelId: string): LocalBrowserModelSpec
   if (modelId in LOCAL_BROWSER_MODELS) {
     return LOCAL_BROWSER_MODELS[modelId as LocalBrowserModelId];
   }
-  return LOCAL_BROWSER_MODELS['Xenova/t5-base-grammar-correction'];
+  return LOCAL_BROWSER_MODELS['vikasghodke/quietchip-grammar-coedit-small-onnx'];
+}
+
+export function getEngineCapabilities(config: AIProviderConfig): EngineCapabilities {
+  if (config.provider === 'none') {
+    return { grammar: false, simplify: false, toneRewrite: false, explain: false };
+  }
+  if (config.provider === 'local_browser') {
+    const spec = getLocalBrowserModelSpec(config.model);
+    return {
+      grammar: true,
+      simplify: spec.supportsSimplify,
+      toneRewrite: false,
+      explain: false,
+    };
+  }
+  return { grammar: true, simplify: true, toneRewrite: true, explain: true };
 }
 
 const PRESET_INSTRUCTIONS: Record<RewritePreset, string> = {
@@ -67,7 +91,42 @@ const PRESET_INSTRUCTIONS: Record<RewritePreset, string> = {
 };
 
 function normalizeBaseUrl(url: string): string {
-  return url.replace(/\/+$/, '');
+  const trimmed = url.trim().replace(/\/+$/, '');
+  if (trimmed && !/^https?:\/\//i.test(trimmed)) {
+    throw new Error('Base URL must start with http:// or https://');
+  }
+  return trimmed;
+}
+
+function isWordBoundaryMatch(text: string, idx: number, len: number): boolean {
+  const target = text.slice(idx, idx + len);
+  const startsWord = /^[\p{L}\p{N}]/u.test(target);
+  const endsWord = /[\p{L}\p{N}]$/u.test(target);
+  if (startsWord && idx > 0 && /[\p{L}\p{N}]/u.test(text[idx - 1])) {
+    return false;
+  }
+  if (endsWord && idx + len < text.length && /[\p{L}\p{N}]/u.test(text[idx + len])) {
+    return false;
+  }
+  return true;
+}
+
+function findBoundarySafeIndex(text: string, needle: string, fromIndex: number): number {
+  let pos = text.indexOf(needle, fromIndex);
+  while (pos !== -1) {
+    if (isWordBoundaryMatch(text, pos, needle.length)) {
+      return pos;
+    }
+    pos = text.indexOf(needle, pos + 1);
+  }
+  return -1;
+}
+
+function createTimeoutSignal(timeoutMs: number): AbortSignal | undefined {
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return AbortSignal.timeout(timeoutMs);
+  }
+  return undefined;
 }
 
 export function getDefaultProviderConfig(provider: AIProviderConfig['provider']): AIProviderConfig {
@@ -77,7 +136,7 @@ export function getDefaultProviderConfig(provider: AIProviderConfig['provider'])
         provider: 'local_browser',
         baseUrl: '',
         apiKey: '',
-        model: 'Xenova/t5-base-grammar-correction',
+        model: 'vikasghodke/quietchip-grammar-coedit-small-onnx',
       };
     case 'ollama':
       return {
@@ -120,9 +179,11 @@ export function getDefaultProviderConfig(provider: AIProviderConfig['provider'])
 
 export class AimAIClient {
   private readonly fetchFn: FetchLike;
+  private readonly timeoutMs: number;
 
-  constructor(fetchFn: FetchLike = fetch) {
+  constructor(fetchFn: FetchLike = fetch, timeoutMs = DEFAULT_FETCH_TIMEOUT_MS) {
     this.fetchFn = fetchFn;
+    this.timeoutMs = timeoutMs;
   }
 
   private assertAvailable(config: AIProviderConfig, offlineOnly: boolean): void {
@@ -131,11 +192,11 @@ export class AimAIClient {
     }
     if (config.provider === 'local_browser') {
       throw new Error(
-        'Built-In Browser Neural GEC runs in the extension offscreen engine, not HTTP fetch.',
+        'Built-In Browser Neural Grammar runs in the extension offscreen engine, not HTTP fetch.',
       );
     }
     if (config.provider === 'none') {
-      throw new Error('No AI provider configured. Choose Ollama, OpenAI-compatible, Gemini, or Anthropic in Settings.');
+      throw new Error('No AI provider configured. Choose Built-In Neural, Ollama, OpenAI-compatible, Gemini, or Anthropic in Settings.');
     }
     if (!config.model.trim()) {
       throw new Error('AI model name is required in Settings.');
@@ -176,16 +237,45 @@ export class AimAIClient {
     preset: RewritePreset,
     config: AIProviderConfig,
     offlineOnly = false,
+    syntaxMasking = true,
   ): Promise<RewriteResult> {
+    const placeholders: Array<{ token: string; original: string }> = [];
+    let promptInput = text;
+
+    if (syntaxMasking) {
+      const { maskedRanges } = maskTechnicalSyntax(text);
+      if (maskedRanges.length > 0) {
+        let rebuilt = '';
+        let cursor = 0;
+        maskedRanges.forEach((range, idx) => {
+          const token = `[[CODE_${idx}]]`;
+          placeholders.push({ token, original: text.slice(range.start, range.end) });
+          rebuilt += text.slice(cursor, range.start) + token;
+          cursor = range.end;
+        });
+        rebuilt += text.slice(cursor);
+        promptInput = rebuilt;
+      }
+    }
+
     const systemPrompt = [
       'You are an expert writing coach for aim-grammar.',
       PRESET_INSTRUCTIONS[preset],
+      placeholders.length > 0
+        ? 'Preserve every [[CODE_N]] placeholder verbatim in its exact position.'
+        : '',
       'Return ONLY the rewritten text with no preamble, quotes, or markdown code fences.',
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
 
-    const rewrittenText = (
-      await this.complete(config, systemPrompt, text, offlineOnly)
+    let rewrittenText = (
+      await this.complete(config, systemPrompt, promptInput, offlineOnly)
     ).trim();
+
+    for (const { token, original } of placeholders) {
+      rewrittenText = rewrittenText.replaceAll(token, original);
+    }
 
     return {
       originalText: text,
@@ -196,10 +286,6 @@ export class AimAIClient {
     };
   }
 
-  /**
-   * Generates a concrete fix/split replacement for an advisory issue that has 0 deterministic fixes
-   * (such as LongSentences / Readability / Style).
-   */
   async fixAdvisoryIssue(
     sentence: string,
     issue: GrammarIssue,
@@ -272,25 +358,30 @@ export class AimAIClient {
 
   /**
    * Context-aware sentence grammar & real-word typo analyzer.
-   * Returns pinpoint inline GrammarIssue edits aligned deterministically to exact spans
-   * in the input text (never hallucinates offsets, preserves personal voice).
+   * Masks technical syntax before sending text to the model and aligns returned edits
+   * using word-boundary-safe substring matching so spans never splice inside unrelated words.
    */
   async analyzeWithContext(
     text: string,
     config: AIProviderConfig,
     offlineOnly = false,
+    syntaxMasking = true,
   ): Promise<GrammarIssue[]> {
     if (!text.trim()) return [];
+
+    const { maskedText, maskedRanges } = syntaxMasking
+      ? maskTechnicalSyntax(text)
+      : { maskedText: text, maskedRanges: [] };
 
     const systemPrompt = [
       'You are the sentence-context grammar and spelling engine for aim-grammar.',
       'Read the FULL sentence context to catch real-word typos (e.g. "wort\'s" -> "words", "can yo" -> "can you", "leaning" -> "learning"), missing spaces, wrong homophones, subject-verb agreement, adverb/adjective errors, and broken grammar.',
       'STRICT VOICE-LOCK: Fix ONLY genuine spelling, grammar, punctuation, or obvious clarity errors. Do NOT rewrite good informal prose into corporate-speak. Keep every edit as short and surgical as possible.',
       'Return ONLY a JSON array (no markdown fences, no commentary). Return [] if no genuine errors exist.',
-      'Each item MUST have keys: "problemText" (EXACT substring from the input), "replacementText", "category" ("spelling"|"grammar"|"punctuation"|"clarity"), "ruleTitle", "message", "whyItMatters", "tip".',
+      'Each item MUST have keys: "problemText" (EXACT phrase from the input; include 1-2 surrounding words for short tokens like "a" or "its"), "replacementText", "category" ("spelling"|"grammar"|"punctuation"|"clarity"), "ruleTitle", "message", "whyItMatters", "tip".',
     ].join('\n');
 
-    const raw = await this.complete(config, systemPrompt, text, offlineOnly);
+    const raw = await this.complete(config, systemPrompt, maskedText, offlineOnly);
     const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
 
     let items: Array<{
@@ -326,13 +417,15 @@ export class AimAIClient {
       const replacementText = typeof item.replacementText === 'string' ? item.replacementText : '';
       if (!problemText || problemText === replacementText) continue;
 
-      // Prefer finding at or after searchCursor (reading order), falling back to full-text search
-      let idx = text.indexOf(problemText, searchCursor);
-      if (idx === -1) idx = text.indexOf(problemText);
+      let idx = findBoundarySafeIndex(text, problemText, searchCursor);
+      if (idx === -1) idx = findBoundarySafeIndex(text, problemText, 0);
       if (idx === -1) continue;
 
       const start = idx;
       const end = idx + problemText.length;
+      if (syntaxMasking && overlapsMaskedRange({ start, end }, maskedRanges)) {
+        continue;
+      }
       if (issues.some((existing) => start < existing.span.end && end > existing.span.start)) {
         continue;
       }
@@ -388,6 +481,7 @@ export class AimAIClient {
     const res = await this.fetchFn(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: createTimeoutSignal(this.timeoutMs),
       body: JSON.stringify({
         model: config.model,
         stream: false,
@@ -421,6 +515,7 @@ export class AimAIClient {
     const res = await this.fetchFn(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers,
+      signal: createTimeoutSignal(this.timeoutMs),
       body: JSON.stringify({
         model: config.model,
         temperature: 0.2,
@@ -450,11 +545,15 @@ export class AimAIClient {
     const baseUrl = normalizeBaseUrl(
       config.baseUrl || 'https://generativelanguage.googleapis.com/v1beta',
     );
-    const endpoint = `${baseUrl}/models/${encodeURIComponent(config.model)}:generateContent?key=${encodeURIComponent(config.apiKey.trim())}`;
+    const endpoint = `${baseUrl}/models/${encodeURIComponent(config.model)}:generateContent`;
 
     const res = await this.fetchFn(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': config.apiKey.trim(),
+      },
+      signal: createTimeoutSignal(this.timeoutMs),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
@@ -479,6 +578,8 @@ export class AimAIClient {
     userPrompt: string,
   ): Promise<string> {
     const baseUrl = normalizeBaseUrl(config.baseUrl || 'https://api.anthropic.com/v1');
+    const maxTokens = Math.min(4096, Math.max(1024, Math.ceil(userPrompt.length * 0.8) + 256));
+
     const res = await this.fetchFn(`${baseUrl}/messages`, {
       method: 'POST',
       headers: {
@@ -487,9 +588,10 @@ export class AimAIClient {
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
       },
+      signal: createTimeoutSignal(this.timeoutMs),
       body: JSON.stringify({
         model: config.model,
-        max_tokens: 1024,
+        max_tokens: maxTokens,
         system: systemPrompt,
         messages: [{ role: 'user', content: userPrompt }],
       }),

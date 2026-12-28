@@ -139,7 +139,7 @@ if (!wasmSource) {
 }
 copyFileSync(wasmSource, resolve(assetsDir, 'harper.wasm'));
 
-// Copy local ONNX Runtime WebGPU/WASM assets so Transformers.js runs 100% MV3 CSP-compliant
+// Copy single required ONNX Runtime WebGPU/SIMD WASM asset (jsep supports both WebGPU and SIMD WASM)
 const ortDistCandidates = [
   resolve(rootDir, '../../node_modules/onnxruntime-web/dist'),
   resolve(rootDir, 'node_modules/onnxruntime-web/dist'),
@@ -153,19 +153,23 @@ mkdirSync(ortOutDir, { recursive: true });
 for (const file of [
   'ort-wasm-simd-threaded.jsep.mjs',
   'ort-wasm-simd-threaded.jsep.wasm',
-  'ort-wasm-simd-threaded.mjs',
-  'ort-wasm-simd-threaded.wasm',
 ]) {
   const src = resolve(ortDist, file);
-  if (existsSync(src)) {
-    copyFileSync(src, resolve(ortOutDir, file));
+  if (!existsSync(src)) {
+    throw new Error(`Required ONNX Runtime file missing: ${src}`);
   }
+  copyFileSync(src, resolve(ortOutDir, file));
 }
 
 const stubNodeBuiltinsPlugin = {
   name: 'stub-node-builtins',
   setup(b) {
-    b.onResolve({ filter: /^(fs|path|url|os|crypto|sharp|onnxruntime-node)$/ }, (args) => ({
+    b.onResolve({ filter: /^crypto$/ }, () => ({ path: 'crypto', namespace: 'shim-crypto' }));
+    b.onLoad({ filter: /.*/, namespace: 'shim-crypto' }, () => ({
+      contents: 'export default globalThis.crypto; export const webcrypto = globalThis.crypto;',
+      loader: 'js',
+    }));
+    b.onResolve({ filter: /^(fs|path|url|os|sharp|onnxruntime-node)$/ }, (args) => ({
       path: args.path,
       namespace: 'stub-node',
     }));
@@ -179,6 +183,7 @@ const stubNodeBuiltinsPlugin = {
 
 const sharedOptions = {
   bundle: true,
+  minify: true,
   sourcemap: false,
   target: 'chrome120',
   logLevel: 'info',

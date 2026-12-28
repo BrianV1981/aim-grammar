@@ -1,0 +1,204 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_SETTINGS, buildGrammarLesson, type GrammarIssue } from '@aim-grammar/core';
+
+// Setup minimal in-memory chrome.* mock before importing background module
+const localStore: Record<string, unknown> = {};
+const sessionStore: Record<string, unknown> = {};
+const mockSendMessage = vi.fn(async () => ({ ok: true, data: {} }));
+const mockCreateDocument = vi.fn(async () => undefined);
+const mockCloseDocument = vi.fn(async () => undefined);
+const mockGetContexts = vi.fn(async () => []);
+
+const chromeMock = {
+  runtime: {
+    getURL: (path: string) => `chrome-extension://test-ext-id/${path}`,
+    getContexts: mockGetContexts,
+    sendMessage: mockSendMessage,
+    onMessage: { addListener: vi.fn() },
+  },
+  storage: {
+    local: {
+      get: vi.fn(async (key: string) => ({ [key]: localStore[key] })),
+      set: vi.fn(async (obj: Record<string, unknown>) => {
+        Object.assign(localStore, obj);
+      }),
+    },
+    session: {
+      get: vi.fn(async (key: string) => ({ [key]: sessionStore[key] })),
+      set: vi.fn(async (obj: Record<string, unknown>) => {
+        Object.assign(sessionStore, obj);
+      }),
+    },
+  },
+  tabs: {
+    query: vi.fn(async () => []),
+    sendMessage: vi.fn(async () => undefined),
+    create: vi.fn(async () => ({ id: 99 })),
+    update: vi.fn(async () => ({ id: 99 })),
+  },
+  windows: {
+    update: vi.fn(async () => undefined),
+  },
+  offscreen: {
+    Reason: { WORKERS: 'WORKERS' },
+    createDocument: mockCreateDocument,
+    closeDocument: mockCloseDocument,
+  },
+  commands: {
+    onCommand: { addListener: vi.fn() },
+  },
+};
+
+(globalThis as unknown as { chrome: typeof chromeMock }).chrome = chromeMock;
+
+const { handleExtensionRequest } = await import('../src/background/index.js');
+
+const PAGE_SENDER = {
+  tab: { id: 42 } as chrome.tabs.Tab,
+  url: 'https://untrusted.example.com/page',
+};
+
+const DASHBOARD_SENDER = {
+  url: 'chrome-extension://test-ext-id/dashboard.html',
+};
+
+describe('background router security, Offline-Only, capabilities, and storage mutex', () => {
+  beforeEach(() => {
+    for (const k of Object.keys(localStore)) delete localStore[k];
+    for (const k of Object.keys(sessionStore)) delete sessionStore[k];
+    vi.clearAllMocks();
+  });
+
+  it('B2: blocks untrusted webpage content scripts from privileged admin actions and never leaks secrets', async () => {
+    // Store an API key via privileged dashboard
+    await handleExtensionRequest(
+      {
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          ai: {
+            provider: 'gemini',
+            baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+            apiKey: 'super-secret-api-key',
+            model: 'gemini-2.5-flash',
+          },
+        },
+      },
+      DASHBOARD_SENDER,
+    );
+
+    // Content script MUST be rejected on privileged actions
+    await expect(
+      handleExtensionRequest({ type: 'GET_STATE' }, PAGE_SENDER),
+    ).rejects.toThrow(/Unauthorized sender/);
+    await expect(
+      handleExtensionRequest({ type: 'UPDATE_SETTINGS', settings: { offlineOnly: false } }, PAGE_SENDER),
+    ).rejects.toThrow(/Unauthorized sender/);
+    await expect(
+      handleExtensionRequest({ type: 'RESET_LEDGER' }, PAGE_SENDER),
+    ).rejects.toThrow(/Unauthorized sender/);
+
+    // Content script gets sanitized GET_CONTENT_STATE with zero secrets or ledger
+    const tabState = (await handleExtensionRequest(
+      { type: 'GET_CONTENT_STATE' },
+      PAGE_SENDER,
+    )) as { settings: { ai: Record<string, unknown> }; ledger?: unknown };
+
+    expect(tabState.ledger).toBeUndefined();
+    expect('apiKey' in tabState.settings.ai).toBe(false);
+    expect('baseUrl' in tabState.settings.ai).toBe(false);
+  });
+
+  it('B1: strictly blocks uncached local_browser Hugging Face downloads when offlineOnly is true', async () => {
+    await handleExtensionRequest(
+      {
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          offlineOnly: true,
+          ai: DEFAULT_SETTINGS.ai,
+        },
+      },
+      DASHBOARD_SENDER,
+    );
+
+    await expect(
+      handleExtensionRequest({ type: 'PRELOAD_LOCAL_MODEL' }, DASHBOARD_SENDER),
+    ).rejects.toThrow(/Offline-Only/);
+    expect(mockCreateDocument).not.toHaveBeenCalled();
+
+    await expect(
+      handleExtensionRequest(
+        { type: 'REWRITE_TEXT', text: 'hello world', preset: 'minimal_voice_lock' },
+        PAGE_SENDER,
+      ),
+    ).rejects.toThrow(/Offline-Only/);
+    expect(mockCreateDocument).not.toHaveBeenCalled();
+  });
+
+  it('M4: refuses unsupported tone rewrites and AI explanations honestly on local_browser', async () => {
+    await expect(
+      handleExtensionRequest(
+        { type: 'REWRITE_TEXT', text: 'Hey buddy', preset: 'formal' },
+        PAGE_SENDER,
+      ),
+    ).rejects.toThrow(/Tone rewrites.*require Ollama/i);
+
+    const sampleIssue: GrammarIssue = {
+      id: 'SpellCheck:0:4',
+      ruleId: 'SpellCheck',
+      lintKind: 'Spelling',
+      category: 'spelling',
+      severity: 'error',
+      span: { start: 0, end: 4 },
+      problemText: 'tset',
+      message: 'typo',
+      suggestions: [{ kind: 'replace', replacementText: 'test', label: 'test' }],
+      safeForSpellingFix: true,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson('SpellCheck', 'Spelling', 'typo'),
+    };
+
+    await expect(
+      handleExtensionRequest(
+        { type: 'EXPLAIN_ISSUE_AI', sentence: 'tset this', issue: sampleIssue },
+        PAGE_SENDER,
+      ),
+    ).rejects.toThrow(/require Ollama/i);
+  });
+
+  it('M5: serializes concurrent RECORD_SINGLE_FIX writes without dropping ledger increments', async () => {
+    const issue: GrammarIssue = {
+      id: 'SpellCheck:0:6',
+      ruleId: 'SpellCheck',
+      lintKind: 'Spelling',
+      category: 'spelling',
+      severity: 'error',
+      span: { start: 0, end: 6 },
+      problemText: 'shoudl',
+      message: 'typo',
+      suggestions: [{ kind: 'replace', replacementText: 'should', label: 'should' }],
+      safeForSpellingFix: true,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson('SpellCheck', 'Spelling', 'typo'),
+    };
+
+    await Promise.all([
+      handleExtensionRequest(
+        { type: 'RECORD_SINGLE_FIX', issue, replacementText: 'should', sourceText: 'shoudl work' },
+        PAGE_SENDER,
+      ),
+      handleExtensionRequest(
+        { type: 'RECORD_SINGLE_FIX', issue, replacementText: 'should', sourceText: 'shoudl work' },
+        PAGE_SENDER,
+      ),
+      handleExtensionRequest(
+        { type: 'RECORD_SINGLE_FIX', issue, replacementText: 'should', sourceText: 'shoudl work' },
+        PAGE_SENDER,
+      ),
+    ]);
+
+    const state = (await handleExtensionRequest({ type: 'GET_STATE' }, DASHBOARD_SENDER)) as {
+      ledger: { totalFixes: number };
+    };
+    expect(state.ledger.totalFixes).toBe(3);
+  });
+});

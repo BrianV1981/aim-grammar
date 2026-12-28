@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildGrammarLesson, type AppliedFix } from '@aim-grammar/core';
 import {
   applyBulkFixesToEditor,
+  applyInversePatchesToEditor,
   applySpanFixToEditor,
+  buildInversePatches,
   findEditableRoot,
+  getAllSpanClientRects,
   getEditorSelection,
   getEditorText,
   replaceEditorSelection,
@@ -157,5 +160,63 @@ describe('editorAdapter', () => {
     expect(replaceEditorSelection(div, ceSel, 'Clean sentence here.')).toBe(true);
     expect(getEditorText(div)).toBe('Intro text. Clean sentence here. Outro text.');
     div.remove();
+  });
+
+  it('M1/M3: preserves rich HTML on inverse-patch Undo, skips hidden/style/script nodes, and cleans up batched DOM mirrors', () => {
+    const div = document.createElement('div');
+    div.contentEditable = 'true';
+    div.innerHTML = '<style>.x{}</style><span style="display:none">hidden</span>We <b>shoudl</b> <i>corect</i> this.';
+    document.body.appendChild(div);
+
+    // Hidden & style nodes excluded from extracted text
+    expect(getEditorText(div)).toBe('We shoudl corect this.');
+
+    const lesson = buildGrammarLesson('SpellCheck', 'Spelling', 'typo');
+    const fixes: AppliedFix[] = [
+      {
+        issueId: '1',
+        ruleId: 'SpellCheck',
+        category: 'spelling',
+        problemText: 'shoudl',
+        replacementText: 'should',
+        originalSpan: { start: 3, end: 9 },
+        message: 'typo',
+        lesson,
+      },
+      {
+        issueId: '2',
+        ruleId: 'SpellCheck',
+        category: 'spelling',
+        problemText: 'corect',
+        replacementText: 'correct',
+        originalSpan: { start: 10, end: 16 },
+        message: 'typo',
+        lesson,
+      },
+    ];
+
+    applyBulkFixesToEditor(div, fixes, 'We should correct this.');
+    expect(getEditorText(div)).toBe('We should correct this.');
+
+    // Undo via inverse patches preserves <b> and <i> tags!
+    const inverse = buildInversePatches(fixes);
+    applyInversePatchesToEditor(div, inverse, 'We shoudl corect this.');
+    expect(getEditorText(div)).toBe('We shoudl corect this.');
+    expect(div.querySelector('b')?.textContent).toBe('shoudl');
+    expect(div.querySelector('i')?.textContent).toBe('corect');
+    div.remove();
+
+    // Batched mirror measurement always cleans up its temporary DOM element
+    const ta = document.createElement('textarea');
+    ta.value = 'Testing batched mirror measurement.';
+    vi.spyOn(ta, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 10, 200, 60));
+    document.body.appendChild(ta);
+    const beforeChildren = document.body.children.length;
+    getAllSpanClientRects(ta, [
+      { start: 0, end: 7 },
+      { start: 8, end: 15 },
+    ]);
+    expect(document.body.children.length).toBe(beforeChildren);
+    ta.remove();
   });
 });

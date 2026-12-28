@@ -88,11 +88,28 @@ export interface LocalModelStatus {
   message: string;
 }
 
+export interface EngineCapabilities {
+  grammar: boolean;
+  simplify: boolean;
+  toneRewrite: boolean;
+  explain: boolean;
+}
+
 export interface AIProviderConfig {
   provider: AIProviderType;
   baseUrl: string;
   apiKey: string;
   model: string;
+}
+
+export interface ContentScriptAIConfig {
+  provider: AIProviderType;
+  model: string;
+  capabilities: EngineCapabilities;
+}
+
+export interface ContentScriptSettings extends Omit<UserSettings, 'ai'> {
+  ai: ContentScriptAIConfig;
 }
 
 export type RewritePreset =
@@ -151,6 +168,8 @@ export interface MistakeLedgerEntry {
   title: string;
   count: number;
   lastSeen: number;
+  correctStreak?: number;
+  masteredCount?: number;
   samples: MistakeSample[];
 }
 

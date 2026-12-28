@@ -19,8 +19,9 @@ const MASK_PATTERNS: RegExp[] = [
   /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
   // @handles and #hashtags (common on X, Slack, GitHub, Discord)
   /(?<=^|[\s([{"'])[@#][A-Za-z0-9_.-]{2,}/g,
-  // File paths like /usr/local/bin or src/utils/file.ts
+  // Absolute Unix paths (/usr/local/bin) and relative paths with extension (src/utils/file.ts)
   /(?<=^|[\s([{"'])(?:\/[A-Za-z0-9._-]+){2,}/g,
+  /(?<=^|[\s([{"'])[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+\.[A-Za-z0-9]{1,8}\b/g,
   // snake_case or camelCase code identifiers (e.g., getElementById, user_profile_id)
   /\b[a-z]+[A-Z][A-Za-z0-9]*\b/g,
   /\b[A-Za-z0-9]+_[A-Za-z0-9_]+\b/g,
@@ -43,9 +44,9 @@ function mergeRanges(ranges: TextSpan[]): TextSpan[] {
 }
 
 /**
- * Replaces code blocks, inline code, URLs, emails, handles, and code identifiers
- * with exact-length neutral characters (preserving newlines and character indices 1:1)
- * so Harper never flags technical syntax while spans align perfectly with the source text.
+ * Replaces code blocks, inline code, URLs, emails, handles, file paths, and code identifiers
+ * with exact-length spaces (preserving newlines and UTF-16 indices 1:1)
+ * so linters and AI passes never mangle technical syntax.
  */
 export function maskTechnicalSyntax(text: string): MaskResult {
   const rawRanges: TextSpan[] = [];
@@ -70,19 +71,15 @@ export function maskTechnicalSyntax(text: string): MaskResult {
     return { maskedText: text, maskedRanges: [] };
   }
 
-  const chars = Array.from(text);
-  // Operate on UTF-16 code units to match JS string slice indices exactly
   let out = '';
   let cursor = 0;
   for (const range of maskedRanges) {
     out += text.slice(cursor, range.start);
     const segment = text.slice(range.start, range.end);
-    // Preserve newlines so sentence/paragraph boundaries stay intact; replace other chars with spaces
     out += segment.replace(/[^\n]/g, ' ');
     cursor = range.end;
   }
   out += text.slice(cursor);
-  void chars;
 
   return { maskedText: out, maskedRanges };
 }

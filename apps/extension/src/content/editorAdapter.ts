@@ -42,6 +42,8 @@ const BLOCK_TAGS = new Set([
   'TR',
 ]);
 
+const SKIP_ELEMENT_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'TEMPLATE']);
+
 export function findEditableRoot(node: EventTarget | null): EditableElement | null {
   if (!(node instanceof HTMLElement)) return null;
   if (node.closest('#aim-grammar-root')) return null;
@@ -111,6 +113,15 @@ export function extractContentEditable(root: HTMLElement): ExtractedEditorConten
 
     if (node.nodeType !== Node.ELEMENT_NODE) return;
     const el = node as HTMLElement;
+    if (
+      SKIP_ELEMENT_TAGS.has(el.tagName) ||
+      el.hidden ||
+      el.getAttribute('aria-hidden') === 'true' ||
+      el.style.display === 'none'
+    ) {
+      return;
+    }
+
     if (el.tagName === 'BR') {
       text += '\n';
       return;
@@ -157,21 +168,35 @@ function locateOffsetInSegments(
       }
     }
   }
-  // Fallback for zero-length / end-of-document offsets
+  // Fallback for zero-length offsets or synthetic newline boundaries
   for (const seg of segments) {
     if (offset >= seg.start && offset <= seg.end) {
       return { node: seg.node, nodeOffset: offset - seg.start };
     }
   }
+  // Snap past synthetic '\n' to nearest adjacent text segment
+  if (boundary === 'start') {
+    const nextSeg = segments.find((s) => s.start >= offset);
+    if (nextSeg) return { node: nextSeg.node, nodeOffset: 0 };
+  } else {
+    for (let i = segments.length - 1; i >= 0; i--) {
+      if (segments[i].end <= offset) {
+        return { node: segments[i].node, nodeOffset: segments[i].end - segments[i].start };
+      }
+    }
+  }
   return null;
 }
 
-function createDomRangeForSpan(root: HTMLElement, span: TextSpan): Range | null {
-  const { segments } = extractContentEditable(root);
+function createDomRangeFromSegments(
+  doc: Document,
+  segments: TextSegment[],
+  span: TextSpan,
+): Range | null {
   const startPos = locateOffsetInSegments(segments, span.start, 'start');
   const endPos = locateOffsetInSegments(segments, span.end, 'end');
   if (!startPos || !endPos) return null;
-  const range = root.ownerDocument.createRange();
+  const range = doc.createRange();
   range.setStart(startPos.node, startPos.nodeOffset);
   range.setEnd(endPos.node, endPos.nodeOffset);
   return range;
@@ -189,7 +214,6 @@ function tryExecCommandInsert(
   const sel = win?.getSelection();
   if (!sel) return false;
 
-  // Only use execCommand when running in a real focused browser editor (not detached/jsdom without execCommand support)
   try {
     if (doc.activeElement !== root && !root.contains(doc.activeElement)) {
       root.focus({ preventScroll: true });
@@ -222,23 +246,20 @@ function replaceSpanInContentEditable(
   span: TextSpan,
   replacementText: string,
   kind: SuggestionActionKind,
-): boolean {
+): { ok: boolean; usedExecCommand: boolean } {
   const { segments } = extractContentEditable(root);
   const startPos = locateOffsetInSegments(segments, span.start, 'start');
   const endPos = locateOffsetInSegments(segments, span.end, 'end');
-  if (!startPos || !endPos) return false;
+  if (!startPos || !endPos) return { ok: false, usedExecCommand: false };
 
   const range = root.ownerDocument.createRange();
   range.setStart(startPos.node, startPos.nodeOffset);
   range.setEnd(endPos.node, endPos.nodeOffset);
 
-  // Preferred path for React rich editors (X/Draft.js, Reddit/Lexical, Slack/Quill, Notion, Gmail):
-  // native Selection + execCommand('insertText') keeps framework state & Ctrl+Z undo in sync.
   if (tryExecCommandInsert(root, range, replacementText, kind)) {
-    return true;
+    return { ok: true, usedExecCommand: true };
   }
 
-  // Fallback fast path: edit stays inside the exact same Text node, preserving <b>/<i>/links cleanly
   if (startPos.node === endPos.node) {
     if (kind === 'insert_after') {
       startPos.node.insertData(endPos.nodeOffset, replacementText);
@@ -250,7 +271,7 @@ function replaceSpanInContentEditable(
         kind === 'remove' ? '' : replacementText,
       );
     }
-    return true;
+    return { ok: true, usedExecCommand: false };
   }
 
   if (kind === 'insert_after') {
@@ -263,7 +284,7 @@ function replaceSpanInContentEditable(
     }
   }
   root.normalize();
-  return true;
+  return { ok: true, usedExecCommand: false };
 }
 
 function dispatchEditorInputEvents(el: EditableElement, data?: string): void {
@@ -317,7 +338,6 @@ export function getEditorSelection(el: EditableElement): EditorSelection {
       const seg = segments.find((s) => s.node === container);
       return seg ? seg.start + Math.min(offset, seg.end - seg.start) : null;
     }
-    // Element container: find first text node at/after child offset
     const children = container.childNodes;
     if (offset < children.length) {
       const targetChild = children[offset];
@@ -369,7 +389,6 @@ export function setEditorValuePreservingCursor(
   const prevScrollLeft = el.scrollLeft;
   const targetCursor = Math.min(nextText.length, cursorPos ?? el.selectionEnd ?? nextText.length);
 
-  // Use native value setter so React controlled inputs register the update
   const proto =
     el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
@@ -386,7 +405,7 @@ export function setEditorValuePreservingCursor(
   }
   el.scrollTop = prevScrollTop;
   el.scrollLeft = prevScrollLeft;
-  dispatchEditorInputEvents(el);
+  dispatchEditorInputEvents(el, nextText);
 }
 
 export function applySpanFixToEditor(
@@ -414,9 +433,75 @@ export function applySpanFixToEditor(
     return true;
   }
 
-  const ok = replaceSpanInContentEditable(el, span, replacementText, kind);
-  if (ok) dispatchEditorInputEvents(el);
-  return ok;
+  const res = replaceSpanInContentEditable(el, span, replacementText, kind);
+  if (res.ok && !res.usedExecCommand) {
+    dispatchEditorInputEvents(el, replacementText);
+  }
+  return res.ok;
+}
+
+export interface InverseSpanPatch {
+  span: TextSpan;
+  restoreText: string;
+}
+
+/**
+ * Computes exact inverse spans in the post-fix coordinate space so Undo in rich
+ * contenteditable editors restores original text without destroying bold/italic/links.
+ */
+export function buildInversePatches(appliedFixes: AppliedFix[]): InverseSpanPatch[] {
+  const ascending = [...appliedFixes].sort(
+    (a, b) => a.originalSpan.start - b.originalSpan.start,
+  );
+  const patches: InverseSpanPatch[] = [];
+  let delta = 0;
+
+  for (const fix of ascending) {
+    const start = fix.originalSpan.start + delta;
+    const newLen = fix.replacementText.length;
+    const oldLen = fix.originalSpan.end - fix.originalSpan.start;
+    patches.push({
+      span: { start, end: start + newLen },
+      restoreText: fix.problemText,
+    });
+    delta += newLen - oldLen;
+  }
+  return patches;
+}
+
+export function applyInversePatchesToEditor(
+  el: EditableElement,
+  patches: InverseSpanPatch[],
+  fallbackText: string,
+): boolean {
+  if (isValueInput(el)) {
+    setEditorValuePreservingCursor(el, fallbackText);
+    return true;
+  }
+
+  const descending = [...patches].sort((a, b) => b.span.start - a.span.start);
+  let allOk = true;
+  let anyManual = false;
+  for (const p of descending) {
+    const res = replaceSpanInContentEditable(
+      el,
+      p.span,
+      p.restoreText,
+      p.restoreText.length === 0 ? 'remove' : 'replace',
+    );
+    if (!res.ok) {
+      allOk = false;
+      break;
+    }
+    if (!res.usedExecCommand) anyManual = true;
+  }
+
+  if (!allOk) {
+    replaceEntireEditorText(el, fallbackText);
+  } else if (anyManual) {
+    dispatchEditorInputEvents(el);
+  }
+  return true;
 }
 
 export function applyBulkFixesToEditor(
@@ -431,38 +516,62 @@ export function applyBulkFixesToEditor(
     return true;
   }
 
-  // Apply back-to-front directly on text nodes / DOM ranges so rich formatting stays intact
   const descending = [...appliedFixes].sort(
     (a, b) => b.originalSpan.start - a.originalSpan.start,
   );
   let allSucceeded = true;
+  let anyManual = false;
   for (const fix of descending) {
-    const ok = replaceSpanInContentEditable(
+    const res = replaceSpanInContentEditable(
       el,
       fix.originalSpan,
       fix.replacementText,
       fix.replacementText.length === 0 ? 'remove' : 'replace',
     );
-    if (!ok) {
+    if (!res.ok) {
       allSucceeded = false;
       break;
     }
+    if (!res.usedExecCommand) anyManual = true;
   }
 
   if (!allSucceeded) {
-    el.textContent = fallbackFixedText;
+    replaceEntireEditorText(el, fallbackFixedText);
+  } else if (anyManual) {
+    dispatchEditorInputEvents(el);
   }
-  dispatchEditorInputEvents(el);
   return true;
 }
 
+/**
+ * Replaces the entire editor text non-destructively where possible (via selectAll + insertText
+ * in rich contenteditable editors so React/Lexical/Draft.js state stays synced).
+ */
 export function replaceEntireEditorText(el: EditableElement, nextText: string): void {
   if (isValueInput(el)) {
     setEditorValuePreservingCursor(el, nextText, nextText.length);
     return;
   }
+
+  const doc = el.ownerDocument;
+  const sel = doc.defaultView?.getSelection();
+  if (typeof doc.execCommand === 'function' && sel) {
+    try {
+      el.focus({ preventScroll: true });
+      const range = doc.createRange();
+      range.selectNodeContents(el);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      if (doc.execCommand('insertText', false, nextText)) {
+        return;
+      }
+    } catch {
+      // fall through
+    }
+  }
+
   el.textContent = nextText;
-  dispatchEditorInputEvents(el);
+  dispatchEditorInputEvents(el, nextText);
 }
 
 const MIRROR_STYLE_PROPS = [
@@ -504,19 +613,35 @@ function clipRectToBox(rect: DOMRect, container: DOMRect): HighlightRect | null 
   return { top, left, width: right - left, height: bottom - top };
 }
 
-export function getSpanClientRects(el: EditableElement, span: TextSpan): HighlightRect[] {
+/**
+ * Batched single-reflow coordinate measurement for all spans in an editor.
+ * - For contenteditable: walks DOM once and reuses `segments` for all spans.
+ * - For textarea/input: builds ONE hidden mirror div containing all span markers in a single
+ *   DOM append + measure + finally cleanup (1 forced layout instead of N).
+ */
+export function getAllSpanClientRects(
+  el: EditableElement,
+  spans: TextSpan[],
+): HighlightRect[][] {
+  if (spans.length === 0) return [];
   const containerRect = el.getBoundingClientRect();
-  if (containerRect.width === 0 || containerRect.height === 0) return [];
+  if (containerRect.width === 0 || containerRect.height === 0) {
+    return spans.map(() => []);
+  }
 
   if (!isValueInput(el)) {
-    const range = createDomRangeForSpan(el, span);
-    if (!range) return [];
-    const rects: HighlightRect[] = [];
-    for (const r of Array.from(range.getClientRects())) {
-      const clipped = clipRectToBox(r, containerRect);
-      if (clipped) rects.push(clipped);
-    }
-    return rects;
+    const doc = el.ownerDocument;
+    const { segments } = extractContentEditable(el);
+    return spans.map((span) => {
+      const range = createDomRangeFromSegments(doc, segments, span);
+      if (!range) return [];
+      const rects: HighlightRect[] = [];
+      for (const r of Array.from(range.getClientRects())) {
+        const clipped = clipRectToBox(r, containerRect);
+        if (clipped) rects.push(clipped);
+      }
+      return rects;
+    });
   }
 
   const doc = el.ownerDocument;
@@ -536,28 +661,53 @@ export function getSpanClientRects(el: EditableElement, span: TextSpan): Highlig
     mirror.style[prop] = style[prop];
   }
 
+  // Sort spans by start while tracking original indices
+  const indexed = spans
+    .map((span, idx) => ({ span, idx }))
+    .sort((a, b) => a.span.start - b.span.start || a.span.end - b.span.end);
+
   const val = el.value;
-  const before = doc.createTextNode(val.slice(0, span.start));
-  const mark = doc.createElement('span');
-  mark.textContent = val.slice(span.start, span.end) || ' ';
-  const after = doc.createTextNode(val.slice(span.end));
+  const markers = new Map<number, HTMLSpanElement>();
+  let cursor = 0;
 
-  mirror.append(before, mark, after);
-  doc.body.appendChild(mirror);
-
-  const rawRects = Array.from(mark.getClientRects());
-  mirror.remove();
-
-  const results: HighlightRect[] = [];
-  for (const r of rawRects) {
-    const shifted = new DOMRect(
-      r.left - el.scrollLeft,
-      r.top - el.scrollTop,
-      r.width,
-      r.height,
-    );
-    const clipped = clipRectToBox(shifted, containerRect);
-    if (clipped) results.push(clipped);
+  for (const { span, idx } of indexed) {
+    if (span.start < cursor || span.end > val.length) continue;
+    if (span.start > cursor) {
+      mirror.append(doc.createTextNode(val.slice(cursor, span.start)));
+    }
+    const mark = doc.createElement('span');
+    mark.textContent = val.slice(span.start, span.end) || ' ';
+    mirror.append(mark);
+    markers.set(idx, mark);
+    cursor = span.end;
   }
+  if (cursor < val.length) {
+    mirror.append(doc.createTextNode(val.slice(cursor)));
+  }
+
+  const results: HighlightRect[][] = spans.map(() => []);
+  doc.body.appendChild(mirror);
+  try {
+    for (const [idx, mark] of markers.entries()) {
+      const rawRects = Array.from(mark.getClientRects());
+      for (const r of rawRects) {
+        const shifted = new DOMRect(
+          r.left - el.scrollLeft,
+          r.top - el.scrollTop,
+          r.width,
+          r.height,
+        );
+        const clipped = clipRectToBox(shifted, containerRect);
+        if (clipped) results[idx].push(clipped);
+      }
+    }
+  } finally {
+    mirror.remove();
+  }
+
   return results;
+}
+
+export function getSpanClientRects(el: EditableElement, span: TextSpan): HighlightRect[] {
+  return getAllSpanClientRects(el, [span])[0] ?? [];
 }

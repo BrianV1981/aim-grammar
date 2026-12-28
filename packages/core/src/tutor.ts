@@ -257,13 +257,71 @@ export function recordIssueFixInLedger(
   );
 }
 
+export function recordDrillOutcome(
+  ledger: MistakeLedger,
+  ruleId: string,
+  correct: boolean,
+): MistakeLedger {
+  const existing = ledger.entries[ruleId];
+  if (!existing) return ledger;
+  const nextStreak = correct ? (existing.correctStreak ?? 0) + 1 : 0;
+  const nextMastered = correct
+    ? (existing.masteredCount ?? 0) + 1
+    : existing.masteredCount ?? 0;
+
+  return {
+    ...ledger,
+    entries: {
+      ...ledger.entries,
+      [ruleId]: {
+        ...existing,
+        correctStreak: nextStreak,
+        masteredCount: nextMastered,
+      },
+    },
+  };
+}
+
+const CATEGORY_TO_LINT_KIND: Record<IssueCategory, string> = {
+  spelling: 'Spelling',
+  grammar: 'Grammar',
+  punctuation: 'Punctuation',
+  style: 'Style',
+  clarity: 'Redundancy',
+};
+
+const CONFUSABLE_DISTRACTORS: Record<string, string[]> = {
+  "it's": ['its', 'it is'],
+  its: ["it's", 'it'],
+  it: ['its', "it's"],
+  "you're": ['your', 'yore'],
+  your: ["you're", 'yours'],
+  "they're": ['their', 'there'],
+  their: ["they're", 'there'],
+  there: ['their', "they're"],
+  than: ['then', 'that'],
+  then: ['than', 'when'],
+  have: ['of', 'has'],
+  an: ['a', 'the'],
+  a: ['an', 'the'],
+  "i'm": ['Im', 'I'],
+  words: ["wort's", 'word'],
+  run: ['round', 'ran'],
+  you: ['yo', 'your'],
+  of: ['opf', 'off'],
+};
+
 /**
  * Generates short targeted practice drills prioritized by the user's most frequent
- * logged mistakes, falling back to core foundational grammar questions if new.
+ * unmastered logged mistakes, falling back to core foundational grammar questions if new.
  */
 export function generatePracticeDrills(ledger: MistakeLedger, limit = 5): PracticeDrillQuestion[] {
   const questions: PracticeDrillQuestion[] = [];
-  const rankedEntries = Object.values(ledger.entries).sort((a, b) => b.count - a.count || b.lastSeen - a.lastSeen);
+  const rankedEntries = Object.values(ledger.entries).sort((a, b) => {
+    const scoreA = a.count - (a.correctStreak ?? 0) * 2;
+    const scoreB = b.count - (b.correctStreak ?? 0) * 2;
+    return scoreB - scoreA || b.lastSeen - a.lastSeen;
+  });
 
   for (const entry of rankedEntries) {
     if (questions.length >= limit) break;
@@ -272,15 +330,27 @@ export function generatePracticeDrills(ledger: MistakeLedger, limit = 5): Practi
     );
     if (!sample) continue;
 
-    const lesson = buildGrammarLesson(entry.ruleId, entry.category, entry.title);
-    const options = [sample.fixedText, sample.problemText];
-    if (sample.fixedText.toLowerCase() !== sample.fixedText) {
-      options.push(sample.fixedText.toLowerCase());
-    } else if (!options.includes(`${sample.problemText}s`)) {
-      options.push(`${sample.problemText}s`);
+    const lesson = buildGrammarLesson(
+      entry.ruleId,
+      CATEGORY_TO_LINT_KIND[entry.category] ?? 'Grammar',
+      entry.title,
+    );
+
+    const optionSet = new Set<string>([sample.fixedText, sample.problemText]);
+    const confusables = CONFUSABLE_DISTRACTORS[sample.fixedText.toLowerCase()] ?? [];
+    for (const c of confusables) {
+      if (optionSet.size >= 3) break;
+      optionSet.add(c);
+    }
+    if (optionSet.size < 3) {
+      const altCase =
+        sample.fixedText[0] === sample.fixedText[0].toUpperCase()
+          ? sample.fixedText.toLowerCase()
+          : sample.fixedText[0].toUpperCase() + sample.fixedText.slice(1);
+      optionSet.add(altCase);
     }
 
-    // Deterministic rotation based on ruleId length so answer isn't always index 0
+    const options = Array.from(optionSet);
     const shift = entry.ruleId.length % options.length;
     const rotated = options.map((_, idx) => options[(idx + shift) % options.length]);
     const correctIndex = rotated.indexOf(sample.fixedText);

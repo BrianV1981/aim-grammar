@@ -13,23 +13,107 @@ export interface SentenceChunk {
   end: number;
 }
 
+const ABBREVIATIONS = new Set([
+  'dr', 'mr', 'mrs', 'ms', 'prof', 'sr', 'jr', 'st', 'vs', 'etc', 'eg', 'ie', 'inc', 'ltd', 'fig',
+]);
+
+const MAX_CHUNK_CHARS = 360;
+const MAX_LCS_CELLS = 250_000;
+
+function splitOversizedChunk(text: string, baseStart: number): SentenceChunk[] {
+  if (text.length <= MAX_CHUNK_CHARS) {
+    return [{ text, start: baseStart, end: baseStart + text.length }];
+  }
+  const out: SentenceChunk[] = [];
+  let pos = 0;
+  while (pos < text.length) {
+    const remaining = text.length - pos;
+    if (remaining <= MAX_CHUNK_CHARS) {
+      const slice = text.slice(pos);
+      const trimmed = slice.trim();
+      if (trimmed) {
+        const lead = slice.length - slice.trimStart().length;
+        out.push({ text: trimmed, start: baseStart + pos + lead, end: baseStart + pos + lead + trimmed.length });
+      }
+      break;
+    }
+    const windowStr = text.slice(pos, pos + MAX_CHUNK_CHARS);
+    // Prefer splitting at last comma/semicolon/whitespace
+    let cut = Math.max(windowStr.lastIndexOf(', '), windowStr.lastIndexOf('; '));
+    if (cut > 80) cut += 1;
+    else cut = windowStr.lastIndexOf(' ');
+    if (cut < 40) cut = MAX_CHUNK_CHARS;
+
+    const slice = text.slice(pos, pos + cut);
+    const trimmed = slice.trim();
+    if (trimmed) {
+      const lead = slice.length - slice.trimStart().length;
+      out.push({ text: trimmed, start: baseStart + pos + lead, end: baseStart + pos + lead + trimmed.length });
+    }
+    pos += cut;
+  }
+  return out;
+}
+
 /**
- * Splits text into sentence chunks while tracking exact character offsets in the source text,
- * keeping neural GEC inputs well under seq2seq token limits.
+ * Splits text into sentence chunks while preserving abbreviations (Dr., e.g., etc.),
+ * decimals (3.14), versions (v0.3.0), and URLs, and capping oversized unpunctuated runs.
  */
 export function splitIntoSentences(text: string): SentenceChunk[] {
   const chunks: SentenceChunk[] = [];
-  const regex = /[^.!?\n]+(?:[.!?]+|$)/g;
-  let match: RegExpExecArray | null;
+  let start = 0;
+  const len = text.length;
 
-  while ((match = regex.exec(text)) !== null) {
-    const raw = match[0];
+  const pushSlice = (endIdx: number) => {
+    const raw = text.slice(start, endIdx);
     const trimmed = raw.trim();
-    if (!trimmed) continue;
-    const leadingWs = raw.length - raw.trimStart().length;
-    const start = match.index + leadingWs;
-    const end = start + trimmed.length;
-    chunks.push({ text: trimmed, start, end });
+    if (trimmed) {
+      const lead = raw.length - raw.trimStart().length;
+      const chunkStart = start + lead;
+      chunks.push(...splitOversizedChunk(trimmed, chunkStart));
+    }
+    start = endIdx;
+  };
+
+  for (let i = 0; i < len; i++) {
+    const ch = text[i];
+    if (ch === '\n') {
+      pushSlice(i);
+      start = i + 1;
+      continue;
+    }
+
+    if (ch === '.' || ch === '!' || ch === '?') {
+      // Consume repeated punctuation like "..." or "?!"
+      let endPunct = i;
+      while (endPunct + 1 < len && (text[endPunct + 1] === '.' || text[endPunct + 1] === '!' || text[endPunct + 1] === '?')) {
+        endPunct++;
+      }
+
+      const nextChar = endPunct + 1 < len ? text[endPunct + 1] : '';
+      // Do not split mid-token (decimals 3.14, versions v0.3.0, domains example.com)
+      if (nextChar && !/[\s"'\])}]/.test(nextChar)) {
+        i = endPunct;
+        continue;
+      }
+
+      // Check abbreviation right before a single period (e.g., "Dr.", "e.g.", "etc.")
+      if (ch === '.' && endPunct === i) {
+        const before = text.slice(Math.max(start, i - 12), i);
+        const wordMatch = before.match(/([A-Za-z.]+)$/);
+        const cleaned = wordMatch ? wordMatch[1].replace(/\./g, '').toLowerCase() : '';
+        if (cleaned && ABBREVIATIONS.has(cleaned)) {
+          continue;
+        }
+      }
+
+      pushSlice(endPunct + 1);
+      i = endPunct;
+    }
+  }
+
+  if (start < len) {
+    pushSlice(len);
   }
 
   return chunks;
@@ -37,8 +121,8 @@ export function splitIntoSentences(text: string): SentenceChunk[] {
 
 function tokenizeWithOffsets(text: string): TextToken[] {
   const tokens: TextToken[] = [];
-  // Matches words (including contractions like I'm / don't), numbers, or individual punctuation marks
-  const regex = /[A-Za-z0-9]+(?:'[A-Za-z]+)*|[^\sA-Za-z0-9]/g;
+  // Unicode-aware: preserves accented words (café, naïve) and straight or curly apostrophes (I'm, don’t)
+  const regex = /[\p{L}\p{N}]+(?:['’]\p{L}+)*|[^\s\p{L}\p{N}]/gu;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(text)) !== null) {
     tokens.push({
@@ -51,7 +135,11 @@ function tokenizeWithOffsets(text: string): TextToken[] {
 }
 
 function isPunctOnly(str: string): boolean {
-  return /^[^\w\s]+$/.test(str.trim());
+  return /^[^\p{L}\p{N}\s]+$/u.test(str.trim());
+}
+
+function isOpeningPunct(str: string): boolean {
+  return /^[(\[{"'“‘]$/.test(str.trim());
 }
 
 function classifyDiffCategory(orig: string, rep: string): IssueCategory {
@@ -59,14 +147,12 @@ function classifyDiffCategory(orig: string, rep: string): IssueCategory {
   const origWords = orig.trim().split(/\s+/);
   const repWords = rep.trim().split(/\s+/);
   if (origWords.length === 1 && repWords.length === 1) {
-    // Similar letters or single-word typo/contraction
-    if (orig.toLowerCase().replace(/'/g, '') === rep.toLowerCase().replace(/'/g, '')) {
+    if (orig.toLowerCase().replace(/['’]/g, '') === rep.toLowerCase().replace(/['’]/g, '')) {
       return 'punctuation';
     }
     return 'spelling';
   }
   if (origWords.length === 1 && repWords.length === 2) {
-    // Merged word split like "completlyin" -> "completely in"
     return 'spelling';
   }
   if (Math.abs(origWords.length - repWords.length) >= 3) {
@@ -84,8 +170,8 @@ function joinTokensNaturally(tokens: TextToken[]): string {
       continue;
     }
     const prev = tokens[i - 1].value;
-    const noSpaceBefore = /^[,.;:!?)\]}]$/.test(t);
-    const noSpaceAfter = /^[(\[{]$/.test(prev);
+    const noSpaceBefore = /^[,.;:!?)\]}"”’]$/.test(t);
+    const noSpaceAfter = isOpeningPunct(prev);
     if (noSpaceBefore || noSpaceAfter) {
       out += t;
     } else {
@@ -97,8 +183,7 @@ function joinTokensNaturally(tokens: TextToken[]): string {
 
 /**
  * Converts a neural GEC model's corrected text into pinpoint, offset-aligned GrammarIssue[]
- * edits using word-level LCS diffing, so neural corrections appear as clickable inline underlines
- * and participate cleanly in 1-click Bulk Fix + Undo + Mistake Ledger.
+ * edits using bounded Unicode token-level LCS diffing.
  */
 export function diffCorrectedTextToIssues(
   originalText: string,
@@ -121,15 +206,18 @@ export function diffCorrectedTextToIssues(
   const b = tokenizeWithOffsets(correctedText);
   if (a.length === 0 || b.length === 0) return [];
 
-  // Guard against wild neural hallucinations that completely change text length
-  if (b.length > a.length * 2.2 + 8 || b.length < a.length * 0.35 - 4) {
+  // Guard against wild neural hallucinations or oversized LCS matrix allocations
+  if (
+    b.length > a.length * 2.2 + 8 ||
+    b.length < a.length * 0.35 - 4 ||
+    (a.length + 1) * (b.length + 1) > MAX_LCS_CELLS
+  ) {
     return [];
   }
 
   const m = a.length;
   const n = b.length;
 
-  // Standard LCS DP table
   const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
   for (let i = m - 1; i >= 0; i--) {
     for (let j = n - 1; j >= 0; j--) {
@@ -141,7 +229,6 @@ export function diffCorrectedTextToIssues(
     }
   }
 
-  // Extract matched anchor indices
   const matches: Array<[number, number]> = [];
   let i = 0;
   let j = 0;
@@ -156,9 +243,10 @@ export function diffCorrectedTextToIssues(
       j++;
     }
   }
-  matches.push([m, n]); // sentinel
+  matches.push([m, n]);
 
   const issues: GrammarIssue[] = [];
+  const usedSpans = new Set<string>();
   let prevA = 0;
   let prevB = 0;
 
@@ -173,16 +261,21 @@ export function diffCorrectedTextToIssues(
       let kind: 'replace' | 'remove' | 'insert_after' = 'replace';
 
       if (delSlice.length > 0) {
-        const localStart = delSlice[0].start;
-        const localEnd = delSlice[delSlice.length - 1].end;
-        span = { start: baseOffset + localStart, end: baseOffset + localEnd };
-        problemText = originalText.slice(localStart, localEnd);
+        let localStart = delSlice[0].start;
+        let localEnd = delSlice[delSlice.length - 1].end;
         replacementText = joinTokensNaturally(insSlice);
         if (insSlice.length === 0) {
           kind = 'remove';
+          // Absorb one adjacent space on pure removal so we don't leave double spaces ("really  like")
+          if (localEnd < originalText.length && originalText[localEnd] === ' ') {
+            localEnd += 1;
+          } else if (localStart > 0 && originalText[localStart - 1] === ' ') {
+            localStart -= 1;
+          }
         }
+        span = { start: baseOffset + localStart, end: baseOffset + localEnd };
+        problemText = originalText.slice(localStart, localEnd);
       } else {
-        // Pure insertion: attach cleanly to preceding token (or following token if at start)
         const insText = joinTokensNaturally(insSlice);
         if (prevA > 0) {
           const anchor = a[prevA - 1];
@@ -194,7 +287,8 @@ export function diffCorrectedTextToIssues(
           const anchor = a[matchA];
           span = { start: baseOffset + anchor.start, end: baseOffset + anchor.end };
           problemText = anchor.value;
-          replacementText = `${insText} ${anchor.value}`;
+          const noSpace = isOpeningPunct(insText);
+          replacementText = noSpace ? `${insText}${anchor.value}` : `${insText} ${anchor.value}`;
         } else {
           prevA = matchA + 1;
           prevB = matchB + 1;
@@ -202,13 +296,16 @@ export function diffCorrectedTextToIssues(
         }
       }
 
-      if (problemText !== replacementText) {
+      const spanKey = `${span.start}:${span.end}`;
+      if (problemText !== replacementText && !usedSpans.has(spanKey)) {
+        usedSpans.add(spanKey);
         const category = classifyDiffCategory(problemText, replacementText);
-        const label = kind === 'remove' ? `Remove "${problemText}"` : replacementText;
+        const displayProblem = problemText.trim() || problemText;
+        const label = kind === 'remove' ? `Remove "${displayProblem}"` : replacementText;
         const message =
           kind === 'remove'
-            ? `${engineLabel}: remove unnecessary "${problemText}".`
-            : `${engineLabel}: replace "${problemText}" with "${replacementText}" in sentence context.`;
+            ? `${engineLabel}: remove unnecessary "${displayProblem}".`
+            : `${engineLabel}: replace "${displayProblem}" with "${replacementText}" in sentence context.`;
 
         issues.push({
           id: `${ruleId}:${span.start}:${span.end}`,
@@ -226,7 +323,7 @@ export function diffCorrectedTextToIssues(
             ruleId,
             category === 'spelling' ? 'Spelling' : category === 'punctuation' ? 'Punctuation' : 'Grammar',
             message,
-            `Detected by ${engineLabel} using full sentence context: "${problemText}" → "${replacementText || '(remove)'}".`,
+            `Detected by ${engineLabel} using full sentence context: "${displayProblem}" → "${replacementText || '(remove)'}".`,
           ),
         });
       }

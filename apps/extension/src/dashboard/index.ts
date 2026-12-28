@@ -16,6 +16,7 @@ import { sendRuntimeMessage } from '../shared/messages.js';
 
 let stateSettings: UserSettings;
 let stateLedger: MistakeLedger;
+let lastLocalStatus: LocalModelStatus | null = null;
 let drills: PracticeDrillQuestion[] = [];
 let drillIdx = 0;
 let drillScore = 0;
@@ -37,26 +38,32 @@ function renderDrill(): void {
 
   if (drills.length === 0) {
     progress.textContent = '0 / 0';
-    body.innerHTML = '<div class="muted">No practice drills available yet.</div>';
+    body.textContent = 'No practice drills available yet.';
     return;
   }
 
   if (drillIdx >= drills.length) {
     progress.textContent = `Done · ${drillScore}/${drills.length}`;
-    body.innerHTML = `
-      <div style="margin-bottom: 10px;">
-        <strong>Drill complete!</strong> You scored <strong>${drillScore} / ${drills.length}</strong>.
-      </div>
-      <button class="btn primary" id="btn-restart-drill">Run Another Set</button>
-    `;
-    el<HTMLButtonElement>('btn-restart-drill').addEventListener('click', async () => {
-      const res = await sendRuntimeMessage({ type: 'GET_DRILLS', limit: 5 });
-      drills = res.drills;
-      drillIdx = 0;
-      drillScore = 0;
-      drillAnswered = false;
-      renderDrill();
+    body.innerHTML = '';
+    const doneMsg = document.createElement('div');
+    doneMsg.style.marginBottom = '10px';
+    doneMsg.textContent = `Drill complete! You scored ${drillScore} / ${drills.length}.`;
+    const restartBtn = document.createElement('button');
+    restartBtn.className = 'btn primary';
+    restartBtn.textContent = 'Run Another Set';
+    restartBtn.addEventListener('click', async () => {
+      try {
+        const res = await sendRuntimeMessage({ type: 'GET_DRILLS', limit: 5 });
+        drills = res.drills;
+        drillIdx = 0;
+        drillScore = 0;
+        drillAnswered = false;
+        renderDrill();
+      } catch {
+        // ignore
+      }
     });
+    body.append(doneMsg, restartBtn);
     return;
   }
 
@@ -87,6 +94,14 @@ function renderDrill(): void {
       drillAnswered = true;
       const isRight = idx === q.correctIndex;
       if (isRight) drillScore++;
+
+      // Persist mastery outcome to the local Mistake Ledger
+      sendRuntimeMessage({ type: 'RECORD_DRILL_OUTCOME', ruleId: q.ruleId, correct: isRight })
+        .then((res) => {
+          stateLedger = res.ledger;
+          renderLedger(stateLedger);
+        })
+        .catch(() => {});
 
       Array.from(optsWrap.children).forEach((child, cIdx) => {
         const b = child as HTMLButtonElement;
@@ -127,8 +142,11 @@ function renderLedger(ledger: MistakeLedger): void {
   const list = el<HTMLDivElement>('ledger-list');
   list.innerHTML = '';
   if (entries.length === 0) {
-    list.innerHTML =
-      '<div class="muted">No mistakes logged yet. Fix typos or grammar issues anywhere on the web (even in Fast Mode) and your recurring patterns will appear here automatically.</div>';
+    const empty = document.createElement('div');
+    empty.className = 'muted';
+    empty.textContent =
+      'No mistakes logged yet. Fix typos or grammar issues anywhere on the web (even in Fast Mode) and your recurring patterns will appear here automatically.';
+    list.appendChild(empty);
     return;
   }
 
@@ -142,7 +160,8 @@ function renderLedger(ledger: MistakeLedger): void {
     title.textContent = entry.title;
     const badge = document.createElement('span');
     badge.className = `pill ${entry.category === 'spelling' ? 'red' : 'amber'}`;
-    badge.textContent = `${entry.count}x · ${entry.category}`;
+    const streak = entry.correctStreak ? ` · ${entry.correctStreak} streak` : '';
+    badge.textContent = `${entry.count}x · ${entry.category}${streak}`;
     top.append(title, badge);
     row.appendChild(top);
 
@@ -159,9 +178,23 @@ function renderLedger(ledger: MistakeLedger): void {
 }
 
 function renderLocalModelStatus(status: LocalModelStatus): void {
+  lastLocalStatus = status;
+  const selectedModel = el<HTMLSelectElement>('local-model-select').value;
+  const matchesSelected = status.modelId === selectedModel;
+
   const bar = el<HTMLDivElement>('local-model-bar');
   const text = el<HTMLElement>('local-model-status');
   const btn = el<HTMLButtonElement>('btn-preload-local');
+
+  if (!matchesSelected) {
+    bar.style.width = '0%';
+    bar.style.background = '#10b981';
+    text.textContent = 'Model selected. Click Download & Cache Model to warm up this model.';
+    btn.disabled = false;
+    btn.textContent = 'Download & Cache Model';
+    return;
+  }
+
   bar.style.width = `${status.progress}%`;
   bar.style.background = status.state === 'error' ? '#ef4444' : '#10b981';
   text.textContent = status.message;
@@ -171,7 +204,7 @@ function renderLocalModelStatus(status: LocalModelStatus): void {
       ? '✓ Cached & Ready'
       : status.state === 'downloading' || status.state === 'loading'
         ? `Loading (${status.progress}%)…`
-        : 'Download & Warm Up Model';
+        : 'Download & Cache Model';
 }
 
 function syncProviderVisibility(provider: AIProviderType, model: string): void {
@@ -183,6 +216,9 @@ function syncProviderVisibility(provider: AIProviderType, model: string): void {
     const spec = getLocalBrowserModelSpec(model);
     el<HTMLSelectElement>('local-model-select').value = spec.id;
     el<HTMLElement>('local-model-desc').textContent = `${spec.description} (${spec.sizeLabel})`;
+    if (lastLocalStatus) {
+      renderLocalModelStatus(lastLocalStatus);
+    }
   }
 }
 
@@ -205,7 +241,10 @@ function renderSettings(settings: UserSettings): void {
   const dictList = el<HTMLDivElement>('dict-list');
   dictList.innerHTML = '';
   if (settings.personalDictionary.length === 0) {
-    dictList.innerHTML = '<span class="muted">No custom words added yet.</span>';
+    const empty = document.createElement('span');
+    empty.className = 'muted';
+    empty.textContent = 'No custom words added yet.';
+    dictList.appendChild(empty);
   } else {
     for (const word of settings.personalDictionary) {
       const chip = document.createElement('span');
@@ -214,22 +253,29 @@ function renderSettings(settings: UserSettings): void {
       const rm = document.createElement('button');
       rm.textContent = '×';
       rm.addEventListener('click', async () => {
-        const res = await sendRuntimeMessage({ type: 'REMOVE_FROM_DICTIONARY', word });
-        stateSettings = res.settings;
-        renderSettings(stateSettings);
+        try {
+          const res = await sendRuntimeMessage({ type: 'REMOVE_FROM_DICTIONARY', word });
+          stateSettings = res.settings;
+          renderSettings(stateSettings);
+        } catch {
+          // ignore
+        }
       });
       chip.appendChild(rm);
       dictList.appendChild(chip);
     }
   }
 
-  // Domain list chips
+  // Domain list chips (textContent only — zero innerHTML interpolation)
   const domains =
     settings.siteFilterMode === 'allowlist' ? settings.allowedDomains : settings.blockedDomains;
   const domainList = el<HTMLDivElement>('domain-list');
   domainList.innerHTML = '';
   if (domains.length === 0) {
-    domainList.innerHTML = `<span class="muted">No ${settings.siteFilterMode} domains configured.</span>`;
+    const empty = document.createElement('span');
+    empty.className = 'muted';
+    empty.textContent = `No ${settings.siteFilterMode} domains configured.`;
+    domainList.appendChild(empty);
   } else {
     for (const domain of domains) {
       const chip = document.createElement('span');
@@ -238,14 +284,18 @@ function renderSettings(settings: UserSettings): void {
       const rm = document.createElement('button');
       rm.textContent = '×';
       rm.addEventListener('click', async () => {
-        const updated = domains.filter((d) => d !== domain);
-        const patch =
-          settings.siteFilterMode === 'allowlist'
-            ? { allowedDomains: updated }
-            : { blockedDomains: updated };
-        const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: patch });
-        stateSettings = res.settings;
-        renderSettings(stateSettings);
+        try {
+          const updated = domains.filter((d) => d !== domain);
+          const patch =
+            settings.siteFilterMode === 'allowlist'
+              ? { allowedDomains: updated }
+              : { blockedDomains: updated };
+          const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: patch });
+          stateSettings = res.settings;
+          renderSettings(stateSettings);
+        } catch {
+          // ignore
+        }
       });
       chip.appendChild(rm);
       domainList.appendChild(chip);
@@ -256,7 +306,10 @@ function renderSettings(settings: UserSettings): void {
   const rulesList = el<HTMLDivElement>('disabled-rules-list');
   rulesList.innerHTML = '';
   if (settings.disabledRules.length === 0) {
-    rulesList.innerHTML = '<span class="muted">All Harper grammar rules are active.</span>';
+    const empty = document.createElement('span');
+    empty.className = 'muted';
+    empty.textContent = 'All grammar rules are active.';
+    rulesList.appendChild(empty);
   } else {
     for (const ruleId of settings.disabledRules) {
       const chip = document.createElement('span');
@@ -265,16 +318,36 @@ function renderSettings(settings: UserSettings): void {
       const rm = document.createElement('button');
       rm.textContent = '×';
       rm.addEventListener('click', async () => {
-        const res = await sendRuntimeMessage({
-          type: 'UPDATE_SETTINGS',
-          settings: { disabledRules: settings.disabledRules.filter((r) => r !== ruleId) },
-        });
-        stateSettings = res.settings;
-        renderSettings(stateSettings);
+        try {
+          const res = await sendRuntimeMessage({
+            type: 'UPDATE_SETTINGS',
+            settings: { disabledRules: settings.disabledRules.filter((r) => r !== ruleId) },
+          });
+          stateSettings = res.settings;
+          renderSettings(stateSettings);
+        } catch {
+          // ignore
+        }
       });
       chip.appendChild(rm);
       rulesList.appendChild(chip);
     }
+  }
+}
+
+async function ensureCustomOriginPermission(baseUrl: string): Promise<void> {
+  if (!baseUrl.trim()) return;
+  try {
+    const parsed = new URL(baseUrl.trim());
+    const originPattern = `${parsed.origin}/*`;
+    if (chrome.permissions?.contains && chrome.permissions?.request) {
+      const has = await chrome.permissions.contains({ origins: [originPattern] });
+      if (!has) {
+        await chrome.permissions.request({ origins: [originPattern] });
+      }
+    }
+  } catch {
+    // Ignore invalid URLs or dismissed prompts; server call will surface error cleanly
   }
 }
 
@@ -293,7 +366,7 @@ async function init(): Promise<void> {
   if (verEl) {
     verEl.textContent = `v${chrome.runtime.getManifest().version}`;
   }
-  // Tab switching + URL hash deep-linking (#tutor, #ai, #prefs)
+
   document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tab = btn.dataset.tab || 'tutor';
@@ -324,14 +397,12 @@ async function init(): Promise<void> {
   renderLedger(stateLedger);
   renderDrill();
 
-  // Live download progress updates from offscreen neural engine
   chrome.runtime.onMessage.addListener((msg: { type?: string; status?: LocalModelStatus }) => {
     if (msg?.type === 'OFFSCREEN_MODEL_STATUS' && msg.status) {
       renderLocalModelStatus(msg.status);
     }
   });
 
-  // AI provider defaults when switching dropdown
   el<HTMLSelectElement>('ai-provider').addEventListener('change', (e) => {
     const provider = (e.target as HTMLSelectElement).value as AIProviderType;
     const defaults = getDefaultProviderConfig(provider);
@@ -348,12 +419,22 @@ async function init(): Promise<void> {
 
   el<HTMLButtonElement>('btn-preload-local').addEventListener('click', async () => {
     const modelId = el<HTMLSelectElement>('local-model-select').value;
-    await sendRuntimeMessage({
-      type: 'UPDATE_SETTINGS',
-      settings: { ai: { provider: 'local_browser', model: modelId, baseUrl: '', apiKey: '' } },
-    });
-    setAiStatus('Downloading and warming up local neural model (cached permanently in browser)…', true);
     try {
+      const updated = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          ai: {
+            ...stateSettings.ai,
+            provider: 'local_browser',
+            model: modelId,
+          },
+        },
+      });
+      stateSettings = updated.settings;
+      setAiStatus(
+        'Downloading and caching local neural model in browser storage (one-time download)…',
+        true,
+      );
       const { status } = await sendRuntimeMessage({ type: 'PRELOAD_LOCAL_MODEL', modelId });
       renderLocalModelStatus(status);
       setAiStatus(`Local neural engine ready on ${status.device.toUpperCase()}!`, true);
@@ -364,26 +445,37 @@ async function init(): Promise<void> {
 
   el<HTMLInputElement>('ai-offline-only').addEventListener('change', async (e) => {
     const offlineOnly = (e.target as HTMLInputElement).checked;
-    const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { offlineOnly } });
-    stateSettings = res.settings;
-    setAiStatus(
-      offlineOnly
-        ? 'Offline-Only privacy mode enabled. Zero network requests will be made.'
-        : 'Offline-Only disabled. Configured local or cloud AI is now available.',
-      true,
-    );
+    try {
+      const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { offlineOnly } });
+      stateSettings = res.settings;
+      setAiStatus(
+        offlineOnly
+          ? 'Offline-Only enabled. Zero outbound network requests will be made (cached local models still work).'
+          : 'Offline-Only disabled. Configured local or cloud AI is now available.',
+        true,
+      );
+    } catch (err) {
+      setAiStatus(err instanceof Error ? err.message : String(err), false);
+    }
   });
 
   el<HTMLInputElement>('ai-auto-context').addEventListener('change', async (e) => {
     const autoContextAI = (e.target as HTMLInputElement).checked;
-    const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { autoContextAI } });
-    stateSettings = res.settings;
-    setAiStatus(
-      autoContextAI
-        ? 'Auto Sentence-Context AI enabled. Your configured model will underline deep context errors after you pause typing.'
-        : 'Auto Sentence-Context AI disabled. Use ✨ Smart Fix (Alt+Shift+A) on demand.',
-      true,
-    );
+    try {
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { autoContextAI },
+      });
+      stateSettings = res.settings;
+      setAiStatus(
+        autoContextAI
+          ? 'Auto Sentence-Context AI enabled. Your configured model will underline deep context errors after you pause typing.'
+          : 'Auto Sentence-Context AI disabled. Use ✨ Smart Fix (Alt+Shift+A) on demand.',
+        true,
+      );
+    } catch (err) {
+      setAiStatus(err instanceof Error ? err.message : String(err), false);
+    }
   });
 
   el<HTMLButtonElement>('btn-save-ai').addEventListener('click', async () => {
@@ -394,16 +486,22 @@ async function init(): Promise<void> {
         : el<HTMLInputElement>('ai-model').value.trim();
     const baseUrl = el<HTMLInputElement>('ai-base-url').value.trim();
     const apiKey = el<HTMLInputElement>('ai-api-key').value.trim();
-    const res = await sendRuntimeMessage({
-      type: 'UPDATE_SETTINGS',
-      settings: { ai: { provider, model, baseUrl, apiKey } },
-    });
-    stateSettings = res.settings;
-    setAiStatus('AI provider settings saved locally.', true);
+    try {
+      if (provider !== 'local_browser' && provider !== 'none' && baseUrl) {
+        await ensureCustomOriginPermission(baseUrl);
+      }
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { ai: { provider, model, baseUrl, apiKey } },
+      });
+      stateSettings = res.settings;
+      setAiStatus('AI provider settings saved locally.', true);
+    } catch (err) {
+      setAiStatus(err instanceof Error ? err.message : String(err), false);
+    }
   });
 
   el<HTMLButtonElement>('btn-test-ai').addEventListener('click', async () => {
-    // Save current inputs first so test reflects form state
     const provider = el<HTMLSelectElement>('ai-provider').value as AIProviderType;
     const model =
       provider === 'local_browser'
@@ -411,17 +509,21 @@ async function init(): Promise<void> {
         : el<HTMLInputElement>('ai-model').value.trim();
     const baseUrl = el<HTMLInputElement>('ai-base-url').value.trim();
     const apiKey = el<HTMLInputElement>('ai-api-key').value.trim();
-    await sendRuntimeMessage({
-      type: 'UPDATE_SETTINGS',
-      settings: { ai: { provider, model, baseUrl, apiKey } },
-    });
-    setAiStatus(
-      provider === 'local_browser'
-        ? 'Running live neural grammar test in browser (first run downloads cached weights)…'
-        : 'Testing connection…',
-      true,
-    );
     try {
+      if (provider !== 'local_browser' && provider !== 'none' && baseUrl) {
+        await ensureCustomOriginPermission(baseUrl);
+      }
+      const saved = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { ai: { provider, model, baseUrl, apiKey } },
+      });
+      stateSettings = saved.settings;
+      setAiStatus(
+        provider === 'local_browser'
+          ? 'Running live neural grammar test in browser…'
+          : 'Testing connection…',
+        true,
+      );
       const result = await sendRuntimeMessage({ type: 'TEST_AI_CONNECTION' });
       setAiStatus(`Ready! ${result.reply.slice(0, 140)}`, true);
     } catch (err) {
@@ -431,85 +533,118 @@ async function init(): Promise<void> {
 
   // Preferences
   el<HTMLSelectElement>('pref-dialect').addEventListener('change', async (e) => {
-    const dialect = (e.target as HTMLSelectElement).value as EnglishDialect;
-    const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { dialect } });
-    stateSettings = res.settings;
+    try {
+      const dialect = (e.target as HTMLSelectElement).value as EnglishDialect;
+      const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { dialect } });
+      stateSettings = res.settings;
+    } catch {
+      // ignore
+    }
   });
 
   el<HTMLSelectElement>('pref-mode').addEventListener('change', async (e) => {
-    const mode = (e.target as HTMLSelectElement).value as CheckMode;
-    const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { mode } });
-    stateSettings = res.settings;
+    try {
+      const mode = (e.target as HTMLSelectElement).value as CheckMode;
+      const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { mode } });
+      stateSettings = res.settings;
+    } catch {
+      // ignore
+    }
   });
 
   el<HTMLInputElement>('pref-masking').addEventListener('change', async (e) => {
-    const syntaxMasking = (e.target as HTMLInputElement).checked;
-    const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { syntaxMasking } });
-    stateSettings = res.settings;
+    try {
+      const syntaxMasking = (e.target as HTMLInputElement).checked;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { syntaxMasking },
+      });
+      stateSettings = res.settings;
+    } catch {
+      // ignore
+    }
   });
 
   el<HTMLInputElement>('pref-badge').addEventListener('change', async (e) => {
-    const showFloatingBadge = (e.target as HTMLInputElement).checked;
-    const res = await sendRuntimeMessage({
-      type: 'UPDATE_SETTINGS',
-      settings: { showFloatingBadge },
-    });
-    stateSettings = res.settings;
+    try {
+      const showFloatingBadge = (e.target as HTMLInputElement).checked;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { showFloatingBadge },
+      });
+      stateSettings = res.settings;
+    } catch {
+      // ignore
+    }
   });
 
   el<HTMLSelectElement>('pref-site-mode').addEventListener('change', async (e) => {
-    const siteFilterMode = (e.target as HTMLSelectElement).value as SiteFilterMode;
-    const res = await sendRuntimeMessage({
-      type: 'UPDATE_SETTINGS',
-      settings: { siteFilterMode },
-    });
-    stateSettings = res.settings;
-    renderSettings(stateSettings);
+    try {
+      const siteFilterMode = (e.target as HTMLSelectElement).value as SiteFilterMode;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { siteFilterMode },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+    } catch {
+      // ignore
+    }
   });
 
-  // Add dictionary word
   el<HTMLButtonElement>('btn-add-dict').addEventListener('click', async () => {
     const input = el<HTMLInputElement>('input-dict-word');
     const word = input.value.trim();
     if (!word) return;
-    const res = await sendRuntimeMessage({ type: 'ADD_TO_DICTIONARY', word });
-    stateSettings = res.settings;
-    input.value = '';
-    renderSettings(stateSettings);
+    try {
+      await sendRuntimeMessage({ type: 'ADD_TO_DICTIONARY', word });
+      const fresh = await sendRuntimeMessage({ type: 'GET_STATE' });
+      stateSettings = fresh.settings;
+      input.value = '';
+      renderSettings(stateSettings);
+    } catch {
+      // ignore
+    }
   });
 
-  // Add site domain
   el<HTMLButtonElement>('btn-add-domain').addEventListener('click', async () => {
     const input = el<HTMLInputElement>('input-domain');
     const domain = normalizeDomain(input.value);
     if (!domain) return;
-    const isAllow = stateSettings.siteFilterMode === 'allowlist';
-    const current = isAllow ? stateSettings.allowedDomains : stateSettings.blockedDomains;
-    if (!current.includes(domain)) {
-      const patch = isAllow
-        ? { allowedDomains: [...current, domain] }
-        : { blockedDomains: [...current, domain] };
-      const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: patch });
-      stateSettings = res.settings;
-      renderSettings(stateSettings);
+    try {
+      const isAllow = stateSettings.siteFilterMode === 'allowlist';
+      const current = isAllow ? stateSettings.allowedDomains : stateSettings.blockedDomains;
+      if (!current.includes(domain)) {
+        const patch = isAllow
+          ? { allowedDomains: [...current, domain] }
+          : { blockedDomains: [...current, domain] };
+        const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: patch });
+        stateSettings = res.settings;
+        renderSettings(stateSettings);
+      }
+      input.value = '';
+    } catch {
+      // ignore
     }
-    input.value = '';
   });
 
-  // Reset ledger
   el<HTMLButtonElement>('btn-reset-ledger').addEventListener('click', async () => {
-    const res = await sendRuntimeMessage({ type: 'RESET_LEDGER' });
-    stateLedger = res.ledger;
-    renderLedger(stateLedger);
-    const drillRes2 = await sendRuntimeMessage({ type: 'GET_DRILLS', limit: 5 });
-    drills = drillRes2.drills;
-    drillIdx = 0;
-    drillScore = 0;
-    drillAnswered = false;
-    renderDrill();
+    try {
+      const res = await sendRuntimeMessage({ type: 'RESET_LEDGER' });
+      stateLedger = res.ledger;
+      renderLedger(stateLedger);
+      const drillRes2 = await sendRuntimeMessage({ type: 'GET_DRILLS', limit: 5 });
+      drills = drillRes2.drills;
+      drillIdx = 0;
+      drillScore = 0;
+      drillAnswered = false;
+      renderDrill();
+    } catch {
+      // ignore
+    }
   });
 
-  // Export JSON backup
+  // Export JSON backup (API key redacted; deferred revokeObjectURL)
   el<HTMLButtonElement>('btn-export-json').addEventListener('click', () => {
     const backup = exportUserData(stateSettings, stateLedger);
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -518,7 +653,38 @@ async function init(): Promise<void> {
     a.href = url;
     a.download = `aim-grammar-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  // Import JSON backup (preserves existing local API key)
+  const importInput = el<HTMLInputElement>('input-import-json');
+  el<HTMLButtonElement>('btn-import-json').addEventListener('click', () => {
+    importInput.click();
+  });
+  importInput.addEventListener('change', async () => {
+    const file = importInput.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const restored = await sendRuntimeMessage({ type: 'IMPORT_BACKUP', json: text });
+      stateSettings = restored.settings;
+      stateLedger = restored.ledger;
+      renderSettings(stateSettings);
+      renderLedger(stateLedger);
+      const drillRes2 = await sendRuntimeMessage({ type: 'GET_DRILLS', limit: 5 });
+      drills = drillRes2.drills;
+      drillIdx = 0;
+      drillScore = 0;
+      drillAnswered = false;
+      renderDrill();
+      activateTab('ai');
+      setAiStatus('Backup imported cleanly (existing API key preserved).', true);
+    } catch (err) {
+      activateTab('ai');
+      setAiStatus(err instanceof Error ? err.message : 'Failed to import backup.', false);
+    } finally {
+      importInput.value = '';
+    }
   });
 }
 

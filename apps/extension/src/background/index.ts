@@ -3,19 +3,60 @@ import {
   AimLinter,
   computeBulkFix,
   createEmptyLedger,
+  filterIssuesByContext,
   generatePracticeDrills,
+  getEngineCapabilities,
   getLocalBrowserModelSpec,
+  importUserData,
   mergeSettings,
   normalizeDomain,
+  recordDrillOutcome,
   recordFixInLedger,
   recordIssueFixInLedger,
+  resolveOverlappingIssues,
+  toContentScriptSettings,
   type EnglishDialect,
   type GrammarIssue,
   type LocalModelStatus,
   type UserSettings,
 } from '@aim-grammar/core';
 import type { ExtensionRequest, MessageEnvelope, TabCommandMessage } from '../shared/messages.js';
-import { loadLedger, loadSettings, saveLedger, saveSettings } from '../shared/storage.js';
+import {
+  loadCachedModelIds,
+  loadLedger,
+  loadPersistedModelStatus,
+  loadSettings,
+  markModelCached,
+  saveLedger,
+  savePersistedModelStatus,
+  saveSettings,
+  withStorageLock,
+} from '../shared/storage.js';
+
+const OFFSCREEN_IDLE_TTL_MS = 4 * 60 * 1000;
+
+export const ADMIN_ONLY_REQUEST_TYPES = new Set<ExtensionRequest['type']>([
+  'GET_STATE',
+  'UPDATE_SETTINGS',
+  'TOGGLE_SITE',
+  'REMOVE_FROM_DICTIONARY',
+  'PRELOAD_LOCAL_MODEL',
+  'GET_LOCAL_MODEL_STATUS',
+  'GET_DRILLS',
+  'RECORD_DRILL_OUTCOME',
+  'RESET_LEDGER',
+  'IMPORT_BACKUP',
+  'TEST_AI_CONNECTION',
+]);
+
+export function isPrivilegedExtensionSender(
+  sender: Pick<chrome.runtime.MessageSender, 'tab' | 'url'>,
+  extensionOrigin: string,
+): boolean {
+  if (sender.tab) return false;
+  if (!sender.url) return true; // Internal extension contexts without tab
+  return sender.url.startsWith(extensionOrigin);
+}
 
 let linterInstance: AimLinter | null = null;
 let linterInitPromise: Promise<AimLinter> | null = null;
@@ -23,24 +64,52 @@ let currentDialect: EnglishDialect = 'American';
 const aiClient = new AimAIClient();
 
 let offscreenCreating: Promise<void> | null = null;
+let offscreenIdleTimer: ReturnType<typeof setTimeout> | null = null;
+
 let cachedLocalStatus: LocalModelStatus = {
   state: 'idle',
-  modelId: 'Xenova/t5-base-grammar-correction',
+  modelId: 'vikasghodke/quietchip-grammar-coedit-small-onnx',
   device: 'unknown',
   progress: 0,
-  message: 'Not downloaded yet. Click Download & Warm Up to cache locally (~90–238 MB once).',
+  message: 'Not downloaded yet. Click Download & Warm Up to cache locally (~90 MB once).',
 };
 
-async function ensureOffscreenDocument(): Promise<void> {
+async function hasOffscreenContext(): Promise<boolean> {
   const runtimeWithContexts = chrome.runtime as typeof chrome.runtime & {
     getContexts?: (filter: { contextTypes: string[] }) => Promise<unknown[]>;
   };
-
   if (typeof runtimeWithContexts.getContexts === 'function') {
     const existing = await runtimeWithContexts.getContexts({
       contextTypes: ['OFFSCREEN_DOCUMENT'],
     });
-    if (existing.length > 0) return;
+    return existing.length > 0;
+  }
+  return false;
+}
+
+function scheduleOffscreenIdleReap(): void {
+  if (offscreenIdleTimer !== null) {
+    clearTimeout(offscreenIdleTimer);
+  }
+  offscreenIdleTimer = setTimeout(async () => {
+    offscreenIdleTimer = null;
+    try {
+      if (await hasOffscreenContext()) {
+        await chrome.runtime
+          .sendMessage({ target: 'offscreen', type: 'OFFSCREEN_DISPOSE' })
+          .catch(() => {});
+        await chrome.offscreen.closeDocument();
+      }
+    } catch {
+      // ignore if already closed
+    }
+  }, OFFSCREEN_IDLE_TTL_MS);
+}
+
+async function ensureOffscreenDocument(): Promise<void> {
+  if (await hasOffscreenContext()) {
+    scheduleOffscreenIdleReap();
+    return;
   }
 
   if (offscreenCreating) {
@@ -65,10 +134,12 @@ async function ensureOffscreenDocument(): Promise<void> {
     });
 
   await offscreenCreating;
+  scheduleOffscreenIdleReap();
 }
 
 async function callOffscreen<T>(payload: Record<string, unknown>): Promise<T> {
   await ensureOffscreenDocument();
+  scheduleOffscreenIdleReap();
   const res = (await chrome.runtime.sendMessage({
     target: 'offscreen',
     ...payload,
@@ -80,6 +151,46 @@ async function callOffscreen<T>(payload: Record<string, unknown>): Promise<T> {
     throw new Error(res.error);
   }
   return res.data;
+}
+
+async function getHydratedLocalStatus(activeModelId?: string): Promise<LocalModelStatus> {
+  // 1. If offscreen document is currently alive, ask it directly for live status
+  if (await hasOffscreenContext()) {
+    try {
+      const live = (await chrome.runtime.sendMessage({
+        target: 'offscreen',
+        type: 'OFFSCREEN_GET_STATUS',
+      })) as MessageEnvelope<LocalModelStatus>;
+      if (live?.ok && live.data) {
+        cachedLocalStatus = live.data;
+        await savePersistedModelStatus(live.data);
+        return live.data;
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // 2. Rehydrate from session storage if SW woke up
+  const persisted = await loadPersistedModelStatus();
+  if (persisted && persisted.state !== 'idle') {
+    cachedLocalStatus = persisted;
+  }
+
+  // 3. Check persistent cached-model list so SW restarts still know the model is cached on disk
+  const targetModel = getLocalBrowserModelSpec(activeModelId || cachedLocalStatus.modelId).id;
+  const cachedIds = await loadCachedModelIds();
+  if (cachedIds.includes(targetModel) && cachedLocalStatus.state === 'idle') {
+    cachedLocalStatus = {
+      state: 'ready',
+      modelId: targetModel,
+      device: cachedLocalStatus.device === 'unknown' ? 'webgpu' : cachedLocalStatus.device,
+      progress: 100,
+      message: 'Cached locally in browser (loads on demand)',
+    };
+  }
+
+  return cachedLocalStatus;
 }
 
 async function getLinter(dialect: EnglishDialect): Promise<AimLinter> {
@@ -113,8 +224,13 @@ async function getLinter(dialect: EnglishDialect): Promise<AimLinter> {
 
 async function broadcastSettings(settings: UserSettings): Promise<void> {
   try {
+    const localStatus = await getHydratedLocalStatus(settings.ai.model);
     const tabs = await chrome.tabs.query({});
-    const msg: TabCommandMessage = { type: 'SETTINGS_UPDATED', settings };
+    const msg: TabCommandMessage = {
+      type: 'SETTINGS_UPDATED',
+      settings: toContentScriptSettings(settings),
+      localStatus,
+    };
     await Promise.allSettled(
       tabs
         .filter((t) => typeof t.id === 'number')
@@ -132,6 +248,13 @@ async function runConfiguredContextAI(
 ): Promise<{ issues: GrammarIssue[]; correctedText?: string; engineLabel: string }> {
   if (settings.ai.provider === 'local_browser') {
     const modelId = getLocalBrowserModelSpec(settings.ai.model).id;
+    const cachedIds = await loadCachedModelIds();
+    if (settings.offlineOnly && !cachedIds.includes(modelId)) {
+      throw new Error(
+        'Offline-Only mode is active and the local neural model is not cached yet. Disable Offline-Only once to download it.',
+      );
+    }
+
     const data = await callOffscreen<{
       correctedText: string;
       issues: GrammarIssue[];
@@ -141,65 +264,112 @@ async function runConfiguredContextAI(
       modelId,
       text,
       mode,
+      offlineOnly: settings.offlineOnly,
+      syntaxMasking: settings.syntaxMasking,
     });
     cachedLocalStatus = data.status;
+    await savePersistedModelStatus(data.status);
+    if (data.status.state === 'ready') {
+      await markModelCached(modelId);
+    }
+
+    const filtered = filterIssuesByContext(data.issues, text, {
+      syntaxMasking: settings.syntaxMasking,
+      personalDictionary: settings.personalDictionary,
+      disabledRules: settings.disabledRules,
+    });
     return {
-      issues: data.issues,
+      issues: filtered,
       correctedText: data.correctedText,
       engineLabel: `Local Neural (${data.status.device.toUpperCase()})`,
     };
   }
 
-  const issues = await aiClient.analyzeWithContext(text, settings.ai, settings.offlineOnly);
-  return { issues, engineLabel: `${settings.ai.provider} (${settings.ai.model})` };
+  const rawIssues = await aiClient.analyzeWithContext(
+    text,
+    settings.ai,
+    settings.offlineOnly,
+    settings.syntaxMasking,
+  );
+  const filtered = filterIssuesByContext(rawIssues, text, {
+    syntaxMasking: settings.syntaxMasking,
+    personalDictionary: settings.personalDictionary,
+    disabledRules: settings.disabledRules,
+  });
+  return { issues: filtered, engineLabel: `${settings.ai.provider} (${settings.ai.model})` };
 }
 
-async function handleRequest(request: ExtensionRequest): Promise<unknown> {
+export async function handleExtensionRequest(
+  request: ExtensionRequest,
+  sender: Pick<chrome.runtime.MessageSender, 'tab' | 'url'>,
+): Promise<unknown> {
+  const extensionOrigin = chrome.runtime.getURL('');
+  if (
+    ADMIN_ONLY_REQUEST_TYPES.has(request.type) &&
+    !isPrivilegedExtensionSender(sender, extensionOrigin)
+  ) {
+    throw new Error(`Unauthorized sender for privileged action: ${request.type}`);
+  }
+
   switch (request.type) {
     case 'GET_STATE': {
       const [settings, ledger] = await Promise.all([loadSettings(), loadLedger()]);
       return { settings, ledger };
     }
 
+    case 'GET_CONTENT_STATE': {
+      const settings = await loadSettings();
+      const localStatus = await getHydratedLocalStatus(settings.ai.model);
+      return { settings: toContentScriptSettings(settings), localStatus };
+    }
+
     case 'UPDATE_SETTINGS': {
-      const current = await loadSettings();
-      const next = await saveSettings(
-        mergeSettings({
-          ...current,
-          ...request.settings,
-          ai: { ...current.ai, ...(request.settings.ai ?? {}) },
-        }),
-      );
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        return saveSettings(
+          mergeSettings({
+            ...current,
+            ...request.settings,
+            ai: { ...current.ai, ...(request.settings.ai ?? {}) },
+          }),
+        );
+      });
       await broadcastSettings(next);
-      const ledger = await loadLedger();
-      return { settings: next, ledger };
+      return { settings: next, ledger: await loadLedger() };
+    }
+
+    case 'SET_MODE': {
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        return saveSettings({ ...current, mode: request.mode === 'tutor' ? 'tutor' : 'fast' });
+      });
+      await broadcastSettings(next);
+      const localStatus = await getHydratedLocalStatus(next.ai.model);
+      return { settings: toContentScriptSettings(next), localStatus };
     }
 
     case 'TOGGLE_SITE': {
       const host = normalizeDomain(request.hostname);
-      const current = await loadSettings();
-      if (!host) {
-        const ledger = await loadLedger();
-        return { settings: current, ledger };
-      }
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        if (!host) return current;
 
-      if (current.siteFilterMode === 'allowlist') {
-        const exists = current.allowedDomains.some((d) => normalizeDomain(d) === host);
-        const allowedDomains = exists
-          ? current.allowedDomains.filter((d) => normalizeDomain(d) !== host)
-          : [...current.allowedDomains, host];
-        const next = await saveSettings({ ...current, allowedDomains });
-        await broadcastSettings(next);
-        return { settings: next, ledger: await loadLedger() };
-      } else {
-        const exists = current.blockedDomains.some((d) => normalizeDomain(d) === host);
-        const blockedDomains = exists
-          ? current.blockedDomains.filter((d) => normalizeDomain(d) !== host)
-          : [...current.blockedDomains, host];
-        const next = await saveSettings({ ...current, blockedDomains });
-        await broadcastSettings(next);
-        return { settings: next, ledger: await loadLedger() };
-      }
+        if (current.siteFilterMode === 'allowlist') {
+          const exists = current.allowedDomains.some((d) => normalizeDomain(d) === host);
+          const allowedDomains = exists
+            ? current.allowedDomains.filter((d) => normalizeDomain(d) !== host)
+            : [...current.allowedDomains, host];
+          return saveSettings({ ...current, allowedDomains });
+        } else {
+          const exists = current.blockedDomains.some((d) => normalizeDomain(d) === host);
+          const blockedDomains = exists
+            ? current.blockedDomains.filter((d) => normalizeDomain(d) !== host)
+            : [...current.blockedDomains, host];
+          return saveSettings({ ...current, blockedDomains });
+        }
+      });
+      await broadcastSettings(next);
+      return { settings: next, ledger: await loadLedger() };
     }
 
     case 'LINT_TEXT': {
@@ -217,15 +387,18 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
 
     case 'ANALYZE_CONTEXT_AI': {
       const settings = await loadSettings();
-      if (settings.ai.provider === 'none') {
-        return { issues: [] };
-      }
+      if (settings.ai.provider === 'none') return { issues: [] };
       if (settings.offlineOnly && settings.ai.provider !== 'local_browser') {
         return { issues: [] };
       }
-      // For local_browser auto-check, only run automatically if already downloaded/ready so we don't surprise-download 200MB on first keypress
-      if (settings.ai.provider === 'local_browser' && cachedLocalStatus.state !== 'ready') {
-        return { issues: [] };
+      if (settings.ai.provider === 'local_browser') {
+        const modelId = getLocalBrowserModelSpec(settings.ai.model).id;
+        const cachedIds = await loadCachedModelIds();
+        const status = await getHydratedLocalStatus(modelId);
+        // Never surprise-download 90-238 MB during background auto-check
+        if (!cachedIds.includes(modelId) && status.state !== 'ready') {
+          return { issues: [] };
+        }
       }
       const { issues } = await runConfiguredContextAI(request.text, settings, 'grammar');
       return { issues };
@@ -261,35 +434,34 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
         }
       }
 
-      // Context AI / Local Neural edits take priority on overlapping spans; keep non-overlapping offline fixes too
-      const merged: GrammarIssue[] = [...aiIssues];
-      for (const off of offlineIssues) {
-        const overlaps = merged.some(
-          (m) => off.span.start < m.span.end && off.span.end > m.span.start,
-        );
-        if (!overlaps) merged.push(off);
-      }
-      merged.sort((a, b) => a.span.start - b.span.start);
-
+      const merged = resolveOverlappingIssues([...aiIssues, ...offlineIssues]);
       const result = computeBulkFix(request.text, merged, 'safe');
-      let ledger = await loadLedger();
-      for (const applied of result.applied) {
-        ledger = recordFixInLedger(ledger, applied, request.text);
-      }
       if (result.applied.length > 0) {
-        await saveLedger(ledger);
+        await withStorageLock(async () => {
+          let ledger = await loadLedger();
+          for (const applied of result.applied) {
+            ledger = recordFixInLedger(ledger, applied, request.text);
+          }
+          await saveLedger(ledger);
+        });
       }
-      return { result, usedAI, aiError, ledger };
+      return { result, usedAI, aiError };
     }
 
     case 'FIX_ADVISORY_ISSUE': {
       const settings = await loadSettings();
+      const caps = getEngineCapabilities(settings.ai);
       if (settings.ai.provider === 'none') {
         throw new Error(
-          'Select Built-In Local Neural Grammar, Ollama, or a cloud key in Settings to split/fix advisory warnings.',
+          'Select Built-In Local Neural (CoEdIT), Ollama, or a cloud key in Settings to split/fix advisory warnings.',
         );
       }
       if (settings.ai.provider === 'local_browser') {
+        if (!caps.simplify && request.issue.ruleId === 'LongSentences') {
+          throw new Error(
+            'Your selected local model only does grammar fixes. Switch to CoEdIT Small, Ollama, or a cloud model in Settings to split long sentences.',
+          );
+        }
         const aiRes = await runConfiguredContextAI(request.sentence, settings, 'simplify');
         const fixed = aiRes.correctedText?.trim() || request.sentence;
         return { replacementText: fixed, engineLabel: aiRes.engineLabel };
@@ -308,73 +480,111 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
 
     case 'APPLY_BULK_FIX': {
       const result = computeBulkFix(request.text, request.issues, request.scope);
-      let ledger = await loadLedger();
-      for (const applied of result.applied) {
-        ledger = recordFixInLedger(ledger, applied, request.text);
-      }
       if (result.applied.length > 0) {
-        await saveLedger(ledger);
+        await withStorageLock(async () => {
+          let ledger = await loadLedger();
+          for (const applied of result.applied) {
+            ledger = recordFixInLedger(ledger, applied, request.text);
+          }
+          await saveLedger(ledger);
+        });
       }
-      return { result, ledger };
+      return { result };
     }
 
     case 'RECORD_SINGLE_FIX': {
-      let ledger = await loadLedger();
-      ledger = recordIssueFixInLedger(
-        ledger,
-        request.issue,
-        request.replacementText,
-        request.sourceText,
-      );
-      await saveLedger(ledger);
+      await withStorageLock(async () => {
+        let ledger = await loadLedger();
+        ledger = recordIssueFixInLedger(
+          ledger,
+          request.issue,
+          request.replacementText,
+          request.sourceText,
+        );
+        await saveLedger(ledger);
+      });
+      return { recorded: true };
+    }
+
+    case 'RECORD_DRILL_OUTCOME': {
+      const ledger = await withStorageLock(async () => {
+        const current = await loadLedger();
+        const updated = recordDrillOutcome(current, request.ruleId, request.correct);
+        return saveLedger(updated);
+      });
       return { ledger };
     }
 
     case 'ADD_TO_DICTIONARY': {
       const word = request.word.trim();
-      const current = await loadSettings();
-      if (word && !current.personalDictionary.some((w) => w.toLowerCase() === word.toLowerCase())) {
-        const next = await saveSettings({
-          ...current,
-          personalDictionary: [...current.personalDictionary, word],
-        });
-        await broadcastSettings(next);
-        return { settings: next, ledger: await loadLedger() };
-      }
-      return { settings: current, ledger: await loadLedger() };
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        if (word && !current.personalDictionary.some((w) => w.toLowerCase() === word.toLowerCase())) {
+          return saveSettings({
+            ...current,
+            personalDictionary: [...current.personalDictionary, word],
+          });
+        }
+        return current;
+      });
+      await broadcastSettings(next);
+      const localStatus = await getHydratedLocalStatus(next.ai.model);
+      return { settings: toContentScriptSettings(next), localStatus };
     }
 
     case 'REMOVE_FROM_DICTIONARY': {
       const target = request.word.trim().toLowerCase();
-      const current = await loadSettings();
-      const next = await saveSettings({
-        ...current,
-        personalDictionary: current.personalDictionary.filter(
-          (w) => w.trim().toLowerCase() !== target,
-        ),
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        return saveSettings({
+          ...current,
+          personalDictionary: current.personalDictionary.filter(
+            (w) => w.trim().toLowerCase() !== target,
+          ),
+        });
       });
       await broadcastSettings(next);
       return { settings: next, ledger: await loadLedger() };
     }
 
     case 'DISABLE_RULE': {
-      const current = await loadSettings();
-      if (!current.disabledRules.includes(request.ruleId)) {
-        const next = await saveSettings({
-          ...current,
-          disabledRules: [...current.disabledRules, request.ruleId],
-        });
-        await broadcastSettings(next);
-        return { settings: next, ledger: await loadLedger() };
-      }
-      return { settings: current, ledger: await loadLedger() };
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        if (!current.disabledRules.includes(request.ruleId)) {
+          return saveSettings({
+            ...current,
+            disabledRules: [...current.disabledRules, request.ruleId],
+          });
+        }
+        return current;
+      });
+      await broadcastSettings(next);
+      const localStatus = await getHydratedLocalStatus(next.ai.model);
+      return { settings: toContentScriptSettings(next), localStatus };
     }
 
     case 'REWRITE_TEXT': {
       const settings = await loadSettings();
+      const caps = getEngineCapabilities(settings.ai);
       if (settings.ai.provider === 'local_browser') {
-        const mode = request.preset === 'concise' || request.preset === 'direct' ? 'simplify' : 'grammar';
-        const aiRes = await runConfiguredContextAI(request.text, settings, mode);
+        if (request.preset !== 'minimal_voice_lock' && !caps.toneRewrite) {
+          if ((request.preset === 'concise' || request.preset === 'direct') && caps.simplify) {
+            const aiRes = await runConfiguredContextAI(request.text, settings, 'simplify');
+            return {
+              result: {
+                originalText: request.text,
+                rewrittenText: aiRes.correctedText || request.text,
+                preset: request.preset,
+                provider: 'local_browser',
+                model: settings.ai.model,
+              },
+            };
+          }
+          throw new Error(
+            'Tone rewrites (Formal, Casual, Direct) require Ollama, LM Studio, or a cloud API key in Settings.',
+          );
+        }
+        const aiRes = await runConfiguredContextAI(request.text, settings, 'grammar');
         return {
           result: {
             originalText: request.text,
@@ -390,24 +600,18 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
         request.preset,
         settings.ai,
         settings.offlineOnly,
+        settings.syntaxMasking,
       );
       return { result };
     }
 
     case 'EXPLAIN_ISSUE_AI': {
       const settings = await loadSettings();
-      if (settings.ai.provider === 'local_browser') {
-        const aiRes = await runConfiguredContextAI(request.sentence, settings, 'grammar');
-        return {
-          result: {
-            issueId: request.issue.id,
-            explanation: request.issue.lesson.whyItMatters,
-            correctedSentence: aiRes.correctedText || request.sentence,
-            ruleTakeaway: request.issue.lesson.tip,
-            provider: 'local_browser',
-            model: settings.ai.model,
-          },
-        };
+      const caps = getEngineCapabilities(settings.ai);
+      if (!caps.explain) {
+        throw new Error(
+          'Custom sentence-level AI explanations require Ollama, LM Studio, or a cloud API key in Settings.',
+        );
       }
       const result = await aiClient.explainIssue(
         request.sentence,
@@ -421,16 +625,30 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
     case 'PRELOAD_LOCAL_MODEL': {
       const settings = await loadSettings();
       const modelId = getLocalBrowserModelSpec(request.modelId || settings.ai.model).id;
+      const cachedIds = await loadCachedModelIds();
+      if (settings.offlineOnly && !cachedIds.includes(modelId)) {
+        throw new Error(
+          'Offline-Only mode is enabled. Disable Offline-Only temporarily to download and cache the local model.',
+        );
+      }
       const status = await callOffscreen<LocalModelStatus>({
         type: 'OFFSCREEN_PRELOAD',
         modelId,
+        offlineOnly: settings.offlineOnly,
       });
       cachedLocalStatus = status;
+      await savePersistedModelStatus(status);
+      if (status.state === 'ready') {
+        await markModelCached(modelId);
+      }
+      await broadcastSettings(settings);
       return { status };
     }
 
     case 'GET_LOCAL_MODEL_STATUS': {
-      return { status: cachedLocalStatus };
+      const settings = await loadSettings();
+      const status = await getHydratedLocalStatus(settings.ai.model);
+      return { status };
     }
 
     case 'OPEN_DASHBOARD': {
@@ -456,15 +674,27 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
 
     case 'RESET_LEDGER': {
       const empty = createEmptyLedger();
-      await saveLedger(empty);
+      await withStorageLock(() => saveLedger(empty));
       return { ledger: empty };
+    }
+
+    case 'IMPORT_BACKUP': {
+      const imported = await withStorageLock(async () => {
+        const current = await loadSettings();
+        const { settings, ledger } = importUserData(request.json, current);
+        const savedSettings = await saveSettings(settings);
+        const savedLedger = await saveLedger(ledger);
+        return { settings: savedSettings, ledger: savedLedger };
+      });
+      await broadcastSettings(imported.settings);
+      return imported;
     }
 
     case 'TEST_AI_CONNECTION': {
       const settings = await loadSettings();
       if (settings.ai.provider === 'local_browser') {
         const aiRes = await runConfiguredContextAI(
-          'I think its works decent on horribly typed wort\'s.',
+          "I think its works decent on horribly typed wort's.",
           settings,
           'grammar',
         );
@@ -484,56 +714,62 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
   }
 }
 
-chrome.runtime.onMessage.addListener(
-  (
-    request: ExtensionRequest & { target?: string; status?: LocalModelStatus },
-    _sender: chrome.runtime.MessageSender,
-    sendResponse: (response: MessageEnvelope<unknown>) => void,
-  ) => {
-    // Messages specifically targeted at the offscreen document are handled by offscreen.js
-    if (request?.target === 'offscreen') return false;
+if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
+  chrome.runtime.onMessage.addListener(
+    (
+      request: ExtensionRequest & { target?: string; status?: LocalModelStatus },
+      sender: chrome.runtime.MessageSender,
+      sendResponse: (response: MessageEnvelope<unknown>) => void,
+    ) => {
+      if (request?.target === 'offscreen') return false;
 
-    if ((request as { type?: string })?.type === 'OFFSCREEN_MODEL_STATUS' && request.status) {
-      cachedLocalStatus = request.status;
-      return false;
+      if ((request as { type?: string })?.type === 'OFFSCREEN_MODEL_STATUS' && request.status) {
+        cachedLocalStatus = request.status;
+        void savePersistedModelStatus(request.status);
+        return false;
+      }
+
+      handleExtensionRequest(request, sender)
+        .then((data) => sendResponse({ ok: true, data }))
+        .catch((err: unknown) => {
+          const message = err instanceof Error ? err.message : String(err);
+          sendResponse({ ok: false, error: message });
+        });
+      return true;
+    },
+  );
+}
+
+if (typeof chrome !== 'undefined' && chrome.commands?.onCommand) {
+  chrome.commands.onCommand.addListener(async (command) => {
+    const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!activeTab?.id) return;
+
+    if (command === 'toggle-mode') {
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        return saveSettings({
+          ...current,
+          mode: current.mode === 'fast' ? 'tutor' : 'fast',
+        });
+      });
+      await broadcastSettings(next);
+      return;
     }
 
-    handleRequest(request)
-      .then((data) => sendResponse({ ok: true, data }))
-      .catch((err: unknown) => {
-        const message = err instanceof Error ? err.message : String(err);
-        sendResponse({ ok: false, error: message });
+    const msg: TabCommandMessage | null =
+      command === 'fix-all-spelling'
+        ? { type: 'CMD_FIX_ALL_SPELLING' }
+        : command === 'fix-all-safe'
+          ? { type: 'CMD_FIX_ALL_SAFE' }
+          : command === 'smart-fix'
+            ? { type: 'CMD_SMART_FIX' }
+            : null;
+
+    if (msg) {
+      chrome.tabs.sendMessage(activeTab.id, msg).catch(() => {
+        // active tab may not have a content script
       });
-    return true;
-  },
-);
-
-chrome.commands.onCommand.addListener(async (command) => {
-  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!activeTab?.id) return;
-
-  if (command === 'toggle-mode') {
-    const current = await loadSettings();
-    const next = await saveSettings({
-      ...current,
-      mode: current.mode === 'fast' ? 'tutor' : 'fast',
-    });
-    await broadcastSettings(next);
-    return;
-  }
-
-  const msg: TabCommandMessage | null =
-    command === 'fix-all-spelling'
-      ? { type: 'CMD_FIX_ALL_SPELLING' }
-      : command === 'fix-all-safe'
-        ? { type: 'CMD_FIX_ALL_SAFE' }
-        : command === 'smart-fix'
-          ? { type: 'CMD_SMART_FIX' }
-          : null;
-
-  if (msg) {
-    chrome.tabs.sendMessage(activeTab.id, msg).catch(() => {
-      // active tab may not have a content script
-    });
-  }
-});
+    }
+  });
+}
