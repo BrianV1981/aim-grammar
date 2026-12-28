@@ -1,6 +1,6 @@
 # Build, Test & Release Workflow (`aim-grammar`)
 
-## Commands (Run from `/home/kingb/aim-grammar`)
+## Commands (Run from Repository Root)
 - `npm test` — Builds `@aim-grammar/core`, runs Vitest across `packages/core` (46 tests, 13 files) and `apps/extension` (23 tests, 7 files) — **69/69 tests**.
 - `npm run typecheck` — Builds `@aim-grammar/core` declarations, runs `tsc --noEmit` across all 5 workspaces (`packages/core`, `apps/extension`, `apps/vscode`, `apps/obsidian`, `apps/desktop`).
 - `npm run build` — Compiles `@aim-grammar/core` and bundles minified Chromium MV3 extension to `apps/extension/dist` (stamping version from `apps/extension/package.json` into `dist/manifest.json`).
@@ -12,9 +12,9 @@
 - **GitHub Actions CI (`.github/workflows/ci.yml`):** Runs `npm ci`, 5-workspace `typecheck`, `npm test`, `npm run build && npm run build:firefox`, and live Playwright Chromium E2E on push/PR to `main` (currently blocked on private repo by GitHub account billing limit; auto-greens on `PUBLIC` flip or billing update — tracked in `#46`).
 
 ## Browser Testing Locations (Operator Machine: WSL2 + Windows 11)
-- **Windows 11 Chrome / Brave / Edge:** Load unpacked from `C:\Users\kingb\aim-grammar-ext` (avoids WSL UNC disconnects). After clicking Reload, refresh already-open tabs (`Ctrl+R`) so new content scripts attach.
-- **WSL Linux Chrome / Chromium:** Load unpacked from `/home/kingb/aim-grammar/apps/extension/dist`.
-- **Firefox (`about:debugging` → Load Temporary Add-on):** Load `manifest.json` from `/home/kingb/aim-grammar/apps/extension/dist-firefox/`.
+- **Windows 11 Chrome / Brave / Edge:** Load unpacked from `C:\Users\<user>\aim-grammar-ext` (avoids WSL UNC disconnects). After clicking Reload, refresh already-open tabs (`Ctrl+R`) so new content scripts attach.
+- **WSL Linux Chrome / Chromium:** Load unpacked from `apps/extension/dist`.
+- **Firefox (`about:debugging` → Load Temporary Add-on):** Load `manifest.json` from `apps/extension/dist-firefox/`.
 - **Grammarly Extension ID:** `kbfnbcaeplbcioakkpcpgfkobkghlhen` (found in Windows Chrome Default + Profile 22, Windows Brave Default, WSL Chrome Default).
 
 ## Release History (`v0.3.1` → `v1.0.0`)

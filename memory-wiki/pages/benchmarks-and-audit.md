@@ -20,11 +20,11 @@
 - **Artifacts:** `benchmarks/STUDY_REPORT.md`, `docs/BENCHMARK_ARTICLE.md`, `docs/USER_GUIDE.md`, 5 live proof screenshots + 5 `@2x` data charts (`chart-01`–`chart-05`, zero unmeasured estimates).
 
 ## `aim-auditor` Verification History (`#34`)
-- **Living Audit Path:** `/home/kingb/aim-agents/aim-auditor/artifacts/AUDIT_AIM_GRAMMAR.md`
+- **Living Audit Path:** `../aim-agents/aim-auditor/artifacts/AUDIT_AIM_GRAMMAR.md` (external auditor workspace)
 - **Pass 1 (`5eea514`, `v1.0.1`) — Grade `C+`:** Minted `GRAM-001`–`009` (`3` HIGH, `5` MED, `1` LOW).
 - **Pass 2 (`dabd9af`, `v1.0.2`, `#37`–`#45` closed) — Grade `A−` (`PASS`, cleared for publication & daily driving):**
   - Closed `7/9` (all `3/3` HIGH + `4/5` MED; `0` CRITICAL/HIGH open).
-  - Remaining 2 non-blocking items tracked in **`#46`**: `GRAM-007` (partial — `.github/workflows/ci.yml` triggered run `52305728796` cleanly, runner blocked solely by GitHub private-repo billing limit) and `GRAM-009` (partial — sync `apps/desktop/src-tauri/tauri.conf.json` in `bump-version.mjs` + scrub `/home/kingb` & brain paths in `HANDOFF.md`/`memory-wiki/` & prune `archive-fix/*` before flipping `PRIVATE → PUBLIC`).
+  - Remaining 2 non-blocking items tracked in **`#46`**: `GRAM-007` (partial — `.github/workflows/ci.yml` triggered run `52305728796` cleanly, runner blocked solely by GitHub private-repo billing limit) and `GRAM-009` (partial — sync `apps/desktop/src-tauri/tauri.conf.json` & `Cargo.toml` in `bump-version.mjs`, scrub workstation-specific paths in `HANDOFF.md`/`memory-wiki/`, and prune `archive-fix/*` before flipping `PRIVATE → PUBLIC`).
 
 ## Phased Roadmap (`A− → A+ → S-Tier`, Master Tracker `#55`)
 - **Phase F (`A+`):** `#46` (Pre-public + green CI), `#47` (Store/release packaging: CWS `.zip`, AMO `.xpi`, VS Code `.vsix`, Obsidian bundle), `#48` (Minimal-edit neural diff guard + Tier 0 agreement/article rules), `#49` (Rich-text editor matrix: Lexical, ProseMirror/TipTap, Slate, multi-line `contenteditable`).

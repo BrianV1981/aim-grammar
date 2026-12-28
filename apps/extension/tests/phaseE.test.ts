@@ -1,8 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { filterObsidianIssues, findObsidianMaskedRanges } from '../../obsidian/src/maskObsidian.js';
 import { analyzeDesktopDraft, applyDesktopBulkFix } from '../../desktop/src/hud.js';
 
-describe('Phase E (#27/#28): Obsidian Masking & Desktop Hotkey HUD Core Integration', () => {
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(__dirname, '../../..');
+
+describe('Phase E (#27/#28) & #46: Obsidian Masking, Desktop HUD & Workspace Version Sync', () => {
   it('#27: masks YAML frontmatter, [[wikilinks]], ![[embeds]], and #tags in Obsidian notes', () => {
     const note = [
       '---',
@@ -39,5 +45,28 @@ describe('Phase E (#27/#28): Obsidian Masking & Desktop Hotkey HUD Core Integrat
     const fixed = applyDesktopBulkFix(draft, 'safe');
     expect(fixed.fixedText).toContain('should have');
     expect(fixed.fixedText).toContain('faster than');
+  });
+
+  it('#46: keeps all 5 workspaces, extension/Obsidian manifests, and Tauri configs synced to root version', () => {
+    const rootVersion = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')).version;
+    const jsonManifests = [
+      'packages/core/package.json',
+      'apps/extension/package.json',
+      'apps/extension/public/manifest.json',
+      'apps/vscode/package.json',
+      'apps/obsidian/package.json',
+      'apps/obsidian/manifest.json',
+      'apps/desktop/package.json',
+      'apps/desktop/src-tauri/tauri.conf.json',
+    ];
+
+    for (const rel of jsonManifests) {
+      const parsed = JSON.parse(readFileSync(resolve(repoRoot, rel), 'utf8'));
+      expect(parsed.version, `${rel} version mismatch`).toBe(rootVersion);
+    }
+
+    const cargoToml = readFileSync(resolve(repoRoot, 'apps/desktop/src-tauri/Cargo.toml'), 'utf8');
+    const match = cargoToml.match(/\[package\][\s\S]*?^version\s*=\s*"([^"]+)"/m);
+    expect(match?.[1], 'Cargo.toml [package] version mismatch').toBe(rootVersion);
   });
 });

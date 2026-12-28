@@ -11,7 +11,7 @@
 | Session | Work | Status |
 |---------|------|--------|
 | `723e1f7e` | Phase 1: `@aim-grammar/core` (Harper WASM, syntax masking, 1-click bulk fix, Grammar Tutor, Mistake Ledger, local/cloud AI) + Chromium MV3 extension (`5142089`) | ✅ RESOLVED |
-| `723e1f7e` | Windows 11 native unpacked mirror (`npm run sync:win` → `C:\Users\kingb\aim-grammar-ext`) & clean-checkout typecheck (`91ff5ec`) | ✅ RESOLVED |
+| `723e1f7e` | Windows 11 native unpacked mirror (`npm run sync:win` → `C:\Users\<user>\aim-grammar-ext`) & clean-checkout typecheck (`91ff5ec`) | ✅ RESOLVED |
 | `723e1f7e` | Context-aware grammar overhaul: QWERTY/Damerau reranker, offline context rules, stray-semicolon healer, `Smart Fix` (`Alt+Shift+A`) (`b05e3f2`) | ✅ RESOLVED |
 | `723e1f7e` | Phase 2: MV3 Offscreen WebGPU/WASM neural GEC (`Transformers.js`), word-level diff-to-issues, advisory 1-click split/fix, `⚙` quick-settings button (`90fc7a7`, `9c2e442`) | ✅ RESOLVED |
 | `723e1f7e` | `v0.2.0` UX/Editor upgrades: `insertText` rich-editor compat, selection-scoped AI, Fast Mode hover-to-fix, red/green diff receipts, readability stats, auto-versioning, reload notice, `ⓘ` info bubbles on all settings (`57a75c2`, `#1`–`#6`) | ✅ RESOLVED |
@@ -32,20 +32,20 @@
 - **Repo:** `https://github.com/BrianV1981/aim-grammar` (currently `PRIVATE`; `main` at `dabd9af`, clean; `#1`–`#45` closed; `#46`–`#55` open for Phases F–H)
 - **Host:** WSL2 Ubuntu on Windows 11 (`Node v22.22.0`, `npm 10.9.4`, `gh` authenticated as `BrianV1981`, `ollama` with `qwen2.5vl:3b`)
 - **Built Extension Paths (`v1.0.2`):**
-  - WSL Linux Chromium/Chrome: `/home/kingb/aim-grammar/apps/extension/dist`
-  - Windows 11 Chrome/Brave/Edge: `C:\Users\kingb\aim-grammar-ext` (`/mnt/c/Users/kingb/aim-grammar-ext`)
-  - Firefox MV3 (`about:debugging`): `/home/kingb/aim-grammar/apps/extension/dist-firefox`
+  - WSL Linux Chromium/Chrome: `apps/extension/dist`
+  - Windows 11 Chrome/Brave/Edge: `C:\Users\<user>\aim-grammar-ext` (`/mnt/c/Users/<user>/aim-grammar-ext`)
+  - Firefox MV3 (`about:debugging`): `apps/extension/dist-firefox`
 
 ### Your Knowledge Base
-- `/home/kingb/aim-grammar/memory-wiki/index.md`
-- `/home/kingb/aim-grammar/memory-wiki/pages/architecture.md`
-- `/home/kingb/aim-grammar/memory-wiki/pages/security-and-lifecycle.md`
-- `/home/kingb/aim-grammar/memory-wiki/pages/development-and-release.md`
-- `/home/kingb/aim-grammar/memory-wiki/pages/benchmarks-and-audit.md`
-- `/home/kingb/aim-agents/aim-auditor/artifacts/AUDIT_AIM_GRAMMAR.md`
-- `/home/kingb/aim-grammar/benchmarks/STUDY_REPORT.md`
-- `/home/kingb/aim-grammar/docs/BENCHMARK_ARTICLE.md`
-- `/home/kingb/aim-grammar/docs/USER_GUIDE.md`
+- `memory-wiki/index.md`
+- `memory-wiki/pages/architecture.md`
+- `memory-wiki/pages/security-and-lifecycle.md`
+- `memory-wiki/pages/development-and-release.md`
+- `memory-wiki/pages/benchmarks-and-audit.md`
+- `../aim-agents/aim-auditor/artifacts/AUDIT_AIM_GRAMMAR.md` (external auditor workspace)
+- `benchmarks/STUDY_REPORT.md`
+- `docs/BENCHMARK_ARTICLE.md`
+- `docs/USER_GUIDE.md`
 
 ---
 
@@ -54,37 +54,37 @@ Execute the Operator-approved phased roadmap starting with **Phase F** (`A+` Pub
 
 ### Execution Queue (in order — Phase F: `#46`–`#49`)
 #### 1️⃣ `#46` — Pre-Public Release Checklist & Green Public CI (`GRAM-007` / `GRAM-009`)
-**Problem:** Two non-blocking partial audit items hold `aim-grammar` at `A−` instead of `A`: `apps/desktop/src-tauri/tauri.conf.json` is still `1.0.0` (not in `bump-version.mjs`), `HANDOFF.md`/`memory-wiki/` still contain `/home/kingb` & brain paths + 19 remote `archive-fix/*` branches exist before public flip, and `.github/workflows/ci.yml` runner (`run 52305728796`) was held by GitHub's private-repo account billing limit.
-**Fix:** Add `apps/desktop/src-tauri/tauri.conf.json` to `bump-version.mjs`, confirm with Operator before flipping `PRIVATE → PUBLIC` (scrubbing host paths / pruning `archive-fix/*`), and confirm `.github/workflows/ci.yml` turns green.
+**Problem:** Two non-blocking partial audit items hold `aim-grammar` at `A−` instead of `A`: `apps/desktop/src-tauri/tauri.conf.json` is still `1.0.0` (not in `bump-version.mjs`), `HANDOFF.md`/`memory-wiki/` still contain workstation host paths + 19 remote `archive-fix/*` branches exist before public flip, and `.github/workflows/ci.yml` runner (`run 52305728796`) was held by GitHub's private-repo account billing limit.
+**Fix:** Add `apps/desktop/src-tauri/tauri.conf.json` and `Cargo.toml` to `bump-version.mjs`, confirm with Operator before flipping `PRIVATE → PUBLIC` (scrubbing host paths / pruning `archive-fix/*`), and confirm `.github/workflows/ci.yml` turns green.
 **Key files:**
-- `/home/kingb/aim-grammar/apps/extension/scripts/bump-version.mjs`
-- `/home/kingb/aim-grammar/apps/desktop/src-tauri/tauri.conf.json`
-- `/home/kingb/aim-grammar/.github/workflows/ci.yml`
+- `apps/extension/scripts/bump-version.mjs`
+- `apps/desktop/src-tauri/tauri.conf.json`
+- `.github/workflows/ci.yml`
 
 #### 2️⃣ `#47` — Store & Release Packaging (CWS `.zip`, Firefox AMO `.xpi`, VS Code `.vsix`, Obsidian Bundle)
 **Problem:** Unpacked developer installs cap real-world adoption; companion workspaces (`apps/vscode`, `apps/obsidian`) need reproducible production bundles + GitHub Release automation.
 **Fix:** Implement `npm run package:all` producing Chrome Web Store `.zip`, Firefox AMO `.xpi`, VS Code `.vsix`, and Obsidian `main.js` + `manifest.json` + `styles.css`, plus `.github/workflows/release.yml` on `v*` tags with SHA-256 checksums.
 **Key files:**
-- `/home/kingb/aim-grammar/apps/extension/scripts/build.mjs`
-- `/home/kingb/aim-grammar/apps/extension/scripts/build-firefox.mjs`
-- `/home/kingb/aim-grammar/apps/vscode/package.json`
-- `/home/kingb/aim-grammar/apps/obsidian/package.json`
+- `apps/extension/scripts/build.mjs`
+- `apps/extension/scripts/build-firefox.mjs`
+- `apps/vscode/package.json`
+- `apps/obsidian/package.json`
 
 #### 3️⃣ `#48` — Minimal-Edit Neural Diff Guard & Tier 0 Agreement/Article Rules
 **Problem:** On JFLEG Stride 50, AIM Tier 0+3 beats LanguageTool Free API on GLEU+ (`52.73` vs `50.57`) and recall (`52.85%` vs `29.59%`), but trails on narrow Edit F₀.₅ (`47.58` vs `51.42`) because generative SLMs occasionally swap valid words (e.g. `recieve → get`).
 **Fix:** Add a deterministic minimal-edit diff guard on `minimal_voice_lock` Tier 2/3 outputs rejecting synonym swaps on already-valid words, expand Tier 0 deterministic agreement/article/tense rules with TDD tests, and re-run `npm run benchmark` targeting Edit F₀.₅ `>52.0` and GLEU+ `>=53.0`.
 **Key files:**
-- `/home/kingb/aim-grammar/packages/core/src/diffToIssues.ts`
-- `/home/kingb/aim-grammar/packages/core/src/contextRules.ts`
-- `/home/kingb/aim-grammar/packages/core/src/ai.ts`
+- `packages/core/src/diffToIssues.ts`
+- `packages/core/src/contextRules.ts`
+- `packages/core/src/ai.ts`
 
 #### 4️⃣ `#49` — Rich-Text Editor Battle-Hardening Matrix
 **Problem:** Real-world daily driving relies on zero caret drift and intact native `Ctrl+Z` across ProseMirror/TipTap, Lexical, Slate, multi-line `contenteditable`, and Shadow DOM composers.
 **Fix:** Add an automated Playwright editor-engine test harness verifying single-fix, bulk-fix, inverse-span Undo, and scroll underline alignment across all 5 editor engines, wired into `npm run test:e2e` and CI.
 **Key files:**
-- `/home/kingb/aim-grammar/apps/extension/src/content/editorAdapter.ts`
-- `/home/kingb/aim-grammar/apps/extension/src/content/overlay.ts`
-- `/home/kingb/aim-grammar/apps/extension/scripts/e2e-smoke.py`
+- `apps/extension/src/content/editorAdapter.ts`
+- `apps/extension/src/content/overlay.ts`
+- `apps/extension/scripts/e2e-smoke.py`
 
 *(Upon Phase F completion: request `aim-auditor` Pass 3 delta audit via A-Mail targeting **`A+`**, then run `/aim-handoff` before starting Phase G `#50`–`#51`.)*
 
@@ -113,7 +113,7 @@ Execute the Operator-approved phased roadmap starting with **Phase F** (`A+` Pub
 
 ## 4. IMPLEMENTATION STRATEGY
 1. Always branch via `./aim fix <issue_id>`, run `npm install --prefer-offline` (never blindly symlink root `node_modules` when editing `packages/core` or bumping versions, so isolated workspace resolution and `package-lock.json` stay `npm ci`-clean!), and verify with `npm ci --prefer-offline && npm run typecheck && npm test && npm run build:firefox && npm run test:e2e`.
-2. After promoting to `main` with `../../aim promote`, run `npm ci --prefer-offline && npm run sync:win && npm run build:firefox` from `/home/kingb/aim-grammar` so Windows (`C:\Users\kingb\aim-grammar-ext`) and Firefox (`dist-firefox/`) mirror `main`.
+2. After promoting to `main` with `../../aim promote`, run `npm ci --prefer-offline && npm run sync:win && npm run build:firefox` from repo root so Windows (`C:\Users\<user>\aim-grammar-ext`) and Firefox (`dist-firefox/`) mirror `main`.
 3. Maintain all `aim-auditor` Pass 2 `A−` invariants: 7/7 UTF-8 privacy audit paths, zero unmeasured benchmark cells, `isLocalOnlyAIProvider` offline boundary, Firefox `chrome.offscreen` guard, and `69+` passing tests.
 4. **Mandatory Phase Closeout Rule (Operator Directive):** After finishing EVERY roadmap phase (Phase F, Phase G, Phase H), request a delta audit from `aim-auditor` via A-Mail (`amail send --from aim-grammar --to aim-auditor ... --operator-approved --wake`) and execute **`/aim-handoff`** (auto-wiki + `HANDOFF.md` + blackbox seal + push to `origin/main`).
 
@@ -133,20 +133,20 @@ Execute the Operator-approved phased roadmap starting with **Phase F** (`A+` Pub
 ---
 
 ## 6. KEY PATHS
-- `/home/kingb/aim-grammar/package.json` — Root workspace scripts (`test`, `typecheck`, `build`, `build:firefox`, `test:e2e`, `benchmark`, `sync:win`, `bump:win`)
-- `/home/kingb/aim-grammar/.github/workflows/ci.yml` — GitHub Actions CI (5-workspace typecheck, 69 tests, Chrome/Firefox builds, live Chromium E2E)
-- `/home/kingb/aim-grammar/LICENSE` & `/home/kingb/aim-grammar/README.md` — MIT license & v1.0.2 repo showcase
-- `/home/kingb/aim-grammar/docs/USER_GUIDE.md` & `/home/kingb/aim-grammar/docs/BENCHMARK_ARTICLE.md` — Complete User Guide & publication-ready benchmark article
-- `/home/kingb/aim-grammar/benchmarks/STUDY_REPORT.md` — Technical study, methodology, cited vendor URLs & raw JSON runners (`run-core-benchmarks.mjs`, `run-browser-telemetry.py`, `render-charts.py`, `hostile-corpus.json`)
-- `/home/kingb/aim-grammar/packages/core/src/linter.ts` — Harper WASM engine, mutex, word cache, lexicon precedence, cartridge-aware filter
-- `/home/kingb/aim-grammar/packages/core/src/contextRules.ts` — 14 context rules, 3-branch stray-semicolon healer, edit-distance-guarded merged-word splitter
-- `/home/kingb/aim-grammar/packages/core/src/ai.ts` — 4-tier AI client with `isLoopbackUrl()` / `isLocalOnlyAIProvider()`
-- `/home/kingb/aim-grammar/apps/extension/public/manifest.json` — MV3 manifest (`v1.0.2`, `options_ui`, unused `api.dictionaryapi.dev` removed)
-- `/home/kingb/aim-grammar/apps/extension/src/background/index.ts` — Privileged router, 7/7 UTF-8 Privacy Firewall logging, `SMART_FIX_CONTEXT` full options, Firefox `chrome.offscreen` guard
-- `/home/kingb/aim-grammar/apps/extension/src/shared/privacyLog.ts` — UTF-8 Privacy Firewall ring buffer
-- `/home/kingb/aim-grammar/apps/extension/scripts/bump-version.mjs` — 5-workspace version bumper (add `tauri.conf.json` in `#46`)
-- `/home/kingb/aim-grammar/apps/extension/scripts/e2e-smoke.py` — Automated Playwright live Chromium MV3 smoke test
-- `/home/kingb/aim-agents/aim-auditor/artifacts/AUDIT_AIM_GRAMMAR.md` — Living `aim-auditor` audit (`A−` Pass 2)
+- `package.json` — Root workspace scripts (`test`, `typecheck`, `build`, `build:firefox`, `test:e2e`, `benchmark`, `sync:win`, `bump:win`)
+- `.github/workflows/ci.yml` — GitHub Actions CI (5-workspace typecheck, 69 tests, Chrome/Firefox builds, live Chromium E2E)
+- `LICENSE` & `README.md` — MIT license & v1.0.2 repo showcase
+- `docs/USER_GUIDE.md` & `docs/BENCHMARK_ARTICLE.md` — Complete User Guide & publication-ready benchmark article
+- `benchmarks/STUDY_REPORT.md` — Technical study, methodology, cited vendor URLs & raw JSON runners (`run-core-benchmarks.mjs`, `run-browser-telemetry.py`, `render-charts.py`, `hostile-corpus.json`)
+- `packages/core/src/linter.ts` — Harper WASM engine, mutex, word cache, lexicon precedence, cartridge-aware filter
+- `packages/core/src/contextRules.ts` — 14 context rules, 3-branch stray-semicolon healer, edit-distance-guarded merged-word splitter
+- `packages/core/src/ai.ts` — 4-tier AI client with `isLoopbackUrl()` / `isLocalOnlyAIProvider()`
+- `apps/extension/public/manifest.json` — MV3 manifest (`v1.0.2`, `options_ui`, unused `api.dictionaryapi.dev` removed)
+- `apps/extension/src/background/index.ts` — Privileged router, 7/7 UTF-8 Privacy Firewall logging, `SMART_FIX_CONTEXT` full options, Firefox `chrome.offscreen` guard
+- `apps/extension/src/shared/privacyLog.ts` — UTF-8 Privacy Firewall ring buffer
+- `apps/extension/scripts/bump-version.mjs` — 5-workspace + Tauri version bumper
+- `apps/extension/scripts/e2e-smoke.py` — Automated Playwright live Chromium MV3 smoke test
+- `../aim-agents/aim-auditor/artifacts/AUDIT_AIM_GRAMMAR.md` — Living `aim-auditor` audit (`A−` Pass 2)
 
 ---
 
@@ -175,7 +175,7 @@ Execute the Operator-approved phased roadmap starting with **Phase F** (`A+` Pub
 ---
 
 ## 9. IMMEDIATE NEXT STEPS
-1. Run `cd /home/kingb/aim-grammar && git status -sb && npm run typecheck && npm test && gh issue list --state open` to confirm clean `v1.0.2` baseline (`main` @ `dabd9af`, `69/69` tests passing, 5 workspaces clean, `#46`–`#55` open).
+1. Run `git status -sb && npm run typecheck && npm test && gh issue list --state open` to confirm clean `v1.0.2` baseline (`main` @ `dabd9af`, `69/69` tests passing, 5 workspaces clean, `#46`–`#55` open).
 2. Confirm with the Operator which **Phase F** ticket (`#46` Pre-public release & green CI, `#47` Store & Release Packaging, `#48` Minimal-Edit Neural Diff Guard, or `#49` Rich-Text Editor Matrix) to execute first — or execute Phase F end-to-end in order `#46 → #47 → #48 → #49` if approved.
 3. For each ticket, branch via `./aim fix <id>`, install isolated worktree deps (`npm install --prefer-offline`), build with TDD tests, verify `npm ci --prefer-offline && npm run typecheck && npm test && npm run build:firefox && npm run test:e2e`, promote with `../../aim promote`, and re-sync Windows (`npm run sync:win`).
 4. At the end of Phase F, dispatch `aim-auditor` via A-Mail (`amail send --from aim-grammar --to aim-auditor ... --operator-approved --wake`) for Pass 3 delta audit (targeting **`A+`**), then run **`/aim-handoff`** before beginning Phase G.
