@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "aim-grammar-repo-style",
+  "name": "AIM Grammar Repo Style Cartridge",
+  "author": "AIM Grammar Maintainers",
+  "description": "Zero-server Git-committed team style cartridge enforcing canonical casing and terminology across docs, PRs, and code comments.",
+  "enabled": true,
+  "dictionaryWords": [
+    "aimgrammar",
+    "aimconnect",
+    "harper",
+    "webgpu",
+    "webassembly",
+    "coedit",
+    "smollm2",
+    "jfleg",
+    "tauri",
+    "playwright",
+    "vitest",
+    "worktree",
+    "worktrees",
+    "monorepo"
+  ],
+  "exactCasingTerms": [
+    "AIM Grammar",
+    "TypeScript",
+    "WebGPU",
+    "PostgreSQL",
+    "GitHub",
+    "Playwright",
+    "Vitest",
+    "Tauri",
+    "LanguageTool"
+  ],
+  "termReplacements": [
+    {
+      "from": "end user",
+      "to": "Operator",
+      "reason": "Prefer Sovereign Operator terminology in internal docs."
+    }
+  ]
+}

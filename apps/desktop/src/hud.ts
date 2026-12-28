@@ -7,6 +7,8 @@ import {
   resolveOverlappingIssues,
   runAiSlopRules,
   runContextGrammarRules,
+  runStyleCartridges,
+  type AimStyleCartridge,
   type BulkFixResult,
   type BulkFixScope,
   type GrammarIssue,
@@ -53,12 +55,17 @@ async function getDesktopLinter(): Promise<AimLinter> {
  * Synchronous zero-latency offline analyzer sharing `@aim-grammar/core` deterministic
  * context/agreement/article rules, Anti-AI-Slop shield, readability, and Tone Radar.
  */
-export function analyzeDesktopDraft(text: string): DesktopHudAnalysis {
+export function analyzeDesktopDraft(
+  text: string,
+  styleCartridges: readonly AimStyleCartridge[] = [],
+): DesktopHudAnalysis {
   const t0 = performance.now();
   const disabled = new Set<string>();
   const contextIssues = runContextGrammarRules(text, text, disabled);
   const slopIssues = runAiSlopRules(text, text, disabled);
-  const issues = resolveOverlappingIssues([...contextIssues, ...slopIssues]);
+  const cartridgeIssues =
+    styleCartridges.length > 0 ? runStyleCartridges(text, text, styleCartridges, disabled) : [];
+  const issues = resolveOverlappingIssues([...contextIssues, ...slopIssues, ...cartridgeIssues]);
   return {
     issues,
     stats: computeReadabilityStats(text),
@@ -69,10 +76,12 @@ export function analyzeDesktopDraft(text: string): DesktopHudAnalysis {
 
 /**
  * Full offline Harper WASM + 21 deterministic context rules + Anti-AI-Slop + Code-Switching
- * analyzer (0 B external egress). Gracefully falls back to `analyzeDesktopDraft` if WASM
- * fails to initialize in a restricted environment.
+ * + optional local Style Cartridges analyzer (0 B external egress).
  */
-export async function analyzeDesktopDraftAsync(text: string): Promise<DesktopHudAnalysis> {
+export async function analyzeDesktopDraftAsync(
+  text: string,
+  styleCartridges: readonly AimStyleCartridge[] = [],
+): Promise<DesktopHudAnalysis> {
   const t0 = performance.now();
   if (!text.trim()) {
     return {
@@ -84,7 +93,9 @@ export async function analyzeDesktopDraftAsync(text: string): Promise<DesktopHud
   }
   try {
     const linter = await getDesktopLinter();
-    const harperIssues = await linter.lint(text);
+    const harperIssues = await linter.lint(text, {
+      styleCartridges: styleCartridges.length > 0 ? [...styleCartridges] : undefined,
+    });
     const disabled = new Set<string>();
     const slopIssues = runAiSlopRules(text, text, disabled);
     const issues = resolveOverlappingIssues([...harperIssues, ...slopIssues]);
@@ -95,7 +106,7 @@ export async function analyzeDesktopDraftAsync(text: string): Promise<DesktopHud
       elapsedMs: Math.round((performance.now() - t0) * 10) / 10,
     };
   } catch {
-    return analyzeDesktopDraft(text);
+    return analyzeDesktopDraft(text, styleCartridges);
   }
 }
 

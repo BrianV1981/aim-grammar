@@ -9,6 +9,9 @@ import {
 } from './hud.js';
 import {
   applySingleSuggestion,
+  mergeStyleCartridges,
+  parseStyleCartridgeJson,
+  type AimStyleCartridge,
   type BulkFixScope,
   type GrammarIssue,
   type IssueSuggestion,
@@ -66,6 +69,8 @@ function initHudApp(): void {
   const btnFixTypos = document.getElementById('btn-fix-typos') as HTMLButtonElement | null;
   const btnUndo = document.getElementById('btn-undo') as HTMLButtonElement | null;
   const btnAiPolish = document.getElementById('btn-ai-polish') as HTMLButtonElement | null;
+  const btnLoadPack = document.getElementById('btn-load-pack') as HTMLButtonElement | null;
+  const inputLoadPack = document.getElementById('input-load-pack') as HTMLInputElement | null;
   const btnApply = document.getElementById('btn-copy-back') as HTMLButtonElement | null;
   const btnDismiss = document.getElementById('btn-dismiss') as HTMLButtonElement | null;
 
@@ -73,7 +78,17 @@ function initHudApp(): void {
 
   const undoStack = new DesktopUndoStack(32);
   let baselineText = '';
-  let latestAnalysis: DesktopHudAnalysis = analyzeDesktopDraft('');
+  let styleCartridges: AimStyleCartridge[] = [];
+  try {
+    const rawPacks = localStorage.getItem('aim-grammar-hud-cartridges');
+    if (rawPacks) {
+      const parsed = JSON.parse(rawPacks);
+      if (Array.isArray(parsed)) styleCartridges = parsed as AimStyleCartridge[];
+    }
+  } catch {
+    styleCartridges = [];
+  }
+  let latestAnalysis: DesktopHudAnalysis = analyzeDesktopDraft('', styleCartridges);
   let analyzeSeq = 0;
 
   // Persist & apply AIM-Connect V4 6-theme selection locally
@@ -168,9 +183,9 @@ function initHudApp(): void {
     const text = input!.value;
     const seq = ++analyzeSeq;
     // Instant synchronous pass (<5ms) first so UI responds on the very next frame
-    renderAnalysis(analyzeDesktopDraft(text));
-    // Full Harper WASM + context + Anti-AI-Slop pass (<50ms warm)
-    const full = await analyzeDesktopDraftAsync(text);
+    renderAnalysis(analyzeDesktopDraft(text, styleCartridges));
+    // Full Harper WASM + context + Anti-AI-Slop + Style Cartridges pass (<50ms warm)
+    const full = await analyzeDesktopDraftAsync(text, styleCartridges);
     if (seq === analyzeSeq) {
       renderAnalysis(full);
     }
@@ -307,6 +322,24 @@ function initHudApp(): void {
   btnFixTypos?.addEventListener('click', () => applyBulk('spelling'));
   btnUndo?.addEventListener('click', () => performUndo());
   btnAiPolish?.addEventListener('click', () => void runLocalOllama());
+  btnLoadPack?.addEventListener('click', () => inputLoadPack?.click());
+  inputLoadPack?.addEventListener('change', async () => {
+    const file = inputLoadPack.files?.[0];
+    if (!file) return;
+    try {
+      const pack = parseStyleCartridgeJson(await file.text());
+      styleCartridges = mergeStyleCartridges(styleCartridges, [pack]);
+      localStorage.setItem('aim-grammar-hud-cartridges', JSON.stringify(styleCartridges));
+      if (statusEl) statusEl.textContent = `Loaded cartridge "${pack.name}" (0 B WAN).`;
+      void runAnalysis();
+    } catch (err) {
+      if (statusEl) {
+        statusEl.textContent = err instanceof Error ? err.message : 'Invalid style cartridge JSON.';
+      }
+    } finally {
+      inputLoadPack.value = '';
+    }
+  });
   btnApply?.addEventListener('click', () => void applyAndClose());
   btnDismiss?.addEventListener('click', () => void dismissHud());
 

@@ -1,6 +1,12 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import {
   AimLinter,
+  REPO_STYLE_CARTRIDGE_FILENAMES,
   computeBulkFix,
+  mergeStyleCartridges,
+  parseStyleCartridgeJson,
+  type AimStyleCartridge,
   type BulkFixScope,
   type EnglishDialect,
   type GrammarIssue,
@@ -35,6 +41,7 @@ export interface VsCodeLike {
     registerCodeActionsProvider: (selector: unknown, provider: unknown) => { dispose: () => void };
   };
   workspace: {
+    workspaceFolders?: ReadonlyArray<{ uri: { fsPath?: string; toString(): string } }>;
     getConfiguration: (section: string) => { get: <T>(key: string, fallback: T) => T };
     onDidChangeTextDocument: (cb: (e: { document: VsTextDocument }) => void) => { dispose: () => void };
     onDidOpenTextDocument: (cb: (doc: VsTextDocument) => void) => { dispose: () => void };
@@ -50,13 +57,38 @@ export interface VsCodeLike {
 }
 
 export interface VsTextDocument {
-  uri: { toString(): string };
+  uri: { fsPath?: string; toString(): string };
   languageId: string;
   getText: () => string;
   positionAt: (offset: number) => unknown;
 }
 
 const SUPPORTED_LANGUAGES = new Set(['markdown', 'plaintext', 'git-commit']);
+
+/**
+ * Zero-server team governance (#60): auto-discovers Git-committed `.aim-grammar.pack.json`
+ * style cartridges across workspace root folders or parent directories of the open document.
+ */
+export function discoverRepoStyleCartridges(roots: readonly string[]): AimStyleCartridge[] {
+  const discovered: AimStyleCartridge[] = [];
+  const visitedFiles = new Set<string>();
+
+  for (const root of roots) {
+    if (!root) continue;
+    for (const filename of REPO_STYLE_CARTRIDGE_FILENAMES) {
+      const candidate = join(root, filename);
+      if (visitedFiles.has(candidate) || !existsSync(candidate)) continue;
+      visitedFiles.add(candidate);
+      try {
+        const raw = readFileSync(candidate, 'utf8');
+        discovered.push(parseStyleCartridgeJson(raw));
+      } catch {
+        // Ignore malformed local files without breaking document linting
+      }
+    }
+  }
+  return mergeStyleCartridges(discovered);
+}
 
 export async function createVsCodeGrammarController(vscode: VsCodeLike) {
   const cfg = vscode.workspace.getConfiguration('aimGrammar');
@@ -67,9 +99,30 @@ export async function createVsCodeGrammarController(vscode: VsCodeLike) {
   const diagnostics = vscode.languages.createDiagnosticCollection('aim-grammar');
   const issueCache = new Map<string, GrammarIssue[]>();
 
+  function resolveWorkspaceCartridges(doc: VsTextDocument): AimStyleCartridge[] {
+    const roots: string[] = [];
+    for (const folder of vscode.workspace.workspaceFolders ?? []) {
+      if (folder.uri.fsPath) roots.push(folder.uri.fsPath);
+    }
+    if (doc.uri.fsPath) {
+      let cur = dirname(doc.uri.fsPath);
+      for (let depth = 0; depth < 6; depth++) {
+        roots.push(cur);
+        const parent = dirname(cur);
+        if (parent === cur) break;
+        cur = parent;
+      }
+    }
+    const configured = vscode.workspace
+      .getConfiguration('aimGrammar')
+      .get<AimStyleCartridge[]>('styleCartridges', []);
+    return mergeStyleCartridges(configured, discoverRepoStyleCartridges(roots));
+  }
+
   async function lintDocument(doc: VsTextDocument): Promise<GrammarIssue[]> {
     if (!SUPPORTED_LANGUAGES.has(doc.languageId)) return [];
     const liveCfg = vscode.workspace.getConfiguration('aimGrammar');
+    const styleCartridges = resolveWorkspaceCartridges(doc);
     const issues = await linter.lint(doc.getText(), {
       language: doc.languageId === 'markdown' ? 'markdown' : 'plaintext',
       syntaxMasking: true,
@@ -79,6 +132,7 @@ export async function createVsCodeGrammarController(vscode: VsCodeLike) {
         'dev_ai',
       ]),
       personalDictionary: liveCfg.get<string[]>('personalDictionary', []),
+      styleCartridges,
     });
 
     issueCache.set(doc.uri.toString(), issues);

@@ -1,6 +1,24 @@
 import { matchLeadingCapitalization } from './reranker.js';
 import type { AimStyleCartridge, GrammarIssue } from './types.js';
 
+export const REPO_STYLE_CARTRIDGE_FILENAMES = [
+  '.aim-grammar.pack.json',
+  'aim-grammar.pack.json',
+] as const;
+
+export function mergeStyleCartridges(
+  ...lists: Array<readonly AimStyleCartridge[] | undefined>
+): AimStyleCartridge[] {
+  const byId = new Map<string, AimStyleCartridge>();
+  for (const list of lists) {
+    if (!list) continue;
+    for (const pack of list) {
+      byId.set(pack.id, pack);
+    }
+  }
+  return Array.from(byId.values());
+}
+
 function escapeLiteral(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
