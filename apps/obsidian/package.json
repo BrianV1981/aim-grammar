@@ -4,7 +4,8 @@
   "description": "Free, 100% offline AIM Grammar plugin for Obsidian powered by @aim-grammar/core (masks YAML frontmatter, [[wikilinks]], #tags, and fenced code).",
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@aim-grammar/core": "*"

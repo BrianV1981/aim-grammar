@@ -117,6 +117,7 @@ function issuePriority(issue: GrammarIssue): number {
     return 85;
   }
   if (issue.category === 'spelling') return 80;
+  if (issue.ruleId === 'CodeSwitchingShield') return 65;
   if (issue.ruleId === 'SentenceCapitalization' || issue.lintKind === 'Capitalization') return 35;
   if (issue.category === 'grammar' || issue.category === 'punctuation') return 60;
   return 20;
@@ -398,7 +399,7 @@ export class AimLinter {
       });
 
       const issues: GrammarIssue[] = [];
-      const misspelledSpans: Array<{ span: TextSpan; text: string }> = [];
+      const misspelledSpans: Array<{ span: TextSpan; text: string; topSpellSuggestion?: string }> = [];
 
       try {
         for (const [ruleId, lints] of Object.entries(organized)) {
@@ -414,19 +415,29 @@ export class AimLinter {
             }
 
             const problemText = text.slice(span.start, span.end);
+            const trimmedLower = problemText.trim().toLowerCase();
             const lintKind = lint.lint_kind();
             const category = mapLintKindToCategory(lintKind, ruleId);
 
             if (
               category === 'spelling' &&
-              (dictionaryLower.has(problemText.trim().toLowerCase()) ||
-                TECH_ACRONYM_SAFELIST.has(problemText.trim().toLowerCase()))
+              (dictionaryLower.has(trimmedLower) || TECH_ACRONYM_SAFELIST.has(trimmedLower))
             ) {
               continue;
             }
 
-            if (ruleId === 'SpellCheck' || lintKind === 'Spelling') {
-              misspelledSpans.push({ span, text: problemText });
+            // Respect user-opted dictionary/lexicon/cartridge casing (e.g. "wasm", "nerf", "dps")
+            if (ruleId === 'OrthographicConsistency' && dictionaryLower.has(trimmedLower)) {
+              continue;
+            }
+
+            // Allow standard dev abbreviation "config" in technical register or with Dev/AI pack
+            if (
+              ruleId === 'ExpandConfiguration' &&
+              (options.siteRegister === 'technical' ||
+                options.enabledLexiconPacks?.includes('dev_ai'))
+            ) {
+              continue;
             }
 
             const rawSuggestions = lint.suggestions();
@@ -446,6 +457,14 @@ export class AimLinter {
                   return { ...s, replacementText: matched, label: matched };
                 },
               );
+            }
+
+            if (ruleId === 'SpellCheck' || lintKind === 'Spelling') {
+              misspelledSpans.push({
+                span,
+                text: problemText,
+                topSpellSuggestion: suggestions[0]?.replacementText,
+              });
             }
 
             const message = lint.message();

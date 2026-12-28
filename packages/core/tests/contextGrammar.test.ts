@@ -120,4 +120,37 @@ describe('Context-Aware Grammar Overhaul (real messy typing samples)', () => {
     expect(bulk.fixedText).toBe('I think it works decently on horribly typed words.');
     expect(issues[0].lesson.title).toBe('Subject Pronoun & Adverb');
   });
+
+  it('#31 & #32: splits two-word stray semicolons ("the;morning"), heals semicolon contractions ("it;s"), and splits "Thankyou"', async () => {
+    const s1 = 'We met in the;morning and it;s clear we need to fix this.';
+    const b1 = computeBulkFix(s1, await linter.lint(s1), 'safe');
+    expect(b1.fixedText).toBe("We met in the morning and it's clear we need to fix this.");
+
+    const s2 = 'Thankyou for shipping the release rightnow.';
+    const b2 = computeBulkFix(s2, await linter.lint(s2), 'spelling');
+    expect(b2.fixedText).toBe('Thank you for shipping the release right now.');
+  });
+
+  it('#33: suppresses OrthographicConsistency/ExpandConfiguration on enabled lexicon words & prioritizes CodeSwitchingShield', async () => {
+    const devText = 'Update the wasm bundle and check the config flag before release.';
+    const devIssues = await linter.lint(devText, {
+      enabledLexiconPacks: ['dev_ai'],
+      siteRegister: 'technical',
+    });
+    expect(devIssues.map((i) => i.problemText)).not.toContain('wasm');
+    expect(devIssues.map((i) => i.problemText)).not.toContain('config');
+
+    const proSlang = 'They need to nerf the sniper meta and buff mobility before finals.';
+    const proIssues = await linter.lint(proSlang, {
+      enabledLexiconPacks: ['gaming'],
+      siteRegister: 'professional',
+      codeSwitchingShield: true,
+    });
+    const shieldTerms = proIssues
+      .filter((i) => i.ruleId === 'CodeSwitchingShield')
+      .map((i) => i.problemText.toLowerCase());
+    expect(shieldTerms).toContain('nerf');
+    expect(shieldTerms).toContain('meta');
+    expect(shieldTerms).toContain('buff');
+  });
 });

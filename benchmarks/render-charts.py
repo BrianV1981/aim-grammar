@@ -387,6 +387,95 @@ def build_chart_4():
     </div></body></html>"""
 
 
+def build_chart_5(jfleg, hostile, browser):
+    h = jfleg["headToHead50"]
+    c = hostile["categories"]
+    priv = browser["aimGrammarMV3"]["privacyAudit"]
+    off = browser["aimGrammarMV3"]["offlineSurvival"]
+
+    rows = [
+        ("Full-Feature Annual Price", "$0 / yr (MIT)", "$144 / yr", "$69.90 / yr", "$99.95 / yr", "$120 / yr", "$0 / yr (OSS)"),
+        ("External WAN Egress (Default)", f"{priv['externalBytesSent']} B (CDP verified)", "Cloud (All text)", "Cloud (10.8 KB/100)", "Cloud (All text)", "Cloud (All text)", "0 B (Library)"),
+        ("Airplane-Mode Survival", f"{off['aimGrammarSurvivalPct']}% (5/5)", "0% (Cloud req.)", "0% (Cloud API)", "0% (Cloud req.)", "0% (Cloud req.)", "100% (Core only)"),
+        ("Core Median Latency", f"{h['aimTier0']['latencyMs']['median']} ms (T0) / {h['aimTier3Ollama']['latencyMs']['median']} ms (T3)", "~200–600 ms (Cloud)", f"{h['languagetoolCloud']['latencyMs']['median']} ms (Live API)", "~300–800 ms (Cloud)", "~250–700 ms (Cloud)", f"{h['vanillaHarper']['latencyMs']['median']} ms"),
+        ("Code/CLI Corruption Rate", f"0% ({c['code_and_tech']['aimTier0']['fpCount']} FPs / 0 corrupt)", "Unmasked prose", f"50–90% ({c['code_and_tech']['languagetoolCloud']['corruptedPrompts']}/10 & {c['mixed_code_and_typos']['languagetoolCloud']['codeCorrupted']}/10)", "Unmasked prose", "Unmasked prose", f"90% ({c['code_and_tech']['vanillaHarper']['corruptedPrompts']}/10)"),
+        ("Living Language + Code-Switch", f"0 Casual FPs · {c['living_language']['aimTier0']['proRegisterDetected']}/{c['living_language']['aimTier0']['proExpectedTotal']} Pro", "None", f"{c['living_language']['languagetoolCloud']['casualSpellingFps']} FPs · No shield", "None", "None", f"{c['living_language']['vanillaHarper']['casualSpellingFps']} FPs · No shield"),
+        ("Anti-AI-Slop & Voice DNA", f"100% ({c['ai_slop']['aimTier0']['detected']}/{c['ai_slop']['totalExpectedCliches']}) · 95% contr.", "None (corporate bias)", "0% (0/27)", "None (high drift)", "Cliché report only", "0% (0/27)"),
+        ("Snippets & Team Style Guides", "Free (.aim-pack.json)", "Paywalled (Pro/Ent.)", "Paywalled (Premium)", "None", "Paywalled", "None"),
+        ("Non-English Languages", "English (5 dialects)", "English", "30+ Languages ★", "Multi-language", "English", "English"),
+        ("Mobile Keyboard / MS Word", "Companion scaffolds", "Mature Ecosystem ★", "Word / LibreOffice ★", "Word / Chrome", "Word / Scrivener ★", "Editor plugins"),
+    ]
+
+    def cell_cls(col_idx, text):
+        if col_idx == 1:
+            if "scaffolds" in text or "5 dialects" in text:
+                return "cell-warn"
+            return "cell-win"
+        if "★" in text:
+            return "cell-comp-win"
+        if any(k in text for k in ["0%", "Cloud", "Paywalled", "None", "50–90%", "90%", "$144", "$120", "$99", "$69", "FPs"]):
+            return "cell-weak"
+        return "cell-neutral"
+
+    tr_html = []
+    for row in rows:
+        tds = [f'<td class="dim-col">{row[0]}</td>']
+        for idx, val in enumerate(row[1:], start=1):
+            tds.append(f'<td class="{cell_cls(idx, val)}">{val}</td>')
+        tr_html.append("<tr>" + "".join(tds) + "</tr>")
+
+    extra_css = """
+      table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+      th, td { padding: 10px 10px; border-bottom: 1px solid #1e293b; text-align: left; vertical-align: middle; }
+      th {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em;
+        color: #94a3b8; background: #0b1120; border-top: 1px solid #1e293b;
+      }
+      th.aim-col { color: #34d399; background: rgba(16,185,129,0.10); border-top: 2px solid #10b981; }
+      .dim-col { font-weight: 600; color: #f1f5f9; width: 190px; }
+      .cell-win { background: rgba(16,185,129,0.08); color: #6ee7b7; font-weight: 600; }
+      .cell-warn { background: rgba(245,158,11,0.08); color: #fcd34d; font-weight: 600; }
+      .cell-comp-win { background: rgba(56,189,248,0.10); color: #7dd3fc; font-weight: 600; }
+      .cell-weak { color: #94a3b8; }
+      .cell-neutral { color: #cbd5e1; }
+      .legend { display: flex; gap: 18px; font-size: 11px; color: #94a3b8; margin-top: 14px; font-family: ui-monospace, monospace; }
+      .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+    """
+
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CSS}{extra_css}</style></head><body>
+    <div class="card">
+      <div class="eyebrow">Deep Competitive Breakdown · Live Measured Proof + Verified Published Specs</div>
+      <h1>AIM Grammar v1.0.1 vs. Leading Writing Assistants (Full 10-Axis Scorecard)</h1>
+      <p class="subtitle">Side-by-side comparison combining live empirical measurements (AIM Grammar, LanguageTool Cloud API v6.9, Vanilla Harper) with verified 2025–2026 published vendor architecture and pricing—explicitly highlighting both AIM Grammar advantages and where incumbents still lead (★).</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th class="aim-col">AIM Grammar v1.0.1</th>
+            <th>Grammarly Pro</th>
+            <th>LanguageTool</th>
+            <th>QuillBot</th>
+            <th>ProWritingAid</th>
+            <th>Vanilla Harper</th>
+          </tr>
+        </thead>
+        <tbody>
+          {''.join(tr_html)}
+        </tbody>
+      </table>
+      <div class="legend">
+        <span><span class="dot" style="background:#10b981;"></span>AIM Grammar Empirical Lead</span>
+        <span><span class="dot" style="background:#38bdf8;"></span>Incumbent Genuine Lead (★)</span>
+        <span><span class="dot" style="background:#f59e0b;"></span>AIM Grammar Active Roadmap Area</span>
+      </div>
+      <div class="footnote" style="gap:24px;">
+        <span>Measured: benchmarks/results/*.json (JFLEG, Hostile Corpus, CDP Audit)</span>
+        <span>Honest Scope: Grammarly/QuillBot/PWA not scraped (ToS/auth); pricing &amp; architecture verified from vendor pages</span>
+      </div>
+    </div></body></html>"""
+
+
 def main():
     jfleg = load_json("jfleg-results.json")
     hostile = load_json("hostile-corpus-results.json")
@@ -397,6 +486,7 @@ def main():
         ("chart-02-hostile-corpus.png", build_chart_2(hostile)),
         ("chart-03-latency-privacy.png", build_chart_3(jfleg, hostile, browser)),
         ("chart-04-tco-pricing.png", build_chart_4()),
+        ("chart-05-deep-competitor-matrix.png", build_chart_5(jfleg, hostile, browser)),
     ]
 
     with sync_playwright() as p:

@@ -1,14 +1,16 @@
-# We Benchmarked Our Local-First Grammar Engine Against Cloud Checkers — Here Are the Unedited Numbers
+# We Benchmarked Our Local-First Grammar Engine Against Cloud Checkers — Here Are the Unedited Numbers (`v1.0.1`)
 
 Most grammar tools sell you the same bargain: send every keystroke you write—work emails, proprietary code, private drafts—to someone else's cloud, pay **$70 to $144 a year**, and accept that half your personality gets flattened into stiff corporate prose.
 
-We built **[AIM Grammar](https://github.com/BrianV1981/aim-grammar)** (`v1.0.0`) to break that bargain: a zero-paywall, 100% local-first grammar engine, AI assistant, and writing tutor running on WebAssembly (`harper.js`), Chrome Built-In AI / WebGPU small language models, and local Ollama.
+We built **[AIM Grammar](https://github.com/BrianV1981/aim-grammar)** (`v1.0.1`, MIT licensed) to break that bargain: a zero-paywall, 100% local-first grammar engine, AI assistant, and writing tutor running on WebAssembly (`harper.js`), Chrome Built-In AI / WebGPU small language models, and local Ollama.
 
 Claims are cheap. Benchmarks are not.
 
-So we built an open, reproducible benchmark suite—no mocked numbers, no cherry-picked prompts, and no hiding our own misses—and ran it across **747 academic sentences**, **60 hostile real-world writing prompts**, and a **live Chromium MV3 browser session instrumented with Chrome DevTools Protocol (CDP)**.
+So we built an open, reproducible benchmark suite—no mocked numbers, no cherry-picked prompts, and no hiding our own trade-offs—and ran it across **747 academic sentences**, **60 hostile real-world writing prompts**, and a **live Chromium MV3 browser session instrumented with Chrome DevTools Protocol (CDP)**. When our first `v1.0.0` pass surfaced three real edge-case bugs in our own engine (including a latent merged-word over-splitting bug on JFLEG), we opened public tickets (`#31`–`#33`), fixed them with generalizable guardrails, and re-ran the entire suite fresh for `v1.0.1`.
 
-Here is what the data actually showed.
+Here is the complete breakdown.
+
+![AIM Grammar v1.0.1 — 10-Axis Deep Competitive Breakdown](../benchmarks/assets/chart-05-deep-competitor-matrix.png)
 
 ---
 
@@ -16,15 +18,15 @@ Here is what the data actually showed.
 
 We benchmarked four live engines side by side:
 1. **Vanilla Harper WASM (`harper.js@3.2.0`)** — Raw Rust-to-WASM baseline to measure what AIM Grammar's extra layers add (or cost).
-2. **AIM Grammar Tier 0 (`v1.0.0`)** — Instant offline WASM engine with syntax masking, QWERTY/Damerau typo reranking, 14 context grammar rules, 5 Living Language packs, Code-Switching Shield, and Anti-AI-Slop rules.
+2. **AIM Grammar Tier 0 (`v1.0.1`)** — Instant offline WASM engine with syntax masking, QWERTY/Damerau typo reranking, 14 context grammar rules, 3-branch stray-semicolon healing, edit-distance-guarded merged-word splitting, 5 Living Language packs, Code-Switching Shield, and Anti-AI-Slop rules.
 3. **LanguageTool Cloud API (`6.9-SNAPSHOT`, Free Tier)** — Live HTTPS calls to `https://api.languagetool.org/v2/check`, politely paced under public rate limits, recording exact round-trip latency, outbound UTF-8 bytes, and upsell banners.
 4. **AIM Grammar Tier 3 (Local Ollama `qwen2.5vl:3b`)** — Our production `AimAIClient` running a compact 3.2 GB model strictly on `127.0.0.1` (`0 B` WAN egress).
 
-**Why we did not scrape Grammarly:** Grammarly requires authenticated accounts and enforces bot protections and ToS restrictions against automated scraping. Rather than spoofing sessions or making up Grammarly scores, we report Grammarly strictly on verified public pricing, paywall boundaries, and architecture—and we open-sourced our exact 60-prompt [`hostile-corpus.json`](../benchmarks/hostile-corpus.json) so you can paste any prompt straight into Grammarly Pro and verify it yourself.
+**Why we did not scrape Grammarly, QuillBot, or ProWritingAid:** Those services require authenticated accounts and enforce bot protections and ToS restrictions against automated scraping. Rather than spoofing sessions or making up scores, we report them strictly on verified 2025–2026 published pricing, paywall boundaries, and architecture—and we open-sourced our exact 60-prompt [`hostile-corpus.json`](../benchmarks/hostile-corpus.json) so you can paste any prompt straight into Grammarly Pro and verify it yourself.
 
 ---
 
-## Finding 1: A 3.2 GB Local Model Beat Cloud Grammar Accuracy — Faster Than One Cloud Round-Trip
+## Finding 1: A 3.2 GB Local Model Beat Cloud Grammar Accuracy — 1.4× Faster Than One Cloud Round-Trip
 
 First, we evaluated academic Grammatical Error Correction on the official **JFLEG test corpus** (Napoles et al., EACL 2017—747 learner sentences with 4 human reference corrections each), scored with exact **GLEU+** (500 seeded Monte Carlo draws) and token-level **Edit F₀.₅**.
 
@@ -37,14 +39,15 @@ On a strictly deterministic 50-sentence uniform stride across all 747 sentences 
 | Engine | JFLEG GLEU+ | Edit Recall | Edit F₀.₅ | Median Latency | External Bytes Sent |
 |---|---:|---:|---:|---:|---:|
 | Unmodified Source | `40.52` | `0.00%` | `0.00` | — | `0 B` |
-| AIM Grammar Tier 0 (WASM) | `48.49` | `18.45%` | `41.13` | **`3.93 ms`** | **`0 B`** |
-| Vanilla Harper WASM | `49.49` | `23.58%` | `48.45` | `3.77 ms` | `0 B` |
-| LanguageTool Cloud (Live API) | `50.57` | `29.59%` | **`51.42`** | `223.70 ms` | `5,870 B` |
-| **AIM Tier 3 (Local `qwen2.5vl:3b`)** | **`52.61`** | **`52.85%`** | `47.86` | **`212.48 ms`** | **`0 B`** |
+| AIM Grammar Tier 0 (WASM) | `48.49` | `18.45%` | `41.13` | **`4.02 ms`** | **`0 B`** |
+| Vanilla Harper WASM | `49.49` | `23.58%` | `48.45` | `3.74 ms` | `0 B` |
+| LanguageTool Cloud (Live API) | `50.57` | `29.59%` | **`51.42`** | `248.71 ms` | `5,870 B` |
+| **AIM Tier 3 (Local `qwen2.5vl:3b`)** | **`52.73`** | **`52.85%`** | `47.58` | **`176.80 ms`** | **`0 B`** |
 
-Two real takeaways jump off the chart:
-- **Tier 0 is 57× faster than the cloud (`3.93 ms` vs. `223.70 ms`)**, trading `1.00–2.08` GLEU on learner essays because our safe bulk-fix gate deliberately refuses to auto-mutate ambiguous style spans.
-- **Tier 3 local Ollama (`52.61` GLEU) beat LanguageTool Cloud (`50.57` GLEU) by +2.04 GLEU points while running faster (`212.48 ms` vs. `223.70 ms`) and sending zero bytes to the internet.** LanguageTool kept a narrow lead on strict token-level Edit F₀.₅ (`51.42` vs. `47.86`) because neural models sometimes rephrase valid words beyond minimal edit spans.
+Three real takeaways jump off the chart:
+- **Tier 0 is 62× faster than the cloud (`4.02 ms` vs. `248.71 ms`)**, trading `1.00–2.08` GLEU on learner essays because our safe bulk-fix gate deliberately refuses to auto-mutate ambiguous style spans (`48.55` GLEU / `37.88` F₀.₅ across all 747 sentences).
+- **Tier 3 local Ollama (`52.73` GLEU) beat LanguageTool Cloud (`50.57` GLEU) by +2.16 GLEU points while running 1.4× faster (`176.80 ms` vs. `248.71 ms`) and sending zero bytes to the internet.** LanguageTool kept a narrow lead on strict token-level Edit F₀.₅ (`51.42` vs. `47.58`) because neural models sometimes rephrase valid words beyond minimal edit spans.
+- **How benchmarking improved our own engine:** Our initial JFLEG audit exposed a latent over-splitting bug where `MergedWordSplit` split single-word typos (`favorit → favor it`, `neighbour → neigh our`). Adding a `keyboardWeightedDistance <= 1.25` single-word guardrail (`#32`) achieved `100%` split precision across all 747 JFLEG sentences (`2/2`: `chanceof → chance of`, `doesnot → does not`) and raised full-747 F₀.₅ by `+0.67`.
 
 ---
 
@@ -57,8 +60,8 @@ We ran 20 developer-focused prompts—10 clean technical sentences (**Category A
 ![Hostile Real-World Writing Corpus Results](../benchmarks/assets/chart-02-hostile-corpus.png)
 
 The results were brutal for unmasked checkers:
-- On **Category A (clean technical prose)**, Vanilla Harper fired **17 false positives** and corrupted **9/10** prompts on auto-fix. LanguageTool Cloud fired **11 false positives** and corrupted **5/10** prompts. **AIM Grammar Tier 0 had `0/10` corruptions** (2 harmless style advisories on `wasm` and `config`).
-- On **Category F (mixed code + real typos)**, **both Vanilla Harper and LanguageTool Cloud scored `0/10` clean passes**—each corrupted **9 out of 10** prompts.
+- On **Category A (clean technical prose)**, Vanilla Harper fired **17 false positives** and corrupted **9/10** prompts on auto-fix. LanguageTool Cloud fired **11 false positives** and corrupted **5/10** prompts. **AIM Grammar Tier 0 (`v1.0.1`) had `0` false positives and `0/10` corruptions.**
+- On **Category F (mixed code + real typos)**, **both Vanilla Harper and LanguageTool Cloud scored `0/10` clean passes**—each corrupted **9 out of 10** prompts. **AIM Grammar Tier 0 scored `10/10` clean passes with `0/10` code corruptions.**
 
 Look at what LanguageTool Cloud literally did to real developer messages during our live run:
 
@@ -68,7 +71,7 @@ Look at what LanguageTool Cloud literally did to real developer messages during 
 | ``We shoudl update `user_profle_id` before pushing...`` | ``We should update `user_profile_id` before pushing...`` | ``We should update `user_profle_id` before pushing...`` |
 | ``That flag `--disable-gpu-vsync` definately fixes the flicker...`` | ``That flag `--disable-GPU-vsync` definitely fixes the flicker...`` | ``That flag `--disable-gpu-vsync` definitely fixes the flicker...`` |
 
-Silently mutating a shell command, CLI flag, or misspelled legacy column name inside a PR comment or runbook wastes real engineering hours. AIM Grammar's syntax masking keeps code spans mathematically off-limits while fixing the prose around them:
+Silently mutating a shell command, CLI flag, or legacy column name inside a PR comment or runbook wastes real engineering hours. AIM Grammar's syntax masking keeps code spans off-limits while fixing the prose around them:
 
 ![Live Chromium MV3 Proof #1 — Syntax Masking & Real-Time Underlines](../benchmarks/assets/01-inline-code-masking.png)
 
@@ -80,13 +83,11 @@ One click on **Fix Safe (4)** fixes all four prose errors (`shoudl → should`, 
 
 ## Finding 3: Generic AI Polish Destroys 70% of Your Contractions — Voice-Lock Preserves 95%
 
-The loudest user complaint about modern paid grammar tools is that their AI rewrites turn everyone into the same LinkedIn ghostwriter.
+The loudest user complaint about paid grammar tools is that their AI rewrites turn everyone into the same LinkedIn ghostwriter.
 
-To test whether our **Voice-Lock + Local Voice DNA** architecture actually works—without hand-waving—we ran a controlled ablation (**Category E**) using the **exact same local model (`qwen2.5vl:3b`)** on 10 punchy, authentic human paragraphs:
+To test whether our **Voice-Lock + Local Voice DNA** architecture actually works, we ran a controlled ablation (**Category E**) using the **exact same local model (`qwen2.5vl:3b`)** on 10 punchy, authentic human paragraphs:
 - **Control (Generic Polish):** Standard business-polish prompt (no Voice-Lock, no Voice DNA).
 - **Treatment (AIM Voice-Lock + Voice DNA):** Our local stylometric profile (`Punchy & Conversational`, `10.9` words/sent, `0.96` contraction ratio) injected into `minimal_voice_lock`.
-
-The gap was not subtle:
 
 | Voice Metric (10 Human Paragraphs, Same Model) | Generic Corporate Polish | AIM Voice-Lock + Voice DNA | Delta |
 |---|---:|---:|---:|
@@ -105,12 +106,11 @@ Meanwhile, on **Category D (27 telltale AI clichés across 10 drafts)**—phrase
 
 ---
 
-## Finding 4: Living Language & Code-Switching Without Treating Culture as Typos
+## Finding 4: Living Language, Messy Typing & Code-Switching
 
-Modern writing isn't 1995 textbook prose. On **Category B (10 modern slang/gaming/dev sentences)**:
-- Vanilla Harper threw **7 spelling false positives**.
-- LanguageTool Cloud threw **8 spelling false positives**.
-- **AIM Grammar Tier 0 threw `0` spelling false positives** on casual domains (`x.com`, `discord.com`, `reddit.com`)—and when switched to a Professional domain (`mail.google.com`, `linkedin.com`), our **Code-Switching Shield caught `16/17` (`94.1%`)** casual terms as soft, non-destructive register advisories with formal 1-click swaps.
+Modern writing isn't 1995 textbook prose:
+- On **Category B (10 modern slang/gaming/dev sentences)**, Vanilla Harper threw **7 spelling false positives** and LanguageTool Cloud threw **8**. **AIM Grammar Tier 0 threw `0` spelling false positives** on casual domains (`x.com`, `discord.com`, `reddit.com`)—and when switched to a Professional domain (`mail.google.com`, `linkedin.com`), our **Code-Switching Shield caught `17/17` (`100%`)** casual terms as soft, non-destructive register advisories with formal 1-click swaps.
+- On **Category C (10 messy everyday typing slips—merged words, stray semicolons, homophones)**, LanguageTool Cloud scored `6/10` (turning `the;morning` into `themorning`, `Thankyou` into `Thank-you`, and missing `Their going` and `Your welcome`), Vanilla Harper scored `7/10`, and **AIM Grammar Tier 0 (`v1.0.1`) scored `10/10` (`100%`)**.
 
 And when you hit unfamiliar slang while *reading* any webpage, `Alt+Click` pops the offline Slang Decoder lens instantly:
 
@@ -124,35 +124,25 @@ A privacy badge inside an app is just UI unless an external capture confirms it.
 
 ![Latency, Memory Scaling, Zero-Trust Privacy & Offline Survival](../benchmarks/assets/chart-03-latency-privacy.png)
 
-- **External WAN requests captured by CDP:** **`0`**
-- **External WAN bytes transmitted:** **`0 B`**
-- **Canary secrets leaked:** **`0`**
+- **External WAN requests captured by CDP:** **`0`** | **External bytes:** **`0 B`** | **Canary leaks:** **`0`**
 - **Contrast:** Running our 100 benchmark prompts through LanguageTool's live free API transmitted **`10,851 B`** of draft text to `api.languagetool.org`—and returned a `premiumHint` upsell prompt on **`100/100` (`100%`)** requests.
-- **Airplane-Mode Survival (`Network.emulateNetworkConditions(offline=true)`):** AIM Grammar passed **`5/5` (`100%`)** core features offline (inline linting, 1-click bulk fix, `/today` snippets, Micro-Thesaurus, Slang Decoder). LanguageTool Cloud dropped to **`0.0%`** (`OFFLINE_FAILED`).
-- **Memory Scaling:** Even on a **5,042-word document** with **126 typos detected**, AIM Grammar rendered only the 3 viewport-visible underlines and held JS heap overhead to a flat **`+1.45 MB`** over clean Chromium (`3.66 MB` vs. `2.21 MB`), painting in `653.8 ms` (including the 220ms typing debounce).
+- **Airplane-Mode Survival (`Network.emulateNetworkConditions(offline=true)`):** AIM Grammar passed **`5/5` (`100%`)** core features offline. LanguageTool Cloud dropped to **`0.0%`** (`OFFLINE_FAILED`).
+- **Memory Scaling:** Even on a **5,042-word document** with **126 typos detected**, AIM Grammar rendered only the 3 viewport-visible underlines and held JS heap overhead to a flat **`+1.45 MB`** over clean Chromium (`3.66 MB` vs. `2.21 MB`).
 
 ![Live Chromium MV3 Proof #5 — AIM-Connect V4 Cockpit & 0 B Privacy Firewall](../benchmarks/assets/05-cockpit-privacy-firewall.png)
 
 ---
 
-## The Cost Gap
+## The Cost Gap & Honest Trade-Offs
 
 ![Annual Total Cost of Ownership Comparison](../benchmarks/assets/chart-04-tco-pricing.png)
 
-Published individual annual plans for full-featured cloud grammar tools run **$69.90/yr** (LanguageTool Premium) to **$144.00/yr** (Grammarly Pro—or **$360/yr** month-to-month). AIM Grammar ships every feature—bulk fix, grammar tutor, rule graduation, slash snippets, portable `.aim-pack.json` style guides, offline thesaurus, slang lens, and local neural AI—at **$0/yr with zero paywalls**.
+Published individual annual plans for full-featured cloud grammar tools run **$69.90/yr** (LanguageTool Premium) to **$144.00/yr** (Grammarly Pro—or **$360/yr** month-to-month). AIM Grammar ships every feature at **$0/yr (MIT)** with zero paywalls.
 
----
-
-## What AIM Grammar Got Wrong (And Where Competitors Still Win)
-
-If a benchmark shows one tool winning 100% of every row, somebody rigged the test. Here is what our own test suite caught us missing:
-
-1. **Stray semicolon between two valid words (`the;morning`):** AIM Grammar healed `don;t → don't` cleanly, but missed `the;morning` on Categories C & F (though LanguageTool Cloud actually made it *worse* by merging it into `themorning`). Local Ollama Tier 3 fixed it cleanly (`9/10` overall on Category C vs. `8/10` Tier 0 and `6/10` LanguageTool Cloud).
-2. **`Thankyou` ranking:** Harper's spelling ranker suggested `Thank` ahead of `Thank you`, causing 2 misses (`messy-03`, `mixed-05`). That is now a tracked fix for our next point release.
-3. **Rule precedence on `nerf`:** In Professional mode (`slang-04`), Harper's `OrthographicConsistency` rule claimed `nerf` before our Code-Switching Shield could offer a formal swap (`16/17` instead of `17/17`).
-4. **Where incumbents genuinely still win today:**
-   - **LanguageTool** wins hands-down if you write in **30+ non-English languages** (AIM Grammar currently covers 5 English dialects).
-   - **Grammarly** still has a wider **native mobile keyboard and Microsoft Word plugin** footprint today (our VS Code, Obsidian, and Tauri Desktop apps are still in scaffold/packaging stage).
+**Where competitors genuinely still win today:**
+1. **Non-English languages:** LanguageTool supports **30+ languages**; AIM Grammar currently covers 5 English dialects.
+2. **Mobile keyboards & native Microsoft Word:** Grammarly and LanguageTool have mature mobile keyboards and Office add-ins today; our VS Code, Obsidian, and Tauri Desktop apps are currently typechecked scaffolds awaiting store packaging.
+3. **Narrow minimal-edit F₀.₅ vs. generative fluency:** On JFLEG Stride 50, LanguageTool Cloud kept a slight edge in narrow Edit F₀.₅ (`51.42` vs. `47.58`) even while AIM Tier 3 beat it on GLEU+ (`52.73` vs. `50.57`), because generative SLMs occasionally swap a valid synonym (like `recieve → get` on `messy-01`, which scored `9/10` under our strict substring test).
 
 ---
 
@@ -161,9 +151,9 @@ If a benchmark shows one tool winning 100% of every row, somebody rigged the tes
 Every prompt, raw JSON output, screenshot, chart generator, and CDP telemetry script is committed directly in this repository:
 
 - Technical Study & Methodology: [`benchmarks/STUDY_REPORT.md`](../benchmarks/STUDY_REPORT.md)
+- Complete User Guide: [`docs/USER_GUIDE.md`](./USER_GUIDE.md)
 - Open 60-Prompt Hostile Corpus: [`benchmarks/hostile-corpus.json`](../benchmarks/hostile-corpus.json)
 - Raw Measured JSON Results: [`benchmarks/results/`](../benchmarks/results/)
-- Full Reproduction Command:
 
 ```bash
 npm run build && npm run benchmark

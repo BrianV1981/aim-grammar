@@ -1,3 +1,4 @@
+import { keyboardWeightedDistance } from './reranker.js';
 import { buildGrammarLesson } from './tutor.js';
 import type { GrammarIssue, GrammarLesson, IssueCategory, TextSpan } from './types.js';
 
@@ -393,8 +394,11 @@ export function runContextGrammarRules(
 }
 
 /**
- * Detects stray semicolons embedded inside a single word (e.g. "comp;laints" -> "complaints")
- * using a validator callback backed by Harper.
+ * Detects stray semicolons embedded inside or directly between words:
+ * 1. Merged single word ("comp;laints" -> "complaints")
+ * 2. Adjacent-key contraction slip ("don;t" -> "don't", "it;s" -> "it's", "you;re" -> "you're")
+ * 3. Missing space between two valid words ("the;morning" -> "the morning")
+ * Uses a validator callback backed by Harper and skips HTML entities (e.g. "&amp;").
  */
 export async function detectStrayPunctuationWords(
   originalText: string,
@@ -404,16 +408,44 @@ export async function detectStrayPunctuationWords(
 ): Promise<GrammarIssue[]> {
   if (disabledRules.has('StrayInWordPunctuation')) return [];
   const issues: GrammarIssue[] = [];
-  const regex = /\b([A-Za-z]{2,});([A-Za-z]{2,})\b/g;
+  const regex = /\b([A-Za-z]{2,});([A-Za-z]{1,})\b/g;
   let match: RegExpExecArray | null;
 
   while ((match = regex.exec(maskedText)) !== null) {
     const start = match.index;
     const end = match.index + match[0].length;
-    const problemText = originalText.slice(start, end);
-    const healed = match[1] + match[2];
+    // Skip HTML entities like "&nbsp;word" or "&amp;foo"
+    if (start > 0 && maskedText[start - 1] === '&') continue;
 
-    if (await isValidWord(healed)) {
+    const left = match[1];
+    const right = match[2];
+    const problemText = originalText.slice(start, end);
+    const healed = left + right;
+
+    let replacement: string | null = null;
+    let message = '';
+    let lessonTitle = '';
+
+    if (right.length >= 2 && (await isValidWord(healed))) {
+      replacement = healed;
+      message = `Stray semicolon inside "${problemText}": did you mean "${healed}"?`;
+      lessonTitle = `Remove the accidental semicolon inside "${healed}".`;
+    } else if (right.length <= 2 && (await isValidWord(`${left}'${right}`))) {
+      replacement = `${left}'${right}`;
+      message = `Stray semicolon instead of apostrophe in "${problemText}": did you mean "${replacement}"?`;
+      lessonTitle = `Replace the accidental semicolon with an apostrophe: "${replacement}".`;
+    } else if (
+      left.length >= 2 &&
+      right.length >= 2 &&
+      (await isValidWord(left)) &&
+      (await isValidWord(right))
+    ) {
+      replacement = `${left} ${right}`;
+      message = `Stray semicolon between "${left}" and "${right}": did you mean "${replacement}"?`;
+      lessonTitle = `Replace the stray semicolon with a space: "${problemText}" → "${replacement}".`;
+    }
+
+    if (replacement) {
       issues.push({
         id: `StrayInWordPunctuation:${start}:${end}`,
         ruleId: 'StrayInWordPunctuation',
@@ -422,15 +454,15 @@ export async function detectStrayPunctuationWords(
         severity: 'error',
         span: { start, end },
         problemText,
-        message: `Stray semicolon inside "${problemText}": did you mean "${healed}"?`,
-        suggestions: [{ kind: 'replace', replacementText: healed, label: healed }],
+        message,
+        suggestions: [{ kind: 'replace', replacementText: replacement, label: replacement }],
         safeForSpellingFix: true,
         safeForBulkFix: true,
         lesson: buildGrammarLesson(
           'StrayInWordPunctuation',
           'Typo',
-          `Remove the accidental semicolon inside "${healed}".`,
-          'Semicolons sit right next to "l" and "p" on QWERTY keyboards and often sneak into words during fast typing.',
+          lessonTitle,
+          'Semicolons sit right next to "l", "p", and "\'" on QWERTY keyboards and often sneak into words during fast typing.',
         ),
       });
     }
@@ -439,27 +471,48 @@ export async function detectStrayPunctuationWords(
   return issues;
 }
 
-const MERGED_SUFFIX_WORDS = ['in', 'the', 'to', 'of', 'on', 'at', 'is', 'it', 'by', 'or', 'as', 'an'];
+// Exact-prefix merged suffixes (only fires when prefix is a valid word AND no close single-word typo exists)
+const MERGED_EXACT_SUFFIX_WORDS = [
+  'you', 'the', 'and', 'for', 'not', 'now', 'out', 'all', 'way', 'day', 'lot',
+  'in', 'to', 'of', 'on', 'at', 'is', 'it', 'by', 'or', 'as', 'an', 'me', 'we', 'us', 'up',
+];
+
+// Fuzzy-prefix merged suffixes (strictly limited to high-frequency prepositions/articles to avoid splitting single-word typos)
+const MERGED_FUZZY_SUFFIX_WORDS = new Set(['in', 'the', 'to', 'of']);
 
 /**
  * Inspects ONLY tokens already flagged by Harper's primary SpellCheck pass (avoiding O(W)
  * redundant WASM passes on valid words) to detect accidentally merged words like
- * "completlyin" -> "completely in" or "INTHE" -> "IN THE".
+ * "Thankyou" -> "Thank you", "completlyin" -> "completely in", or "INTHE" -> "IN THE".
+ *
+ * Guardrail: skips tokens where Harper already found a close single-word spelling fix
+ * (edit distance <= 1.25, e.g. "favorit"->"favorite", "neighbour"->"neighbor", "everone"->"everyone")
+ * so genuine single-word typos are never falsely split into two words.
  */
 export async function detectMergedWords(
-  misspelledSpans: Array<{ span: TextSpan; text: string }>,
+  misspelledSpans: Array<{ span: TextSpan; text: string; topSpellSuggestion?: string }>,
   suggestWord: (word: string) => Promise<{ valid: boolean; topSuggestion?: string }>,
   disabledRules: Set<string>,
 ): Promise<GrammarIssue[]> {
   if (disabledRules.has('MergedWordSplit') || misspelledSpans.length === 0) return [];
   const issues: GrammarIssue[] = [];
 
-  for (const { span, text: token } of misspelledSpans) {
+  for (const { span, text: token, topSpellSuggestion } of misspelledSpans) {
     if (!/^[A-Za-z]{5,}$/.test(token)) continue;
+
+    // If Harper already has a close single-word correction (distance <= 1.25), trust SpellCheck!
+    if (
+      topSpellSuggestion &&
+      !topSpellSuggestion.includes(' ') &&
+      keyboardWeightedDistance(token, topSpellSuggestion) <= 1.25
+    ) {
+      continue;
+    }
+
     const lower = token.toLowerCase();
     const isAllCaps = token === token.toUpperCase() && token.length > 1;
 
-    for (const suffix of MERGED_SUFFIX_WORDS) {
+    for (const suffix of MERGED_EXACT_SUFFIX_WORDS) {
       if (lower.length < suffix.length + 3 || !lower.endsWith(suffix)) continue;
       const prefix = token.slice(0, token.length - suffix.length);
       const prefixCheck = await suggestWord(prefix);
@@ -483,16 +536,18 @@ export async function detectMergedWords(
             'MergedWordSplit',
             'Typo',
             `Add the missing space: "${token}" → "${replacement}".`,
-            'Fast typing often skips the space bar before short words like "in", "the", or "to".',
+            'Fast typing often skips the space bar before short words like "you", "in", "the", or "to".',
           ),
         });
         break;
       } else if (
-        prefix.length >= 6 &&
+        MERGED_FUZZY_SUFFIX_WORDS.has(suffix) &&
+        prefix.length >= 7 &&
         prefixCheck.topSuggestion &&
         !prefixCheck.topSuggestion.includes("'") &&
-        Math.abs(prefixCheck.topSuggestion.length - prefix.length) <= 1 &&
-        prefixCheck.topSuggestion.toLowerCase().startsWith(prefix.slice(0, 3).toLowerCase())
+        !prefixCheck.topSuggestion.includes(' ') &&
+        keyboardWeightedDistance(prefix, prefixCheck.topSuggestion) <= 1.0 &&
+        prefixCheck.topSuggestion.toLowerCase().startsWith(prefix.slice(0, 4).toLowerCase())
       ) {
         const fixedPrefix = preserveCase(prefix, prefixCheck.topSuggestion);
         const replacement = `${fixedPrefix} ${casedSuffix}`;

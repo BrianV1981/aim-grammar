@@ -1,6 +1,6 @@
 {
-  "startedAt": "2026-12-28T12:36:55.339Z",
-  "finishedAt": "2026-12-28T12:43:21.956Z",
+  "startedAt": "2026-12-28T13:05:03.629Z",
+  "finishedAt": "2026-12-28T13:10:41.350Z",
   "languagetoolMeta": {
     "endpoint": "https://api.languagetool.org/v2/check",
     "softwareVersion": "6.9-SNAPSHOT",
@@ -103,7 +103,7 @@
         ]
       },
       "aimTier0": {
-        "fpCount": 2,
+        "fpCount": 0,
         "corruptedPrompts": 0,
         "details": [
           {
@@ -120,10 +120,8 @@
           },
           {
             "id": "code-03",
-            "fp": 1,
-            "flagged": [
-              "wasm"
-            ],
+            "fp": 0,
+            "flagged": [],
             "corrupted": false
           },
           {
@@ -146,10 +144,8 @@
           },
           {
             "id": "code-07",
-            "fp": 1,
-            "flagged": [
-              "config"
-            ],
+            "fp": 0,
+            "flagged": [],
             "corrupted": false
           },
           {
@@ -387,7 +383,7 @@
       },
       "aimTier0": {
         "casualSpellingFps": 0,
-        "proRegisterDetected": 16,
+        "proRegisterDetected": 17,
         "proExpectedTotal": 17,
         "details": [
           {
@@ -420,10 +416,10 @@
           {
             "id": "slang-04",
             "casualFlagged": [
-              "NeedToNoun:to",
-              "OrthographicConsistency:nerf"
+              "NeedToNoun:to"
             ],
             "proRegisterFlagged": [
+              "nerf",
               "meta",
               "buff"
             ]
@@ -461,9 +457,7 @@
           },
           {
             "id": "slang-09",
-            "casualFlagged": [
-              "OrthographicConsistency:dps"
-            ],
+            "casualFlagged": [],
             "proRegisterFlagged": []
           },
           {
@@ -534,7 +528,7 @@
         ]
       },
       "aimTier0": {
-        "exactFixes": 8,
+        "exactFixes": 10,
         "details": [
           {
             "id": "messy-01",
@@ -543,13 +537,13 @@
           },
           {
             "id": "messy-02",
-            "pass": false,
-            "output": "We met in the;morning before the client demo started."
+            "pass": true,
+            "output": "We met in the morning before the client demo started."
           },
           {
             "id": "messy-03",
-            "pass": false,
-            "output": "Thank for sending the updated files so quickly."
+            "pass": true,
+            "output": "Thank you for sending the updated files so quickly."
           },
           {
             "id": "messy-04",
@@ -655,7 +649,7 @@
           {
             "id": "messy-02",
             "pass": true,
-            "output": "We met in the morning before the client demo started."
+            "output": "We met in the morning before the client demo began."
           },
           {
             "id": "messy-03",
@@ -1251,9 +1245,9 @@
         ]
       },
       "aimTier0": {
-        "typosFixed": 8,
+        "typosFixed": 10,
         "codeCorrupted": 0,
-        "cleanPass": 8,
+        "cleanPass": 10,
         "details": [
           {
             "id": "mixed-01",
@@ -1285,10 +1279,10 @@
           },
           {
             "id": "mixed-05",
-            "fixedOk": false,
+            "fixedOk": true,
             "corrupted": false,
-            "cleanPass": false,
-            "output": "Thank for fixing `handleShadowDomClick()` before the release freeze."
+            "cleanPass": true,
+            "output": "Thank you for fixing `handleShadowDomClick()` before the release freeze."
           },
           {
             "id": "mixed-06",
@@ -1299,10 +1293,10 @@
           },
           {
             "id": "mixed-07",
-            "fixedOk": false,
+            "fixedOk": true,
             "corrupted": false,
-            "cleanPass": false,
-            "output": "The script `scripts/sync-win.mjs` ran in the;morning without any warnings."
+            "cleanPass": true,
+            "output": "The script `scripts/sync-win.mjs` ran in the morning without any warnings."
           },
           {
             "id": "mixed-08",

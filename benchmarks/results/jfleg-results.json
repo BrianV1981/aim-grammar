@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-28T12:36:55.339Z",
+  "startedAt": "2026-12-28T13:05:03.629Z",
   "full747": {
     "dataset": "JFLEG test (Napoles et al., EACL 2017)",
     "totalSentences": 747,
@@ -29,26 +29,26 @@
         "exactMatchRate": 30.25
       },
       "latencyMs": {
-        "median": 3.69,
-        "p95": 8.77
+        "median": 3.77,
+        "p95": 8.54
       },
       "externalBytesSent": 0
     },
     "aimTier0": {
-      "gleu": 48.5,
+      "gleu": 48.55,
       "stdDev": 0.83,
       "editMetrics": {
-        "precision": 50,
-        "recall": 18.4,
-        "f05": 37.21,
-        "tp": 287,
-        "fp": 287,
-        "fn": 1273,
+        "precision": 50.96,
+        "recall": 18.69,
+        "f05": 37.88,
+        "tp": 292,
+        "fp": 281,
+        "fn": 1270,
         "exactMatchRate": 31.33
       },
       "latencyMs": {
-        "median": 4,
-        "p95": 8.99
+        "median": 4.08,
+        "p95": 8.41
       },
       "externalBytesSent": 0
     }
@@ -133,8 +133,8 @@
         "exactMatchRate": 32
       },
       "latencyMs": {
-        "median": 3.77,
-        "p95": 8.76
+        "median": 3.74,
+        "p95": 9.1
       },
       "externalBytesSent": 0
     },
@@ -151,8 +151,8 @@
         "exactMatchRate": 32
       },
       "latencyMs": {
-        "median": 3.93,
-        "p95": 10.42
+        "median": 4.02,
+        "p95": 7.83
       },
       "externalBytesSent": 0
     },
@@ -170,27 +170,27 @@
         "exactMatchRate": 36
       },
       "latencyMs": {
-        "median": 223.7,
-        "p95": 321.25
+        "median": 248.71,
+        "p95": 594.93
       },
       "externalBytesSent": 5870
     },
     "aimTier3Ollama": {
       "model": "qwen2.5vl:3b",
-      "gleu": 52.61,
-      "stdDev": 2.35,
+      "gleu": 52.73,
+      "stdDev": 2.2,
       "editMetrics": {
-        "precision": 46.76,
+        "precision": 46.43,
         "recall": 52.85,
-        "f05": 47.86,
+        "f05": 47.58,
         "tp": 65,
-        "fp": 74,
+        "fp": 75,
         "fn": 58,
         "exactMatchRate": 32
       },
       "latencyMs": {
-        "median": 212.48,
-        "p95": 434.27
+        "median": 176.8,
+        "p95": 411.32
       },
       "externalBytesSent": 0
     },
@@ -254,9 +254,9 @@
         "source": "This is supported by national and internation policy which is presenting attractively the advantages of going abroad, make self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
         "ref0": "This is supported by national and international policy, which is presenting attractively the advantages of going abroad, making self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
         "vanillaHarper": "This is supported by national and internation policy which is presenting attractively the advantages of going abroad, make self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
-        "aimTier0": "This is supported by national and internal on policy which is presenting attractively the advantages of going abroad, make self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
+        "aimTier0": "This is supported by national and inter nation policy which is presenting attractively the advantages of going abroad, make self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
         "languagetoolCloud": "This is supported by national and internation policy which is presenting attractively the advantages of going abroad, make self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
-        "aimTier3Ollama": "This is supported by national and internal policies that present attractive advantages of going abroad, making self-experiences in other countries and cultures, learning foreign languages while staying in a country where this language is spoken, and so on."
+        "aimTier3Ollama": "This is supported by national and international policies that promote the advantages of going abroad, making self-experiences in other countries and cultures, learning foreign languages while staying in a country where that language is spoken, and so on."
       },
       {
         "index": 105,
