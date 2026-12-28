@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="emerald">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIM Grammar — Desktop Hotkey HUD</title>
+  <style>
+    :root, [data-theme="emerald"] {
+      --bg: #050505; --panel: #0a0f0d; --border: rgba(0,255,163,0.34);
+      --accent: #00ffa3; --accent-fg: #030705; --text: #f3f4f6; --muted: #8b95a5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 14px; background: var(--bg); color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .hud {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+      box-shadow: 0 22px 54px rgba(0,0,0,0.85);
+    }
+    .top { display: flex; justify-content: space-between; align-items: center; }
+    .brand { font-family: ui-monospace, monospace; font-weight: 800; font-size: 13px; }
+    .brand span { color: var(--accent); }
+    textarea {
+      width: 100%; min-height: 110px; resize: vertical; border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.12); background: #040706; color: var(--text);
+      padding: 10px; font-size: 13.5px; font-family: inherit; outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button {
+      border-radius: 8px; padding: 7px 12px; font-family: ui-monospace, monospace;
+      font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06); color: var(--text);
+    }
+    button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+    .meta { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="top">
+      <div class="brand">AIM<span>GRAMMAR</span> // DESKTOP HUD</div>
+      <div class="meta" id="hud-stats">Alt+Shift+G · 100% Local</div>
+    </div>
+    <textarea id="hud-input" placeholder="Highlight text in any desktop app and press Alt+Shift+G (or paste here)…"></textarea>
+    <div class="actions">
+      <button class="primary" id="btn-fix-safe">FIX ALL SAFE</button>
+      <button id="btn-fix-typos">FIX TYPOS</button>
+      <button id="btn-copy-back">COPY &amp; CLOSE</button>
+      <span class="meta" id="hud-status" style="margin-left: auto;">Ready</span>
+    </div>
+  </div>
+  <script type="module" src="./dist/hud.js"></script>
+</body>
+</html>

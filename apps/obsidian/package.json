@@ -1,0 +1,12 @@
+{
+  "name": "aim-grammar-obsidian",
+  "version": "1.0.0",
+  "description": "Free, 100% offline AIM Grammar plugin for Obsidian powered by @aim-grammar/core (masks YAML frontmatter, [[wikilinks]], #tags, and fenced code).",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@aim-grammar/core": "*"
+  }
+}

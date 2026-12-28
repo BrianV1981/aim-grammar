@@ -1,0 +1,66 @@
+{
+  "name": "aim-grammar-vscode",
+  "displayName": "AIM Grammar — Local-First Grammar & Tutor",
+  "description": "Free, 100% local-first Harper WASM grammar checker, 1-click bulk typo fixer, Anti-AI-Slop Shield, and Living Language packs for VS Code.",
+  "version": "1.0.0",
+  "publisher": "BrianV1981",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:markdown",
+    "onLanguage:plaintext",
+    "onLanguage:git-commit"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "aimGrammar.fixTypos",
+        "title": "AIM Grammar: Fix All Typos in Document"
+      },
+      {
+        "command": "aimGrammar.fixAllSafe",
+        "title": "AIM Grammar: Fix All Safe Grammar & Spelling"
+      },
+      {
+        "command": "aimGrammar.addWord",
+        "title": "AIM Grammar: Add Word to Personal Dictionary"
+      }
+    ],
+    "configuration": {
+      "title": "AIM Grammar",
+      "properties": {
+        "aimGrammar.dialect": {
+          "type": "string",
+          "enum": ["American", "British", "Canadian", "Australian", "Indian"],
+          "default": "American"
+        },
+        "aimGrammar.antiAiSlop": {
+          "type": "boolean",
+          "default": true
+        },
+        "aimGrammar.enabledLexiconPacks": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["internet_slang", "dev_ai"]
+        },
+        "aimGrammar.personalDictionary": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@aim-grammar/core": "*"
+  }
+}
