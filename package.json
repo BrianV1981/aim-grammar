@@ -8,9 +8,10 @@
     "apps/*"
   ],
   "scripts": {
-    "test": "npm --workspace @aim-grammar/core run test && npm --workspace @aim-grammar/extension run test",
-    "typecheck": "npm --workspace @aim-grammar/core run typecheck && npm --workspace @aim-grammar/extension run typecheck",
-    "build": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/extension run build"
+    "test": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/core run test && npm --workspace @aim-grammar/extension run test",
+    "typecheck": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/core run typecheck && npm --workspace @aim-grammar/extension run typecheck",
+    "build": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/extension run build",
+    "sync:win": "npm run build && node apps/extension/scripts/sync-win.mjs"
   },
   "devDependencies": {
     "typescript": "^5.8.2",

@@ -22,9 +22,9 @@ npm run build
 ```
 
 ### Load Unpacked in Chrome / Edge / Brave / Arc
-1. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
-2. Enable **Developer mode**.
-3. Click **Load unpacked** and select `apps/extension/dist`.
+- **WSL Linux browsers:** Open `chrome://extensions` → enable **Developer mode** → click **Load unpacked** → select `apps/extension/dist`.
+- **Windows 11 browsers (from WSL):** Run `npm run sync:win` to mirror the build to `C:\Users\<user>\aim-grammar-ext`, then open `chrome://extensions` / `brave://extensions` / `edge://extensions` → enable **Developer mode** → click **Load unpacked** → select `C:\Users\<user>\aim-grammar-ext`.
+- **Deactivate Grammarly:** Open `chrome://extensions/?id=kbfnbcaeplbcioakkpcpgfkobkghlhen` (or `brave://extensions/?id=kbfnbcaeplbcioakkpcpgfkobkghlhen`) and toggle it **Off**.
 
 ### Keyboard Shortcuts
 - `Alt+Shift+S` — Fix all misspellings in the active field in one shot
