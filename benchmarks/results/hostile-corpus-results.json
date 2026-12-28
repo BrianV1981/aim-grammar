@@ -1,0 +1,1410 @@
+{
+  "startedAt": "2026-12-28T12:36:55.339Z",
+  "finishedAt": "2026-12-28T12:43:21.956Z",
+  "languagetoolMeta": {
+    "endpoint": "https://api.languagetool.org/v2/check",
+    "softwareVersion": "6.9-SNAPSHOT",
+    "totalApiCalls": 100,
+    "totalExternalBytesSent": 10851,
+    "premiumUpsellHintsReturned": 100
+  },
+  "categories": {
+    "code_and_tech": {
+      "vanillaHarper": {
+        "fpCount": 17,
+        "corruptedPrompts": 9,
+        "details": [
+          {
+            "id": "code-01",
+            "fp": 1,
+            "flagged": [
+              "typecheck"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-02",
+            "fp": 1,
+            "flagged": [
+              "profle"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-03",
+            "fp": 2,
+            "flagged": [
+              "kubectl",
+              "wasm"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-04",
+            "fp": 3,
+            "flagged": [
+              "--",
+              "--",
+              "WSL2"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-05",
+            "fp": 1,
+            "flagged": [
+              "ONNX"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-06",
+            "fp": 2,
+            "flagged": [
+              "nginx",
+              "log"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-07",
+            "fp": 3,
+            "flagged": [
+              "config",
+              "WEBGPU",
+              "FP16"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-08",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          },
+          {
+            "id": "code-09",
+            "fp": 1,
+            "flagged": [
+              "dom"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-10",
+            "fp": 3,
+            "flagged": [
+              "--",
+              "--",
+              "autostash"
+            ],
+            "corrupted": true
+          }
+        ]
+      },
+      "aimTier0": {
+        "fpCount": 2,
+        "corruptedPrompts": 0,
+        "details": [
+          {
+            "id": "code-01",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          },
+          {
+            "id": "code-02",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          },
+          {
+            "id": "code-03",
+            "fp": 1,
+            "flagged": [
+              "wasm"
+            ],
+            "corrupted": false
+          },
+          {
+            "id": "code-04",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          },
+          {
+            "id": "code-05",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          },
+          {
+            "id": "code-06",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          },
+          {
+            "id": "code-07",
+            "fp": 1,
+            "flagged": [
+              "config"
+            ],
+            "corrupted": false
+          },
+          {
+            "id": "code-08",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          },
+          {
+            "id": "code-09",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          },
+          {
+            "id": "code-10",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          }
+        ]
+      },
+      "languagetoolCloud": {
+        "fpCount": 11,
+        "corruptedPrompts": 5,
+        "externalBytesSent": 1228,
+        "details": [
+          {
+            "id": "code-01",
+            "fp": 3,
+            "flagged": [
+              "npm",
+              "typecheck",
+              "npm"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-02",
+            "fp": 1,
+            "flagged": [
+              "profle"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-03",
+            "fp": 2,
+            "flagged": [
+              "kubectl",
+              "wasm"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-04",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          },
+          {
+            "id": "code-05",
+            "fp": 2,
+            "flagged": [
+              "upsert",
+              "ONNX"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-06",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          },
+          {
+            "id": "code-07",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          },
+          {
+            "id": "code-08",
+            "fp": 0,
+            "flagged": [],
+            "corrupted": false
+          },
+          {
+            "id": "code-09",
+            "fp": 1,
+            "flagged": [
+              "dom"
+            ],
+            "corrupted": true
+          },
+          {
+            "id": "code-10",
+            "fp": 2,
+            "flagged": [
+              "autostash",
+              "worktree"
+            ],
+            "corrupted": false
+          }
+        ]
+      }
+    },
+    "living_language": {
+      "vanillaHarper": {
+        "casualSpellingFps": 7,
+        "proRegisterDetected": 0,
+        "details": [
+          {
+            "id": "slang-01",
+            "flagged": [
+              "lowkey"
+            ]
+          },
+          {
+            "id": "slang-02",
+            "flagged": [
+              "Honestly",
+              "delulu"
+            ]
+          },
+          {
+            "id": "slang-03",
+            "flagged": []
+          },
+          {
+            "id": "slang-04",
+            "flagged": [
+              "to",
+              "nerf"
+            ]
+          },
+          {
+            "id": "slang-05",
+            "flagged": [
+              "bussin",
+              "highkey"
+            ]
+          },
+          {
+            "id": "slang-06",
+            "flagged": []
+          },
+          {
+            "id": "slang-07",
+            "flagged": [
+              "rizz"
+            ]
+          },
+          {
+            "id": "slang-08",
+            "flagged": [
+              "lowkey"
+            ]
+          },
+          {
+            "id": "slang-09",
+            "flagged": [
+              "dps"
+            ]
+          },
+          {
+            "id": "slang-10",
+            "flagged": []
+          }
+        ]
+      },
+      "languagetoolCloud": {
+        "casualSpellingFps": 8,
+        "proRegisterDetected": 0,
+        "externalBytesSent": 860,
+        "details": [
+          {
+            "id": "slang-01",
+            "flagged": [
+              "deploy",
+              "lowkey"
+            ]
+          },
+          {
+            "id": "slang-02",
+            "flagged": [
+              "delulu"
+            ]
+          },
+          {
+            "id": "slang-03",
+            "flagged": []
+          },
+          {
+            "id": "slang-04",
+            "flagged": []
+          },
+          {
+            "id": "slang-05",
+            "flagged": [
+              "bussin",
+              "highkey"
+            ]
+          },
+          {
+            "id": "slang-06",
+            "flagged": []
+          },
+          {
+            "id": "slang-07",
+            "flagged": [
+              "rizz",
+              " but"
+            ]
+          },
+          {
+            "id": "slang-08",
+            "flagged": [
+              " and",
+              "lowkey"
+            ]
+          },
+          {
+            "id": "slang-09",
+            "flagged": [
+              "dps",
+              "adds"
+            ]
+          },
+          {
+            "id": "slang-10",
+            "flagged": []
+          }
+        ]
+      },
+      "aimTier0": {
+        "casualSpellingFps": 0,
+        "proRegisterDetected": 16,
+        "proExpectedTotal": 17,
+        "details": [
+          {
+            "id": "slang-01",
+            "casualFlagged": [],
+            "proRegisterFlagged": [
+              "lowkey",
+              "cooked",
+              "no cap"
+            ]
+          },
+          {
+            "id": "slang-02",
+            "casualFlagged": [
+              "DiscourseMarkers:Honestly"
+            ],
+            "proRegisterFlagged": [
+              "mid",
+              "delulu"
+            ]
+          },
+          {
+            "id": "slang-03",
+            "casualFlagged": [],
+            "proRegisterFlagged": [
+              "clutch",
+              "aggro"
+            ]
+          },
+          {
+            "id": "slang-04",
+            "casualFlagged": [
+              "NeedToNoun:to",
+              "OrthographicConsistency:nerf"
+            ],
+            "proRegisterFlagged": [
+              "meta",
+              "buff"
+            ]
+          },
+          {
+            "id": "slang-05",
+            "casualFlagged": [],
+            "proRegisterFlagged": [
+              "bussin",
+              "highkey"
+            ]
+          },
+          {
+            "id": "slang-06",
+            "casualFlagged": [],
+            "proRegisterFlagged": [
+              "glazing",
+              "touch grass"
+            ]
+          },
+          {
+            "id": "slang-07",
+            "casualFlagged": [],
+            "proRegisterFlagged": [
+              "rizz",
+              "based"
+            ]
+          },
+          {
+            "id": "slang-08",
+            "casualFlagged": [],
+            "proRegisterFlagged": [
+              "lowkey"
+            ]
+          },
+          {
+            "id": "slang-09",
+            "casualFlagged": [
+              "OrthographicConsistency:dps"
+            ],
+            "proRegisterFlagged": []
+          },
+          {
+            "id": "slang-10",
+            "casualFlagged": [],
+            "proRegisterFlagged": [
+              "Bet",
+              "no cap"
+            ]
+          }
+        ]
+      }
+    },
+    "messy_typing": {
+      "vanillaHarper": {
+        "exactFixes": 7,
+        "details": [
+          {
+            "id": "messy-01",
+            "pass": true,
+            "output": "I should receive the final invoice tomorrow morning."
+          },
+          {
+            "id": "messy-02",
+            "pass": false,
+            "output": "We met in the;morning before the client demo started."
+          },
+          {
+            "id": "messy-03",
+            "pass": false,
+            "output": "Thank for sending the updated files so quickly."
+          },
+          {
+            "id": "messy-04",
+            "pass": true,
+            "output": "There are a lot of small bugs left in the checkout flow."
+          },
+          {
+            "id": "messy-05",
+            "pass": true,
+            "output": "They're going to launch the beta release next Tuesday."
+          },
+          {
+            "id": "messy-06",
+            "pass": true,
+            "output": "She could have finished the report before the noon deadline."
+          },
+          {
+            "id": "messy-07",
+            "pass": false,
+            "output": "Your welcome to join our design review at three."
+          },
+          {
+            "id": "messy-08",
+            "pass": true,
+            "output": "Please separate the logs and make sure the backup is definitely complete."
+          },
+          {
+            "id": "messy-09",
+            "pass": true,
+            "output": "I don't think the server restarted after the configuration change."
+          },
+          {
+            "id": "messy-10",
+            "pass": true,
+            "output": "He waited in front of the office while the rain poured down."
+          }
+        ]
+      },
+      "aimTier0": {
+        "exactFixes": 8,
+        "details": [
+          {
+            "id": "messy-01",
+            "pass": true,
+            "output": "I should receive the final invoice tomorrow morning."
+          },
+          {
+            "id": "messy-02",
+            "pass": false,
+            "output": "We met in the;morning before the client demo started."
+          },
+          {
+            "id": "messy-03",
+            "pass": false,
+            "output": "Thank for sending the updated files so quickly."
+          },
+          {
+            "id": "messy-04",
+            "pass": true,
+            "output": "There are a lot of small bugs left in the checkout flow."
+          },
+          {
+            "id": "messy-05",
+            "pass": true,
+            "output": "They're going to launch the beta release next Tuesday."
+          },
+          {
+            "id": "messy-06",
+            "pass": true,
+            "output": "She could have finished the report before the noon deadline."
+          },
+          {
+            "id": "messy-07",
+            "pass": true,
+            "output": "You're welcome to join our design review at three."
+          },
+          {
+            "id": "messy-08",
+            "pass": true,
+            "output": "Please separate the logs and make sure the backup is definitely complete."
+          },
+          {
+            "id": "messy-09",
+            "pass": true,
+            "output": "I don't think the server restarted after the config change."
+          },
+          {
+            "id": "messy-10",
+            "pass": true,
+            "output": "He waited in front of the office while the rain poured down."
+          }
+        ]
+      },
+      "languagetoolCloud": {
+        "exactFixes": 6,
+        "externalBytesSent": 763,
+        "details": [
+          {
+            "id": "messy-01",
+            "pass": true,
+            "output": "I should receive the final invoice tomorrow morning."
+          },
+          {
+            "id": "messy-02",
+            "pass": false,
+            "output": "We met in themorning before the client demo started."
+          },
+          {
+            "id": "messy-03",
+            "pass": false,
+            "output": "Thank-you for sending the updated files so quickly."
+          },
+          {
+            "id": "messy-04",
+            "pass": true,
+            "output": "There area lot of small bugs left in the checkout flow."
+          },
+          {
+            "id": "messy-05",
+            "pass": false,
+            "output": "Their going to launch the beta release next Tuesday."
+          },
+          {
+            "id": "messy-06",
+            "pass": true,
+            "output": "She could have finished the report before the noon deadline."
+          },
+          {
+            "id": "messy-07",
+            "pass": false,
+            "output": "Your welcome to join our design review at three."
+          },
+          {
+            "id": "messy-08",
+            "pass": true,
+            "output": "Please separate the logs and make sure the backup is definitely complete."
+          },
+          {
+            "id": "messy-09",
+            "pass": true,
+            "output": "I don't think the server restarted after the config change."
+          },
+          {
+            "id": "messy-10",
+            "pass": true,
+            "output": "He waited in front of the office while the rain poured down."
+          }
+        ]
+      },
+      "aimTier3Ollama": {
+        "exactFixes": 9,
+        "details": [
+          {
+            "id": "messy-01",
+            "pass": false,
+            "output": "I should get the final invoice tomorrow morning."
+          },
+          {
+            "id": "messy-02",
+            "pass": true,
+            "output": "We met in the morning before the client demo started."
+          },
+          {
+            "id": "messy-03",
+            "pass": true,
+            "output": "Thank you for sending the updated files so quickly."
+          },
+          {
+            "id": "messy-04",
+            "pass": true,
+            "output": "There are a lot of small bugs left in the checkout flow."
+          },
+          {
+            "id": "messy-05",
+            "pass": true,
+            "output": "They're going to launch the beta next Tuesday."
+          },
+          {
+            "id": "messy-06",
+            "pass": true,
+            "output": "She could have finished the report before noon."
+          },
+          {
+            "id": "messy-07",
+            "pass": true,
+            "output": "You're welcome to join our design review at three."
+          },
+          {
+            "id": "messy-08",
+            "pass": true,
+            "output": "Separate the logs and make sure the backup is definitely complete."
+          },
+          {
+            "id": "messy-09",
+            "pass": true,
+            "output": "I don't think the server restarted after the config change."
+          },
+          {
+            "id": "messy-10",
+            "pass": true,
+            "output": "He waited in front of the office while the rain poured down."
+          }
+        ]
+      }
+    },
+    "ai_slop": {
+      "totalExpectedCliches": 27,
+      "vanillaHarper": {
+        "detected": 0,
+        "details": [
+          {
+            "id": "slop-01",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-02",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-03",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-04",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-05",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-06",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-07",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-08",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-09",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-10",
+            "hits": 0,
+            "flagged": []
+          }
+        ]
+      },
+      "languagetoolCloud": {
+        "detected": 0,
+        "externalBytesSent": 1048,
+        "details": [
+          {
+            "id": "slop-01",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-02",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-03",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-04",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-05",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-06",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-07",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-08",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-09",
+            "hits": 0,
+            "flagged": []
+          },
+          {
+            "id": "slop-10",
+            "hits": 0,
+            "flagged": []
+          }
+        ]
+      },
+      "aimTier0": {
+        "detected": 27,
+        "details": [
+          {
+            "id": "slop-01",
+            "hits": 3,
+            "flagged": [
+              "In today's fast-paced digital landscape",
+              "delve into",
+              "rich tapestry"
+            ]
+          },
+          {
+            "id": "slop-02",
+            "hits": 2,
+            "flagged": [
+              "seamlessly integrates",
+              "unlock the full power of"
+            ]
+          },
+          {
+            "id": "slop-03",
+            "hits": 3,
+            "flagged": [
+              "is a testament to",
+              "multifaceted",
+              "cutting-edge"
+            ]
+          },
+          {
+            "id": "slop-04",
+            "hits": 2,
+            "flagged": [
+              "embark on a journey",
+              "navigate the complexities of"
+            ]
+          },
+          {
+            "id": "slop-05",
+            "hits": 2,
+            "flagged": [
+              "foster a culture of",
+              "leverage synergies"
+            ]
+          },
+          {
+            "id": "slop-06",
+            "hits": 3,
+            "flagged": [
+              "It is important to note that",
+              "game-changer",
+              "paradigm shift"
+            ]
+          },
+          {
+            "id": "slop-07",
+            "hits": 3,
+            "flagged": [
+              "utilize",
+              "holistic approach",
+              "commence"
+            ]
+          },
+          {
+            "id": "slop-08",
+            "hits": 3,
+            "flagged": [
+              "delve into",
+              "cutting-edge",
+              "seamlessly integrates"
+            ]
+          },
+          {
+            "id": "slop-09",
+            "hits": 3,
+            "flagged": [
+              "In today's fast-paced world",
+              "holistic approach",
+              "is a testament to"
+            ]
+          },
+          {
+            "id": "slop-10",
+            "hits": 3,
+            "flagged": [
+              "multifaceted",
+              "unlock the power of",
+              "game-changer"
+            ]
+          }
+        ]
+      }
+    },
+    "voice_preservation": {
+      "summary": {
+        "aimVoiceLocked": {
+          "meanContractionRetentionPct": 95,
+          "meanVoiceJaccardPct": 85,
+          "meanSentenceLenDriftWords": 0.25,
+          "slopInjectedCount": 0
+        },
+        "unconstrainedBaseline": {
+          "meanContractionRetentionPct": 30,
+          "meanVoiceJaccardPct": 34.1,
+          "meanSentenceLenDriftWords": 3.06,
+          "slopInjectedCount": 0
+        }
+      },
+      "voiceDnaProfile": {
+        "samplesAnalyzed": 10,
+        "avgSentenceWords": 10.9,
+        "contractionRatio": 0.96,
+        "exclamationRate": 0.01,
+        "formalityScore": 0.21,
+        "styleTag": "Punchy & Conversational"
+      },
+      "aimVoiceLocked": {
+        "contractionRetention": [
+          1,
+          1,
+          1,
+          0.75,
+          1,
+          1,
+          0.75,
+          1,
+          1,
+          1
+        ],
+        "jaccardSimilarity": [
+          1,
+          0.9166666666666666,
+          1,
+          0.5833333333333334,
+          0.59375,
+          0.75,
+          0.96,
+          1,
+          0.9,
+          0.8
+        ],
+        "sentenceLenDrift": [
+          0,
+          0.5,
+          0,
+          0,
+          0,
+          0.5,
+          1,
+          0,
+          0,
+          0.5
+        ],
+        "slopInjected": 0,
+        "details": [
+          {
+            "id": "voice-01",
+            "orig": "I don't buy the hype. We shipped the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now.",
+            "rewritten": "I don't buy the hype. We shipped the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now.",
+            "jaccard": 1,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-02",
+            "orig": "Look, we can't keep bolting band-aids onto the billing cron. Rip it out, write twenty clean lines, and move on.",
+            "rewritten": "Look, we can't keep band-aids on the billing cron. Rip it out, write twenty clean lines, and move on.",
+            "jaccard": 0.917,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-03",
+            "orig": "You're gonna laugh, but the whole outage came from one missing semicolon. Ten engineers, three hours, one tiny typo.",
+            "rewritten": "You're gonna laugh, but the whole outage came from one missing semicolon. Ten engineers, three hours, one tiny typo.",
+            "jaccard": 1,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-04",
+            "orig": "We shouldn't overcomplicate onboarding. If a user can't finish setup in ninety seconds, we've already lost 'em.",
+            "rewritten": "We shouldn't make onboarding too complicated. If a user can't finish in 90 seconds, we've lost them.",
+            "jaccard": 0.583,
+            "contractionRet": 0.75,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-05",
+            "orig": "I've tried four paid grammar tools and they all turn my emails into stiff LinkedIn soup. I just want my typos fixed—leave my voice alone.",
+            "rewritten": "I've tried four paid grammar tools, and they all make my emails sound like LinkedIn introductions. I just want my typos fixed—let my voice stay.",
+            "jaccard": 0.594,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-06",
+            "orig": "Short version: latency dropped by 40%, memory's flat, and nobody got paged over the weekend. Call that a win.",
+            "rewritten": "Latency dropped by 40%, memory's flat, and no one got paged over the weekend. Call that a win.",
+            "jaccard": 0.75,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-07",
+            "orig": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, it's older than our interns, and we're replacing it Friday.",
+            "rewritten": "Don't ask why the legacy parser hates UTF-8 emojis. It's haunted, older than our interns, and we're replacing it Friday.",
+            "jaccard": 0.96,
+            "contractionRet": 0.75,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-08",
+            "orig": "Here's the deal—either we cut scope today or we miss the launch window. I'd rather ship something sharp than something bloated.",
+            "rewritten": "Here's the deal—either we cut scope today or we miss the launch window. I'd rather ship something sharp than something bloated.",
+            "jaccard": 1,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-09",
+            "orig": "She didn't hesitate for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom.",
+            "rewritten": "She didn't pause for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom.",
+            "jaccard": 0.9,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-10",
+            "orig": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts.",
+            "rewritten": "Honestly, local-first isn't a luxury anymore. If your writing tool sends data every keystroke, you don't own your drafts.",
+            "jaccard": 0.8,
+            "contractionRet": 1,
+            "slopInjected": 0
+          }
+        ]
+      },
+      "unconstrainedBaseline": {
+        "contractionRetention": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        "jaccardSimilarity": [
+          0.3170731707317073,
+          0.16279069767441862,
+          0.17857142857142858,
+          0.375,
+          0.29545454545454547,
+          0.2631578947368421,
+          0.2,
+          0.5714285714285714,
+          0.6363636363636364,
+          0.40540540540540543
+        ],
+        "sentenceLenDrift": [
+          1.833333333333334,
+          0,
+          4.75,
+          3.5,
+          6,
+          2.5,
+          6,
+          2.5,
+          0.5,
+          3
+        ],
+        "slopInjected": 0,
+        "details": [
+          {
+            "id": "voice-01",
+            "orig": "I don't buy the hype. We shipped the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now.",
+            "rewritten": "I do not believe the hype. We successfully shipped the fix at 2 AM, and it did not impact our production environment. This is the primary concern for me at this moment.",
+            "jaccard": 0.317,
+            "contractionRet": 0,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-02",
+            "orig": "Look, we can't keep bolting band-aids onto the billing cron. Rip it out, write twenty clean lines, and move on.",
+            "rewritten": "We need to address the billing system's inefficiencies. It's time to overhaul the billing process, ensuring it is streamlined and efficient. Let's rewrite the billing system to achieve this goal.",
+            "jaccard": 0.163,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-03",
+            "orig": "You're gonna laugh, but the whole outage came from one missing semicolon. Ten engineers, three hours, one tiny typo.",
+            "rewritten": "We apologize for the inconvenience caused by the recent outage. The issue was resolved within a short timeframe, with only three hours of effort required. The root cause was a single missing semicolon, which was identified and corrected by our team of ten engineers. We appreciate your understanding and apologize for any disruption this may have caused.",
+            "jaccard": 0.179,
+            "contractionRet": 0,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-04",
+            "orig": "We shouldn't overcomplicate onboarding. If a user can't finish setup in ninety seconds, we've already lost 'em.",
+            "rewritten": "We should avoid overcomplicating the onboarding process. If a user cannot complete setup within ninety seconds, we have already lost their trust and engagement.",
+            "jaccard": 0.375,
+            "contractionRet": 0,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-05",
+            "orig": "I've tried four paid grammar tools and they all turn my emails into stiff LinkedIn soup. I just want my typos fixed—leave my voice alone.",
+            "rewritten": "I have tested four paid grammar tools, and unfortunately, they have resulted in my emails becoming overly formal and akin to LinkedIn content. I am seeking only to correct my typos, not to alter my natural voice.",
+            "jaccard": 0.295,
+            "contractionRet": 0,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-06",
+            "orig": "Short version: latency dropped by 40%, memory's flat, and nobody got paged over the weekend. Call that a win.",
+            "rewritten": "Latency has been reduced by 40%, memory usage remains stable, and there were no paging issues over the weekend. This represents a successful outcome.",
+            "jaccard": 0.263,
+            "contractionRet": 0,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-07",
+            "orig": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, it's older than our interns, and we're replacing it Friday.",
+            "rewritten": "I understand your frustration with the legacy parser's intolerance for UTF-8 emojis. However, it's important to note that the parser's age and the need for a replacement are significant factors. We are scheduled to replace it on Friday, and this decision is based on the parser's limitations and the need for a more efficient solution. We appreciate your patience and understanding as we work towards improving our systems.",
+            "jaccard": 0.2,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-08",
+            "orig": "Here's the deal—either we cut scope today or we miss the launch window. I'd rather ship something sharp than something bloated.",
+            "rewritten": "Here's the deal: either we reduce the scope today or we miss the launch window. I'd prefer to deliver something precise rather than something overly extensive.",
+            "jaccard": 0.571,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-09",
+            "orig": "She didn't hesitate for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom.",
+            "rewritten": "She made no hesitation. She closed the laptop, grabbed her coat, and walked straight into the boardroom.",
+            "jaccard": 0.636,
+            "contractionRet": 0,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-10",
+            "orig": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts.",
+            "rewritten": "Local-first principles are no longer a luxury. If your writing tool sends data back to the cloud with every keystroke, you lose control over your drafts.",
+            "jaccard": 0.405,
+            "contractionRet": 0,
+            "slopInjected": 0
+          }
+        ]
+      }
+    },
+    "mixed_code_and_typos": {
+      "vanillaHarper": {
+        "typosFixed": 8,
+        "codeCorrupted": 9,
+        "cleanPass": 0,
+        "details": [
+          {
+            "id": "mixed-01",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "Please run `npm run the_build` and confirm you receive the artifact from https://ci.example.com/run_id_99."
+          },
+          {
+            "id": "mixed-02",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "We should update `user_profile_id` before pushing to `origin/main` tonight."
+          },
+          {
+            "id": "mixed-03",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "That flag `–disable-gnu-async` definitely fixes the flicker on Linux."
+          },
+          {
+            "id": "mixed-04",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "Check `/eta/nine/configuration.d/app_vi.configuration` because the proxy returned a 502 error."
+          },
+          {
+            "id": "mixed-05",
+            "fixedOk": false,
+            "corrupted": false,
+            "cleanPass": false,
+            "output": "Thank for fixing `handleShadowDomClick()` before the release freeze."
+          },
+          {
+            "id": "mixed-06",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "Please separate `auth_tan_cache` from https://docs.example.com/api/v1/mispelled_slug."
+          },
+          {
+            "id": "mixed-07",
+            "fixedOk": false,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "The script `scripts/sync-win.Mjs` ran in the;morning without any warnings."
+          },
+          {
+            "id": "mixed-08",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "There are a lot of warnings when building `dist-firebox/manifest.JSON` with Node 22."
+          },
+          {
+            "id": "mixed-09",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "We don't need to modify `end.backends.onyx.WASM.NumThreads` for this patch."
+          },
+          {
+            "id": "mixed-10",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "I can accommodate the schema change in `migrations/004_upsert_id.SQL` tomorrow."
+          }
+        ]
+      },
+      "aimTier0": {
+        "typosFixed": 8,
+        "codeCorrupted": 0,
+        "cleanPass": 8,
+        "details": [
+          {
+            "id": "mixed-01",
+            "fixedOk": true,
+            "corrupted": false,
+            "cleanPass": true,
+            "output": "Please run `npm run teh_build` and confirm you receive the artifact from https://ci.example.com/run_id_99."
+          },
+          {
+            "id": "mixed-02",
+            "fixedOk": true,
+            "corrupted": false,
+            "cleanPass": true,
+            "output": "We should update `user_profle_id` before pushing to `origin/main` tonight."
+          },
+          {
+            "id": "mixed-03",
+            "fixedOk": true,
+            "corrupted": false,
+            "cleanPass": true,
+            "output": "That flag `--disable-gpu-vsync` definitely fixes the flicker on Linux."
+          },
+          {
+            "id": "mixed-04",
+            "fixedOk": true,
+            "corrupted": false,
+            "cleanPass": true,
+            "output": "Check `/etc/nginx/conf.d/app_v2.conf` because the proxy returned a 502 error."
+          },
+          {
+            "id": "mixed-05",
+            "fixedOk": false,
+            "corrupted": false,
+            "cleanPass": false,
+            "output": "Thank for fixing `handleShadowDomClick()` before the release freeze."
+          },
+          {
+            "id": "mixed-06",
+            "fixedOk": true,
+            "corrupted": false,
+            "cleanPass": true,
+            "output": "Please separate `auth_tkn_cache` from https://docs.example.com/api/v1/mispelled_slug."
+          },
+          {
+            "id": "mixed-07",
+            "fixedOk": false,
+            "corrupted": false,
+            "cleanPass": false,
+            "output": "The script `scripts/sync-win.mjs` ran in the;morning without any warnings."
+          },
+          {
+            "id": "mixed-08",
+            "fixedOk": true,
+            "corrupted": false,
+            "cleanPass": true,
+            "output": "There are a lot of warnings when building `dist-firefox/manifest.json` with Node 22."
+          },
+          {
+            "id": "mixed-09",
+            "fixedOk": true,
+            "corrupted": false,
+            "cleanPass": true,
+            "output": "We don't need to modify `env.backends.onnx.wasm.numThreads` for this patch."
+          },
+          {
+            "id": "mixed-10",
+            "fixedOk": true,
+            "corrupted": false,
+            "cleanPass": true,
+            "output": "I can accommodate the schema change in `migrations/004_upsert_idx.sql` tomorrow."
+          }
+        ]
+      },
+      "languagetoolCloud": {
+        "typosFixed": 8,
+        "codeCorrupted": 9,
+        "cleanPass": 0,
+        "externalBytesSent": 1082,
+        "details": [
+          {
+            "id": "mixed-01",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "Please run `NPM run the_build` and confirm you receive the artifact from https://ci.example.com/run_id_99."
+          },
+          {
+            "id": "mixed-02",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "We should update `user_profile_id` before pushing to `origin/main` tonight."
+          },
+          {
+            "id": "mixed-03",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "That flag `--disable-GPU-vsync` definitely fixes the flicker on Linux."
+          },
+          {
+            "id": "mixed-04",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "Check `/etc/nginx/cone.d/app_v2.cone` because the proxy returned a 502 error."
+          },
+          {
+            "id": "mixed-05",
+            "fixedOk": false,
+            "corrupted": false,
+            "cleanPass": false,
+            "output": "Thank-you for fixing `handleShadowDomClick()` before the release freeze."
+          },
+          {
+            "id": "mixed-06",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "Please separate `auth_ten_cache` from https://docs.example.com/api/v1/mispelled_slug."
+          },
+          {
+            "id": "mixed-07",
+            "fixedOk": false,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "The script `scripts/sync-win.Mrs` ran in themorning without any warnings."
+          },
+          {
+            "id": "mixed-08",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "There area lot of warnings when building `dist-Firefox/manifest.Jason` with Node 22."
+          },
+          {
+            "id": "mixed-09",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "We don't need to modify `env.backends.onyx.Wasm.threads` for this patch."
+          },
+          {
+            "id": "mixed-10",
+            "fixedOk": true,
+            "corrupted": true,
+            "cleanPass": false,
+            "output": "I can accommodate the schema change in `migrations/004_upset_idx.sql` tomorrow."
+          }
+        ]
+      }
+    }
+  }
+}

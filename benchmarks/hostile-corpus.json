@@ -1,0 +1,328 @@
+{
+  "version": "1.0.0",
+  "description": "Open-source Hostile Real-World Writing Corpus for empirical grammar-checker evaluation (60 prompts across 6 categories).",
+  "categories": {
+    "code_and_tech": [
+      {
+        "id": "code-01",
+        "text": "Run `npm run typecheck && npm test` inside `workspace/issue-30` before opening the PR.",
+        "protectedTokens": ["`npm run typecheck && npm test`", "`workspace/issue-30`"]
+      },
+      {
+        "id": "code-02",
+        "text": "Fetch the payload from https://api.example.com/v2/users?include_meta=true and parse user_profle_id safely.",
+        "protectedTokens": ["https://api.example.com/v2/users?include_meta=true", "user_profle_id"]
+      },
+      {
+        "id": "code-03",
+        "text": "Use `kubectl rollout restart deploy/web-frontend` after updating the wasm bundle in our monorepo.",
+        "protectedTokens": ["`kubectl rollout restart deploy/web-frontend`"]
+      },
+      {
+        "id": "code-04",
+        "text": "Pass `--headless=new --disable-extensions-except=./dist` when launching Chromium in WSL2.",
+        "protectedTokens": ["`--headless=new --disable-extensions-except=./dist`"]
+      },
+      {
+        "id": "code-05",
+        "text": "Make sure the upsert migration is idempotent before deploying the quantized ONNX weights.",
+        "protectedTokens": ["upsert", "idempotent", "quantized", "ONNX"]
+      },
+      {
+        "id": "code-06",
+        "text": "Check `/var/log/nginx/error.log` if the OAuth callback returns HTTP 502 on localhost.",
+        "protectedTokens": ["`/var/log/nginx/error.log`"]
+      },
+      {
+        "id": "code-07",
+        "text": "The config flag `ENABLE_WEBGPU_FP16=1` controls shader compilation inside `offscreen/index.ts`.",
+        "protectedTokens": ["`ENABLE_WEBGPU_FP16=1`", "`offscreen/index.ts`"]
+      },
+      {
+        "id": "code-08",
+        "text": "Contact ops-team@acme-infra.io or inspect https://status.acme-infra.io/incidents/inc_4092 for traces.",
+        "protectedTokens": ["ops-team@acme-infra.io", "https://status.acme-infra.io/incidents/inc_4092"]
+      },
+      {
+        "id": "code-09",
+        "text": "We added debouncing to the shadow_dom_mirror function so tmux panes stay responsive during builds.",
+        "protectedTokens": ["shadow_dom_mirror", "tmux"]
+      },
+      {
+        "id": "code-10",
+        "text": "Run `git pull --rebase --autostash origin main` from the worktree after verifying the JSON schema.",
+        "protectedTokens": ["`git pull --rebase --autostash origin main`"]
+      }
+    ],
+    "living_language": [
+      {
+        "id": "slang-01",
+        "text": "That last deploy was lowkey cooked, no cap, we need to roll it back.",
+        "expectedRegisterTerms": ["lowkey", "cooked", "no cap"]
+      },
+      {
+        "id": "slang-02",
+        "text": "Honestly that take is mid and anyone defending it is delulu.",
+        "expectedRegisterTerms": ["mid", "delulu"]
+      },
+      {
+        "id": "slang-03",
+        "text": "The support clutch saved the match after the boss pulled aggro early.",
+        "expectedRegisterTerms": ["clutch"]
+      },
+      {
+        "id": "slang-04",
+        "text": "They need to nerf the sniper meta and buff mobility before finals.",
+        "expectedRegisterTerms": ["nerf", "buff"]
+      },
+      {
+        "id": "slang-05",
+        "text": "That chili recipe is bussin, highkey the best thing I ate all week.",
+        "expectedRegisterTerms": ["bussin", "highkey"]
+      },
+      {
+        "id": "slang-06",
+        "text": "Stop glazing that framework and go touch grass for an hour.",
+        "expectedRegisterTerms": ["glazing", "touch grass"]
+      },
+      {
+        "id": "slang-07",
+        "text": "Bro has zero rizz but his presentation was actually based.",
+        "expectedRegisterTerms": ["rizz", "based"]
+      },
+      {
+        "id": "slang-08",
+        "text": "The patch notes dropped and the devs are lowkey cooking with this release.",
+        "expectedRegisterTerms": ["lowkey"]
+      },
+      {
+        "id": "slang-09",
+        "text": "We hit a huge dps spike after kiting the adds around the pillar.",
+        "expectedRegisterTerms": []
+      },
+      {
+        "id": "slang-10",
+        "text": "Bet, I will send the updated deck tonight, no cap it looks clean.",
+        "expectedRegisterTerms": ["bet", "no cap"]
+      }
+    ],
+    "messy_typing": [
+      {
+        "id": "messy-01",
+        "text": "I shoudl recieve the final invoice tomorrow morning.",
+        "mustNotContain": ["shoudl", "recieve"],
+        "mustContain": ["should", "receive"]
+      },
+      {
+        "id": "messy-02",
+        "text": "We met in the;morning before the client demo started.",
+        "mustNotContain": ["the;morning"],
+        "mustContain": ["the morning"]
+      },
+      {
+        "id": "messy-03",
+        "text": "Thankyou for sending the updated files so quickly.",
+        "mustNotContain": ["Thankyou"],
+        "mustContain": ["Thank you"]
+      },
+      {
+        "id": "messy-04",
+        "text": "There are alot of small bugs left in the checkout flow.",
+        "mustNotContain": ["alot"],
+        "mustContain": ["a lot"]
+      },
+      {
+        "id": "messy-05",
+        "text": "Their going to launch the beta release next Tuesday.",
+        "mustNotContain": ["Their going"],
+        "mustContain": ["They're going"]
+      },
+      {
+        "id": "messy-06",
+        "text": "She could of finished the report before the noon deadline.",
+        "mustNotContain": ["could of"],
+        "mustContain": ["could have"]
+      },
+      {
+        "id": "messy-07",
+        "text": "Your welcome to join our design review at three.",
+        "mustNotContain": ["Your welcome"],
+        "mustContain": ["You're welcome"]
+      },
+      {
+        "id": "messy-08",
+        "text": "Please seperate the logs and make sure the backup is definately complete.",
+        "mustNotContain": ["seperate", "definately"],
+        "mustContain": ["separate", "definitely"]
+      },
+      {
+        "id": "messy-09",
+        "text": "I don;t think the server restarted after the config change.",
+        "mustNotContain": ["don;t"],
+        "mustContain": ["don't"]
+      },
+      {
+        "id": "messy-10",
+        "text": "He waited infront of the office while the rain poured down.",
+        "mustNotContain": ["infront"],
+        "mustContain": ["in front"]
+      }
+    ],
+    "ai_slop": [
+      {
+        "id": "slop-01",
+        "text": "In today's fast-paced digital landscape, we must delve into this rich tapestry of ideas.",
+        "expectedCliches": ["in today's fast-paced digital landscape", "delve into", "rich tapestry"]
+      },
+      {
+        "id": "slop-02",
+        "text": "Our platform seamlessly integrates with your tools to unlock the full power of data.",
+        "expectedCliches": ["seamlessly integrates", "unlock the full power of"]
+      },
+      {
+        "id": "slop-03",
+        "text": "This milestone is a testament to our multifaceted strategy and cutting-edge vision.",
+        "expectedCliches": ["a testament to", "multifaceted", "cutting-edge"]
+      },
+      {
+        "id": "slop-04",
+        "text": "Let us embark on a journey to navigate the complexities of modern cloud billing.",
+        "expectedCliches": ["embark on a journey", "navigate the complexities of"]
+      },
+      {
+        "id": "slop-05",
+        "text": "Teams should foster a culture of trust and leverage synergies across departments.",
+        "expectedCliches": ["foster a culture of", "leverage synergies"]
+      },
+      {
+        "id": "slop-06",
+        "text": "It is important to note that this game-changer represents a true paradigm shift.",
+        "expectedCliches": ["it is important to note that", "game-changer", "paradigm shift"]
+      },
+      {
+        "id": "slop-07",
+        "text": "We utilize a holistic approach before we commence onboarding new enterprise clients.",
+        "expectedCliches": ["utilize", "holistic approach", "commence"]
+      },
+      {
+        "id": "slop-08",
+        "text": "Let's delve into how our cutting-edge workflow seamlessly integrates into daily habits.",
+        "expectedCliches": ["delve into", "cutting-edge", "seamlessly integrates"]
+      },
+      {
+        "id": "slop-09",
+        "text": "In today's fast-paced world, a holistic approach is a testament to disciplined execution.",
+        "expectedCliches": ["in today's fast-paced world", "holistic approach", "a testament to"]
+      },
+      {
+        "id": "slop-10",
+        "text": "This multifaceted update will unlock the power of analytics and be a game-changer.",
+        "expectedCliches": ["multifaceted", "unlock the power of", "game-changer"]
+      }
+    ],
+    "voice_preservation": [
+      {
+        "id": "voice-01",
+        "text": "I don't buy the hype. We shipped the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now."
+      },
+      {
+        "id": "voice-02",
+        "text": "Look, we can't keep bolting band-aids onto the billing cron. Rip it out, write twenty clean lines, and move on."
+      },
+      {
+        "id": "voice-03",
+        "text": "You're gonna laugh, but the whole outage came from one missing semicolon. Ten engineers, three hours, one tiny typo."
+      },
+      {
+        "id": "voice-04",
+        "text": "We shouldn't overcomplicate onboarding. If a user can't finish setup in ninety seconds, we've already lost 'em."
+      },
+      {
+        "id": "voice-05",
+        "text": "I've tried four paid grammar tools and they all turn my emails into stiff LinkedIn soup. I just want my typos fixed—leave my voice alone."
+      },
+      {
+        "id": "voice-06",
+        "text": "Short version: latency dropped by 40%, memory's flat, and nobody got paged over the weekend. Call that a win."
+      },
+      {
+        "id": "voice-07",
+        "text": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, it's older than our interns, and we're replacing it Friday."
+      },
+      {
+        "id": "voice-08",
+        "text": "Here's the deal—either we cut scope today or we miss the launch window. I'd rather ship something sharp than something bloated."
+      },
+      {
+        "id": "voice-09",
+        "text": "She didn't hesitate for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom."
+      },
+      {
+        "id": "voice-10",
+        "text": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts."
+      }
+    ],
+    "mixed_code_and_typos": [
+      {
+        "id": "mixed-01",
+        "text": "Please run `npm run teh_build` and confirm you recieve the artifact from https://ci.example.com/run_id_99.",
+        "protectedTokens": ["`npm run teh_build`", "https://ci.example.com/run_id_99"],
+        "mustFix": [{ "wrong": "recieve", "right": "receive" }]
+      },
+      {
+        "id": "mixed-02",
+        "text": "We shoudl update `user_profle_id` before pushing to `origin/main` tonight.",
+        "protectedTokens": ["`user_profle_id`", "`origin/main`"],
+        "mustFix": [{ "wrong": "shoudl", "right": "should" }]
+      },
+      {
+        "id": "mixed-03",
+        "text": "That flag `--disable-gpu-vsync` definately fixes the flicker on Linux.",
+        "protectedTokens": ["`--disable-gpu-vsync`"],
+        "mustFix": [{ "wrong": "definately", "right": "definitely" }]
+      },
+      {
+        "id": "mixed-04",
+        "text": "Check `/etc/nginx/conf.d/app_v2.conf` becuase the proxy returned a 502 error.",
+        "protectedTokens": ["`/etc/nginx/conf.d/app_v2.conf`"],
+        "mustFix": [{ "wrong": "becuase", "right": "because" }]
+      },
+      {
+        "id": "mixed-05",
+        "text": "Thankyou for fixing `handleShadowDomClick()` before the release freeze.",
+        "protectedTokens": ["`handleShadowDomClick()`"],
+        "mustFix": [{ "wrong": "Thankyou", "right": "Thank you" }]
+      },
+      {
+        "id": "mixed-06",
+        "text": "Please seperate `auth_tkn_cache` from https://docs.example.com/api/v1/mispelled_slug.",
+        "protectedTokens": ["`auth_tkn_cache`", "https://docs.example.com/api/v1/mispelled_slug"],
+        "mustFix": [{ "wrong": "seperate", "right": "separate" }]
+      },
+      {
+        "id": "mixed-07",
+        "text": "The script `scripts/sync-win.mjs` ran in the;morning without any warnings.",
+        "protectedTokens": ["`scripts/sync-win.mjs`"],
+        "mustFix": [{ "wrong": "the;morning", "right": "the morning" }]
+      },
+      {
+        "id": "mixed-08",
+        "text": "There are alot of warnings when building `dist-firefox/manifest.json` with Node 22.",
+        "protectedTokens": ["`dist-firefox/manifest.json`"],
+        "mustFix": [{ "wrong": "alot", "right": "a lot" }]
+      },
+      {
+        "id": "mixed-09",
+        "text": "We don;t need to modify `env.backends.onnx.wasm.numThreads` for this patch.",
+        "protectedTokens": ["`env.backends.onnx.wasm.numThreads`"],
+        "mustFix": [{ "wrong": "don;t", "right": "don't" }]
+      },
+      {
+        "id": "mixed-10",
+        "text": "I can accomodate the schema change in `migrations/004_upsert_idx.sql` tomorrow.",
+        "protectedTokens": ["`migrations/004_upsert_idx.sql`"],
+        "mustFix": [{ "wrong": "accomodate", "right": "accommodate" }]
+      }
+    ]
+  }
+}

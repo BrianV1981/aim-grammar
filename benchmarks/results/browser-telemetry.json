@@ -1,0 +1,83 @@
+{
+  "timestamp": "2026-12-28T12:39:23Z",
+  "extensionPath": "/home/kingb/aim-grammar/workspace/issue-30/apps/extension/dist",
+  "controlChromium": {
+    "100": {
+      "jsHeapUsedMB": 1.95,
+      "domInputMs": 47.6
+    },
+    "1500": {
+      "jsHeapUsedMB": 2.05,
+      "domInputMs": 19.98
+    },
+    "5000": {
+      "jsHeapUsedMB": 2.21,
+      "domInputMs": 31.58
+    }
+  },
+  "aimGrammarMV3": {
+    "scaling": {
+      "100": {
+        "trials": 5,
+        "endToEndPaintMedianMs": 330.66,
+        "endToEndPaintP95Ms": 414.46,
+        "debounceWindowMs": 220,
+        "visibleUnderlinesRendered": 3,
+        "barSummary": "3 typos101w \u00b7 ComplexLocal AIFix 3 TyposFast\u2728 Smart FixAI \u25be",
+        "jsHeapUsedMB": 3.33,
+        "heapDeltaVsCleanChromiumMB": 1.38
+      },
+      "1500": {
+        "trials": 5,
+        "endToEndPaintMedianMs": 410.21,
+        "endToEndPaintP95Ms": 442.82,
+        "debounceWindowMs": 220,
+        "visibleUnderlinesRendered": 3,
+        "barSummary": "39 typos1513w \u00b7 ComplexLocal AIFix 39 TyposFast\u2728 Smart FixAI \u25be",
+        "jsHeapUsedMB": 3.59,
+        "heapDeltaVsCleanChromiumMB": 1.54
+      },
+      "5000": {
+        "trials": 5,
+        "endToEndPaintMedianMs": 653.75,
+        "endToEndPaintP95Ms": 699.72,
+        "debounceWindowMs": 220,
+        "visibleUnderlinesRendered": 3,
+        "barSummary": "126 typos5042w \u00b7 ComplexLocal AIFix 126 TyposFast\u2728 Smart FixAI \u25be",
+        "jsHeapUsedMB": 3.66,
+        "heapDeltaVsCleanChromiumMB": 1.45
+      }
+    },
+    "privacyAudit": {
+      "canariesInjected": [
+        "CANARY_SSN_999-00-1234",
+        "sk-canary-secret-token-987654",
+        "project_titan_confidential_merger"
+      ],
+      "externalRequestsCaptured": 0,
+      "externalBytesSent": 0,
+      "externalDomainsContacted": [],
+      "canaryLeaksDetected": 0,
+      "verdict": "PASS_ZERO_BYTES"
+    },
+    "offlineSurvival": {
+      "checks": {
+        "inlineLinting": true,
+        "oneClickBulkFix": true,
+        "slashSnippets": true,
+        "microThesaurus": true,
+        "slangDecoder": true
+      },
+      "aimGrammarSurvivalPct": 100.0,
+      "cloudApiStatusOffline": "OFFLINE_FAILED",
+      "cloudApiSurvivalPct": 0.0
+    },
+    "screenshots": [
+      "benchmarks/assets/01-inline-code-masking.png",
+      "benchmarks/assets/02-bulk-fix-diff-receipt.png",
+      "benchmarks/assets/03-slang-decoder-lens.png",
+      "benchmarks/assets/04-micro-thesaurus-ai-slop.png",
+      "benchmarks/assets/05-cockpit-privacy-firewall.png"
+    ]
+  }
+}
