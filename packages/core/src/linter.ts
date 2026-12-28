@@ -43,6 +43,7 @@ const SAFE_BULK_FIX_KINDS = new Set([
   'Formatting',
   'Agreement',
   'BoundaryError',
+  'Grammar',
 ]);
 
 const SAFE_BULK_FIX_RULES = new Set([
@@ -50,10 +51,29 @@ const SAFE_BULK_FIX_RULES = new Set([
   'AnA',
   'RepeatedWords',
   'SentenceCapitalization',
+  'CapitalizePersonalPronouns',
+  'WrongApostrophe',
   'Spaces',
   'CommaFixes',
   'CorrectNumberSuffix',
   'UnclosedQuotes',
+  'MissingTo',
+  'InflectedVerbAfterTo',
+  'AdjectiveDoubleDegree',
+  'ModalBeAdjective',
+  'OneOfTheSingular',
+  'NominalWants',
+  'LongTimeAgo',
+  'FewUnitsOfTimeAgo',
+  'ArriveTo',
+  'CompoundNouns',
+  'Someone',
+  'Everyone',
+  'Everybody',
+  'Myself',
+  'Cant',
+  'Lots',
+  'DiscourseMarkers',
 ]);
 
 export const TECH_ACRONYM_SAFELIST = new Set([

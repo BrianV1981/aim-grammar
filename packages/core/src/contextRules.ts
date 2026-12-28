@@ -338,6 +338,223 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     },
     safeForBulkFix: true,
   },
+  {
+    ruleId: 'ContextSubjectDont',
+    lintKind: 'Agreement',
+    category: 'grammar',
+    regex: /\b(he|she|it)\s+(don't|do not)\b/gi,
+    guard: (match, fullText) => {
+      const before = fullText.slice(Math.max(0, match.index - 24), match.index);
+      // Avoid bare infinitive / subjunctive clauses ("let it not", "suggest he not")
+      return !/\b(suggest|insist|recommend|demand|request|ask|if|whether|let|make|help)\s+(?:that\s+)?$/i.test(
+        before,
+      );
+    },
+    getTargetSpan: secondWordSpan,
+    getReplacement: (m) =>
+      preserveCase(m[2], m[2].toLowerCase() === "don't" ? "doesn't" : 'does not'),
+    message: (m, rep) => `Singular subject "${m[1]}" takes "${rep}", not "${m[2]}".`,
+    lesson: {
+      title: 'Subject-Verb Agreement ("doesn\'t" vs. "don\'t")',
+      summary: 'Third-person singular subjects (he, she, it) take "doesn\'t" / "does not".',
+      whyItMatters: 'Matching auxiliary verb agreement keeps sentences grammatically consistent.',
+      tip: 'He/she/it → doesn\'t; I/you/we/they → don\'t.',
+      examples: [{ wrong: "She don't like delays.", right: "She doesn't like delays." }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextPluralDoesnt',
+    lintKind: 'Agreement',
+    category: 'grammar',
+    regex: /\b(they|we|you|I)\s+(doesn't|does not)\b/gi,
+    getTargetSpan: secondWordSpan,
+    getReplacement: (m) =>
+      preserveCase(m[2], m[2].toLowerCase() === "doesn't" ? "don't" : 'do not'),
+    message: (m, rep) => `Subject "${m[1]}" takes "${rep}", not "${m[2]}".`,
+    lesson: {
+      title: 'Subject-Verb Agreement ("don\'t" vs. "doesn\'t")',
+      summary: 'Use "don\'t" / "do not" with I, you, we, and they.',
+      whyItMatters: '"Does" is reserved exclusively for third-person singular subjects.',
+      tip: 'I/you/we/they → don\'t; he/she/it → doesn\'t.',
+      examples: [{ wrong: "They doesn't need cloud sync.", right: "They don't need cloud sync." }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextModalBaseVerb',
+    lintKind: 'Grammar',
+    category: 'grammar',
+    regex:
+      /\b(can|could|will|would|should|must|might|may)\s+(goes|makes|needs|has|runs|uses|takes|gives|works|comes|gets|does|went|did|saw|came|ran|wrote|spoke|took|gave)\b/gi,
+    getTargetSpan: secondWordSpan,
+    getReplacement: (m) => {
+      const baseMap: Record<string, string> = {
+        goes: 'go',
+        makes: 'make',
+        needs: 'need',
+        has: 'have',
+        runs: 'run',
+        uses: 'use',
+        takes: 'take',
+        gives: 'give',
+        works: 'work',
+        comes: 'come',
+        gets: 'get',
+        does: 'do',
+        went: 'go',
+        did: 'do',
+        saw: 'see',
+        came: 'come',
+        ran: 'run',
+        wrote: 'write',
+        spoke: 'speak',
+        took: 'take',
+        gave: 'give',
+      };
+      const base = baseMap[m[2].toLowerCase()];
+      return base ? preserveCase(m[2], base) : null;
+    },
+    message: (m, rep) => `After modal verb "${m[1]}", use the base form "${rep}".`,
+    lesson: {
+      title: 'Base Verb After Modal Verbs',
+      summary: 'Modal verbs (can, could, will, would, should, must, may, might) are always followed by the bare infinitive.',
+      whyItMatters: 'Inflecting the verb after a modal ("can goes", "will went") breaks tense structure.',
+      tip: 'Always strip -s or past-tense endings right after a modal verb.',
+      examples: [{ wrong: 'The script can runs offline.', right: 'The script can run offline.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextHavePastParticiple',
+    lintKind: 'Grammar',
+    category: 'grammar',
+    regex:
+      /\b(have|has|had|haven't|hasn't|hadn't)\s+(went|did|saw|ate|wrote|spoke|took|gave|began|knew|grew|flew|drew|threw|broke|chose|drove|fell|forgot|froze|hid|rode|rose|shook|stole|swore|tore|woke|wore)\b/gi,
+    getTargetSpan: secondWordSpan,
+    getReplacement: (m) => {
+      const partMap: Record<string, string> = {
+        went: 'gone',
+        did: 'done',
+        saw: 'seen',
+        ate: 'eaten',
+        wrote: 'written',
+        spoke: 'spoken',
+        took: 'taken',
+        gave: 'given',
+        began: 'begun',
+        knew: 'known',
+        grew: 'grown',
+        flew: 'flown',
+        drew: 'drawn',
+        threw: 'thrown',
+        broke: 'broken',
+        chose: 'chosen',
+        drove: 'driven',
+        fell: 'fallen',
+        forgot: 'forgotten',
+        froze: 'frozen',
+        hid: 'hidden',
+        rode: 'ridden',
+        rose: 'risen',
+        shook: 'shaken',
+        stole: 'stolen',
+        swore: 'sworn',
+        tore: 'torn',
+        woke: 'woken',
+        wore: 'worn',
+      };
+      const part = partMap[m[2].toLowerCase()];
+      return part ? preserveCase(m[2], part) : null;
+    },
+    message: (m, rep) => `Use the past participle "${rep}" after "${m[1]}", not simple past "${m[2]}".`,
+    lesson: {
+      title: 'Past Participle After Have / Has / Had',
+      summary: 'Perfect tenses ("have/has/had") require the past participle ("have gone", "has written"), not simple past ("have went").',
+      whyItMatters: 'Mixing simple past and past participle is one of the highest-signal irregular-verb errors.',
+      tip: 'Test with "already": "I have already gone / written / taken".',
+      examples: [{ wrong: 'We have went through the logs.', right: 'We have gone through the logs.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextPluralNounIsAre',
+    lintKind: 'Agreement',
+    category: 'grammar',
+    regex: /\b(people|children|students|consumers|users|developers|engineers|workers|employees)\s+(is|was)\b/gi,
+    guard: (match, fullText) => {
+      const before = fullText.slice(Math.max(0, match.index - 32), match.index);
+      // Allow singular collective head nouns ("the number of people is", "a group of students was")
+      return !/\b(number|group|team|list|set|percent|percentage|majority|minority|crowd|bunch|class|family|pair|couple|cohort|total|ratio|share|proportion|type|kind|sort)\s+of\s+(?:the\s+)?$/i.test(
+        before,
+      );
+    },
+    getTargetSpan: secondWordSpan,
+    getReplacement: (m) => preserveCase(m[2], m[2].toLowerCase() === 'is' ? 'are' : 'were'),
+    message: (m, rep) => `Plural subject "${m[1]}" takes "${rep}", not "${m[2]}".`,
+    lesson: {
+      title: 'Plural Subject-Verb Agreement',
+      summary: 'Plural nouns (people, children, students, users) pair with plural verbs ("are" / "were").',
+      whyItMatters: 'Subject-verb mismatch immediately distracts readers.',
+      tip: 'Replace the noun with "they": "they are" / "they were".',
+      examples: [{ wrong: 'Many people is using local AI.', right: 'Many people are using local AI.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextRedundantPreposition',
+    lintKind: 'Grammar',
+    category: 'grammar',
+    regex: /\b(discuss\s+about|emphasize\s+on|comprise\s+of|encounter\s+with)\b/gi,
+    guard: (match, fullText) => {
+      // "encounter with" is valid as a noun ("a brief encounter with"); only flag verb usage
+      if (/^encounter\b/i.test(match[1])) {
+        const before = fullText.slice(Math.max(0, match.index - 24), match.index);
+        return /\b(can|could|will|would|should|may|might|must|to|we|they|you|i|people|users)\s+$/i.test(
+          before,
+        );
+      }
+      return true;
+    },
+    getReplacement: (m) => m[1].split(/\s+/)[0],
+    message: (_m, rep) => `"${rep}" is transitive here—drop the redundant preposition.`,
+    lesson: {
+      title: 'Redundant Preposition After Transitive Verb',
+      summary: 'Transitive verbs like "discuss", "emphasize", "comprise", and "encounter" take a direct object without an extra preposition.',
+      whyItMatters: '"Discuss about" and "emphasize on" are classic calque/ESL redundancies.',
+      tip: 'Use "discuss the issue", "emphasize clarity", and "encounter people" directly.',
+      examples: [{ wrong: 'We should discuss about the rollout.', right: 'We should discuss the rollout.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextArticleSound',
+    lintKind: 'Grammar',
+    category: 'grammar',
+    regex:
+      /\b(?:(an)\s+(university|user|users|useful|unique|uniform|unit|union|european|one|once)|(a)\s+(hour|hours|honest|honor|honour|heir|apple|orange|idea|issue|error|update|asteroid|opportunity|example|experience))\b/gi,
+    getTargetSpan: (m) => {
+      const article = m[1] || m[3];
+      return { start: m.index, end: m.index + article.length };
+    },
+    getReplacement: (m) =>
+      m[1] ? preserveCase(m[1], 'a') : preserveCase(m[3], 'an'),
+    message: (m, rep) => {
+      const nextWord = m[2] || m[4];
+      return `Use "${rep}" before "${nextWord}" based on its opening pronunciation.`;
+    },
+    lesson: {
+      title: 'Articles "a" vs. "an" by Sound',
+      summary: 'Choose "a" before consonant sounds ("a university", "a user") and "an" before vowel sounds ("an hour", "an asteroid").',
+      whyItMatters: 'English articles follow spoken sound, not just the first written letter.',
+      tip: 'Say it aloud: "yoo-niversity" starts with a "y" sound ("a"); "our" starts with a vowel sound ("an").',
+      examples: [
+        { wrong: 'She attended an university.', right: 'She attended a university.' },
+        { wrong: 'It took a hour to finish.', right: 'It took an hour to finish.' },
+      ],
+    },
+    safeForBulkFix: true,
+  },
 ];
 
 /**

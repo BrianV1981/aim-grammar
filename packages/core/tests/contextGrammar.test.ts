@@ -153,4 +153,29 @@ describe('Context-Aware Grammar Overhaul (real messy typing samples)', () => {
     expect(shieldTerms).toContain('meta');
     expect(shieldTerms).toContain('buff');
   });
+
+  it('#48: catches deterministic ESL agreement, irregular participle, modal base-verb, redundant preposition, and sound-based article errors without code FPs', async () => {
+    const s1 = "She don't think they doesn't know, and he can goes after we have went.";
+    const b1 = computeBulkFix(s1, await linter.lint(s1), 'safe');
+    expect(b1.fixedText).toBe("She doesn't think they don't know, and he can go after we have gone.");
+
+    const s2 = 'Many people is ready to discuss about an university issue for a hour.';
+    const b2 = computeBulkFix(s2, await linter.lint(s2), 'safe');
+    expect(b2.fixedText).toBe('Many people are ready to discuss a university issue for an hour.');
+
+    // Collective singular head noun must NOT trigger plural agreement false positive
+    const collective = 'The number of people is growing every year.';
+    const collectiveIssues = await linter.lint(collective);
+    expect(collectiveIssues.map((i) => i.ruleId)).not.toContain('ContextPluralNounIsAre');
+
+    // Noun "encounter with" must NOT trigger redundant verb preposition false positive
+    const nounEncounter = 'It was a brief encounter with an old friend.';
+    const nounIssues = await linter.lint(nounEncounter);
+    expect(nounIssues.map((i) => i.ruleId)).not.toContain('ContextRedundantPreposition');
+
+    // Verb "can encounter with" DOES get fixed cleanly
+    const verbEncounter = 'Some people can encounter with strangers online.';
+    const verbBulk = computeBulkFix(verbEncounter, await linter.lint(verbEncounter), 'safe');
+    expect(verbBulk.fixedText).toBe('Some people can encounter strangers online.');
+  });
 });

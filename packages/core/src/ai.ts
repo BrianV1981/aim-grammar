@@ -1,3 +1,4 @@
+import { applyMinimalEditGuard } from './diffToIssues.js';
 import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
 import { formatVoiceDnaConstraint } from './voiceDna.js';
 import type {
@@ -120,7 +121,7 @@ export function getEngineCapabilities(config: AIProviderConfig): EngineCapabilit
 
 export const PRESET_INSTRUCTIONS: Record<RewritePreset, string> = {
   minimal_voice_lock:
-    'VOICE-LOCK MINIMAL EDIT: Fix only genuine grammar, spelling, and awkward clarity issues. Strictly preserve the author’s unique personality, word choice, cadence, slang, and sentence length. Do NOT turn this into corporate-speak or generic AI prose. Make the smallest possible edits.',
+    'VOICE-LOCK MINIMAL EDIT: Fix ONLY genuine grammar, spelling, article, agreement, tense, and punctuation errors. Make the smallest possible surgical edits. NEVER replace already-valid words with synonyms (e.g., keep "understand", do not change to "grasp"; keep "for example", do not change to "for instance"). NEVER contract or expand valid verbs (keep "will not" as "will not", keep "do not" as "do not", keep "it will" as "it will"). If the sentence is already grammatically correct, return it completely unchanged.',
   concise:
     'Make the text tighter and more concise by removing filler words while preserving the author’s meaning and natural human voice.',
   formal:
@@ -352,6 +353,11 @@ export class AimAIClient {
 
     for (const { token, original } of placeholders) {
       rewrittenText = rewrittenText.replaceAll(token, original);
+    }
+
+    if (preset === 'minimal_voice_lock') {
+      const guarded = applyMinimalEditGuard(text, rewrittenText);
+      rewrittenText = guarded.guardedText;
     }
 
     return {

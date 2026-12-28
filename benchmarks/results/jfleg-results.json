@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-28T13:24:12.352Z",
+  "startedAt": "2026-12-28T14:54:05.562Z",
   "full747": {
     "dataset": "JFLEG test (Napoles et al., EACL 2017)",
     "totalSentences": 747,
@@ -29,26 +29,26 @@
         "exactMatchRate": 30.25
       },
       "latencyMs": {
-        "median": 3.8,
-        "p95": 8.77
+        "median": 4.5,
+        "p95": 10.41
       },
       "externalBytesSent": 0
     },
     "aimTier0": {
-      "gleu": 48.55,
+      "gleu": 49.26,
       "stdDev": 0.83,
       "editMetrics": {
-        "precision": 50.96,
-        "recall": 18.69,
-        "f05": 37.88,
-        "tp": 292,
-        "fp": 281,
-        "fn": 1270,
-        "exactMatchRate": 31.33
+        "precision": 52.31,
+        "recall": 21.04,
+        "f05": 40.32,
+        "tp": 329,
+        "fp": 300,
+        "fn": 1235,
+        "exactMatchRate": 31.46
       },
       "latencyMs": {
-        "median": 4.04,
-        "p95": 8.73
+        "median": 4.73,
+        "p95": 10.57
       },
       "externalBytesSent": 0
     }
@@ -133,26 +133,26 @@
         "exactMatchRate": 32
       },
       "latencyMs": {
-        "median": 3.7,
-        "p95": 8.42
+        "median": 5.03,
+        "p95": 10.79
       },
       "externalBytesSent": 0
     },
     "aimTier0": {
-      "gleu": 48.49,
-      "stdDev": 3.23,
+      "gleu": 50.71,
+      "stdDev": 3.19,
       "editMetrics": {
-        "precision": 59.38,
-        "recall": 18.45,
-        "f05": 41.13,
-        "tp": 19,
+        "precision": 66.67,
+        "recall": 25.49,
+        "f05": 50.39,
+        "tp": 26,
         "fp": 13,
-        "fn": 84,
-        "exactMatchRate": 32
+        "fn": 76,
+        "exactMatchRate": 36
       },
       "latencyMs": {
-        "median": 4.14,
-        "p95": 7.41
+        "median": 5.2,
+        "p95": 11.19
       },
       "externalBytesSent": 0
     },
@@ -170,29 +170,29 @@
         "exactMatchRate": 36
       },
       "latencyMs": {
-        "median": 231.66,
-        "p95": 358.12
+        "median": 221.05,
+        "p95": 289.61
       },
       "externalBytesSent": 5870
     },
     "aimTier3Ollama": {
       "model": "qwen2.5vl:3b",
-      "gleu": 52.73,
-      "stdDev": 2.2,
+      "gleu": 61.56,
+      "stdDev": 3.35,
       "editMetrics": {
-        "precision": 46.43,
-        "recall": 52.85,
-        "f05": 47.58,
-        "tp": 65,
-        "fp": 75,
-        "fn": 58,
-        "exactMatchRate": 32
+        "precision": 62.5,
+        "recall": 65.42,
+        "f05": 63.06,
+        "tp": 70,
+        "fp": 42,
+        "fn": 37,
+        "exactMatchRate": 46
       },
       "latencyMs": {
-        "ollamaOnlyMedian": 183.12,
-        "ollamaOnlyP95": 415.07,
-        "median": 187.48,
-        "p95": 421.62
+        "ollamaOnlyMedian": 209.07,
+        "ollamaOnlyP95": 473.49,
+        "median": 218.19,
+        "p95": 487.33
       },
       "externalBytesSent": 0
     },
@@ -204,7 +204,7 @@
         "vanillaHarper": "New and new technology has been introduced to the society.",
         "aimTier0": "New and new technology has been introduced to the society.",
         "languagetoolCloud": "New and new technology has been introduced to the society.",
-        "aimTier3Ollama": "New technology has been introduced to society."
+        "aimTier3Ollama": "New technology has been introduced to the society."
       },
       {
         "index": 15,
@@ -213,16 +213,16 @@
         "vanillaHarper": "They will not be able to compete with other similar brands and the product will fizzle out or die.",
         "aimTier0": "They will not be able to compete with other similar brands and the product will fizzle out or die.",
         "languagetoolCloud": "They will not be able to compete with other similar brands and the product will fizzle out or die.",
-        "aimTier3Ollama": "They won't be able to compete with other similar brands, and the product will either fizzle out or die."
+        "aimTier3Ollama": "They will not be able to compete with other similar brands, and the product will fizzle out or die."
       },
       {
         "index": 30,
         "source": "When price of gas goes up, the consumer do not want buy gas for fuels.",
         "ref0": "When price of gas goes up, the consumers do not want buy gas for fuel.",
         "vanillaHarper": "When price of gas goes up, the consumer do not want to buy gas for fuels.",
-        "aimTier0": "When price of gas goes up, the consumer do not want buy gas for fuels.",
+        "aimTier0": "When price of gas goes up, the consumer do not want to buy gas for fuels.",
         "languagetoolCloud": "When price of gas goes up, the consumer does not want to buy gas for fuels.",
-        "aimTier3Ollama": "When the price of gas goes up, consumers don't want to buy gas for fuels."
+        "aimTier3Ollama": "When the price of gas goes up, the consumer does not want to buy gas for fuels."
       },
       {
         "index": 45,
@@ -231,16 +231,16 @@
         "vanillaHarper": "For example, if you understand the idea that all diseases, caused by microorganisms, are treated with the antibiotics, you will never use antidepressants.",
         "aimTier0": "For example, if you understand the idea that all diseases, caused by microorganisms, are treated with the antibiotics, you will never use antidepressants.",
         "languagetoolCloud": "For example, if you understand the idea that all diseases, caused by microorganisms, are treated with the antibiotics, you will never use antidepressants.",
-        "aimTier3Ollama": "For instance, if you grasp the idea that all diseases, caused by microorganisms, are treated with antibiotics, you'll never use antidepressants."
+        "aimTier3Ollama": "For example, if you understand that all diseases, caused by microorganisms, are treated with antibiotics, you will never use antidepressants."
       },
       {
         "index": 60,
         "source": "The time line about this danger, which i have already given in the above discussion is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
         "ref0": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can even have calculations about it if he/she has both the population and existing fuel count.",
         "vanillaHarper": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
-        "aimTier0": "The time line about this danger, which I have already given in the above discussion is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
+        "aimTier0": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
         "languagetoolCloud": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can have even calculations about it if he/she has both the population and existing fuel count.",
-        "aimTier3Ollama": "The timeline for this danger is so predictable that one can even calculate it if they have both the population and the existing fuel count."
+        "aimTier3Ollama": "The timeline about this danger, which I have already given in the above discussion is so predictable that one can even calculate it if they have both the population and existing fuel count."
       },
       {
         "index": 75,
@@ -258,7 +258,7 @@
         "vanillaHarper": "This is supported by national and internation policy which is presenting attractively the advantages of going abroad, make self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
         "aimTier0": "This is supported by national and inter nation policy which is presenting attractively the advantages of going abroad, make self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
         "languagetoolCloud": "This is supported by national and internation policy which is presenting attractively the advantages of going abroad, make self-experiences in other countries and cultures, learning foreign-languages while staying in a country where this language is spoken, and so on.",
-        "aimTier3Ollama": "This is supported by national and international policies that promote the advantages of going abroad, making self-experiences in other countries and cultures, learning foreign languages while staying in a country where that language is spoken, and so on."
+        "aimTier3Ollama": "This is supported by national and international policy, which presents the advantages of going abroad, making self-experiences in other countries and cultures, learning foreignlanguages while staying in a country where this language is spoken, and so on."
       },
       {
         "index": 105,
@@ -274,7 +274,7 @@
         "source": "Actually it might not be true.",
         "ref0": "Actually, it might not be true.",
         "vanillaHarper": "Actually, it might not be true.",
-        "aimTier0": "Actually it might not be true.",
+        "aimTier0": "Actually, it might not be true.",
         "languagetoolCloud": "Actually it might not be true.",
         "aimTier3Ollama": "Actually, it might not be true."
       },
@@ -285,23 +285,23 @@
         "vanillaHarper": "Somebody who no give anus just take can not live within communities.",
         "aimTier0": "Somebody who no give as just take can not live within communities.",
         "languagetoolCloud": "Somebody who no give and just take can not live within communities.",
-        "aimTier3Ollama": "Somebody who doesn't give as they take can't live within communities."
+        "aimTier3Ollama": "Somebody who does not give as they take cannot live within communities."
       },
       {
         "index": 150,
         "source": "Second, we learn many academic subjects, after that we learn specialize in one specific subject.",
         "ref0": "Second, we learn many academic subjects, and after that we specialize in one specific subject.",
         "vanillaHarper": "Second, we learn many academic subjects, after that we learn to specialize in one specific subject.",
-        "aimTier0": "Second, we learn many academic subjects, after that we learn specialize in one specific subject.",
+        "aimTier0": "Second, we learn many academic subjects, after that we learn to specialize in one specific subject.",
         "languagetoolCloud": "Second, we learn many academic subjects, after that we learn to specialize in one specific subject.",
-        "aimTier3Ollama": "Second, we learn many academic subjects, and then we specialize in one specific subject."
+        "aimTier3Ollama": "Second, we learn many academic subjects, and after that, we learn to specialize in one specific subject."
       },
       {
         "index": 165,
         "source": "Some people can encounter with people we have no idea about.",
         "ref0": "Some people can encounter people we have no idea about.",
         "vanillaHarper": "Some people can encounter with people we have no idea about.",
-        "aimTier0": "Some people can encounter with people we have no idea about.",
+        "aimTier0": "Some people can encounter people we have no idea about.",
         "languagetoolCloud": "Some people can encounter with people we have no idea about.",
         "aimTier3Ollama": "Some people can encounter people we have no idea about."
       },
@@ -312,7 +312,7 @@
         "vanillaHarper": "But if the student is going only learning things whithout knowing the concept then not any company is give apportunity to that person because he does not know the concept of its related branch so by this way its create a problem in the future.",
         "aimTier0": "But if the student is going only learning things without knowing the concept then not any company is give opportunity to that person because he does not know the concept of its related branch so by this way its create a problem in the future.",
         "languagetoolCloud": "But if the student is going only learning things without knowing the concept then not any company is give opportunity to that person because he does not know the concept of its related branch so by this way its creation a problem in the future.",
-        "aimTier3Ollama": "But if the student is only learning things without understanding the concept, then no company gives them an opportunity because they don't know the concept of its related branch. So, this creates a problem in the future."
+        "aimTier3Ollama": "But if the student is only learning things without knowing the concept, then no company is given an opportunity to that person because he does not know the concept of its related branch, so by this way , it creates a problem in the future."
       },
       {
         "index": 195,
@@ -321,7 +321,7 @@
         "vanillaHarper": "I think it will be lost.",
         "aimTier0": "I think it will be lost.",
         "languagetoolCloud": "I think it will be lost.",
-        "aimTier3Ollama": "I think it'll be lost."
+        "aimTier3Ollama": "I think it will be lost."
       },
       {
         "index": 210,
@@ -330,7 +330,7 @@
         "vanillaHarper": "So she decides to work in a Nursing Home because she wants to provide care for elderly people.",
         "aimTier0": "So she decides to work in a Nursing Home because she wants to provide care for elderly people.",
         "languagetoolCloud": "So she decides to work in a Nursing Home because she wants to provide care for elderly people.",
-        "aimTier3Ollama": "So she decides to work in a Nursing Home because she wants to provide care for elderly people."
+        "aimTier3Ollama": "So she decides to work in a nursing home because she wants to provide care for elderly people."
       },
       {
         "index": 225,
@@ -339,7 +339,7 @@
         "vanillaHarper": "He was successful already in his fields of living electric equipment, but, his began to new dominant of electronics technology and was succeed.",
         "aimTier0": "He was successful already in his fields of living electric equipment, but, his began to new dominant of electronics technology and was succeed.",
         "languagetoolCloud": "He was successful already in his fields of living electric equipments, but, his began to new dominant of electronics technology and was succeeded.",
-        "aimTier3Ollama": "He was successful already in his fields of living electric equipment, but his began to a new dominant of electronics technology and was succeeded."
+        "aimTier3Ollama": "He was successful already in his fields of living electric equipment, buthis began to a new dominant of electronics technology and was succeeded."
       },
       {
         "index": 240,
@@ -357,7 +357,7 @@
         "vanillaHarper": "Most of us will understand better when the ideas and the concepts of the war is shown and we can get very exited with it.",
         "aimTier0": "Most of us will understand better when the ideas and the concepts of the war is shown and we can get vet exited with it.",
         "languagetoolCloud": "Most of us will understand better when the ideas and the concepts of the war is shown, and we can get Va exited with it.",
-        "aimTier3Ollama": "Most of us will understand better when the ideas and concepts of the war are shown, and we can get excited about it."
+        "aimTier3Ollama": "Most of us will understand better when the ideas and concepts of the war are shown, and we can get exited with it."
       },
       {
         "index": 270,
@@ -366,7 +366,7 @@
         "vanillaHarper": "It mentions about the cane toad which threatens many local species in Australia.",
         "aimTier0": "It mentions about the cane toad which threatens many local species in Australia.",
         "languagetoolCloud": "It mentions the cane toad which threatens many local species in Australia.",
-        "aimTier3Ollama": "It talks about the cane toad, which poses a threat to many local species in Australia."
+        "aimTier3Ollama": "It mentions the cane toad, which threatens many local species in Australia."
       },
       {
         "index": 285,
@@ -384,14 +384,14 @@
         "vanillaHarper": "Also, students, by paying more attention to understanding ideas and concepts, will not only comprehend the facts they are given, but also acquire the skill of understanding, which can be applied in all areas surrounding them.",
         "aimTier0": "Also, students, by paying more attention to understanding ideas and concepts, will not only comprehend the facts they are given, but also acquire the skill of understanding, which can be applied in all areas surrounding them.",
         "languagetoolCloud": "Also, students, by paying more attention to understanding ideas and concepts, will not only comprehend the facts they are given, but also acquire the skill of understanding, which can be applied in all areas surrounding them.",
-        "aimTier3Ollama": "Also, students, by paying more attention to understanding ideas and concepts, will not only comprehend the facts given, but also develop the skill of understanding, which can be applied in all areas around them."
+        "aimTier3Ollama": "Also, students, by paying more attention to understanding ideas and concepts, will not only comprehend the facts they are given, but also acquire the skill of understanding, which can be applied in all areas surrounding them."
       },
       {
         "index": 315,
         "source": "However the successful person who achieved great accomplishment do not escape or give up easily in front of the even impossible things regarded among people.",
         "ref0": "However, the successful person, who achieves great accomplishments, doesn't give up easily even in the face of things regarded impossible by most people.",
         "vanillaHarper": "However, the successful person who achieved great accomplishment do not escape or give up easily in front of the even impossible things regarded among people.",
-        "aimTier0": "However the successful person who achieved great accomplishment do not escape or give up easily in front of the even impossible things regarded among people.",
+        "aimTier0": "However, the successful person who achieved great accomplishment do not escape or give up easily in front of the even impossible things regarded among people.",
         "languagetoolCloud": "However, the successful person who achieved great accomplishment do not escape or give up easily in front of the even impossible things regarded among people.",
         "aimTier3Ollama": "However, the successful person who achieved great accomplishments do not easily give up or escape in front of even the impossible things regarded among people."
       },
@@ -402,14 +402,14 @@
         "vanillaHarper": "I agree with that concept to take the risk and go for the new field.",
         "aimTier0": "I agree with that concept to take the risk and go for the new field.",
         "languagetoolCloud": "I agree with that concept to take the risk and go for the new field.",
-        "aimTier3Ollama": "I agree with that idea of taking the risk and exploring new fields."
+        "aimTier3Ollama": "I agree with that concept , taking the risk and going for the new field."
       },
       {
         "index": 345,
         "source": "However, when I went to Canada by my self, I did many things that I wanted, so it was very exciting.",
         "ref0": "However, when I went to Canada by myself, I did many things that I wanted, so it was very exciting.",
         "vanillaHarper": "However, when I went to Canada by myself, I did many things that I wanted, so it was very exciting.",
-        "aimTier0": "However, when I went to Canada by my self, I did many things that I wanted, so it was very exciting.",
+        "aimTier0": "However, when I went to Canada by myself, I did many things that I wanted, so it was very exciting.",
         "languagetoolCloud": "However, when I went to Canada by my self, I did many things that I wanted, so it was very exciting.",
         "aimTier3Ollama": "However, when I went to Canada alone, I did many things I wanted, so it was very exciting."
       },
@@ -420,7 +420,7 @@
         "vanillaHarper": "Is it merely understanding the idea behind that concept?",
         "aimTier0": "Is it merely understanding the idea behind that concept?",
         "languagetoolCloud": "Is it merely understanding the idea behind that concept?",
-        "aimTier3Ollama": "Is it just grasping the idea behind that concept?"
+        "aimTier3Ollama": "Is it merely understanding the idea behind that concept?"
       },
       {
         "index": 375,
@@ -429,7 +429,7 @@
         "vanillaHarper": "A product needs to have advertisement so it gets to known around a place and it gets its population so everyone will like a piece of it.",
         "aimTier0": "A product needs to have advertisement so it gets to known around a place and it gets its population so everyone will like a piece of it.",
         "languagetoolCloud": "A product needs to have advertisement so it gets to known around a place, and it gets its population, so everyone will like a piece of it.",
-        "aimTier3Ollama": "A product needs an ad to get known in a place and its population, so everyone likes it."
+        "aimTier3Ollama": "A product needs to have an advertisement so it gets known around a place and its population so everyone will like it."
       },
       {
         "index": 390,
@@ -438,7 +438,7 @@
         "vanillaHarper": "It has some problems that it can affect to humans.",
         "aimTier0": "It has some problems that it can effect to hymens.",
         "languagetoolCloud": "It has some problems that it can effect to humans.",
-        "aimTier3Ollama": "It has some issues that can affect hymens."
+        "aimTier3Ollama": "It has some problems that it can affect hymens."
       },
       {
         "index": 405,
@@ -447,7 +447,7 @@
         "vanillaHarper": "In this way a person always feels to be original and `` modern '', not `` ancient '' like people that surround him or her.",
         "aimTier0": "In this way a person always feels to be original and `` modern '', not `` ancient '' like people that surround him or her.",
         "languagetoolCloud": "In this way a person always feels to be original and `` modern '', not `` ancient '' like people that surround him or her.",
-        "aimTier3Ollama": "In this way, a person always feels to be original and ` modern '', not ` ancient, like people that surround him or her."
+        "aimTier3Ollama": "In this way, a person always feels to be original and `modern '', not `ancient , like people that surround him or her."
       },
       {
         "index": 420,
@@ -474,7 +474,7 @@
         "vanillaHarper": "So it means there is no certain way about how migrating birds find their way to the home.",
         "aimTier0": "So it means there is no certain way about how migrating birds find their way to the home.",
         "languagetoolCloud": "So it means there is no certain way about how migrating birds find their way to the home.",
-        "aimTier3Ollama": "So it means there's no certain way about how migrating birds find their way home."
+        "aimTier3Ollama": "So it means there is no certain way about how migrating birds find their way home."
       },
       {
         "index": 465,
@@ -483,7 +483,7 @@
         "vanillaHarper": "It's slow process but after the process they can use Yerkes signs and start to understand what people, trainers, researchers are saying.",
         "aimTier0": "It's slow process but after the process they can use Perish signs and start to understand what people, trainers, researchers are saying.",
         "languagetoolCloud": "It's slow process but after the process they can use Perkish signs and start to understand what people, trainers, researchers are saying.",
-        "aimTier3Ollama": "It's a slow process, but after the process, they can use Perish signs and start to understand what people, trainers, and researchers are saying."
+        "aimTier3Ollama": "It's a slow process, but after the process, they can use perish signs and start to understand what people, trainers, and researchers are saying."
       },
       {
         "index": 480,
@@ -492,7 +492,7 @@
         "vanillaHarper": "Gone are those days when only rich could have afforded it.",
         "aimTier0": "Gone are those days when only rich could have afforded it.",
         "languagetoolCloud": "Gone are those days when only rich could have afforded it.",
-        "aimTier3Ollama": "Gone are those days when only the rich could afford it."
+        "aimTier3Ollama": "Gone are those days when only the rich could have afforded it."
       },
       {
         "index": 495,
@@ -555,7 +555,7 @@
         "vanillaHarper": "They wander in the streets wearing all kinds of clothes.",
         "aimTier0": "They wander in the streets wearing all kinds of clothes.",
         "languagetoolCloud": "They wander in the streets wearing all kinds of clothes.",
-        "aimTier3Ollama": "They roam the streets in all sorts of outfits."
+        "aimTier3Ollama": "They wander in the streets, wearing all kinds of clothes."
       },
       {
         "index": 600,
@@ -564,7 +564,7 @@
         "vanillaHarper": "Fro example, it will be easier for people to concentrate on a subject such as geology, having a broad knowledge of many academics, than to try to concentrate on geology after having studied literature.",
         "aimTier0": "Fro example, it will be easier for people to concentrate on a subject such as geology, having a broad knowledge of many academics, than to try to concentrate on geology after having studied literature.",
         "languagetoolCloud": "For example, it will be easier for people to concentrate on a subject such as geology, having a broad knowledge of many academics, than to try to concentrate on geology after having studied literature.",
-        "aimTier3Ollama": "For example, it will be easier for people to focus on geology with a broad knowledge of many academics than to try to focus on geology after studying literature."
+        "aimTier3Ollama": "For example, it will be easier for people to concentrate on a subject such as geology, having a broad knowledge of many academics, than to try to concentrate on geology after having studied literature."
       },
       {
         "index": 615,
@@ -591,7 +591,7 @@
         "vanillaHarper": "But the professor refutes the idea by illustrating some tested result a from research conducted by an oil is not taken around the world.",
         "aimTier0": "But the professor refutes the idea by illustrating some tested result a from research conducted by an oil is not taken around the world.",
         "languagetoolCloud": "But the professor refutes the idea by illustrating some tested result from research conducted by an oil is not taken around the world.",
-        "aimTier3Ollama": "But the professor refutes the idea by illustrating some tested results from research conducted by an oil company, not by an oil industry."
+        "aimTier3Ollama": "But the professor refutes the idea by illustrating some tested results from research conducted by an oil company, not taken around the world."
       },
       {
         "index": 660,
@@ -609,7 +609,7 @@
         "vanillaHarper": "They do not have to go to work every day instead they may go see a football game in a different city.",
         "aimTier0": "They do not have to go to work everyday instead they may go see a football game in a different city.",
         "languagetoolCloud": "They do not have to go to work every day instead they may go see a football game in a different city.",
-        "aimTier3Ollama": "They don't have to go to work every day; instead, they might go see a football game in a different city."
+        "aimTier3Ollama": "They do not have to go to work every day; instead, they may go see a football game in a different city."
       },
       {
         "index": 690,
@@ -636,7 +636,7 @@
         "vanillaHarper": "Beaus we need food.",
         "aimTier0": "Because we need food.",
         "languagetoolCloud": "Because we need food.",
-        "aimTier3Ollama": "We need food."
+        "aimTier3Ollama": "Because we need food."
       },
       {
         "index": 735,
@@ -645,7 +645,7 @@
         "vanillaHarper": "They are moved by solar energy.",
         "aimTier0": "They are moved by solar energy.",
         "languagetoolCloud": "They are moved by solar energy.",
-        "aimTier3Ollama": "They are powered by solar energy."
+        "aimTier3Ollama": "They are moved by solar energy."
       }
     ]
   }

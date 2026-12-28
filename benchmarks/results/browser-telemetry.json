@@ -1,37 +1,37 @@
 {
-  "version": "1.0.2",
-  "timestamp": "2026-12-28T13:29:56Z",
+  "version": "1.1.0",
+  "timestamp": "2026-12-28T14:59:58Z",
   "extensionPath": "apps/extension/dist",
   "controlChromium": {
     "100": {
       "jsHeapUsedMB": 1.95,
-      "domInputMs": 6.37
+      "domInputMs": 15.2
     },
     "1500": {
       "jsHeapUsedMB": 2.05,
-      "domInputMs": 6.73
+      "domInputMs": 17.61
     },
     "5000": {
       "jsHeapUsedMB": 2.21,
-      "domInputMs": 8.75
+      "domInputMs": 16.15
     }
   },
   "aimGrammarMV3": {
     "scaling": {
       "100": {
         "trials": 5,
-        "endToEndPaintMedianMs": 287.58,
-        "endToEndPaintP95Ms": 307.86,
+        "endToEndPaintMedianMs": 294.5,
+        "endToEndPaintP95Ms": 350.88,
         "debounceWindowMs": 220,
         "visibleUnderlinesRendered": 4,
         "barSummary": "4 typos101w \u00b7 ComplexLocal AIFix 4 TyposFast\u2728 Smart FixAI \u25be",
-        "jsHeapUsedMB": 3.37,
-        "heapDeltaVsCleanChromiumMB": 1.42
+        "jsHeapUsedMB": 3.4,
+        "heapDeltaVsCleanChromiumMB": 1.45
       },
       "1500": {
         "trials": 5,
-        "endToEndPaintMedianMs": 322.28,
-        "endToEndPaintP95Ms": 335.94,
+        "endToEndPaintMedianMs": 336.62,
+        "endToEndPaintP95Ms": 352.79,
         "debounceWindowMs": 220,
         "visibleUnderlinesRendered": 5,
         "barSummary": "52 typos1513w \u00b7 ComplexLocal AIFix 52 TyposFast\u2728 Smart FixAI \u25be",
@@ -40,13 +40,13 @@
       },
       "5000": {
         "trials": 5,
-        "endToEndPaintMedianMs": 422.37,
-        "endToEndPaintP95Ms": 437.36,
+        "endToEndPaintMedianMs": 465.09,
+        "endToEndPaintP95Ms": 472.63,
         "debounceWindowMs": 220,
         "visibleUnderlinesRendered": 4,
         "barSummary": "168 typos5042w \u00b7 ComplexLocal AIFix 168 TyposFast\u2728 Smart FixAI \u25be",
-        "jsHeapUsedMB": 4.08,
-        "heapDeltaVsCleanChromiumMB": 1.87
+        "jsHeapUsedMB": 4.43,
+        "heapDeltaVsCleanChromiumMB": 2.22
       }
     },
     "privacyAudit": {

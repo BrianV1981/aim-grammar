@@ -1,6 +1,6 @@
 {
-  "startedAt": "2026-12-28T13:24:12.352Z",
-  "finishedAt": "2026-12-28T13:29:56.391Z",
+  "startedAt": "2026-12-28T14:54:05.562Z",
+  "finishedAt": "2026-12-28T14:59:57.754Z",
   "languagetoolMeta": {
     "endpoint": "https://api.languagetool.org/v2/check",
     "softwareVersion": "6.9-SNAPSHOT",
@@ -639,17 +639,17 @@
         ]
       },
       "aimTier3Ollama": {
-        "exactFixes": 9,
+        "exactFixes": 10,
         "details": [
           {
             "id": "messy-01",
-            "pass": false,
-            "output": "I should get the final invoice tomorrow morning."
+            "pass": true,
+            "output": "I should receive the final invoice tomorrow morning."
           },
           {
             "id": "messy-02",
             "pass": true,
-            "output": "We met in the morning before the client demo began."
+            "output": "We met in the morning before the client demo started."
           },
           {
             "id": "messy-03",
@@ -664,7 +664,7 @@
           {
             "id": "messy-05",
             "pass": true,
-            "output": "They're going to launch the beta next Tuesday."
+            "output": "They're going to launch the beta release next Tuesday."
           },
           {
             "id": "messy-06",
@@ -674,12 +674,12 @@
           {
             "id": "messy-07",
             "pass": true,
-            "output": "You're welcome to join our design review at three."
+            "output": "You're welcome to join our design review at three o'clock."
           },
           {
             "id": "messy-08",
             "pass": true,
-            "output": "Separate the logs and make sure the backup is definitely complete."
+            "output": "Please separate the logs and make sure the backup is definitely complete."
           },
           {
             "id": "messy-09",
@@ -905,8 +905,8 @@
         "aimVoiceLocked": {
           "typosFixedPct": 100,
           "meanContractionRetentionPct": 97.5,
-          "meanVoiceJaccardPct": 87.3,
-          "meanSentenceLenDriftWords": 0.93,
+          "meanVoiceJaccardPct": 95.2,
+          "meanSentenceLenDriftWords": 0.4,
           "slopInjectedCount": 0
         },
         "unconstrainedBaseline": {
@@ -945,15 +945,15 @@
           1,
           0.9523809523809523,
           0.9473684210526315,
-          0.59375,
-          0.5769230769230769,
+          0.9615384615384616,
+          0.8636363636363636,
           0.96,
           1,
-          0.8695652173913043,
-          0.8275862068965517
+          1,
+          0.8333333333333334
         ],
         "sentenceLenDrift": [
-          4.333333333333334,
+          0,
           0,
           0.5,
           0.5,
@@ -961,15 +961,15 @@
           1,
           1,
           0,
-          1.5,
-          0.5
+          0,
+          1
         ],
         "slopInjected": 0,
         "details": [
           {
             "id": "voice-01",
             "orig": "I don't buy the hype. We shoudl ship the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now.",
-            "rewritten": "I don't buy the hype. We should ship the fix at 2 AM. It didn't break prod, and honestly, that's all I care about right now.",
+            "rewritten": "I don't buy the hype. We should ship the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now.",
             "typoFixed": true,
             "jaccard": 1,
             "contractionRet": 1,
@@ -1005,18 +1005,18 @@
           {
             "id": "voice-05",
             "orig": "I've tried four paid grammar tools and they all turn my emails into stiff LinkedIn soup. I just want my typos fixed—leave my voice allone.",
-            "rewritten": "I've tried four paid grammar tools, and they all make my emails sound like LinkedIn introductions. I just want my typos fixed—let my voice shine.",
+            "rewritten": "I've tried four paid grammar tools, and they all turn my emails into stiff LinkedIn soup. I just want my typos fixed—leave my voice alone.",
             "typoFixed": true,
-            "jaccard": 0.594,
+            "jaccard": 0.962,
             "contractionRet": 1,
             "slopInjected": 0
           },
           {
             "id": "voice-06",
             "orig": "Short version: latency dropped by 40%, memory's flat, and nobody recieved a page over the weekend. Call that a win.",
-            "rewritten": "Latency dropped by 40%, memory's flat, and no one got a page over the weekend. That's a win.",
+            "rewritten": "Latency dropped by 40%, memory's flat, and nobody received a page over the weekend. Call that a win.",
             "typoFixed": true,
-            "jaccard": 0.577,
+            "jaccard": 0.864,
             "contractionRet": 1,
             "slopInjected": 0
           },
@@ -1041,18 +1041,18 @@
           {
             "id": "voice-09",
             "orig": "She didn't hesitate for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom becuase time was up.",
-            "rewritten": "She didn't hesitate. Closed the laptop, grabbed her coat, and walked straight into the boardroom because time was up.",
+            "rewritten": "She didn't hesitate for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom because time was up.",
             "typoFixed": true,
-            "jaccard": 0.87,
+            "jaccard": 1,
             "contractionRet": 1,
             "slopInjected": 0
           },
           {
             "id": "voice-10",
             "orig": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts untill you cut the cord.",
-            "rewritten": "Honestly, local-first isn't a luxury anymore. If your writing tool sends data every keystroke, you don't own your drafts until you cut the cord.",
+            "rewritten": "Honestly, local-first isn't a luxury anymore. If your writing tool connects to the internet on every keystroke, you don't own your drafts until you cut the cord.",
             "typoFixed": true,
-            "jaccard": 0.828,
+            "jaccard": 0.833,
             "contractionRet": 1,
             "slopInjected": 0
           }

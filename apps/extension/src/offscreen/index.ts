@@ -1,6 +1,7 @@
 import { env, pipeline } from '@huggingface/transformers';
 import {
   PRESET_INSTRUCTIONS,
+  applyMinimalEditGuard,
   diffCorrectedTextToIssues,
   formatVoiceDnaConstraint,
   getLocalBrowserModelSpec,
@@ -349,6 +350,9 @@ async function runNeuralCorrectionLocked(
       }
 
       generated = isDegenerateNeuralOutput(chunk.text, candidate) ? chunk.text : candidate;
+      if (mode === 'grammar' && generated !== chunk.text) {
+        generated = applyMinimalEditGuard(chunk.text, generated).guardedText;
+      }
       setCachedSentence(cacheKey, generated);
     }
 
@@ -469,7 +473,8 @@ chrome.runtime.onMessage.addListener(
     if (msg.type === 'OFFSCREEN_CHROME_BUILTIN_PROOFREAD') {
       enqueueOp(async () => {
         const text = msg.text || '';
-        const correctedText = await runChromeBuiltinProofread(text, Boolean(msg.offlineOnly));
+        const rawCorrected = await runChromeBuiltinProofread(text, Boolean(msg.offlineOnly));
+        const correctedText = applyMinimalEditGuard(text, rawCorrected).guardedText;
         const issues = diffCorrectedTextToIssues(text, correctedText, {
           ruleId: 'NeuralGEC',
           engineLabel: 'Chrome Built-In AI (Gemini Nano)',
@@ -485,12 +490,18 @@ chrome.runtime.onMessage.addListener(
 
     if (msg.type === 'OFFSCREEN_CHROME_BUILTIN_REWRITE') {
       enqueueOp(async () => {
-        const rewrittenText = await runChromeBuiltinRewrite(
-          msg.text || '',
-          msg.preset || 'minimal_voice_lock',
+        const preset = msg.preset || 'minimal_voice_lock';
+        const rawText = msg.text || '';
+        const candidate = await runChromeBuiltinRewrite(
+          rawText,
+          preset,
           Boolean(msg.offlineOnly),
           msg.voiceDna,
         );
+        const rewrittenText =
+          preset === 'minimal_voice_lock'
+            ? applyMinimalEditGuard(rawText, candidate).guardedText
+            : candidate;
         return { rewrittenText };
       })
         .then((data) => sendResponse({ ok: true, data }))
@@ -555,13 +566,19 @@ chrome.runtime.onMessage.addListener(
 
     if (msg.type === 'OFFSCREEN_REWRITE_TEXT') {
       enqueueOp(async () => {
-        const rewrittenText = await runLocalSlmRewriteLocked(
-          msg.text || '',
+        const preset = msg.preset || 'minimal_voice_lock';
+        const rawText = msg.text || '';
+        const candidate = await runLocalSlmRewriteLocked(
+          rawText,
           msg.modelId || currentStatus.modelId,
-          msg.preset || 'minimal_voice_lock',
+          preset,
           Boolean(msg.offlineOnly),
           msg.voiceDna,
         );
+        const rewrittenText =
+          preset === 'minimal_voice_lock'
+            ? applyMinimalEditGuard(rawText, candidate).guardedText
+            : candidate;
         return { rewrittenText };
       })
         .then((data) => sendResponse({ ok: true, data }))
