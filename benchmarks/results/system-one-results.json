@@ -1,0 +1,117 @@
+{
+  "version": "1.4.0",
+  "timestamp": "2026-12-28T21:56:41.823Z",
+  "systemOneModel": "d1:3b",
+  "systemOneAvailable": true,
+  "doNoHarm40Drafts": {
+    "tier0v14": {
+      "checksTotal": 10,
+      "preservedCount": 10,
+      "fixedCount": 10,
+      "corruptionRatePct": 0,
+      "failures": [],
+      "medianMs": 9.57,
+      "p95Ms": 13.6,
+      "externalBytesSent": 0
+    },
+    "targetedSystemOne": {
+      "model": "d1:3b",
+      "checksTotal": 10,
+      "preservedCount": 10,
+      "fixedCount": 10,
+      "corruptionRatePct": 0,
+      "failures": [],
+      "s1InvocationPct": 35,
+      "medianMs": 0.06,
+      "p95Ms": 64.11,
+      "totalOutputTokens": 0,
+      "externalBytesSent": 0
+    }
+  },
+  "jflegStride50": {
+    "tier0v14": {
+      "gleu": 51.21,
+      "stdDev": 3.18,
+      "editMetrics": {
+        "precision": 69.23,
+        "recall": 26.47,
+        "f05": 52.33,
+        "tp": 27,
+        "fp": 12,
+        "fn": 75,
+        "exactMatchRate": 36
+      },
+      "medianMs": 5.05,
+      "p95Ms": 11.86,
+      "externalBytesSent": 0
+    },
+    "targetedSystemOne": {
+      "model": "d1:3b",
+      "gleu": 51.17,
+      "stdDev": 3.18,
+      "editMetrics": {
+        "precision": 75.76,
+        "recall": 25.25,
+        "f05": 54.11,
+        "tp": 25,
+        "fp": 8,
+        "fn": 74,
+        "exactMatchRate": 34
+      },
+      "medianMs": 34.81,
+      "p95Ms": 93.38,
+      "totalOutputTokens": 0,
+      "externalBytesSent": 0
+    },
+    "hybridS1toS2": {
+      "esc>=0.2": {
+        "escalatedPct": 54,
+        "estimatedAvgLatencyMs": 159.6,
+        "gleu": 58.96,
+        "stdDev": 3.36,
+        "editMetrics": {
+          "precision": 62.77,
+          "recall": 56.19,
+          "f05": 61.33,
+          "tp": 59,
+          "fp": 35,
+          "fn": 46,
+          "exactMatchRate": 40
+        },
+        "externalBytesSent": 0
+      },
+      "esc>=0.3": {
+        "escalatedPct": 30,
+        "estimatedAvgLatencyMs": 109.4,
+        "gleu": 57.47,
+        "stdDev": 3.55,
+        "editMetrics": {
+          "precision": 70.15,
+          "recall": 47,
+          "f05": 63.86,
+          "tp": 47,
+          "fp": 20,
+          "fn": 53,
+          "exactMatchRate": 42
+        },
+        "externalBytesSent": 0
+      },
+      "esc>=0.4": {
+        "escalatedPct": 24,
+        "estimatedAvgLatencyMs": 96.9,
+        "gleu": 55.74,
+        "stdDev": 3.51,
+        "editMetrics": {
+          "precision": 71.43,
+          "recall": 40,
+          "f05": 61.73,
+          "tp": 40,
+          "fp": 16,
+          "fn": 60,
+          "exactMatchRate": 42
+        },
+        "externalBytesSent": 0
+      }
+    }
+  }
+}

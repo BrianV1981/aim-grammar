@@ -658,4 +658,87 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       fetchSpy.mockRestore();
     }
   });
+
+  it('#66: enforces admin gate, strips systemOne API key, logs Privacy Firewall UTF-8 bytes, and routes SMART_FIX_CONTEXT via System-1 (skipping System-2 when confident)', async () => {
+    await handleExtensionRequest(
+      {
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          offlineOnly: false,
+          examSafeMode: false,
+          ai: { provider: 'chrome_builtin', baseUrl: '', apiKey: '', model: 'gemini-nano' },
+          systemOne: {
+            provider: 'openrouter_decisions',
+            baseUrl: 'https://openrouter.ai/api/v1/decisions',
+            apiKey: 'sk-or-secret-s1-key',
+            model: 'cloudflare/clef-flash',
+            confidenceThreshold: 0.65,
+            escalateToSystem2: true,
+            escalationThreshold: 0.3,
+          },
+        },
+      },
+      DASHBOARD_SENDER,
+    );
+    await handleExtensionRequest({ type: 'CLEAR_PRIVACY_AUDIT' }, DASHBOARD_SENDER);
+
+    // 1. Content scripts never see systemOne.apiKey or baseUrl and cannot invoke TEST_SYSTEM_ONE_CONNECTION
+    const tabState = (await handleExtensionRequest(
+      { type: 'GET_CONTENT_STATE' },
+      PAGE_SENDER,
+    )) as { settings: { systemOne: Record<string, unknown> } };
+    expect('apiKey' in tabState.settings.systemOne).toBe(false);
+    expect('baseUrl' in tabState.settings.systemOne).toBe(false);
+    expect(tabState.settings.systemOne.provider).toBe('openrouter_decisions');
+
+    await expect(
+      handleExtensionRequest({ type: 'TEST_SYSTEM_ONE_CONNECTION' }, PAGE_SENDER),
+    ).rejects.toThrow(/Unauthorized sender/);
+
+    // 2. SMART_FIX_CONTEXT invokes System-1 (OpenRouter BYOK), applies real-word fix, logs Privacy Firewall, and SKIPS System-2 (needs_system2=0.08 < 0.30)
+    const wasmBytes = readFileSync(
+      resolve(process.cwd(), '../../node_modules/harper.js/dist/harper_wasm_bg.wasm'),
+    );
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith('assets/harper.wasm')) {
+        return new Response(wasmBytes, { status: 200, headers: { 'content-type': 'application/wasm' } });
+      }
+      if (url.includes('openrouter.ai/api/v1/decisions')) {
+        return new Response(
+          JSON.stringify({
+            model: 'cloudflare/clef-flash',
+            answers: {
+              q_0: { type: 'choice', choice: 'opt_0', probabilities: { keep_original: 0.04, opt_0: 0.96 } },
+              needs_system2: { type: 'noul', noul: 0.08 },
+            },
+            usage: { input_tokens: 95, output_tokens: 0 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    try {
+      const smartRes = (await handleExtensionRequest(
+        { type: 'SMART_FIX_CONTEXT', text: "I don't thing it will break.", hostname: 'docs.example.com' },
+        PAGE_SENDER,
+      )) as { usedAI: boolean; result: { fixedText: string } };
+
+      expect(smartRes.usedAI).toBe(false); // System-2 was skipped by System-1 router!
+      expect(smartRes.result.fixedText).toBe("I don't think it will break.");
+      expect(mockSendMessage).not.toHaveBeenCalled();
+
+      const auditRes = (await handleExtensionRequest(
+        { type: 'GET_PRIVACY_AUDIT' },
+        DASHBOARD_SENDER,
+      )) as { audit: { totalExternalBytes: number; events: Array<{ action: string; host: string }> } };
+      expect(auditRes.audit.totalExternalBytes).toBeGreaterThan(0);
+      expect(auditRes.audit.events[0]?.action).toBe('cloud_ai');
+      expect(auditRes.audit.events[0]?.host).toBe('openrouter.ai');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

@@ -1,9 +1,9 @@
-# AIM Grammar (`v1.3.1`)
+# AIM Grammar (`v1.4.0`)
 
 > **Own your stack. Don't rent a seat.**
-> Free, MIT-licensed, 100% local-first replacement for Grammarly — **1-click bulk typo fixer**, Gboard-grade on-device contextual spelling reranker, voice-preserving AI writing assistant, **Academic Exam-Safe Lock + SHA-256 Zero-AI Proof Receipt**, **Offline Humanity Cadence Meter**, **Stealth/Minimalist HUD**, **In-App Settings User Guide**, and **compiled system-wide Desktop Hotkey HUD (`Alt+Shift+G`)**. Zero paywalls, zero upsells, zero cloud keylogging (`0 B` verified external egress via Chrome DevTools Protocol).
+> Free, MIT-licensed, 100% local-first replacement for Grammarly — **1-click bulk typo fixer**, Gboard-grade on-device contextual spelling reranker, **System-One Calibrated Decision Router** (local Ollama `d1:3b` + BYOK OpenRouter `Clef` / `Jev` — `0` output tokens, `75.8%` precision, `63.86` Hybrid F₀.₅), voice-preserving AI writing assistant, **Academic Exam-Safe Lock + SHA-256 Zero-AI Proof Receipt**, **Offline Humanity Cadence Meter**, **Stealth/Minimalist HUD**, **In-App Settings User Guide**, and **compiled system-wide Desktop Hotkey HUD (`Alt+Shift+G`)**. Zero paywalls, zero upsells, zero cloud keylogging (`0 B` verified external egress via Chrome DevTools Protocol).
 
-![AIM Grammar v1.3.1 Live Interactive Walkthrough](./docs/assets/aim-grammar-demo.gif)
+![AIM Grammar v1.4.0 Live Interactive Walkthrough](./docs/assets/aim-grammar-demo.gif)
 
 > **Try It Live (0 B Offline):** Open **[Interactive Browser Playground (`docs/demo/index.html`)](./docs/demo/index.html)** locally in any browser (zero CDN, zero network calls) — or click **Settings → User Guide & Docs** (or the book icon in the toolbar popup) inside the extension for the built-in Interactive Quick-Try Sandbox!
 >
@@ -78,7 +78,7 @@ integrityHashSha256Hex: <64-char SHA-256 digest>
 
 ---
 
-## Visual Tour & Live Screenshots (`v1.3.1`)
+## Visual Tour & Live Screenshots (`v1.4.0`)
 
 <table>
   <tr>
@@ -135,8 +135,9 @@ flowchart LR
     Gate["Privileged Sender Gate\nExam-Safe Hard-Lock · 7/7 UTF-8 Byte Audit"]
   end
 
-  subgraph Tiers["4-Tier Local-First Grammar & AI Engine (@aim-grammar/core)"]
-    T0["Tier 0 — Instant Offline Core (0 B)\nHarper WASM · 4-Token Contextual LM\n21 Rules · Masking · Slop · Cadence · es/fr/de"]
+  subgraph Tiers["4-Tier Local-First Grammar & System-One AI Engine (@aim-grammar/core)"]
+    T0["Tier 0 — Instant Offline Core (0 B)\nHarper WASM · Do-No-Harm Tech Shield · 4-Token LM\n25 Rules · Masking · Slop · Cadence · es/fr/de"]
+    S1["System-One Decision Router (0 Output Tokens)\nLocal Ollama d1:3b (0 B) · BYOK OpenRouter Clef / Jev\nParallel noul/choice Gate + Selective S2 Escalation"]
     T1["Tier 1 — Chrome Built-In AI (0 B)\nOn-Device Gemini Nano (Chrome 138+)"]
     T2["Tier 2 — Browser Neural (0 B post-cache)\nCoEdIT-Small WASM · SmolLM2 · Qwen2.5"]
     T3["Tier 3 — Local Ollama or Opt-In BYOK\n127.0.0.1 Ollama/LM Studio · Minimal-Edit Guard"]
@@ -146,9 +147,10 @@ flowchart LR
   Desk --> T0
   IDE --> T0
   Gate --> T0
-  Gate --> T1
-  Gate --> T2
-  Gate --> T3
+  T0 --> S1
+  S1 --> T1
+  S1 --> T2
+  S1 --> T3
 ```
 
 ---
@@ -158,7 +160,8 @@ flowchart LR
 ### 1. Tier 0 — Instant Offline Core (`packages/core`, `0 B` WAN)
 - **Harper Rust → WebAssembly (`harper.js`):** Sub-6 ms local grammar & spellcheck engine across 5 English dialects (American, British, Canadian, Australian, Indian).
 - **Gboard-Grade 4-Token Contextual Spelling Reranker (`contextualLm.ts`):** 3-tier Zipf unigram + 4-token bigram/trigram contextual LM (`~0.025 ms/call`, `0 B` WAN), dropped-double keyboard physics, exact dropped-apostrophe contraction recovery (`cant` → `can't`), and LM-based `SplitWords` vs. `SpellCheck` disambiguation.
-- **21 Deterministic Context Rules + Healers:** Catches spoken/ESL agreement, article, tense, and preposition slips plus a 3-branch **Stray-Semicolon Healer** (`comp;laints`, `it;s`, `the;morning`) and edit-distance-guarded **Merged-Word Splitter** (`Thankyou`, `chanceof`, `doesnot`).
+- **25 Deterministic Context Rules + Do-No-Harm Precision Shield (`#66`):** Catches spoken/ESL agreement, article, tense, contraction (`wont → won't`, `lets → let's`), spacing (`alot → a lot`), and comparison (`clearer then → than`) slips, heals mid-word semicolons (`comp;laints`), splits merged words (`Thankyou`), and protects ALL-CAPS acronyms (`SSO`, `LGTM`, `BYOK`), `PascalCase` (`ShadowRoot`), version strings (`v1.3`), hotkey chords (`Ctrl+Z`), and optional hyphens (`0.0%` destructive corruption across our 40-draft Do-No-Harm check).
+- **System-One Calibrated Decision Router (`#66`, `packages/core/src/systemOne.ts`):** Optional non-autoregressive single-pass decision wrapper (`noul` / `choice`, **`0` output tokens**) supporting **Local Ollama `/v1/systemone`** (`d1:3b`, `0 B` WAN, permitted under Offline-Only) and **BYOK OpenRouter Decisions / Custom Endpoints** (`cloudflare/clef-flash`, `cloudflare/clef`, `typesafe/jev-1.14`). Adjudicates risky tokens & real-word confusions in parallel (`34.8 ms` median, **`75.76%` precision / `54.11` F₀.₅**) and selectively escalates only ambiguous sentences (`30%`) to System-2 AI — reaching **`63.86` F₀.₅** at half the latency (`109.4 ms`) and 52% fewer false positives than running System-2 on every sentence.
 - **Syntax-Aware Masking:** Protects fenced code blocks, inline `` `code` ``, URLs, emails, CLI flags (`--dry-run`), file paths, and `camelCase`/`snake_case` identifiers across both offline and AI passes (`0/10` code corruptions).
 - **Opt-In Lazy-Loaded Offline Multilingual Packs (`#53`):** Spanish (`es`), French (`fr`), and German (`de`) shipped as lazy `assets/lang/*.json` payloads (`<1%` English bundle delta) with offline auto-detect and a per-site language pill switcher honored by both live linting and `Alt+Shift+A` Smart Fix.
 
@@ -191,23 +194,23 @@ flowchart LR
 
 ---
 
-## Empirical Highlights (Measured Live — Reproducible via `npm run benchmark` & `npm run benchmark:inbrowser`)
+## Empirical Highlights (Measured Live — Reproducible via `npm run benchmark`, `benchmark:inbrowser` & `benchmark:systemone`)
 
 ![AIM Grammar — 10-Axis Deep Competitive Breakdown](./benchmarks/assets/chart-05-deep-competitor-matrix.png)
 
-| Benchmark Track | Vanilla Harper WASM | LanguageTool Cloud (Free API, `$0/yr`) | AIM Grammar Tier 0 (WASM) | AIM Tier 0+2 (`CoEdIT-Small`, **Zero Ollama**) | AIM Tier 0+3 (Local Ollama `qwen2.5vl:3b` + Minimal-Edit Guard) |
-|---|---|---|---|---|---|
-| **Official JFLEG Academic GLEU+ (50-sent stride)** | `49.49` | `50.57` | **`50.71`** (`49.26` full 747) | **`52.61`** (+2.04 vs. LT Free) | **`61.56`** (+10.99 vs. LT Free API) |
-| **Official JFLEG Token Edit F₀.₅ (50-sent stride)** | `48.45` | `51.42` | `50.39` (`40.32` full 747) | `50.12` | **`63.06`** (+11.64 vs. LT Free API) |
-| **Core Median Latency / Sentence** | `5.03 ms` | `221.05 ms` | **`5.20 ms`** (42× faster than cloud) | **`265.83 ms`** (`30.6 MB` heap) | **`218.19 ms`** combined (`209.07 ms` Ollama) |
-| **Clean Code/CLI False Positives (10 dev prompts)** | `17 FPs` (`9/10` corrupt) | `11 FPs` (`5/10` corrupt) | **`0 FPs` (`0/10` corrupt)** | N/A (masked by Tier 0) | N/A (masked by Tier 0) |
-| **Mixed Code + Typos Clean Pass (Fixed + 0% Corrupt)** | `0/10` (`9/10` corrupt) | `0/10` (`9/10` corrupt) | **`10/10` (`0/10` corrupt)** | N/A | N/A |
-| **Living Language Slang & Code-Switching (10 prompts)** | `7` Casual FPs | `8` Casual FPs | **`0` Casual FPs · `17/17` Pro Shield** | N/A | N/A |
-| **Messy Typing 1-Click Fix Rate (10 prompts)** | `70%` (`7/10`) | `60%` (`6/10`) | **`100%` (`10/10`)** | `90%` (`9/10`) | **`100%` (`10/10`)** |
-| **Anti-AI-Slop Cliché Detection (27 clichés)** | `0/27` (`0%`) | `0/27` (`0%`) | **`27/27` (`100%`)** | N/A | N/A |
-| **Unconfounded Voice Retention (10 flawed drafts)** | N/A | N/A | N/A | N/A *(grammar-only seq2seq)* | **`95.2%` Jaccard** (`100%` typos) vs. `83.2%` standard polish |
-| **External WAN Egress (CDP Audit + 100 API calls)** | `0 B` | `10,851 B` (`100/100` upsells) | **`0 B`** (`0` canary leaks) | **`0 B`** *(post-cache CDP)* | **`0 B`** (`127.0.0.1` loopback) |
-| **Airplane-Mode Survival (`offline=true`)** | Core only | `0.0%` Cloud (Self-host JVM OK) | **`100.0%` (`5/5` core features)** | **`100.0%`** *(cached)* | **`100.0%`** (local Ollama) |
+| Benchmark Track | Vanilla Harper WASM | LanguageTool Cloud (Free API, `$0/yr`) | AIM Tier 0 (`v1.4.0` WASM) | AIM Tier 0+2 (`CoEdIT-Small`, **Zero Ollama**) | AIM Targeted System-1 (`d1:3b`, **`0` Output Tokens**) | AIM Hybrid S1→S2 (`d1:3b` → `qwen2.5vl:3b`, **30% Escalated**) |
+|---|---|---|---|---|---|---|
+| **Official JFLEG Academic GLEU+ (50-sent stride)** | `49.49` | `50.57` | **`51.21`** (+0.64 vs. LT Free) | **`52.61`** (+2.04 vs. LT Free) | **`51.17`** | **`57.47`** (`61.56` always-on S2) |
+| **Official JFLEG Token Edit F₀.₅ (50-sent stride)** | `48.45` | `51.42` | **`52.33`** (+0.91 vs. LT Free!) | `50.12` | **`54.11`** (`75.76%` prec · 8 FPs) | **`63.86`** (beats 100% S2 `63.06` · -52% FPs!) |
+| **Core Median / Avg Latency / Sentence** | `5.03 ms` | `221.05 ms` | **`5.05 ms`** (44× faster than cloud) | **`265.83 ms`** (`30.6 MB` heap) | **`34.81 ms`** (`0` output tokens) | **`109.4 ms` avg** (2× faster than always-on S2) |
+| **40-Draft Do-No-Harm Tech Precision (`#66`)** | — | — | **`10/10` preserved (`0%` corrupt)** | N/A | **`10/10` preserved (`0%` corrupt)** | **`10/10` preserved (`0%` corrupt)** |
+| **Clean Code/CLI False Positives (10 dev prompts)** | `17 FPs` (`9/10` corrupt) | `11 FPs` (`5/10` corrupt) | **`0 FPs` (`0/10` corrupt)** | N/A (masked by Tier 0) | **`0 FPs`** | **`0 FPs`** |
+| **Mixed Code + Typos Clean Pass (Fixed + 0% Corrupt)** | `0/10` (`9/10` corrupt) | `0/10` (`9/10` corrupt) | **`10/10` (`0/10` corrupt)** | N/A | **`10/10`** | **`10/10`** |
+| **Living Language Slang & Code-Switching (10 prompts)** | `7` Casual FPs | `8` Casual FPs | **`0` Casual FPs · `17/17` Pro Shield** | N/A | N/A | N/A |
+| **Messy Typing 1-Click Fix Rate (10 prompts)** | `70%` (`7/10`) | `60%` (`6/10`) | **`100%` (`10/10`)** | `90%` (`9/10`) | **`100%` (`10/10`)** | **`100%` (`10/10`)** |
+| **Anti-AI-Slop Cliché Detection (27 clichés)** | `0/27` (`0%`) | `0/27` (`0%`) | **`27/27` (`100%`)** | N/A | N/A | N/A |
+| **External WAN Egress (CDP Audit + 100 API calls)** | `0 B` | `10,851 B` (`100/100` upsells) | **`0 B`** (`0` canary leaks) | **`0 B`** *(post-cache CDP)* | **`0 B`** (`127.0.0.1` Ollama) | **`0 B`** (`127.0.0.1` Ollama) |
+| **Airplane-Mode Survival (`offline=true`)** | Core only | `0.0%` Cloud (Self-host JVM OK) | **`100.0%` (`5/5` core features)** | **`100.0%`** *(cached)* | **`100.0%`** (local `d1:3b`) | **`100.0%`** (local Ollama) |
 
 > *Note on LanguageTool & Blind Human Study:* Automated live HTTP tests used LanguageTool's official Free public API (`v6.9-SNAPSHOT`, `$0/yr`); LanguageTool Premium (`$69.90/yr`) adds extra style rules and AI paraphrasing not evaluated via the public endpoint. For `#52` ([`benchmarks/BLIND_HUMAN_STUDY.md`](./benchmarks/BLIND_HUMAN_STUDY.md)), all 40 AIM Grammar Tier 0 baseline drafts are generated in [`benchmarks/blind-study/captures-template.json`](./benchmarks/blind-study/captures-template.json) with competitor slots strictly `null` until interactive human capture from licensed Grammarly Pro, LanguageTool Premium, and QuillBot Premium accounts (zero scraping, zero fabricated numbers).
 
@@ -217,22 +220,22 @@ flowchart LR
 
 ---
 
-## Workspaces (`v1.3.1`)
+## Workspaces (`v1.4.0`)
 
 | Workspace | Path | Status |
 |---|---|---|
-| Core Engine | `packages/core` | Production (`v1.3.1`, 62 unit tests) |
-| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.3.1`, `dist/`, `dist-firefox/`, `.zip` & `.xpi` store bundles, built-in Settings User Guide, 47 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
-| VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.3.1`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
-| Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.3.1`, `main.js` + `manifest.json` + `styles.css` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
-| Tauri v2 Desktop Hotkey HUD | `apps/desktop` | Compiled native tray app (`v1.3.1`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
+| Core Engine | `packages/core` | Production (`v1.4.0`, 66 unit tests) |
+| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.4.0`, `dist/`, `dist-firefox/`, `.zip` & `.xpi` store bundles, built-in Settings User Guide & System-One Router UI, 48 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
+| VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.4.0`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
+| Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.4.0`, `main.js` + `manifest.json` + `styles.css` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
+| Tauri v2 Desktop Hotkey HUD | `apps/desktop` | Compiled native tray app (`v1.4.0`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
 
 ## Quick Start
 
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 109 Vitest unit tests (62 core + 47 extension/desktop)
+npm test                      # Runs all 114 Vitest unit tests (66 core + 48 extension/desktop)
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core + Chromium MV3 extension (apps/extension/dist)
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)
@@ -240,6 +243,7 @@ npm run package:all           # Builds Chrome .zip, Firefox .xpi, VS Code .vsix,
 npm run test:e2e              # Live Playwright Chromium MV3 smoke + 5-engine rich-text editor matrix E2E
 npm run benchmark             # Reproduces Tracks 1-4 (JFLEG + Hostile Corpus + CDP telemetry + charts)
 npm run benchmark:inbrowser   # Reproduces Track 5 Zero-Ollama In-Browser AI benchmarks + chart-06
+npm run benchmark:systemone   # Reproduces Track 6 Do-No-Harm Precision & System-One (d1:3b) Hybrid S1->S2 benchmarks
 ```
 
 ### Load Unpacked / Install
@@ -249,7 +253,7 @@ npm run benchmark:inbrowser   # Reproduces Track 5 Zero-Ollama In-Browser AI ben
 - **Built-In User Guide:** Open the extension toolbar popup and click the **book icon** (or **Settings → User Guide & Docs**), or read [`docs/USER_GUIDE.md`](./docs/USER_GUIDE.md).
 
 ## Honest Limitations (Where Incumbents Still Lead)
-- **Broad non-English grammar coverage:** AIM Grammar (`v1.3.1`) ships English (5 dialects) plus opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs (`#53`) covering accents, contractions, common typos, and core grammar rules with `0 B` network egress; LanguageTool (30+ languages) and Grammarly Pro (20+ languages) still offer deeper morphology and wider language coverage.
+- **Broad non-English grammar coverage:** AIM Grammar (`v1.4.0`) ships English (5 dialects) plus opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs (`#53`) covering accents, contractions, common typos, and core grammar rules with `0 B` network egress; LanguageTool (30+ languages) and Grammarly Pro (20+ languages) still offer deeper morphology and wider language coverage.
 - **Mobile keyboards & native Office add-ins:** Grammarly, LanguageTool, and ProWritingAid offer mature mobile keyboards and deep MS Word/Scrivener plugins; AIM Grammar provides cross-platform browser extensions, VS Code/Obsidian plugins, and our compiled Tauri v2 Desktop Hotkey HUD (`Alt+Shift+G`) for native desktop apps.
 
 ## License

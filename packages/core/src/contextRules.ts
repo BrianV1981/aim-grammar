@@ -51,6 +51,87 @@ const WRITING_CONTEXT_RE =
 
 const CONTEXT_PATTERN_RULES: PatternRule[] = [
   {
+    ruleId: 'ContextWontContraction',
+    lintKind: 'Punctuation',
+    category: 'punctuation',
+    regex:
+      /\b(wont)\s+(be|have|do|get|go|make|work|ship|need|let|take|see|know|run|stop|fail|break|crash|change|matter|last|happen|help|fit|allow|cause|return|send|show|start|support)\b/gi,
+    getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
+    getReplacement: (m) => preserveCase(m[1], "won't"),
+    message: () => 'Use contraction "won\'t" ("will not") here instead of "wont".',
+    lesson: {
+      title: 'Contraction "won\'t" vs. "wont"',
+      summary: '"Won\'t" means "will not"; "wont" is a rare noun/adjective meaning habit.',
+      whyItMatters: 'Missing the apostrophe in "wont" often triggers wrong autocorrects like "want".',
+      tip: 'If "will not" fits the sentence, add the apostrophe: "won\'t".',
+      examples: [{ wrong: 'We wont be able to ship.', right: "We won't be able to ship." }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextAlotSpacing',
+    lintKind: 'Spelling',
+    category: 'spelling',
+    regex: /\b(alot)\b/gi,
+    getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
+    getReplacement: (m) => preserveCase(m[1], 'a lot'),
+    message: () => '"a lot" is always written as two words.',
+    lesson: {
+      title: '"a lot" Is Two Words',
+      summary: 'Always put a space between "a" and "lot" ("allot" is a different verb meaning to allocate).',
+      whyItMatters: 'Spellcheckers sometimes wrongly suggest "allot" instead of "a lot".',
+      tip: 'Think of "a lot" like "a bunch" — always two words.',
+      examples: [{ wrong: 'First impressions matter alot.', right: 'First impressions matter a lot.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextComparativeThan',
+    lintKind: 'Grammar',
+    category: 'grammar',
+    regex:
+      /\b(better|worse|faster|slower|clearer|simpler|easier|harder|cleaner|stronger|weaker|higher|lower|more|less|bigger|smaller|longer|shorter|older|newer|earlier|later|safer|cheaper|smarter|quicker|closer|further|farther|rather)\s+(then)\b/gi,
+    getTargetSpan: secondWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'than'),
+    message: (m) => `Use "than" for comparisons after "${m[1]}", not "then".`,
+    lesson: {
+      title: 'Comparison "than" vs. Time "then"',
+      summary: 'Use "than" after comparative words (better, clearer, faster, more, rather); use "then" for time sequence.',
+      whyItMatters: 'Mixing "then" and "than" is one of the most common real-word slips missed by basic spellcheckers.',
+      tip: '"Than" has an "a" like "compare"; "then" has an "e" like "when".',
+      examples: [{ wrong: 'Way clearer then the old PDF.', right: 'Way clearer than the old PDF.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextLetsContraction',
+    lintKind: 'Punctuation',
+    category: 'punctuation',
+    regex:
+      /\b(lets)\s+(keep|go|ship|run|try|make|get|see|check|test|build|fix|add|use|take|start|move|look|talk|work|do|give|put|set|find|review|open|close|merge|write|read|compare)\b/gi,
+    guard: (match, fullText) => {
+      const before = fullText.slice(Math.max(0, match.index - 24), match.index);
+      // Do not rewrite 3rd-person singular "he/she/it/this/that/which/tool lets ..."
+      if (/\b(he|she|it|this|that|which|who|what|one|tool|app|mode|flag|guard|plugin|script|system)\s+$/i.test(before)) {
+        return false;
+      }
+      return true;
+    },
+    getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
+    getReplacement: (m) => preserveCase(m[1], "let's"),
+    message: () => 'Use contraction "let\'s" ("let us") here instead of "lets".',
+    lesson: {
+      title: 'Contraction "let\'s" vs. Verb "lets"',
+      summary: '"Let\'s" is short for "let us"; "lets" means "allows" (she lets us ship).',
+      whyItMatters: 'Dropping the apostrophe turns a suggestion ("let us") into a verb mismatch.',
+      tip: 'Expand to "let us": if "let us keep" makes sense, use "let\'s".',
+      examples: [{ wrong: 'One small ask: lets keep it relative.', right: "One small ask: let's keep it relative." }],
+    },
+    safeForBulkFix: true,
+  },
+  {
     ruleId: 'ContextItsVerb',
     lintKind: 'Grammar',
     category: 'grammar',

@@ -1,4 +1,5 @@
 import { getDefaultProviderConfig, getEngineCapabilities } from './ai.js';
+import { getDefaultSystemOneConfig } from './systemOne.js';
 import type {
   AIProviderType,
   AimStyleCartridge,
@@ -15,6 +16,7 @@ import type {
   SiteFilterMode,
   SiteLanguagePreference,
   SnippetEntry,
+  SystemOneProviderType,
   UserSettings,
   VoiceDnaProfile,
   WritingRegister,
@@ -126,6 +128,12 @@ const VALID_PROVIDERS = new Set<AIProviderType>([
   'gemini',
   'anthropic',
 ]);
+const VALID_SYSTEM_ONE_PROVIDERS = new Set<SystemOneProviderType>([
+  'none',
+  'ollama_systemone',
+  'openrouter_decisions',
+  'custom_decisions',
+]);
 
 export const DEFAULT_SETTINGS: UserSettings = {
   enabled: true,
@@ -163,6 +171,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   personalDictionary: [],
   disabledRules: [],
   ai: getDefaultProviderConfig('local_browser'),
+  systemOne: getDefaultSystemOneConfig('none'),
 };
 
 export function normalizeDomain(hostOrUrl: string): string {
@@ -456,6 +465,40 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
           ? partial.ai.model
           : getDefaultProviderConfig(provider).model,
     },
+    systemOne: (() => {
+      const s1Provider: SystemOneProviderType =
+        partial.systemOne?.provider &&
+        VALID_SYSTEM_ONE_PROVIDERS.has(partial.systemOne.provider)
+          ? partial.systemOne.provider
+          : DEFAULT_SETTINGS.systemOne.provider;
+      const defaults = getDefaultSystemOneConfig(s1Provider);
+      const rawConf = partial.systemOne?.confidenceThreshold;
+      const rawEsc = partial.systemOne?.escalationThreshold;
+      return {
+        provider: s1Provider,
+        baseUrl:
+          typeof partial.systemOne?.baseUrl === 'string'
+            ? partial.systemOne.baseUrl
+            : defaults.baseUrl,
+        apiKey: typeof partial.systemOne?.apiKey === 'string' ? partial.systemOne.apiKey : '',
+        model:
+          typeof partial.systemOne?.model === 'string'
+            ? partial.systemOne.model
+            : defaults.model,
+        confidenceThreshold:
+          typeof rawConf === 'number' && Number.isFinite(rawConf)
+            ? Math.min(0.95, Math.max(0.35, Number(rawConf.toFixed(2))))
+            : defaults.confidenceThreshold,
+        escalateToSystem2:
+          typeof partial.systemOne?.escalateToSystem2 === 'boolean'
+            ? partial.systemOne.escalateToSystem2
+            : defaults.escalateToSystem2,
+        escalationThreshold:
+          typeof rawEsc === 'number' && Number.isFinite(rawEsc)
+            ? Math.min(0.9, Math.max(0.1, Number(rawEsc.toFixed(2))))
+            : defaults.escalationThreshold,
+      };
+    })(),
   };
 }
 
@@ -503,13 +546,21 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
       model: settings.ai.model,
       capabilities: getEngineCapabilities(settings.ai),
     },
+    systemOne: {
+      provider: settings.systemOne.provider,
+      model: settings.systemOne.model,
+      escalateToSystem2: settings.systemOne.escalateToSystem2,
+    },
   };
 }
 
 export interface PortableUserBackup {
   version: 1;
   exportedAt: string;
-  settings: Omit<UserSettings, 'ai'> & { ai: Omit<UserSettings['ai'], 'apiKey'> };
+  settings: Omit<UserSettings, 'ai' | 'systemOne'> & {
+    ai: Omit<UserSettings['ai'], 'apiKey'>;
+    systemOne?: Omit<UserSettings['systemOne'], 'apiKey'>;
+  };
   ledger: MistakeLedger;
 }
 
@@ -517,20 +568,22 @@ export interface PortableUserBackup {
  * Exports settings & mistake ledger as portable JSON (redacting API keys by default).
  */
 export function exportUserData(settings: UserSettings, ledger: MistakeLedger): PortableUserBackup {
-  const { apiKey: _redacted, ...safeAi } = settings.ai;
+  const { apiKey: _redactedAi, ...safeAi } = settings.ai;
+  const { apiKey: _redactedS1, ...safeS1 } = settings.systemOne;
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
     settings: {
       ...settings,
       ai: safeAi,
+      systemOne: safeS1,
     },
     ledger: ledger ?? createEmptyLedger(),
   };
 }
 
 /**
- * Safely imports a PortableUserBackup JSON string, preserving the existing local API key
+ * Safely imports a PortableUserBackup JSON string, preserving existing local API keys
  * and sanitizing all enums/arrays.
  */
 export function importUserData(
@@ -559,6 +612,12 @@ export function importUserData(
       ...(obj.settings.ai as UserSettings['ai']),
       apiKey: currentSettings.ai.apiKey,
     },
+    systemOne: obj.settings.systemOne
+      ? {
+          ...(obj.settings.systemOne as UserSettings['systemOne']),
+          apiKey: currentSettings.systemOne.apiKey,
+        }
+      : currentSettings.systemOne,
   });
 
   const rawLedger = obj.ledger;

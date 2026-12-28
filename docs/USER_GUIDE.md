@@ -1,4 +1,4 @@
-# AIM Grammar — Complete User Guide (`v1.3.1`)
+# AIM Grammar — Complete User Guide (`v1.4.0`)
 
 AIM Grammar is a free, MIT-licensed, local-first grammar checker, 1-click bulk fixer, voice-preserving AI writing assistant, Academic Exam-Safe proofreader, and Grammar Tutor. Everything runs locally on your machine by default (`0 B` external network egress).
 
@@ -9,7 +9,7 @@ AIM Grammar is a free, MIT-licensed, local-first grammar checker, 1-click bulk f
 ## 1. Installation
 
 ### Option A: Chrome, Brave, Edge, or Arc (Unpacked Dev Build or `.zip`)
-1. Clone and build from source (or download `aim-grammar-chrome-v1.3.1.zip` from GitHub Releases):
+1. Clone and build from source (or download `aim-grammar-chrome-v1.4.0.zip` from GitHub Releases):
    ```bash
    git clone https://github.com/BrianV1981/aim-grammar.git
    cd aim-grammar
@@ -26,7 +26,7 @@ AIM Grammar is a free, MIT-licensed, local-first grammar checker, 1-click bulk f
 > **Using alongside Grammarly:** Disable Grammarly at `chrome://extensions/?id=kbfnbcaeplbcioakkpcpgfkobkghlhen` so both overlays do not draw over the same text box.
 
 ### Option B: Firefox (MV3 / `.xpi`)
-1. Build the Firefox manifest bundle (or download `aim-grammar-firefox-v1.3.1.xpi`):
+1. Build the Firefox manifest bundle (or download `aim-grammar-firefox-v1.4.0.xpi`):
    ```bash
    npm run build:firefox
    ```
@@ -34,7 +34,7 @@ AIM Grammar is a free, MIT-licensed, local-first grammar checker, 1-click bulk f
 3. Click **Load Temporary Add-on…** and select `apps/extension/dist-firefox/manifest.json`.
 
 ### Option C: VS Code, Obsidian & Compiled Desktop Hotkey HUD (`Alt+Shift+G`)
-- **VS Code:** Install `aim-grammar-vscode-v1.3.1.vsix` (built via `npm run package:all`). Auto-discovers `.aim-grammar.pack.json` in your repo root.
+- **VS Code:** Install `aim-grammar-vscode-v1.4.0.vsix` (built via `npm run package:all`). Auto-discovers `.aim-grammar.pack.json` in your repo root.
 - **Obsidian:** Copy `release/obsidian/` (`main.js`, `manifest.json`, `styles.css`) into `<vault>/.obsidian/plugins/aim-grammar/`. Auto-discovers `.aim-grammar.pack.json` in your vault root.
 - **System-Wide Desktop Hotkey HUD:** Install the native `.exe`/`.msi` (Windows), `.deb` (Linux), or `.dmg` (macOS) from GitHub Releases, then press **`Alt+Shift+G`** inside any desktop app to proofread the selected text offline (`0 B` WAN). See [apps/desktop/README.md](../apps/desktop/README.md).
 
@@ -105,6 +105,13 @@ Powered by Harper WASM (`harper.js`), a **Gboard-grade on-device 4-token context
   - Supports **OpenAI-Compatible** (LM Studio, vLLM, OpenRouter, OpenAI), **Google Gemini** (`x-goog-api-key` header), and **Anthropic Claude**.
   - API keys stay exclusively in background extension storage and are **stripped** before settings reach webpage content scripts.
   - Syntax masking replaces code blocks, inline code, URLs, and CLI flags with `[[CODE_N]]` placeholders before sending prose to any model, and `applyMinimalEditGuard` preserves your natural voice.
+
+### System-One Calibrated Decision Router (`d1:3b` / OpenRouter `Clef` / `Jev` BYOK)
+In **Local & Cloud AI → System-One Decision Router**, optionally enable a non-autoregressive System-1 decision model (`0` generated output tokens):
+- **Local Ollama System-1 (`d1:3b`, `0 B` WAN):** Pull `ollama pull d1:3b`, select **Local Ollama System-1**, and click **Test System-1**. Works even with **Strict Offline-Only Mode** enabled.
+- **OpenRouter Decisions (BYOK):** Select **OpenRouter Decisions API**, paste your OpenRouter key, and choose `cloudflare/clef-flash` (Apache 2.0), `cloudflare/clef`, or `typesafe/jev-1.14`.
+- **Custom Decisions Endpoint (BYOK):** Connect any self-hosted Clef, Liquid, or Jev-compatible decisions URL.
+- Evaluates risky spans and real-word confusions (`then/than`, `lets/let's`, `wont/won't`, `thing/think`) in a single parallel forward pass and selectively escalates only ambiguous sentences (`~30%`) to System-2 AI.
 
 ---
 

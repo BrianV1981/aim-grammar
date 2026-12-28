@@ -82,7 +82,9 @@ export const TECH_ACRONYM_SAFELIST = new Set([
   'gpu', 'gpus', 'cpu', 'cpus', 'ts', 'js', 'tsx', 'jsx', 'json', 'yaml', 'yml',
   'toml', 'html', 'css', 'repo', 'repos', 'cron', 'wsl', 'wsl2', 'tmux', 'oauth',
   'mcp', 'mv3', 'gec', 'http', 'https', 'url', 'urls', 'npm', 'pnpm', 'git', 'ssh',
-  'env', 'dev', 'prod', 'localhost', 'ollama', 'webgpu',
+  'env', 'dev', 'prod', 'localhost', 'ollama', 'webgpu', 'ngrok', 'sso', 'lgtm',
+  'byok', 'sow', 'sla', 'rewriter', 'rewriters', 'spellchecker', 'spellcheckers',
+  'postmortem', 'postmortems', 'autodetection', 'unblinded', 'autosave',
 ]);
 
 function toHarperDialect(dialect: EnglishDialect): Dialect {
@@ -492,8 +494,18 @@ export class AimLinter {
 
             const message = lint.message();
             const isSpelling = category === 'spelling';
+            const topReplacement = suggestions[0]?.replacementText ?? '';
+            // Do-No-Harm guard: never auto-mutate optional hyphenation preferences
+            // (e.g. "re-running" -> "rerunning", "auto-detection" -> "autodetection")
+            // or valid closed-vs-open compound style swaps during 1-click bulk fix.
+            const isOptionalHyphenOrCompoundChurn =
+              (problemText.includes('-') &&
+                problemText.replace(/-/g, '').toLowerCase() === topReplacement.toLowerCase()) ||
+              (ruleId === 'CompoundNouns' &&
+                problemText.toLowerCase() === topReplacement.replace(/\s+/g, '').toLowerCase());
             const isSafeGrammar =
-              SAFE_BULK_FIX_RULES.has(ruleId) || SAFE_BULK_FIX_KINDS.has(lintKind);
+              !isOptionalHyphenOrCompoundChurn &&
+              (SAFE_BULK_FIX_RULES.has(ruleId) || SAFE_BULK_FIX_KINDS.has(lintKind));
 
             const severity: GrammarIssue['severity'] =
               category === 'spelling'
@@ -519,8 +531,12 @@ export class AimLinter {
               problemText,
               message,
               suggestions: suggestions.slice(0, 5),
-              safeForSpellingFix: isSpelling && suggestions.length > 0,
-              safeForBulkFix: (isSpelling || isSafeGrammar) && suggestions.length > 0,
+              safeForSpellingFix:
+                isSpelling && !isOptionalHyphenOrCompoundChurn && suggestions.length > 0,
+              safeForBulkFix:
+                (isSpelling || isSafeGrammar) &&
+                !isOptionalHyphenOrCompoundChurn &&
+                suggestions.length > 0,
               lesson,
             });
           }

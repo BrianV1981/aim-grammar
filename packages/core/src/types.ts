@@ -180,14 +180,37 @@ export interface AIProviderConfig {
   model: string;
 }
 
+export type SystemOneProviderType =
+  | 'none'
+  | 'ollama_systemone'
+  | 'openrouter_decisions'
+  | 'custom_decisions';
+
+export interface SystemOneConfig {
+  provider: SystemOneProviderType;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  confidenceThreshold: number;
+  escalateToSystem2: boolean;
+  escalationThreshold: number;
+}
+
+export interface ContentScriptSystemOneConfig {
+  provider: SystemOneProviderType;
+  model: string;
+  escalateToSystem2: boolean;
+}
+
 export interface ContentScriptAIConfig {
   provider: AIProviderType;
   model: string;
   capabilities: EngineCapabilities;
 }
 
-export interface ContentScriptSettings extends Omit<UserSettings, 'ai'> {
+export interface ContentScriptSettings extends Omit<UserSettings, 'ai' | 'systemOne'> {
   ai: ContentScriptAIConfig;
+  systemOne: ContentScriptSystemOneConfig;
 }
 
 export type RewritePreset =
@@ -253,6 +276,7 @@ export interface UserSettings {
   personalDictionary: string[];
   disabledRules: string[];
   ai: AIProviderConfig;
+  systemOne: SystemOneConfig;
 }
 
 export interface MistakeSample {

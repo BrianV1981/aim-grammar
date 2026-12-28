@@ -6,7 +6,7 @@
       "category": "work_email",
       "original": "Hi Sarah, I shoudl have sent the Q3 numbers yesterday but our billing export broke mid-run. I'm re-running it now and will drop the clean CSV in your inbox before noon.",
       "outputs": {
-        "aim_grammar_tier0": "Hi Sarah, I should have sent the Q3 numbers yesterday but our billing export broke mid-run. I'm rerunning it now and will drop the clean CSV in your inbox before noon.",
+        "aim_grammar_tier0": "Hi Sarah, I should have sent the Q3 numbers yesterday but our billing export broke mid-run. I'm re-running it now and will drop the clean CSV in your inbox before noon.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -17,7 +17,7 @@
       "category": "work_email",
       "original": "Quick heads up: we wont be able to ship the SSO patch until Thursday because staging certs expired. Let me know if we need to notify enterprise accounts early.",
       "outputs": {
-        "aim_grammar_tier0": "Quick heads up: we want be able to ship the So patch until Thursday because staging certs expired. Let me know if we need to notify enterprise accounts early.",
+        "aim_grammar_tier0": "Quick heads up: we won't be able to ship the SSO patch until Thursday because staging certs expired. Let me know if we need to notify enterprise accounts early.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -28,7 +28,7 @@
       "category": "work_email",
       "original": "Thanks alot for jumping on that customer call on short notice. Your walkthrough made the migration path way clearer then the old PDF.",
       "outputs": {
-        "aim_grammar_tier0": "Thanks a lot for jumping on that customer call on short notice. Your walkthrough made the migration path way clearer then the old PDF.",
+        "aim_grammar_tier0": "Thanks a lot for jumping on that customer call on short notice. Your walkthrough made the migration path way clearer than the old PDF.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -83,7 +83,7 @@
       "category": "work_email",
       "original": "Please check the setings on your staging workspace before tomorrow's demo. Two of the webhooks were still pointing at an old ngrok tunnel.",
       "outputs": {
-        "aim_grammar_tier0": "Please check the settings on your staging workspace before tomorrow's demo. Two of the webhooks were still pointing at an old grok tunnel.",
+        "aim_grammar_tier0": "Please check the settings on your staging workspace before tomorrow's demo. Two of the webhooks were still pointing at an old ngrok tunnel.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -127,7 +127,7 @@
       "category": "github_pr",
       "original": "LGTM overall! One small ask: lets keep the `wasm` asset path relative so Windows and Linux builds both resolve cleanly in CI.",
       "outputs": {
-        "aim_grammar_tier0": "Lam overall! One small ask: lets keep the `wasm` asset path relative so Windows and Linux builds both resolve cleanly in CI.",
+        "aim_grammar_tier0": "LGTM overall! One small ask: let's keep the `wasm` asset path relative so Windows and Linux builds both resolve cleanly in CI.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -160,7 +160,7 @@
       "category": "github_pr",
       "original": "Tested locally on Firefox MV3 and Chrome 134. The shadow DOM composer keeps caret position intact and native Ctrl+Z works without losing bold tags.",
       "outputs": {
-        "aim_grammar_tier0": "Tested locally on Firefox MV3 and Chrome 134. The shadow DOM composer keeps caret position intact and native Curl+Z works without losing bold tags.",
+        "aim_grammar_tier0": "Tested locally on Firefox MV3 and Chrome 134. The shadow DOM composer keeps caret position intact and native Ctrl+Z works without losing bold tags.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -193,7 +193,7 @@
       "category": "x_reddit",
       "original": "Just shipped v1.3 of our open-source grammar checker—zero paywalls, zero telemetry, and it doesn't flatten your writing into generic corporate LinkedIn slop.",
       "outputs": {
-        "aim_grammar_tier0": "Just shipped vi.3 of our open-source grammar checker—zero paywalls, zero telemetry, and it doesn't flatten your writing into generic corporate LinkedIn slop.",
+        "aim_grammar_tier0": "Just shipped v1.3 of our open-source grammar checker—zero paywalls, zero telemetry, and it doesn't flatten your writing into generic corporate LinkedIn slop.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -204,7 +204,7 @@
       "category": "x_reddit",
       "original": "Anyone else notice how AI rewriters love the words 'delve', 'tapestry', and 'seamlessly'? The moment I see those three words in a cold email I archive it.",
       "outputs": {
-        "aim_grammar_tier0": "Anyone else notice how AI rewrites love the words 'delve', 'tapestry', and 'seamlessly'? The moment I see those three words in a cold email I archive it.",
+        "aim_grammar_tier0": "Anyone else notice how AI rewriters love the words 'delve', 'tapestry', and 'seamlessly'? The moment I see those three words in a cold email I archive it.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -215,7 +215,7 @@
       "category": "x_reddit",
       "original": "Hot take: most dev tools dont need a subscription tier. Give people a clean local binary, MIT license, and optional BYOK if they want cloud models.",
       "outputs": {
-        "aim_grammar_tier0": "Hot take: most dev tools don't need a subscription tier. Give people a clean local binary, MIT license, and optional Book if they want cloud models.",
+        "aim_grammar_tier0": "Hot take: most dev tools don't need a subscription tier. Give people a clean local binary, MIT license, and optional BYOK if they want cloud models.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -237,7 +237,7 @@
       "category": "x_reddit",
       "original": "My biggest pet peeve with modern spellcheckers is when they 'correct' slang like `lgtm` or `nerf` on Discord but miss real typos like `seing` -> `sing`.",
       "outputs": {
-        "aim_grammar_tier0": "My biggest pet peeve with modern spell checkers is when they 'correct' slang like `lgtm` or `nerf` on Discord but miss real typos like `seing` -> `sing`.",
+        "aim_grammar_tier0": "My biggest pet peeve with modern spellcheckers is when they 'correct' slang like `lgtm` or `nerf` on Discord but miss real typos like `seing` -> `sing`.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -259,7 +259,7 @@
       "category": "x_reddit",
       "original": "Why do universities ban spellcheckers? Because generative tools silently rewrite whole paragraphs and trigger false AI flags. Students just need deterministic typo fixes with a receipt.",
       "outputs": {
-        "aim_grammar_tier0": "Why do universities ban spell checkers? Because generative tools silently rewrite whole paragraphs and trigger false AI flags. Students just need deterministic typo fixes with a receipt.",
+        "aim_grammar_tier0": "Why do universities ban spellcheckers? Because generative tools silently rewrite whole paragraphs and trigger false AI flags. Students just need deterministic typo fixes with a receipt.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -314,7 +314,7 @@
       "category": "tech_doc",
       "original": "If an editor lives inside an open ShadowRoot, never rely on `document.contains(node)` because it returns false for shadow children; always check `node.isConnected` instead.",
       "outputs": {
-        "aim_grammar_tier0": "If an editor lives inside an open Shadowbox, never rely on `document.contains(node)` because it returns false for shadow children; always check `node.isConnected` instead.",
+        "aim_grammar_tier0": "If an editor lives inside an open ShadowRoot, never rely on `document.contains(node)` because it returns false for shadow children; always check `node.isConnected` instead.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -336,7 +336,7 @@
       "category": "tech_doc",
       "original": "For Spanish, French, and German drafts, enable the corresponding opt-in pack in Settings. Language auto-detection routes eligible text automatically while keeping English bundles slim.",
       "outputs": {
-        "aim_grammar_tier0": "For Spanish, French, and German drafts, enable the corresponding opt-in pack in Settings. Language autodetection routes eligible text automatically while keeping English bundles slim.",
+        "aim_grammar_tier0": "For Spanish, French, and German drafts, enable the corresponding opt-in pack in Settings. Language auto-detection routes eligible text automatically while keeping English bundles slim.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null
@@ -391,7 +391,7 @@
       "category": "casual_note",
       "original": "We shouldnt ignore the realy obvious mispelling in the onboarding banner—first impressions matter alot when people try a new tool.",
       "outputs": {
-        "aim_grammar_tier0": "We shouldn't ignore the really obvious misspelling in the onboarding banner—first impressions matter allot when people try a new tool.",
+        "aim_grammar_tier0": "We shouldn't ignore the really obvious misspelling in the onboarding banner—first impressions matter a lot when people try a new tool.",
         "grammarly_pro": null,
         "languagetool_premium": null,
         "quillbot_premium": null

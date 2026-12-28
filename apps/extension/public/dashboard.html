@@ -1351,6 +1351,87 @@
               <div id="ai-status" class="status-banner"></div>
             </div>
 
+            <div class="settings-group-card" data-setting-card="systemOneRouter">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>SYSTEM-ONE DECISION ROUTER (d1 / CLEF / JEV BYOK)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Non-autoregressive System-1 decision models evaluate risky spans &amp; real-word confusions (then/than, wont/won't, acronyms) in one parallel forward pass (0 output tokens) and selectively escalate only ambiguous sentences to System-2 AI.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 2px;">
+                    Single-pass calibrated probabilities (0 output tokens). Local Ollama <code>d1:3b</code> = 0 B WAN; or BYOK OpenRouter Decisions (<code>cloudflare/clef-flash</code>, <code>typesafe/jev-1.14</code>).
+                  </div>
+                </div>
+                <span class="pill sky" id="s1-provider-pill">DISABLED</span>
+              </div>
+
+              <div class="field">
+                <label for="s1-provider" class="label-with-info">
+                  <span>System-1 Decision Provider</span>
+                  <span class="info-bubble align-left" tabindex="0" data-tip="Choose Local Ollama (/v1/systemone, 0 B external WAN, works in Offline-Only mode) or opt-in BYOK OpenRouter Decisions / Custom Decisions endpoint.">?</span>
+                </label>
+                <select id="s1-provider">
+                  <option value="none">Disabled (Tier 0 Deterministic Fast-Path Only)</option>
+                  <option value="ollama_systemone">Local Ollama System-1 (d1:3b — 0 B WAN, Allowed Offline)</option>
+                  <option value="openrouter_decisions">OpenRouter Decisions API (BYOK — Cloudflare Clef / TypeSafe Jev)</option>
+                  <option value="custom_decisions">Custom Decisions Endpoint (BYOK — Self-Hosted Clef / Liquid / Jev)</option>
+                </select>
+              </div>
+
+              <div id="s1-config-fields" style="display: none; flex-direction: column; gap: 11px;">
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="s1-model">Model Slug</label>
+                    <input type="text" id="s1-model" placeholder="d1:3b or cloudflare/clef-flash" />
+                  </div>
+                  <div class="field">
+                    <label for="s1-base-url">Decisions Endpoint URL</label>
+                    <input type="text" id="s1-base-url" placeholder="http://localhost:11434/v1/systemone" />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="s1-api-key" class="label-with-info">
+                    <span>BYOK API Key (Blank for Local Ollama)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Stored only in background extension storage, stripped from webpage content scripts, and redacted from exported JSON backups.">?</span>
+                  </label>
+                  <input type="password" id="s1-api-key" placeholder="sk-or-... (leave blank for local Ollama d1:3b)" />
+                </div>
+
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="s1-conf-threshold">
+                      <span>Auto-Apply Confidence Threshold: <strong id="s1-conf-val">0.65</strong></span>
+                    </label>
+                    <input type="range" id="s1-conf-threshold" min="45" max="90" step="5" value="65" />
+                  </div>
+                  <div class="field">
+                    <label for="s1-esc-threshold">
+                      <span>System-2 Escalation Threshold: <strong id="s1-esc-val">0.30</strong></span>
+                    </label>
+                    <input type="range" id="s1-esc-threshold" min="15" max="65" step="5" value="30" />
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div>
+                    <strong>Selective System-2 Escalation</strong>
+                    <div class="muted">Skip heavy System-2 AI when System-1 says the sentence is clean (cuts LLM calls 56–72%).</div>
+                  </div>
+                  <label class="toggle">
+                    <input type="checkbox" id="s1-escalate-s2" checked />
+                    <span></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="row" style="justify-content: flex-start;">
+                <button class="neon-cta-btn" id="btn-save-s1">SAVE SYSTEM-1</button>
+                <button class="subbar-util-btn" id="btn-test-s1">TEST SYSTEM-1</button>
+              </div>
+              <div id="s1-status" class="status-banner"></div>
+            </div>
+
             <div class="settings-group-card" data-setting-card="privacyFirewall">
               <div class="row">
                 <div>

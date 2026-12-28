@@ -65,6 +65,7 @@ export type ExtensionRequest =
   | { type: 'RESET_LEDGER' }
   | { type: 'IMPORT_BACKUP'; json: string }
   | { type: 'TEST_AI_CONNECTION' }
+  | { type: 'TEST_SYSTEM_ONE_CONNECTION' }
   | { type: 'GET_PRIVACY_AUDIT' }
   | { type: 'CLEAR_PRIVACY_AUDIT' }
   | { type: 'GET_EXAM_RECEIPT' }
@@ -135,6 +136,7 @@ export interface ExtensionResponseMap {
   RESET_LEDGER: { ledger: MistakeLedger };
   IMPORT_BACKUP: StateResponse;
   TEST_AI_CONNECTION: { ok: boolean; reply: string };
+  TEST_SYSTEM_ONE_CONNECTION: { ok: boolean; reply: string; elapsedMs: number };
   GET_PRIVACY_AUDIT: { audit: PrivacyAuditState };
   CLEAR_PRIVACY_AUDIT: { audit: PrivacyAuditState };
   GET_EXAM_RECEIPT: { receipt: HumanAuthorshipReceipt; markdown: string };

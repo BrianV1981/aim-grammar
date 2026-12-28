@@ -8,6 +8,7 @@ import {
   exportStyleCartridgeJson,
   exportUserData,
   getDefaultProviderConfig,
+  getDefaultSystemOneConfig,
   getLocalBrowserModelSpec,
   isRuleGraduated,
   normalizeDomain,
@@ -27,6 +28,7 @@ import {
   type PracticeDrillQuestion,
   type SiteFilterMode,
   type SnippetEntry,
+  type SystemOneProviderType,
   type UserSettings,
 } from '@aim-grammar/core';
 import { sendRuntimeMessage } from '../shared/messages.js';
@@ -113,6 +115,12 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     tab: 'ai',
     title: 'AI & Neural Grammar Engine',
     keywords: 'webgpu wasm neural coedit t5 ollama lm studio gemini anthropic claude openai api key model download',
+  },
+  {
+    id: 'systemOneRouter',
+    tab: 'ai',
+    title: 'System-One Decision Router (d1 / Clef / Jev BYOK)',
+    keywords: 'system one systemone jev clef d1 liquid ai openrouter decisions router calibrated noul choice byok',
   },
   {
     id: 'languageRules',
@@ -251,6 +259,29 @@ function setAiStatus(message: string, ok: boolean): void {
   const box = el<HTMLDivElement>('ai-status');
   box.textContent = message;
   box.className = `status-banner ${ok ? 'ok' : 'err'}`;
+}
+
+function setSystemOneStatus(message: string, ok: boolean): void {
+  const box = el<HTMLDivElement>('s1-status');
+  if (!box) return;
+  box.textContent = message;
+  box.className = `status-banner ${ok ? 'ok' : 'err'}`;
+}
+
+function syncSystemOneVisibility(provider: SystemOneProviderType): void {
+  const fields = el<HTMLDivElement>('s1-config-fields');
+  const pill = el<HTMLSpanElement>('s1-provider-pill');
+  if (!fields || !pill) return;
+  fields.style.display = provider === 'none' ? 'none' : 'flex';
+  pill.textContent =
+    provider === 'none'
+      ? 'DISABLED'
+      : provider === 'ollama_systemone'
+        ? 'LOCAL OLLAMA · 0 B'
+        : provider === 'openrouter_decisions'
+          ? 'OPENROUTER BYOK'
+          : 'CUSTOM BYOK';
+  pill.className = provider === 'ollama_systemone' ? 'pill emerald' : 'pill sky';
 }
 
 function renderThemeSwatches(activeTheme: ColorTheme): void {
@@ -641,6 +672,18 @@ function renderSettings(settings: UserSettings): void {
   el<HTMLInputElement>('ai-base-url').value = settings.ai.baseUrl;
   el<HTMLInputElement>('ai-api-key').value = settings.ai.apiKey;
   syncProviderVisibility(settings.ai.provider, settings.ai.model);
+
+  const s1 = settings.systemOne ?? getDefaultSystemOneConfig('none');
+  el<HTMLSelectElement>('s1-provider').value = s1.provider;
+  el<HTMLInputElement>('s1-model').value = s1.model;
+  el<HTMLInputElement>('s1-base-url').value = s1.baseUrl;
+  el<HTMLInputElement>('s1-api-key').value = s1.apiKey;
+  el<HTMLInputElement>('s1-conf-threshold').value = String(Math.round(s1.confidenceThreshold * 100));
+  el<HTMLElement>('s1-conf-val').textContent = s1.confidenceThreshold.toFixed(2);
+  el<HTMLInputElement>('s1-esc-threshold').value = String(Math.round(s1.escalationThreshold * 100));
+  el<HTMLElement>('s1-esc-val').textContent = s1.escalationThreshold.toFixed(2);
+  el<HTMLInputElement>('s1-escalate-s2').checked = s1.escalateToSystem2;
+  syncSystemOneVisibility(s1.provider);
 
   el<HTMLSelectElement>('pref-dialect').value = settings.dialect;
   el<HTMLSelectElement>('pref-mode').value = settings.mode;
@@ -1621,6 +1664,77 @@ async function init(): Promise<void> {
     el<HTMLInputElement>('ai-base-url').value = defaults.baseUrl;
     el<HTMLInputElement>('ai-model').value = defaults.model;
     syncProviderVisibility(provider, defaults.model);
+  });
+
+  el<HTMLSelectElement>('s1-provider').addEventListener('change', (e) => {
+    const provider = (e.target as HTMLSelectElement).value as SystemOneProviderType;
+    const defaults = getDefaultSystemOneConfig(provider);
+    el<HTMLInputElement>('s1-base-url').value = defaults.baseUrl;
+    el<HTMLInputElement>('s1-model').value = defaults.model;
+    syncSystemOneVisibility(provider);
+  });
+
+  el<HTMLInputElement>('s1-conf-threshold').addEventListener('input', (e) => {
+    const val = Number((e.target as HTMLInputElement).value) / 100;
+    el<HTMLElement>('s1-conf-val').textContent = val.toFixed(2);
+  });
+
+  el<HTMLInputElement>('s1-esc-threshold').addEventListener('input', (e) => {
+    const val = Number((e.target as HTMLInputElement).value) / 100;
+    el<HTMLElement>('s1-esc-val').textContent = val.toFixed(2);
+  });
+
+  el<HTMLButtonElement>('btn-save-s1').addEventListener('click', async () => {
+    const provider = el<HTMLSelectElement>('s1-provider').value as SystemOneProviderType;
+    const model = el<HTMLInputElement>('s1-model').value.trim();
+    const baseUrl = el<HTMLInputElement>('s1-base-url').value.trim();
+    const apiKey = el<HTMLInputElement>('s1-api-key').value.trim();
+    const confidenceThreshold = Number(el<HTMLInputElement>('s1-conf-threshold').value) / 100;
+    const escalationThreshold = Number(el<HTMLInputElement>('s1-esc-threshold').value) / 100;
+    const escalateToSystem2 = el<HTMLInputElement>('s1-escalate-s2').checked;
+    try {
+      if (provider !== 'none' && baseUrl) {
+        await ensureCustomOriginPermission(baseUrl);
+      }
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          systemOne: {
+            provider,
+            model,
+            baseUrl,
+            apiKey,
+            confidenceThreshold,
+            escalationThreshold,
+            escalateToSystem2,
+          },
+        },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      setSystemOneStatus(
+        provider === 'none'
+          ? 'System-One Decision Router disabled (Tier 0 Fast-Path only).'
+          : `Saved System-1 (${provider}: ${model}).`,
+        true,
+      );
+      showStickyToast('SYSTEM-1 SAVED ✓');
+    } catch (err) {
+      setSystemOneStatus(err instanceof Error ? err.message : String(err), false);
+    }
+  });
+
+  el<HTMLButtonElement>('btn-test-s1').addEventListener('click', async () => {
+    setSystemOneStatus('Testing single-pass System-1 decision endpoint…', true);
+    try {
+      const res = await sendRuntimeMessage({ type: 'TEST_SYSTEM_ONE_CONNECTION' });
+      setSystemOneStatus(res.reply, res.ok);
+      const auditRes = await sendRuntimeMessage({ type: 'GET_PRIVACY_AUDIT' });
+      renderPrivacyAudit(auditRes.audit);
+      showStickyToast('SYSTEM-1 READY ✓');
+    } catch (err) {
+      setSystemOneStatus(err instanceof Error ? err.message : String(err), false);
+    }
   });
 
   el<HTMLSelectElement>('local-model-select').addEventListener('change', (e) => {

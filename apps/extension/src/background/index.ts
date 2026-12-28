@@ -1,6 +1,7 @@
 import {
   AimAIClient,
   AimLinter,
+  SystemOneDecisionClient,
   buildHumanAuthorshipReceipt,
   computeBulkFix,
   createEmptyLedger,
@@ -11,6 +12,7 @@ import {
   getLocalBrowserModelSpec,
   importUserData,
   isLocalOnlyAIProvider,
+  isLocalOnlySystemOneProvider,
   lintWithMultilingualPack,
   lookupOfflineSlang,
   mergeSettings,
@@ -149,6 +151,7 @@ export const ADMIN_ONLY_REQUEST_TYPES = new Set<ExtensionRequest['type']>([
   'RESET_LEDGER',
   'IMPORT_BACKUP',
   'TEST_AI_CONNECTION',
+  'TEST_SYSTEM_ONE_CONNECTION',
   'GET_PRIVACY_AUDIT',
   'CLEAR_PRIVACY_AUDIT',
   'GET_EXAM_RECEIPT',
@@ -174,6 +177,7 @@ let linterInstance: AimLinter | null = null;
 let linterInitPromise: Promise<AimLinter> | null = null;
 let currentDialect: EnglishDialect = 'American';
 const aiClient = new AimAIClient();
+const systemOneClient = new SystemOneDecisionClient();
 const loadedLanguagePacks = new Map<OptInLanguageId, MultilingualPack>();
 
 const GENERATIVE_ISSUE_RULE_IDS = new Set(['NeuralGEC', 'ContextAI', 'ChromeBuiltinAI']);
@@ -715,7 +719,7 @@ export async function handleExtensionRequest(
 
     case 'SMART_FIX_CONTEXT': {
       const settings = await loadSettings();
-      const offlineIssues = await runOfflineLint(request.text, settings, {
+      let offlineIssues = await runOfflineLint(request.text, settings, {
         hostname: request.hostname,
         language: request.language,
         languageOverride: request.languageOverride,
@@ -724,6 +728,42 @@ export async function handleExtensionRequest(
       let aiIssues: GrammarIssue[] = [];
       let usedAI = false;
       let aiError: string | undefined;
+      let shouldRunSystem2 = true;
+
+      // Optional System-One calibrated decision gate (Local Ollama d1:3b or BYOK OpenRouter Clef/Jev)
+      const canUseSystemOne =
+        !settings.examSafeMode &&
+        settings.systemOne.provider !== 'none' &&
+        (!settings.offlineOnly || isLocalOnlySystemOneProvider(settings.systemOne));
+
+      if (canUseSystemOne) {
+        try {
+          const s1Res = await systemOneClient.adjudicateIssues(
+            request.text,
+            offlineIssues,
+            settings.systemOne,
+            {
+              offlineOnly: settings.offlineOnly,
+              syntaxMasking: settings.syntaxMasking,
+              askNeedsSystem2: settings.systemOne.escalateToSystem2,
+            },
+          );
+          if (s1Res.s1Called) {
+            await recordPrivacyAuditEvent({
+              urlOrHost: settings.systemOne.baseUrl || settings.systemOne.provider,
+              action: isLocalOnlySystemOneProvider(settings.systemOne)
+                ? 'local_server_ai'
+                : 'cloud_ai',
+              bytesSent: utf8ByteLength(request.text),
+              summary: `System-1 (${settings.systemOne.model}) · 0 output tokens`,
+            });
+            offlineIssues = s1Res.approvedIssues;
+            shouldRunSystem2 = s1Res.needsSystem2;
+          }
+        } catch (err) {
+          aiError = err instanceof Error ? err.message : String(err);
+        }
+      }
 
       const canUseOnDevice =
         !settings.examSafeMode &&
@@ -735,7 +775,7 @@ export async function handleExtensionRequest(
         settings.ai.model.trim().length > 0 &&
         (!settings.offlineOnly || isLocalOnlyAIProvider(settings.ai));
 
-      if (canUseOnDevice || canUseConfiguredHttp) {
+      if (shouldRunSystem2 && (canUseOnDevice || canUseConfiguredHttp)) {
         try {
           const aiRes = await runConfiguredContextAI(request.text, settings, 'grammar');
           aiIssues = aiRes.issues;
@@ -1207,6 +1247,23 @@ export async function handleExtensionRequest(
         summary: `Connection test (${settings.ai.provider})`,
       });
       return { ok: true, reply };
+    }
+
+    case 'TEST_SYSTEM_ONE_CONNECTION': {
+      const settings = await loadSettings();
+      if (settings.examSafeMode) {
+        throw new Error(
+          'Academic Exam-Safe Lock is active: disable Exam-Safe Lock to test System-1 Decision models.',
+        );
+      }
+      const res = await systemOneClient.testConnection(settings.systemOne, settings.offlineOnly);
+      await recordPrivacyAuditEvent({
+        urlOrHost: settings.systemOne.baseUrl || settings.systemOne.provider,
+        action: isLocalOnlySystemOneProvider(settings.systemOne) ? 'local_server_ai' : 'cloud_ai',
+        bytesSent: utf8ByteLength('Quick heads up: we wont be able to ship the SSO patch until Thursday.'),
+        summary: `System-1 test (${settings.systemOne.model})`,
+      });
+      return res;
     }
 
     case 'GET_PRIVACY_AUDIT': {
