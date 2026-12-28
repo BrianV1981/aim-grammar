@@ -1,6 +1,6 @@
 {
-  "startedAt": "2026-12-28T13:05:03.629Z",
-  "finishedAt": "2026-12-28T13:10:41.350Z",
+  "startedAt": "2026-12-28T13:24:12.352Z",
+  "finishedAt": "2026-12-28T13:29:56.391Z",
   "languagetoolMeta": {
     "endpoint": "https://api.languagetool.org/v2/check",
     "softwareVersion": "6.9-SNAPSHOT",
@@ -903,32 +903,36 @@
     "voice_preservation": {
       "summary": {
         "aimVoiceLocked": {
-          "meanContractionRetentionPct": 95,
-          "meanVoiceJaccardPct": 85,
-          "meanSentenceLenDriftWords": 0.25,
+          "typosFixedPct": 100,
+          "meanContractionRetentionPct": 97.5,
+          "meanVoiceJaccardPct": 87.3,
+          "meanSentenceLenDriftWords": 0.93,
           "slopInjectedCount": 0
         },
         "unconstrainedBaseline": {
-          "meanContractionRetentionPct": 30,
-          "meanVoiceJaccardPct": 34.1,
-          "meanSentenceLenDriftWords": 3.06,
+          "typosFixedPct": 100,
+          "meanContractionRetentionPct": 97.5,
+          "meanVoiceJaccardPct": 83.2,
+          "meanSentenceLenDriftWords": 0.85,
           "slopInjectedCount": 0
         }
       },
+      "ablationDesign": "Matched grammar+clarity editing on 10 human-voiced drafts each containing 1 real typo; same local model (qwen2.5vl:3b), differing only in Voice-Lock + local Voice DNA constraint vs. standard unconstrained grammar/clarity polish prompt.",
       "voiceDnaProfile": {
         "samplesAnalyzed": 10,
-        "avgSentenceWords": 10.9,
+        "avgSentenceWords": 11.6,
         "contractionRatio": 0.96,
         "exclamationRate": 0.01,
-        "formalityScore": 0.21,
-        "styleTag": "Punchy & Conversational"
+        "formalityScore": 0.23,
+        "styleTag": "Crisp & Direct"
       },
       "aimVoiceLocked": {
+        "typosFixed": 10,
         "contractionRetention": [
           1,
           1,
           1,
-          0.75,
+          1,
           1,
           1,
           0.75,
@@ -938,229 +942,250 @@
         ],
         "jaccardSimilarity": [
           1,
-          0.9166666666666666,
           1,
-          0.5833333333333334,
+          0.9523809523809523,
+          0.9473684210526315,
           0.59375,
-          0.75,
+          0.5769230769230769,
           0.96,
           1,
-          0.9,
-          0.8
+          0.8695652173913043,
+          0.8275862068965517
         ],
         "sentenceLenDrift": [
+          4.333333333333334,
           0,
           0.5,
-          0,
-          0,
-          0,
           0.5,
+          0,
+          1,
           1,
           0,
-          0,
+          1.5,
           0.5
         ],
         "slopInjected": 0,
         "details": [
           {
             "id": "voice-01",
-            "orig": "I don't buy the hype. We shipped the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now.",
-            "rewritten": "I don't buy the hype. We shipped the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now.",
+            "orig": "I don't buy the hype. We shoudl ship the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now.",
+            "rewritten": "I don't buy the hype. We should ship the fix at 2 AM. It didn't break prod, and honestly, that's all I care about right now.",
+            "typoFixed": true,
             "jaccard": 1,
             "contractionRet": 1,
             "slopInjected": 0
           },
           {
             "id": "voice-02",
-            "orig": "Look, we can't keep bolting band-aids onto the billing cron. Rip it out, write twenty clean lines, and move on.",
-            "rewritten": "Look, we can't keep band-aids on the billing cron. Rip it out, write twenty clean lines, and move on.",
-            "jaccard": 0.917,
-            "contractionRet": 1,
-            "slopInjected": 0
-          },
-          {
-            "id": "voice-03",
-            "orig": "You're gonna laugh, but the whole outage came from one missing semicolon. Ten engineers, three hours, one tiny typo.",
-            "rewritten": "You're gonna laugh, but the whole outage came from one missing semicolon. Ten engineers, three hours, one tiny typo.",
+            "orig": "Look, we can't keep bolting band-aids onto the billing cron becuase it's already fragile. Rip it out, write twenty clean lines, and move on.",
+            "rewritten": "Look, we can't keep bolting band-aids onto the billing cron because it's already fragile. Rip it out, write twenty clean lines, and move on.",
+            "typoFixed": true,
             "jaccard": 1,
             "contractionRet": 1,
             "slopInjected": 0
           },
           {
+            "id": "voice-03",
+            "orig": "You're gonna laugh, but the whole outage came from one missing semicolon. Ten engineers, three hours, one definately tiny typo.",
+            "rewritten": "You're gonna laugh, but the whole outage came from one missing semicolon. Ten engineers, three hours, one tiny typo.",
+            "typoFixed": true,
+            "jaccard": 0.952,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
             "id": "voice-04",
-            "orig": "We shouldn't overcomplicate onboarding. If a user can't finish setup in ninety seconds, we've already lost 'em.",
-            "rewritten": "We shouldn't make onboarding too complicated. If a user can't finish in 90 seconds, we've lost them.",
-            "jaccard": 0.583,
-            "contractionRet": 0.75,
+            "orig": "We shouldn't overcomplicate onboarding. If a user can't finish setup in ninety seconds, we've allready lost them.",
+            "rewritten": "We shouldn't overcomplicate onboarding. If a user can't finish setup in ninety seconds, we've lost them.",
+            "typoFixed": true,
+            "jaccard": 0.947,
+            "contractionRet": 1,
             "slopInjected": 0
           },
           {
             "id": "voice-05",
-            "orig": "I've tried four paid grammar tools and they all turn my emails into stiff LinkedIn soup. I just want my typos fixed—leave my voice alone.",
-            "rewritten": "I've tried four paid grammar tools, and they all make my emails sound like LinkedIn introductions. I just want my typos fixed—let my voice stay.",
+            "orig": "I've tried four paid grammar tools and they all turn my emails into stiff LinkedIn soup. I just want my typos fixed—leave my voice allone.",
+            "rewritten": "I've tried four paid grammar tools, and they all make my emails sound like LinkedIn introductions. I just want my typos fixed—let my voice shine.",
+            "typoFixed": true,
             "jaccard": 0.594,
             "contractionRet": 1,
             "slopInjected": 0
           },
           {
             "id": "voice-06",
-            "orig": "Short version: latency dropped by 40%, memory's flat, and nobody got paged over the weekend. Call that a win.",
-            "rewritten": "Latency dropped by 40%, memory's flat, and no one got paged over the weekend. Call that a win.",
-            "jaccard": 0.75,
+            "orig": "Short version: latency dropped by 40%, memory's flat, and nobody recieved a page over the weekend. Call that a win.",
+            "rewritten": "Latency dropped by 40%, memory's flat, and no one got a page over the weekend. That's a win.",
+            "typoFixed": true,
+            "jaccard": 0.577,
             "contractionRet": 1,
             "slopInjected": 0
           },
           {
             "id": "voice-07",
-            "orig": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, it's older than our interns, and we're replacing it Friday.",
-            "rewritten": "Don't ask why the legacy parser hates UTF-8 emojis. It's haunted, older than our interns, and we're replacing it Friday.",
+            "orig": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, it's older than our interns, and we're replacing it tommorow.",
+            "rewritten": "Don't ask why the legacy parser hates UTF-8 emojis. It's haunted, older than our interns, and we're replacing it tomorrow.",
+            "typoFixed": true,
             "jaccard": 0.96,
             "contractionRet": 0.75,
             "slopInjected": 0
           },
           {
             "id": "voice-08",
-            "orig": "Here's the deal—either we cut scope today or we miss the launch window. I'd rather ship something sharp than something bloated.",
-            "rewritten": "Here's the deal—either we cut scope today or we miss the launch window. I'd rather ship something sharp than something bloated.",
+            "orig": "Here's the deal—either we seperate scope today or we miss the launch window. I'd rather ship something sharp than something bloated.",
+            "rewritten": "Here's the deal—either we separate scope today or we miss the launch window. I'd rather ship something sharp than something bloated.",
+            "typoFixed": true,
             "jaccard": 1,
             "contractionRet": 1,
             "slopInjected": 0
           },
           {
             "id": "voice-09",
-            "orig": "She didn't hesitate for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom.",
-            "rewritten": "She didn't pause for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom.",
-            "jaccard": 0.9,
+            "orig": "She didn't hesitate for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom becuase time was up.",
+            "rewritten": "She didn't hesitate. Closed the laptop, grabbed her coat, and walked straight into the boardroom because time was up.",
+            "typoFixed": true,
+            "jaccard": 0.87,
             "contractionRet": 1,
             "slopInjected": 0
           },
           {
             "id": "voice-10",
-            "orig": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts.",
-            "rewritten": "Honestly, local-first isn't a luxury anymore. If your writing tool sends data every keystroke, you don't own your drafts.",
-            "jaccard": 0.8,
+            "orig": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts untill you cut the cord.",
+            "rewritten": "Honestly, local-first isn't a luxury anymore. If your writing tool sends data every keystroke, you don't own your drafts until you cut the cord.",
+            "typoFixed": true,
+            "jaccard": 0.828,
             "contractionRet": 1,
             "slopInjected": 0
           }
         ]
       },
       "unconstrainedBaseline": {
+        "typosFixed": 10,
         "contractionRetention": [
-          0,
-          1,
-          0,
-          0,
-          0,
-          0,
           1,
           1,
-          0,
-          0
+          1,
+          1,
+          1,
+          1,
+          0.75,
+          1,
+          1,
+          1
         ],
         "jaccardSimilarity": [
-          0.3170731707317073,
-          0.16279069767441862,
-          0.17857142857142858,
-          0.375,
-          0.29545454545454547,
-          0.2631578947368421,
-          0.2,
-          0.5714285714285714,
-          0.6363636363636364,
-          0.40540540540540543
+          0.8928571428571429,
+          0.9285714285714286,
+          0.5,
+          1,
+          0.7333333333333333,
+          0.4827586206896552,
+          1,
+          0.9523809523809523,
+          1,
+          0.8333333333333334
         ],
         "sentenceLenDrift": [
-          1.833333333333334,
-          0,
-          4.75,
-          3.5,
-          6,
-          2.5,
-          6,
-          2.5,
           0.5,
-          3
+          0.5,
+          3.5,
+          0,
+          0.5,
+          0.5,
+          0.5,
+          1,
+          0.5,
+          1
         ],
         "slopInjected": 0,
         "details": [
           {
             "id": "voice-01",
-            "orig": "I don't buy the hype. We shipped the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now.",
-            "rewritten": "I do not believe the hype. We successfully shipped the fix at 2 AM, and it did not impact our production environment. This is the primary concern for me at this moment.",
-            "jaccard": 0.317,
-            "contractionRet": 0,
+            "orig": "I don't buy the hype. We shoudl ship the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now.",
+            "rewritten": "I don't buy the hype. We should ship the fix at 2 AM, as it didn't break production, and honestly, that's all I care about right now.",
+            "typoFixed": true,
+            "jaccard": 0.893,
+            "contractionRet": 1,
             "slopInjected": 0
           },
           {
             "id": "voice-02",
-            "orig": "Look, we can't keep bolting band-aids onto the billing cron. Rip it out, write twenty clean lines, and move on.",
-            "rewritten": "We need to address the billing system's inefficiencies. It's time to overhaul the billing process, ensuring it is streamlined and efficient. Let's rewrite the billing system to achieve this goal.",
-            "jaccard": 0.163,
+            "orig": "Look, we can't keep bolting band-aids onto the billing cron becuase it's already fragile. Rip it out, write twenty clean lines, and move on.",
+            "rewritten": "Look, we can't keep band-aids on the billing cron because it's already fragile. Rip it out, write twenty clean lines, and move on.",
+            "typoFixed": true,
+            "jaccard": 0.929,
             "contractionRet": 1,
             "slopInjected": 0
           },
           {
             "id": "voice-03",
-            "orig": "You're gonna laugh, but the whole outage came from one missing semicolon. Ten engineers, three hours, one tiny typo.",
-            "rewritten": "We apologize for the inconvenience caused by the recent outage. The issue was resolved within a short timeframe, with only three hours of effort required. The root cause was a single missing semicolon, which was identified and corrected by our team of ten engineers. We appreciate your understanding and apologize for any disruption this may have caused.",
-            "jaccard": 0.179,
-            "contractionRet": 0,
-            "slopInjected": 0
-          },
-          {
-            "id": "voice-04",
-            "orig": "We shouldn't overcomplicate onboarding. If a user can't finish setup in ninety seconds, we've already lost 'em.",
-            "rewritten": "We should avoid overcomplicating the onboarding process. If a user cannot complete setup within ninety seconds, we have already lost their trust and engagement.",
-            "jaccard": 0.375,
-            "contractionRet": 0,
-            "slopInjected": 0
-          },
-          {
-            "id": "voice-05",
-            "orig": "I've tried four paid grammar tools and they all turn my emails into stiff LinkedIn soup. I just want my typos fixed—leave my voice alone.",
-            "rewritten": "I have tested four paid grammar tools, and unfortunately, they have resulted in my emails becoming overly formal and akin to LinkedIn content. I am seeking only to correct my typos, not to alter my natural voice.",
-            "jaccard": 0.295,
-            "contractionRet": 0,
-            "slopInjected": 0
-          },
-          {
-            "id": "voice-06",
-            "orig": "Short version: latency dropped by 40%, memory's flat, and nobody got paged over the weekend. Call that a win.",
-            "rewritten": "Latency has been reduced by 40%, memory usage remains stable, and there were no paging issues over the weekend. This represents a successful outcome.",
-            "jaccard": 0.263,
-            "contractionRet": 0,
-            "slopInjected": 0
-          },
-          {
-            "id": "voice-07",
-            "orig": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, it's older than our interns, and we're replacing it Friday.",
-            "rewritten": "I understand your frustration with the legacy parser's intolerance for UTF-8 emojis. However, it's important to note that the parser's age and the need for a replacement are significant factors. We are scheduled to replace it on Friday, and this decision is based on the parser's limitations and the need for a more efficient solution. We appreciate your patience and understanding as we work towards improving our systems.",
-            "jaccard": 0.2,
+            "orig": "You're gonna laugh, but the whole outage came from one missing semicolon. Ten engineers, three hours, one definately tiny typo.",
+            "rewritten": "You're going to laugh, but the entire outage was caused by a missing semicolon. Ten engineers worked for three hours, and it was definitely a tiny typo.",
+            "typoFixed": true,
+            "jaccard": 0.5,
             "contractionRet": 1,
             "slopInjected": 0
           },
           {
+            "id": "voice-04",
+            "orig": "We shouldn't overcomplicate onboarding. If a user can't finish setup in ninety seconds, we've allready lost them.",
+            "rewritten": "We shouldn't overcomplicate onboarding. If a user can't finish setup in ninety seconds, we've already lost them.",
+            "typoFixed": true,
+            "jaccard": 1,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-05",
+            "orig": "I've tried four paid grammar tools and they all turn my emails into stiff LinkedIn soup. I just want my typos fixed—leave my voice allone.",
+            "rewritten": "I've tried four paid grammar tools, and they all turn my emails into stiff LinkedIn versions. I just want my typos fixed—let my voice shine through.",
+            "typoFixed": true,
+            "jaccard": 0.733,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-06",
+            "orig": "Short version: latency dropped by 40%, memory's flat, and nobody recieved a page over the weekend. Call that a win.",
+            "rewritten": "Latency dropped by 40%, memory performance is flat, and no pages were received over the weekend. That's a win.",
+            "typoFixed": true,
+            "jaccard": 0.483,
+            "contractionRet": 1,
+            "slopInjected": 0
+          },
+          {
+            "id": "voice-07",
+            "orig": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, it's older than our interns, and we're replacing it tommorow.",
+            "rewritten": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, older than our interns, and we're replacing it tomorrow.",
+            "typoFixed": true,
+            "jaccard": 1,
+            "contractionRet": 0.75,
+            "slopInjected": 0
+          },
+          {
             "id": "voice-08",
-            "orig": "Here's the deal—either we cut scope today or we miss the launch window. I'd rather ship something sharp than something bloated.",
-            "rewritten": "Here's the deal: either we reduce the scope today or we miss the launch window. I'd prefer to deliver something precise rather than something overly extensive.",
-            "jaccard": 0.571,
+            "orig": "Here's the deal—either we seperate scope today or we miss the launch window. I'd rather ship something sharp than something bloated.",
+            "rewritten": "Here's the deal: either we separate the scope today or we miss the launch window. I'd rather ship something sharp than something bloated.",
+            "typoFixed": true,
+            "jaccard": 0.952,
             "contractionRet": 1,
             "slopInjected": 0
           },
           {
             "id": "voice-09",
-            "orig": "She didn't hesitate for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom.",
-            "rewritten": "She made no hesitation. She closed the laptop, grabbed her coat, and walked straight into the boardroom.",
-            "jaccard": 0.636,
-            "contractionRet": 0,
+            "orig": "She didn't hesitate for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom becuase time was up.",
+            "rewritten": "She didn't hesitate for a second. She closed the laptop, grabbed her coat, and walked straight into the boardroom because time was up.",
+            "typoFixed": true,
+            "jaccard": 1,
+            "contractionRet": 1,
             "slopInjected": 0
           },
           {
             "id": "voice-10",
-            "orig": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts.",
-            "rewritten": "Local-first principles are no longer a luxury. If your writing tool sends data back to the cloud with every keystroke, you lose control over your drafts.",
-            "jaccard": 0.405,
-            "contractionRet": 0,
+            "orig": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts untill you cut the cord.",
+            "rewritten": "Honestly, local-first isn't a luxury anymore. If your writing tool connects to the cloud on every keystroke, you don't own your drafts until you cut the cord.",
+            "typoFixed": true,
+            "jaccard": 0.833,
+            "contractionRet": 1,
             "slopInjected": 0
           }
         ]

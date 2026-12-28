@@ -13,6 +13,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 RESULTS_DIR = os.path.join(ROOT, "benchmarks", "results")
 ASSETS_DIR = os.path.join(ROOT, "benchmarks", "assets")
 
+with open(os.path.join(ROOT, "package.json"), "r", encoding="utf-8") as _vf:
+    PKG_VERSION = json.load(_vf).get("version", "1.0.2")
+
 os.makedirs(ASSETS_DIR, exist_ok=True)
 
 
@@ -233,9 +236,9 @@ def build_chart_2(hostile):
     ]
     voice = c["voice_preservation"]["summary"]
     voice_bars = [
-        ("Generic Polish (Jaccard Voice)", voice["unconstrainedBaseline"]["meanVoiceJaccardPct"], "#f87171"),
+        ("Standard Polish (Jaccard Voice)", voice["unconstrainedBaseline"]["meanVoiceJaccardPct"], "#f87171"),
         ("AIM Voice-Lock + DNA (Jaccard)", voice["aimVoiceLocked"]["meanVoiceJaccardPct"], "#10b981"),
-        ("Generic Polish (Contractions)", voice["unconstrainedBaseline"]["meanContractionRetentionPct"], "#f59e0b"),
+        ("Standard Polish (Contractions)", voice["unconstrainedBaseline"]["meanContractionRetentionPct"], "#f59e0b"),
         ("AIM Voice-Lock + DNA (Contr.)", voice["aimVoiceLocked"]["meanContractionRetentionPct"], "#38bdf8"),
     ]
 
@@ -294,8 +297,8 @@ def build_chart_3(jfleg, hostile, browser):
     lat_items = [
         ("Vanilla Harper WASM (Core)", h["vanillaHarper"]["latencyMs"]["median"], "#64748b"),
         ("AIM Grammar Tier 0 (Core)", h["aimTier0"]["latencyMs"]["median"], "#10b981"),
-        ("LanguageTool Cloud API (HTTP)", h["languagetoolCloud"]["latencyMs"]["median"], "#f59e0b"),
-        (f"AIM Tier 3 (Local {h['aimTier3Ollama']['model']})", h["aimTier3Ollama"]["latencyMs"]["median"], "#38bdf8"),
+        ("LanguageTool Cloud Free API", h["languagetoolCloud"]["latencyMs"]["median"], "#f59e0b"),
+        (f"AIM Tier 0+3 (Local {h['aimTier3Ollama']['model']})", h["aimTier3Ollama"]["latencyMs"]["median"], "#38bdf8"),
     ]
     max_lat = max(x[1] for x in lat_items) * 1.15
 
@@ -352,14 +355,14 @@ def build_chart_3(jfleg, hostile, browser):
 
 def build_chart_4():
     tco_items = [
-        ("AIM Grammar v1.0.0 (Open Source)", 0, "#10b981"),
+        (f"AIM Grammar v{PKG_VERSION} (MIT)", 0, "#10b981"),
         ("LanguageTool Premium (Annual)", 69.90, "#f59e0b"),
         ("QuillBot Premium (Annual)", 99.95, "#a78bfa"),
         ("ProWritingAid Premium (Annual)", 120.00, "#38bdf8"),
         ("Grammarly Pro (Annual)", 144.00, "#f87171"),
     ]
     monthly_items = [
-        ("AIM Grammar v1.0.0 (Open Source)", 0, "#10b981"),
+        (f"AIM Grammar v{PKG_VERSION} (MIT)", 0, "#10b981"),
         ("QuillBot Premium (Monthly x12)", 239.40, "#a78bfa"),
         ("LanguageTool Premium (Monthly x12)", 298.80, "#f59e0b"),
         ("ProWritingAid Premium (Monthly x12)", 360.00, "#38bdf8"),
@@ -394,15 +397,15 @@ def build_chart_5(jfleg, hostile, browser):
     off = browser["aimGrammarMV3"]["offlineSurvival"]
 
     rows = [
-        ("Full-Feature Annual Price", "$0 / yr (MIT)", "$144 / yr", "$69.90 / yr", "$99.95 / yr", "$120 / yr", "$0 / yr (OSS)"),
-        ("External WAN Egress (Default)", f"{priv['externalBytesSent']} B (CDP verified)", "Cloud (All text)", "Cloud (10.8 KB/100)", "Cloud (All text)", "Cloud (All text)", "0 B (Library)"),
-        ("Airplane-Mode Survival", f"{off['aimGrammarSurvivalPct']}% (5/5)", "0% (Cloud req.)", "0% (Cloud API)", "0% (Cloud req.)", "0% (Cloud req.)", "100% (Core only)"),
-        ("Core Median Latency", f"{h['aimTier0']['latencyMs']['median']} ms (T0) / {h['aimTier3Ollama']['latencyMs']['median']} ms (T3)", "~200–600 ms (Cloud)", f"{h['languagetoolCloud']['latencyMs']['median']} ms (Live API)", "~300–800 ms (Cloud)", "~250–700 ms (Cloud)", f"{h['vanillaHarper']['latencyMs']['median']} ms"),
-        ("Code/CLI Corruption Rate", f"0% ({c['code_and_tech']['aimTier0']['fpCount']} FPs / 0 corrupt)", "Unmasked prose", f"50–90% ({c['code_and_tech']['languagetoolCloud']['corruptedPrompts']}/10 & {c['mixed_code_and_typos']['languagetoolCloud']['codeCorrupted']}/10)", "Unmasked prose", "Unmasked prose", f"90% ({c['code_and_tech']['vanillaHarper']['corruptedPrompts']}/10)"),
-        ("Living Language + Code-Switch", f"0 Casual FPs · {c['living_language']['aimTier0']['proRegisterDetected']}/{c['living_language']['aimTier0']['proExpectedTotal']} Pro", "None", f"{c['living_language']['languagetoolCloud']['casualSpellingFps']} FPs · No shield", "None", "None", f"{c['living_language']['vanillaHarper']['casualSpellingFps']} FPs · No shield"),
-        ("Anti-AI-Slop & Voice DNA", f"100% ({c['ai_slop']['aimTier0']['detected']}/{c['ai_slop']['totalExpectedCliches']}) · 95% contr.", "None (corporate bias)", "0% (0/27)", "None (high drift)", "Cliché report only", "0% (0/27)"),
+        ("Full-Feature Annual Price", "$0 / yr (MIT)", "$144 / yr (Pro)", "$0 Free · $69.90 Paid", "$99.95 / yr", "$120 / yr ($399 life)", "$0 / yr (OSS)"),
+        ("External WAN Egress (Default)", f"{priv['externalBytesSent']} B (CDP verified)", "Cloud (Published)", "Cloud API (Self-host JVM)", "Cloud (Published)", "Cloud (Published)", "0 B (Library)"),
+        ("Airplane-Mode Survival", f"{off['aimGrammarSurvivalPct']}% (5/5)", "0% (Cloud req.)", "0% Cloud · Self-host OK", "0% (Cloud req.)", "0% (Cloud req.)", "100% (Core only)"),
+        ("Core Median Latency (Measured)", f"{h['aimTier0']['latencyMs']['median']} ms (T0) / {h['aimTier3Ollama']['latencyMs']['median']} ms (T0+T3)", "Not measured (Cloud)", f"{h['languagetoolCloud']['latencyMs']['median']} ms (Free API)", "Not measured (Cloud)", "Not measured (Cloud)", f"{h['vanillaHarper']['latencyMs']['median']} ms"),
+        ("Code/CLI Corruption (Measured)", f"0% ({c['code_and_tech']['aimTier0']['fpCount']} FPs / 0 corrupt)", "Not measured", f"50–90% ({c['code_and_tech']['languagetoolCloud']['corruptedPrompts']}/10 & {c['mixed_code_and_typos']['languagetoolCloud']['codeCorrupted']}/10)", "Not measured", "Not measured", f"90% ({c['code_and_tech']['vanillaHarper']['corruptedPrompts']}/10)"),
+        ("Living Language + Code-Switch", f"0 Casual FPs · {c['living_language']['aimTier0']['proRegisterDetected']}/{c['living_language']['aimTier0']['proExpectedTotal']} Pro", "Not measured", f"{c['living_language']['languagetoolCloud']['casualSpellingFps']} FPs · No shield", "Not measured", "Not measured", f"{c['living_language']['vanillaHarper']['casualSpellingFps']} FPs · No shield"),
+        ("Anti-AI-Slop & Voice Controls", f"100% ({c['ai_slop']['aimTier0']['detected']}/{c['ai_slop']['totalExpectedCliches']}) · Local Voice DNA", "Brand Tones (Pro/Ent.)", "0% AI-slop (Free API)", "Paraphrase modes", "Cliché report (Paid)", "0% (0/27)"),
         ("Snippets & Team Style Guides", "Free (.aim-pack.json)", "Paywalled (Pro/Ent.)", "Paywalled (Premium)", "None", "Paywalled", "None"),
-        ("Non-English Languages", "English (5 dialects)", "English", "30+ Languages ★", "Multi-language", "English", "English"),
+        ("Non-English Languages", "English (5 dialects)", "20+ Languages ★", "30+ Languages ★", "Multi-language ★", "English", "English"),
         ("Mobile Keyboard / MS Word", "Companion scaffolds", "Mature Ecosystem ★", "Word / LibreOffice ★", "Word / Chrome", "Word / Scrivener ★", "Editor plugins"),
     ]
 
@@ -413,7 +416,7 @@ def build_chart_5(jfleg, hostile, browser):
             return "cell-win"
         if "★" in text:
             return "cell-comp-win"
-        if any(k in text for k in ["0%", "Cloud", "Paywalled", "None", "50–90%", "90%", "$144", "$120", "$99", "$69", "FPs"]):
+        if any(k in text for k in ["0% (", "0% AI", "Cloud (Published)", "Paywalled", "None", "50–90%", "90%", "$144", "$120", "$99", "FPs"]):
             return "cell-weak"
         return "cell-neutral"
 
@@ -446,13 +449,13 @@ def build_chart_5(jfleg, hostile, browser):
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CSS}{extra_css}</style></head><body>
     <div class="card">
       <div class="eyebrow">Deep Competitive Breakdown · Live Measured Proof + Verified Published Specs</div>
-      <h1>AIM Grammar v1.0.1 vs. Leading Writing Assistants (Full 10-Axis Scorecard)</h1>
-      <p class="subtitle">Side-by-side comparison combining live empirical measurements (AIM Grammar, LanguageTool Cloud API v6.9, Vanilla Harper) with verified 2025–2026 published vendor architecture and pricing—explicitly highlighting both AIM Grammar advantages and where incumbents still lead (★).</p>
+      <h1>AIM Grammar v{PKG_VERSION} vs. Leading Writing Assistants (Full 10-Axis Scorecard)</h1>
+      <p class="subtitle">Zero estimated cells: combines live empirical measurements (AIM Grammar v{PKG_VERSION}, LanguageTool Cloud Free API v6.9, Vanilla Harper) with verified 2025–2026 published vendor pricing &amp; architecture—marking unscraped cells honestly as "Not measured" and flagging incumbent leads (★).</p>
       <table>
         <thead>
           <tr>
             <th>Dimension</th>
-            <th class="aim-col">AIM Grammar v1.0.1</th>
+            <th class="aim-col">AIM Grammar v{PKG_VERSION}</th>
             <th>Grammarly Pro</th>
             <th>LanguageTool</th>
             <th>QuillBot</th>

@@ -17,9 +17,15 @@ const AUDIT_KEY = 'aim_grammar_privacy_audit_v1';
 const MAX_EVENTS = 100;
 let sessionExternalBytes = 0;
 
+const utf8Encoder = new TextEncoder();
+
+export function utf8ByteLength(text: string): number {
+  return utf8Encoder.encode(text).length;
+}
+
 function isLoopbackHost(host: string): boolean {
   const h = host.toLowerCase();
-  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
+  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]' || h.endsWith('.localhost');
 }
 
 export function formatBytes(bytes: number): string {

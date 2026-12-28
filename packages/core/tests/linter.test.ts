@@ -50,6 +50,26 @@ describe('AimLinter (live Harper WASM) + Storage', () => {
     expect(after.some((i) => i.problemText === 'Aimgrammar')).toBe(false);
   });
 
+  it('GRAM-004: filterIssuesByContext honors Style Cartridge dictionary words', async () => {
+    const { filterIssuesByContext } = await import('../src/linter.js');
+    const text = 'Ship DataJack cartridges cleanly.';
+    const issues = await linter.lint(text);
+    const filtered = filterIssuesByContext(issues, text, {
+      styleCartridges: [
+        {
+          id: 'test-cartridge',
+          name: 'Test Cartridge',
+          version: '1.0.0',
+          enabled: true,
+          dictionaryWords: ['DataJack'],
+          exactCasingTerms: [],
+          rules: [],
+        },
+      ],
+    });
+    expect(filtered.some((i) => i.problemText === 'DataJack')).toBe(false);
+  });
+
   it('enforces blocklist/allowlist site controls and redacts API keys on export', () => {
     const blocklistSettings = {
       ...DEFAULT_SETTINGS,

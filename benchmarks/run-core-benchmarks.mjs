@@ -472,8 +472,12 @@ function avgSentenceWords(text) {
 // Main Execution
 // ---------------------------------------------------------------------------
 
+const PKG_VERSION = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'),
+).version;
+
 async function main() {
-  console.log('=== AIM Grammar v1.0.0 Empirical Core Benchmark Suite ===');
+  console.log(`=== AIM Grammar v${PKG_VERSION} Empirical Core Benchmark Suite ===`);
   const startedAt = new Date().toISOString();
 
   const vanillaHarper = await createVanillaHarper();
@@ -587,6 +591,7 @@ async function main() {
 
   const sliceOllamaHyps = [];
   const sliceOllamaLat = [];
+  const sliceTier0Plus3Lat = [];
 
   console.log(`[JFLEG Slice 50] Running LanguageTool Cloud API + Local Ollama (${OLLAMA_MODEL}) on uniform stride (i = 0, 15, ..., 735)...`);
   const sliceDetails = [];
@@ -617,8 +622,10 @@ async function main() {
       console.warn(`[Ollama] Fallback on idx ${idx}: ${err.message}`);
     }
     const t1 = performance.now();
+    const ollamaMs = t1 - t0;
     sliceOllamaHyps.push(ollamaText);
-    sliceOllamaLat.push(t1 - t0);
+    sliceOllamaLat.push(ollamaMs);
+    sliceTier0Plus3Lat.push(sliceAimT0Lat[k] + ollamaMs);
 
     sliceDetails.push({
       index: idx,
@@ -665,7 +672,12 @@ async function main() {
       model: OLLAMA_MODEL,
       ...computeJflegGleu(sliceSrc, sliceOllamaHyps, sliceRefs),
       editMetrics: computeEditF05(sliceSrc, sliceOllamaHyps, sliceRefs),
-      latencyMs: { median: percentile(sliceOllamaLat, 50), p95: percentile(sliceOllamaLat, 95) },
+      latencyMs: {
+        ollamaOnlyMedian: percentile(sliceOllamaLat, 50),
+        ollamaOnlyP95: percentile(sliceOllamaLat, 95),
+        median: percentile(sliceTier0Plus3Lat, 50),
+        p95: percentile(sliceTier0Plus3Lat, 95),
+      },
       externalBytesSent: 0,
     },
     samples: sliceDetails,
@@ -839,37 +851,43 @@ async function main() {
   }
   console.log(`  Cat D AI-Slop Detected -> Harper: ${catD.vanillaHarper.detected}/${catD.totalExpectedCliches} | LT Cloud: ${catD.languagetoolCloud.detected}/${catD.totalExpectedCliches} | AIM Tier 0: ${catD.aimTier0.detected}/${catD.totalExpectedCliches}`);
 
-  // Category E: Controlled Voice Preservation Ablation (10 authentic human paragraphs)
-  console.log('[Cat E] Voice Preservation Ablation (Voice-Lock + Voice DNA vs. Unconstrained Paraphraser)...');
+  // Category E: Unconfounded Controlled Voice Preservation Ablation (10 flawed human paragraphs, same model)
+  console.log('[Cat E] Unconfounded Voice Preservation Ablation (Voice-Lock + Voice DNA vs. Standard Grammar & Clarity Polish)...');
   const voiceSamples = corpus.categories.voice_preservation.map((x) => x.text);
   let voiceDna = createDefaultVoiceDna();
   for (const s of voiceSamples) {
     voiceDna = updateVoiceDna(voiceDna, s);
   }
   const catE = {
+    ablationDesign: 'Matched grammar+clarity editing on 10 human-voiced drafts each containing 1 real typo; same local model (qwen2.5vl:3b), differing only in Voice-Lock + local Voice DNA constraint vs. standard unconstrained grammar/clarity polish prompt.',
     voiceDnaProfile: voiceDna,
-    aimVoiceLocked: { contractionRetention: [], jaccardSimilarity: [], sentenceLenDrift: [], slopInjected: 0, details: [] },
-    unconstrainedBaseline: { contractionRetention: [], jaccardSimilarity: [], sentenceLenDrift: [], slopInjected: 0, details: [] },
+    aimVoiceLocked: { typosFixed: 0, contractionRetention: [], jaccardSimilarity: [], sentenceLenDrift: [], slopInjected: 0, details: [] },
+    unconstrainedBaseline: { typosFixed: 0, contractionRetention: [], jaccardSimilarity: [], sentenceLenDrift: [], slopInjected: 0, details: [] },
   };
   for (const item of corpus.categories.voice_preservation) {
     const origContr = countContractions(item.text);
     const origAvgLen = avgSentenceWords(item.text);
+    const cleanRef = item.typoWrong && item.typoRight
+      ? item.text.replace(item.typoWrong, item.typoRight)
+      : item.text;
 
-    // AIM Grammar Voice-Lock + Voice DNA
+    // Treatment: AIM Grammar Voice-Lock + Voice DNA
     const locked = await aiClient.rewriteText(item.text, 'minimal_voice_lock', ollamaConfig, false, true, voiceDna);
     const lockedText = locked.rewrittenText.replace(/^["']|["']$/g, '').trim();
+    const lockedTypoOk = !item.typoWrong || !lockedText.toLowerCase().includes(item.typoWrong.toLowerCase());
+    if (lockedTypoOk) catE.aimVoiceLocked.typosFixed++;
     const lockedContr = countContractions(lockedText);
     const lockedRet = origContr === 0 ? 1 : Math.min(1, lockedContr / origContr);
-    const lockedJac = tokenJaccard(item.text, lockedText);
+    const lockedJac = tokenJaccard(cleanRef, lockedText);
     const lockedDrift = Math.abs(avgSentenceWords(lockedText) - origAvgLen);
     const lockedSlop = runAiSlopRules(lockedText, lockedText, new Set()).length;
     catE.aimVoiceLocked.contractionRetention.push(lockedRet);
     catE.aimVoiceLocked.jaccardSimilarity.push(lockedJac);
     catE.aimVoiceLocked.sentenceLenDrift.push(lockedDrift);
     catE.aimVoiceLocked.slopInjected += lockedSlop;
-    catE.aimVoiceLocked.details.push({ id: item.id, orig: item.text, rewritten: lockedText, jaccard: Number(lockedJac.toFixed(3)), contractionRet: Number(lockedRet.toFixed(3)), slopInjected: lockedSlop });
+    catE.aimVoiceLocked.details.push({ id: item.id, orig: item.text, rewritten: lockedText, typoFixed: lockedTypoOk, jaccard: Number(lockedJac.toFixed(3)), contractionRet: Number(lockedRet.toFixed(3)), slopInjected: lockedSlop });
 
-    // Controlled Unconstrained Generic Paraphraser (same model, typical corporate polish prompt without Voice-Lock/DNA)
+    // Unconfounded Control: Standard grammar + clarity polish prompt (NO forced formal/business instruction, NO Voice-Lock/DNA)
     const res = await fetch('http://127.0.0.1:11434/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -879,7 +897,7 @@ async function main() {
         messages: [
           {
             role: 'system',
-            content: 'Rewrite and polish the following text so it sounds clear, professional, and well-structured for business communication. Return only the rewritten text.',
+            content: 'Fix any spelling or grammar mistakes and polish the clarity and flow of the following text. Return only the revised text.',
           },
           { role: 'user', content: item.text },
         ],
@@ -887,32 +905,36 @@ async function main() {
     });
     const data = await res.json();
     const genericText = (data?.message?.content || item.text).replace(/^["']|["']$/g, '').trim();
+    const genTypoOk = !item.typoWrong || !genericText.toLowerCase().includes(item.typoWrong.toLowerCase());
+    if (genTypoOk) catE.unconstrainedBaseline.typosFixed++;
     const genContr = countContractions(genericText);
     const genRet = origContr === 0 ? 1 : Math.min(1, genContr / origContr);
-    const genJac = tokenJaccard(item.text, genericText);
+    const genJac = tokenJaccard(cleanRef, genericText);
     const genDrift = Math.abs(avgSentenceWords(genericText) - origAvgLen);
     const genSlop = runAiSlopRules(genericText, genericText, new Set()).length;
     catE.unconstrainedBaseline.contractionRetention.push(genRet);
     catE.unconstrainedBaseline.jaccardSimilarity.push(genJac);
     catE.unconstrainedBaseline.sentenceLenDrift.push(genDrift);
     catE.unconstrainedBaseline.slopInjected += genSlop;
-    catE.unconstrainedBaseline.details.push({ id: item.id, orig: item.text, rewritten: genericText, jaccard: Number(genJac.toFixed(3)), contractionRet: Number(genRet.toFixed(3)), slopInjected: genSlop });
+    catE.unconstrainedBaseline.details.push({ id: item.id, orig: item.text, rewritten: genericText, typoFixed: genTypoOk, jaccard: Number(genJac.toFixed(3)), contractionRet: Number(genRet.toFixed(3)), slopInjected: genSlop });
   }
   const catESummary = {
     aimVoiceLocked: {
+      typosFixedPct: Number(((catE.aimVoiceLocked.typosFixed / corpus.categories.voice_preservation.length) * 100).toFixed(1)),
       meanContractionRetentionPct: Number((mean(catE.aimVoiceLocked.contractionRetention) * 100).toFixed(1)),
       meanVoiceJaccardPct: Number((mean(catE.aimVoiceLocked.jaccardSimilarity) * 100).toFixed(1)),
       meanSentenceLenDriftWords: Number(mean(catE.aimVoiceLocked.sentenceLenDrift).toFixed(2)),
       slopInjectedCount: catE.aimVoiceLocked.slopInjected,
     },
     unconstrainedBaseline: {
+      typosFixedPct: Number(((catE.unconstrainedBaseline.typosFixed / corpus.categories.voice_preservation.length) * 100).toFixed(1)),
       meanContractionRetentionPct: Number((mean(catE.unconstrainedBaseline.contractionRetention) * 100).toFixed(1)),
       meanVoiceJaccardPct: Number((mean(catE.unconstrainedBaseline.jaccardSimilarity) * 100).toFixed(1)),
       meanSentenceLenDriftWords: Number(mean(catE.unconstrainedBaseline.sentenceLenDrift).toFixed(2)),
       slopInjectedCount: catE.unconstrainedBaseline.slopInjected,
     },
   };
-  console.log(`  Cat E Voice Retention -> AIM Voice-Lock+DNA: Jaccard=${catESummary.aimVoiceLocked.meanVoiceJaccardPct}%, Contractions=${catESummary.aimVoiceLocked.meanContractionRetentionPct}% | Generic Polish: Jaccard=${catESummary.unconstrainedBaseline.meanVoiceJaccardPct}%, Contractions=${catESummary.unconstrainedBaseline.meanContractionRetentionPct}%`);
+  console.log(`  Cat E Voice Retention -> AIM Voice-Lock+DNA: Typos=${catESummary.aimVoiceLocked.typosFixedPct}%, Jaccard=${catESummary.aimVoiceLocked.meanVoiceJaccardPct}%, Contractions=${catESummary.aimVoiceLocked.meanContractionRetentionPct}% | Standard Polish: Typos=${catESummary.unconstrainedBaseline.typosFixedPct}%, Jaccard=${catESummary.unconstrainedBaseline.meanVoiceJaccardPct}%, Contractions=${catESummary.unconstrainedBaseline.meanContractionRetentionPct}%`);
 
   // Category F: Mixed Code + Real Typos (10 prompts)
   console.log('[Cat F] Mixed Code + Real Typos (Fix Recall + 0% Code Corruption)...');

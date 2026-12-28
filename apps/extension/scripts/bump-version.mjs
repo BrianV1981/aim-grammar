@@ -10,6 +10,10 @@ const jsonTargets = [
   resolve(repoRoot, 'packages/core/package.json'),
   resolve(repoRoot, 'apps/extension/package.json'),
   resolve(repoRoot, 'apps/extension/public/manifest.json'),
+  resolve(repoRoot, 'apps/vscode/package.json'),
+  resolve(repoRoot, 'apps/obsidian/package.json'),
+  resolve(repoRoot, 'apps/obsidian/manifest.json'),
+  resolve(repoRoot, 'apps/desktop/package.json'),
 ];
 
 const rootPkg = JSON.parse(readFileSync(jsonTargets[0], 'utf8'));

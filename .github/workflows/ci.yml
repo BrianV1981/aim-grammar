@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Typecheck, Unit Tests, Chrome/Firefox Builds & Live E2E
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Typecheck all 5 workspaces
+        run: npm run typecheck
+
+      - name: Run Vitest unit tests (core + extension)
+        run: npm test
+
+      - name: Build Chromium MV3 and Firefox MV3 extensions
+        run: npm run build && npm run build:firefox
+
+      - name: Setup Python for Playwright live Chromium MV3 E2E
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install --upgrade pip playwright
+          python3 -m playwright install chromium --with-deps
+
+      - name: Run live Chromium MV3 Playwright E2E smoke test
+        run: npm run test:e2e

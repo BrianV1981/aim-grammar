@@ -290,4 +290,64 @@ describe('background router security, Offline-Only, capabilities, and storage mu
     )) as { settings: { siteRegisters: Record<string, string> } };
     expect(regRes.settings.siteRegisters['mail.google.com']).toBe('casual');
   });
+
+  it('GRAM-001/003/008: logs model downloads with UTF-8 bytes, allows chrome_builtin under offlineOnly, and guards missing chrome.offscreen on Firefox', async () => {
+    // 1. PRELOAD_LOCAL_MODEL records huggingface.co model_download audit event when uncached
+    mockSendMessage.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        state: 'ready',
+        modelId: 'vikasghodke/quietchip-grammar-coedit-small-onnx',
+        device: 'wasm',
+        progress: 100,
+        message: 'Ready on WASM',
+      },
+    });
+    await handleExtensionRequest(
+      { type: 'PRELOAD_LOCAL_MODEL', modelId: 'vikasghodke/quietchip-grammar-coedit-small-onnx' },
+      DASHBOARD_SENDER,
+    );
+    const auditRes = (await handleExtensionRequest(
+      { type: 'GET_PRIVACY_AUDIT' },
+      DASHBOARD_SENDER,
+    )) as { audit: { totalExternalBytes: number; events: Array<{ action: string; host: string }> } };
+    expect(auditRes.audit.totalExternalBytes).toBeGreaterThan(0);
+    expect(auditRes.audit.events[0]?.action).toBe('model_download');
+    expect(auditRes.audit.events[0]?.host).toBe('huggingface.co');
+
+    // 2. chrome_builtin is permitted under offlineOnly=true (on-device Gemini Nano)
+    await handleExtensionRequest(
+      {
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          offlineOnly: true,
+          ai: { provider: 'chrome_builtin', baseUrl: '', apiKey: '', model: 'gemini-nano' },
+        },
+      },
+      DASHBOARD_SENDER,
+    );
+    mockSendMessage.mockResolvedValueOnce({
+      ok: true,
+      data: { correctedText: 'Fixed locally.', issues: [] },
+    });
+    const ctxRes = (await handleExtensionRequest(
+      { type: 'ANALYZE_CONTEXT_AI', text: 'Fixd locally.' },
+      PAGE_SENDER,
+    )) as { issues: unknown[] };
+    expect(Array.isArray(ctxRes.issues)).toBe(true);
+
+    // 3. Firefox MV3 (no chrome.offscreen) throws a clean message instead of TypeError
+    const origOffscreen = chromeMock.offscreen;
+    (chromeMock as unknown as { offscreen?: typeof origOffscreen }).offscreen = undefined;
+    try {
+      await expect(
+        handleExtensionRequest(
+          { type: 'REWRITE_TEXT', text: 'Hello world.', preset: 'minimal_voice_lock' },
+          PAGE_SENDER,
+        ),
+      ).rejects.toThrow(/Chromium MV3 offscreen support/i);
+    } finally {
+      chromeMock.offscreen = origOffscreen;
+    }
+  });
 });

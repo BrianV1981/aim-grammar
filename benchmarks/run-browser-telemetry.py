@@ -207,9 +207,13 @@ def main():
     port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
+    with open(os.path.join(ROOT, "package.json"), "r", encoding="utf-8") as vf:
+        pkg_version = json.load(vf).get("version", "unknown")
+
     telemetry = {
+        "version": pkg_version,
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "extensionPath": EXT_PATH,
+        "extensionPath": "apps/extension/dist",
         "controlChromium": {},
         "aimGrammarMV3": {
             "scaling": {},

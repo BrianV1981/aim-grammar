@@ -26,7 +26,7 @@ export type ExtensionRequest =
   | { type: 'LINT_TEXT'; text: string; language?: 'plaintext' | 'markdown'; hostname?: string }
   | { type: 'LOOKUP_SLANG'; term: string }
   | { type: 'ANALYZE_CONTEXT_AI'; text: string }
-  | { type: 'SMART_FIX_CONTEXT'; text: string }
+  | { type: 'SMART_FIX_CONTEXT'; text: string; hostname?: string; language?: 'plaintext' | 'markdown' }
   | { type: 'APPLY_BULK_FIX'; text: string; issues: GrammarIssue[]; scope: BulkFixScope }
   | {
       type: 'RECORD_SINGLE_FIX';

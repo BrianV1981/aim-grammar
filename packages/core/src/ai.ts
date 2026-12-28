@@ -225,6 +225,31 @@ export function getDefaultProviderConfig(provider: AIProviderConfig['provider'])
   }
 }
 
+export function isLoopbackUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    const h = parsed.hostname.toLowerCase();
+    return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]' || h.endsWith('.localhost');
+  } catch {
+    return false;
+  }
+}
+
+export function isLocalOnlyAIProvider(config: AIProviderConfig): boolean {
+  if (config.provider === 'local_browser' || config.provider === 'chrome_builtin') {
+    return true;
+  }
+  if (config.provider === 'ollama') {
+    return isLoopbackUrl(config.baseUrl || 'http://localhost:11434');
+  }
+  if (config.provider === 'openai_compatible') {
+    return isLoopbackUrl(config.baseUrl || 'http://localhost:1234/v1');
+  }
+  return false;
+}
+
 export class AimAIClient {
   private readonly fetchFn: FetchLike;
   private readonly timeoutMs: number;
@@ -235,8 +260,10 @@ export class AimAIClient {
   }
 
   private assertAvailable(config: AIProviderConfig, offlineOnly: boolean): void {
-    if (offlineOnly) {
-      throw new Error('Offline-Only mode is enabled. Disable Offline-Only mode to use AI features.');
+    if (offlineOnly && !isLocalOnlyAIProvider(config)) {
+      throw new Error(
+        'Offline-Only mode is enabled. External cloud or non-loopback AI endpoints are blocked; use on-device AI or a localhost/127.0.0.1 server.',
+      );
     }
     if (config.provider === 'local_browser' || config.provider === 'chrome_builtin') {
       throw new Error(

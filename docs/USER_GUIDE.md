@@ -1,4 +1,4 @@
-# AIM Grammar — Complete User Guide (`v1.0.1`)
+# AIM Grammar — Complete User Guide (`v1.0.2`)
 
 AIM Grammar is a free, MIT-licensed, local-first grammar checker, 1-click bulk fixer, voice-preserving AI writing assistant, and Grammar Tutor. Everything runs locally on your machine by default (`0 B` external network egress).
 
@@ -127,7 +127,7 @@ AIM Grammar maps domains to default registers (`mail.google.com` / `linkedin.com
 
 - Check the bottom-left rail of the Cockpit or toolbar Popup for **`EXTERNAL SENT: 0 B`**.
 - Every opt-in outbound AI or live-slang request is logged locally with timestamp, provider, character count, and masked preview.
-- Toggle **Strict Offline-Only Mode** to hard-block every external HTTP call across Tier 2 downloads, Tier 3 BYOK, and live slang lookups.
+- Toggle **Strict Offline-Only Mode** to hard-block every external WAN HTTP call (cloud BYOK, remote non-loopback servers, uncached Hugging Face model downloads, and live Urban Dictionary lookups), while continuing to allow 100% on-device Tier 0 Harper WASM, Tier 1 Chrome Built-In AI (Gemini Nano), cached Tier 2 local models, and loopback Tier 3 Ollama/LM Studio (`http://localhost` / `http://127.0.0.1`).
 
 ---
 

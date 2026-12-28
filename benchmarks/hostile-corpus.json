@@ -223,43 +223,63 @@
     "voice_preservation": [
       {
         "id": "voice-01",
-        "text": "I don't buy the hype. We shipped the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now."
+        "text": "I don't buy the hype. We shoudl ship the fix at 2 AM, it didn't break prod, and honestly that's all I care about right now.",
+        "typoWrong": "shoudl",
+        "typoRight": "should"
       },
       {
         "id": "voice-02",
-        "text": "Look, we can't keep bolting band-aids onto the billing cron. Rip it out, write twenty clean lines, and move on."
+        "text": "Look, we can't keep bolting band-aids onto the billing cron becuase it's already fragile. Rip it out, write twenty clean lines, and move on.",
+        "typoWrong": "becuase",
+        "typoRight": "because"
       },
       {
         "id": "voice-03",
-        "text": "You're gonna laugh, but the whole outage came from one missing semicolon. Ten engineers, three hours, one tiny typo."
+        "text": "You're gonna laugh, but the whole outage came from one missing semicolon. Ten engineers, three hours, one definately tiny typo.",
+        "typoWrong": "definately",
+        "typoRight": "definitely"
       },
       {
         "id": "voice-04",
-        "text": "We shouldn't overcomplicate onboarding. If a user can't finish setup in ninety seconds, we've already lost 'em."
+        "text": "We shouldn't overcomplicate onboarding. If a user can't finish setup in ninety seconds, we've allready lost them.",
+        "typoWrong": "allready",
+        "typoRight": "already"
       },
       {
         "id": "voice-05",
-        "text": "I've tried four paid grammar tools and they all turn my emails into stiff LinkedIn soup. I just want my typos fixed—leave my voice alone."
+        "text": "I've tried four paid grammar tools and they all turn my emails into stiff LinkedIn soup. I just want my typos fixed—leave my voice allone.",
+        "typoWrong": "allone",
+        "typoRight": "alone"
       },
       {
         "id": "voice-06",
-        "text": "Short version: latency dropped by 40%, memory's flat, and nobody got paged over the weekend. Call that a win."
+        "text": "Short version: latency dropped by 40%, memory's flat, and nobody recieved a page over the weekend. Call that a win.",
+        "typoWrong": "recieved",
+        "typoRight": "received"
       },
       {
         "id": "voice-07",
-        "text": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, it's older than our interns, and we're replacing it Friday."
+        "text": "Don't ask me why the legacy parser hates UTF-8 emojis. It's haunted, it's older than our interns, and we're replacing it tommorow.",
+        "typoWrong": "tommorow",
+        "typoRight": "tomorrow"
       },
       {
         "id": "voice-08",
-        "text": "Here's the deal—either we cut scope today or we miss the launch window. I'd rather ship something sharp than something bloated."
+        "text": "Here's the deal—either we seperate scope today or we miss the launch window. I'd rather ship something sharp than something bloated.",
+        "typoWrong": "seperate",
+        "typoRight": "separate"
       },
       {
         "id": "voice-09",
-        "text": "She didn't hesitate for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom."
+        "text": "She didn't hesitate for a second. Closed the laptop, grabbed her coat, and walked straight into the boardroom becuase time was up.",
+        "typoWrong": "becuase",
+        "typoRight": "because"
       },
       {
         "id": "voice-10",
-        "text": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts."
+        "text": "Honestly, local-first isn't a luxury anymore. If your writing tool phones home on every keystroke, you don't own your drafts untill you cut the cord.",
+        "typoWrong": "untill",
+        "typoRight": "until"
       }
     ],
     "mixed_code_and_typos": [

@@ -11,14 +11,40 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe('AimAIClient', () => {
-  it('hard-blocks network requests when offlineOnly is true', async () => {
-    const fetchMock = vi.fn();
+  it('GRAM-003: hard-blocks cloud & non-loopback network requests when offlineOnly is true while allowing localhost Ollama/LM Studio', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ message: { content: 'Hello world.' } }),
+    );
     const client = new AimAIClient(fetchMock as unknown as typeof fetch);
 
+    // Cloud and non-loopback endpoints MUST remain hard-blocked under offlineOnly
     await expect(
-      client.rewriteText('hello world', 'minimal_voice_lock', getDefaultProviderConfig('ollama'), true),
+      client.rewriteText(
+        'hello world',
+        'minimal_voice_lock',
+        { ...getDefaultProviderConfig('gemini'), apiKey: 'test-key' },
+        true,
+      ),
+    ).rejects.toThrow(/Offline-Only mode/);
+    await expect(
+      client.rewriteText(
+        'hello world',
+        'minimal_voice_lock',
+        { provider: 'ollama', baseUrl: 'http://192.168.1.50:11434', apiKey: '', model: 'llama3.2' },
+        true,
+      ),
     ).rejects.toThrow(/Offline-Only mode/);
     expect(fetchMock).not.toHaveBeenCalled();
+
+    // Loopback localhost Ollama emits 0 external WAN bytes and MUST succeed under offlineOnly
+    const localRes = await client.rewriteText(
+      'hello world',
+      'minimal_voice_lock',
+      getDefaultProviderConfig('ollama'),
+      true,
+    );
+    expect(localRes.rewrittenText).toBe('Hello world.');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('calls local Ollama /api/chat for Voice-Lock Minimal Edit rewrites', async () => {

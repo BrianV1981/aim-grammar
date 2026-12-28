@@ -404,6 +404,7 @@ async function runSmartFix(): Promise<void> {
     const { result, usedAI, aiError } = await sendRuntimeMessage({
       type: 'SMART_FIX_CONTEXT',
       text: targetText,
+      hostname: window.location.hostname,
     });
 
     if (

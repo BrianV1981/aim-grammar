@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-28T13:05:03.629Z",
+  "startedAt": "2026-12-28T13:24:12.352Z",
   "full747": {
     "dataset": "JFLEG test (Napoles et al., EACL 2017)",
     "totalSentences": 747,
@@ -29,8 +29,8 @@
         "exactMatchRate": 30.25
       },
       "latencyMs": {
-        "median": 3.77,
-        "p95": 8.54
+        "median": 3.8,
+        "p95": 8.77
       },
       "externalBytesSent": 0
     },
@@ -47,8 +47,8 @@
         "exactMatchRate": 31.33
       },
       "latencyMs": {
-        "median": 4.08,
-        "p95": 8.41
+        "median": 4.04,
+        "p95": 8.73
       },
       "externalBytesSent": 0
     }
@@ -133,8 +133,8 @@
         "exactMatchRate": 32
       },
       "latencyMs": {
-        "median": 3.74,
-        "p95": 9.1
+        "median": 3.7,
+        "p95": 8.42
       },
       "externalBytesSent": 0
     },
@@ -151,8 +151,8 @@
         "exactMatchRate": 32
       },
       "latencyMs": {
-        "median": 4.02,
-        "p95": 7.83
+        "median": 4.14,
+        "p95": 7.41
       },
       "externalBytesSent": 0
     },
@@ -170,8 +170,8 @@
         "exactMatchRate": 36
       },
       "latencyMs": {
-        "median": 248.71,
-        "p95": 594.93
+        "median": 231.66,
+        "p95": 358.12
       },
       "externalBytesSent": 5870
     },
@@ -189,8 +189,10 @@
         "exactMatchRate": 32
       },
       "latencyMs": {
-        "median": 176.8,
-        "p95": 411.32
+        "ollamaOnlyMedian": 183.12,
+        "ollamaOnlyP95": 415.07,
+        "median": 187.48,
+        "p95": 421.62
       },
       "externalBytesSent": 0
     },

@@ -179,6 +179,7 @@ export function filterIssuesByContext(
     syntaxMasking?: boolean;
     personalDictionary?: string[];
     enabledLexiconPacks?: LexiconPackId[];
+    styleCartridges?: AimStyleCartridge[];
     disabledRules?: string[];
   } = {},
 ): GrammarIssue[] {
@@ -189,6 +190,7 @@ export function filterIssuesByContext(
     [
       ...(options.personalDictionary ?? []),
       ...getEnabledLexiconWords(options.enabledLexiconPacks),
+      ...getCartridgeDictionaryWords(options.styleCartridges),
     ]
       .map((w) => w.trim().toLowerCase())
       .filter(Boolean),

@@ -101,7 +101,10 @@ def main():
                 assert tab_theme == "cyber", f"Expected live cyber theme sync, got: {tab_theme}"
                 assert not page_errors, f"Page errors: {page_errors}"
 
-                print("[e2e-smoke] ALL ASSERTIONS PASSED (v1.0.0 live Chromium E2E)")
+                with open(os.path.join(os.path.dirname(__file__), "..", "package.json"), "r", encoding="utf-8") as vf:
+                    import json as _json
+                    ext_ver = _json.load(vf).get("version", "unknown")
+                print(f"[e2e-smoke] ALL ASSERTIONS PASSED (v{ext_ver} live Chromium E2E)")
                 ctx.close()
     finally:
         srv.shutdown()

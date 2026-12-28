@@ -8,6 +8,7 @@ import {
   getEngineCapabilities,
   getLocalBrowserModelSpec,
   importUserData,
+  isLocalOnlyAIProvider,
   lookupOfflineSlang,
   mergeSettings,
   normalizeDomain,
@@ -29,6 +30,7 @@ import {
   clearPrivacyAudit,
   loadPrivacyAudit,
   recordPrivacyAuditEvent,
+  utf8ByteLength,
 } from '../shared/privacyLog.js';
 import {
   loadCachedModelIds,
@@ -190,7 +192,9 @@ function scheduleOffscreenIdleReap(): void {
         await chrome.runtime
           .sendMessage({ target: 'offscreen', type: 'OFFSCREEN_DISPOSE' })
           .catch(() => {});
-        await chrome.offscreen.closeDocument();
+        if (typeof chrome.offscreen?.closeDocument === 'function') {
+          await chrome.offscreen.closeDocument();
+        }
       }
     } catch {
       // ignore if already closed
@@ -199,6 +203,12 @@ function scheduleOffscreenIdleReap(): void {
 }
 
 async function ensureOffscreenDocument(): Promise<void> {
+  if (typeof chrome === 'undefined' || typeof chrome.offscreen?.createDocument !== 'function') {
+    throw new Error(
+      'Built-in offscreen neural models (Tier 1/2) require Chromium MV3 offscreen support. On Firefox, use Tier 0 Harper WASM (active automatically) or Tier 3 local Ollama / BYOK in Settings.',
+    );
+  }
+
   if (await hasOffscreenContext()) {
     scheduleOffscreenIdleReap();
     return;
@@ -364,6 +374,7 @@ async function runConfiguredContextAI(
       syntaxMasking: settings.syntaxMasking,
       personalDictionary: settings.personalDictionary,
       enabledLexiconPacks: settings.enabledLexiconPacks,
+      styleCartridges: settings.styleCartridges,
       disabledRules: settings.disabledRules,
     });
     return {
@@ -376,7 +387,8 @@ async function runConfiguredContextAI(
   if (settings.ai.provider === 'local_browser') {
     const modelId = getLocalBrowserModelSpec(settings.ai.model).id;
     const cachedIds = await loadCachedModelIds();
-    if (settings.offlineOnly && !cachedIds.includes(modelId)) {
+    const wasCached = cachedIds.includes(modelId);
+    if (settings.offlineOnly && !wasCached) {
       throw new Error(
         'Offline-Only mode is active and the local neural model is not cached yet. Disable Offline-Only once to download it.',
       );
@@ -398,12 +410,21 @@ async function runConfiguredContextAI(
     await savePersistedModelStatus(data.status);
     if (data.status.state === 'ready') {
       await markModelCached(modelId);
+      if (!wasCached) {
+        await recordPrivacyAuditEvent({
+          urlOrHost: 'huggingface.co',
+          action: 'model_download',
+          bytesSent: utf8ByteLength(modelId),
+          summary: `Model download from Hugging Face: ${modelId}`,
+        });
+      }
     }
 
     const filtered = filterIssuesByContext(data.issues, text, {
       syntaxMasking: settings.syntaxMasking,
       personalDictionary: settings.personalDictionary,
       enabledLexiconPacks: settings.enabledLexiconPacks,
+      styleCartridges: settings.styleCartridges,
       disabledRules: settings.disabledRules,
     });
     return {
@@ -419,10 +440,17 @@ async function runConfiguredContextAI(
     settings.offlineOnly,
     settings.syntaxMasking,
   );
+  await recordPrivacyAuditEvent({
+    urlOrHost: settings.ai.baseUrl || settings.ai.provider,
+    action: isLocalOnlyAIProvider(settings.ai) ? 'local_server_ai' : 'cloud_ai',
+    bytesSent: utf8ByteLength(text),
+    summary: `Context AI analysis via ${settings.ai.provider} (${settings.ai.model})`,
+  });
   const filtered = filterIssuesByContext(rawIssues, text, {
     syntaxMasking: settings.syntaxMasking,
     personalDictionary: settings.personalDictionary,
     enabledLexiconPacks: settings.enabledLexiconPacks,
+    styleCartridges: settings.styleCartridges,
     disabledRules: settings.disabledRules,
   });
   return { issues: filtered, engineLabel: `${settings.ai.provider} (${settings.ai.model})` };
@@ -553,10 +581,10 @@ export async function handleExtensionRequest(
       if (settings.offlineOnly) {
         return { result: null, liveUsed: false, offlineBlocked: true };
       }
-      void recordPrivacyAuditEvent({
+      await recordPrivacyAuditEvent({
         urlOrHost: 'api.urbandictionary.com',
         action: 'live_slang',
-        bytesSent: request.term.length,
+        bytesSent: utf8ByteLength(request.term),
         summary: `Opt-in slang lookup: "${request.term.slice(0, 32)}"`,
       });
       const live = await fetchLiveUrbanSlang(request.term, settings.slangSfwFilter);
@@ -566,7 +594,7 @@ export async function handleExtensionRequest(
     case 'ANALYZE_CONTEXT_AI': {
       const settings = await loadSettings();
       if (settings.ai.provider === 'none') return { issues: [] };
-      if (settings.offlineOnly && settings.ai.provider !== 'local_browser') {
+      if (settings.offlineOnly && !isLocalOnlyAIProvider(settings.ai)) {
         return { issues: [] };
       }
       if (settings.ai.provider === 'local_browser') {
@@ -585,24 +613,32 @@ export async function handleExtensionRequest(
     case 'SMART_FIX_CONTEXT': {
       const settings = await loadSettings();
       const linter = await getLinter(settings.dialect);
+      const { register } = resolveSiteRegister(request.hostname, settings.siteRegisters);
       const offlineIssues = await linter.lint(request.text, {
         syntaxMasking: settings.syntaxMasking,
         personalDictionary: settings.personalDictionary,
+        enabledLexiconPacks: settings.enabledLexiconPacks,
+        styleCartridges: settings.styleCartridges,
+        siteRegister: register,
+        codeSwitchingShield: settings.codeSwitchingShield,
+        antiAiSlop: settings.antiAiSlop,
         disabledRules: settings.disabledRules,
+        language: request.language ?? 'plaintext',
       });
 
       let aiIssues: GrammarIssue[] = [];
       let usedAI = false;
       let aiError: string | undefined;
 
-      const canUseLocalNeural = settings.ai.provider === 'local_browser';
-      const canUseExternalAI =
-        !settings.offlineOnly &&
+      const canUseOnDevice =
+        settings.ai.provider === 'local_browser' || settings.ai.provider === 'chrome_builtin';
+      const canUseConfiguredHttp =
         settings.ai.provider !== 'none' &&
-        settings.ai.provider !== 'local_browser' &&
-        settings.ai.model.trim().length > 0;
+        !canUseOnDevice &&
+        settings.ai.model.trim().length > 0 &&
+        (!settings.offlineOnly || isLocalOnlyAIProvider(settings.ai));
 
-      if (canUseLocalNeural || canUseExternalAI) {
+      if (canUseOnDevice || canUseConfiguredHttp) {
         try {
           const aiRes = await runConfiguredContextAI(request.text, settings, 'grammar');
           aiIssues = aiRes.issues;
@@ -650,6 +686,12 @@ export async function handleExtensionRequest(
         settings.ai,
         settings.offlineOnly,
       );
+      await recordPrivacyAuditEvent({
+        urlOrHost: settings.ai.baseUrl || settings.ai.provider,
+        action: isLocalOnlyAIProvider(settings.ai) ? 'local_server_ai' : 'cloud_ai',
+        bytesSent: utf8ByteLength(request.sentence),
+        summary: `Advisory fix (${request.issue.ruleId}) via ${settings.ai.provider}`,
+      });
       return {
         replacementText: fixed,
         engineLabel: `${settings.ai.provider} (${settings.ai.model})`,
@@ -832,10 +874,10 @@ export async function handleExtensionRequest(
         settings.syntaxMasking,
         settings.voiceDna,
       );
-      void recordPrivacyAuditEvent({
+      await recordPrivacyAuditEvent({
         urlOrHost: settings.ai.baseUrl || settings.ai.provider,
-        action: settings.ai.provider === 'ollama' ? 'local_server_ai' : 'cloud_ai',
-        bytesSent: request.text.length,
+        action: isLocalOnlyAIProvider(settings.ai) ? 'local_server_ai' : 'cloud_ai',
+        bytesSent: utf8ByteLength(request.text),
         summary: `Rewrite (${request.preset}) via ${settings.ai.provider}`,
       });
       return { result };
@@ -875,14 +917,22 @@ export async function handleExtensionRequest(
         settings.ai,
         settings.offlineOnly,
       );
+      await recordPrivacyAuditEvent({
+        urlOrHost: settings.ai.baseUrl || settings.ai.provider,
+        action: isLocalOnlyAIProvider(settings.ai) ? 'local_server_ai' : 'cloud_ai',
+        bytesSent: utf8ByteLength(request.sentence),
+        summary: `AI tutor explain (${request.issue.ruleId}) via ${settings.ai.provider}`,
+      });
       return { result };
     }
 
     case 'PRELOAD_LOCAL_MODEL': {
       const settings = await loadSettings();
-      const modelId = getLocalBrowserModelSpec(request.modelId || settings.ai.model).id;
+      const spec = getLocalBrowserModelSpec(request.modelId || settings.ai.model);
+      const modelId = spec.id;
       const cachedIds = await loadCachedModelIds();
-      if (settings.offlineOnly && !cachedIds.includes(modelId)) {
+      const wasCached = cachedIds.includes(modelId);
+      if (settings.offlineOnly && !wasCached) {
         throw new Error(
           'Offline-Only mode is enabled. Disable Offline-Only temporarily to download and cache the local model.',
         );
@@ -896,6 +946,14 @@ export async function handleExtensionRequest(
       await savePersistedModelStatus(status);
       if (status.state === 'ready') {
         await markModelCached(modelId);
+        if (!wasCached) {
+          await recordPrivacyAuditEvent({
+            urlOrHost: 'huggingface.co',
+            action: 'model_download',
+            bytesSent: utf8ByteLength(modelId),
+            summary: `Downloaded & cached ${modelId} (${spec.sizeLabel})`,
+          });
+        }
       }
       await broadcastSettings(settings);
       return { status };
@@ -965,10 +1023,10 @@ export async function handleExtensionRequest(
         'Connection test.',
         settings.offlineOnly,
       );
-      void recordPrivacyAuditEvent({
+      await recordPrivacyAuditEvent({
         urlOrHost: settings.ai.baseUrl || settings.ai.provider,
-        action: settings.ai.provider === 'ollama' ? 'local_server_ai' : 'cloud_ai',
-        bytesSent: 16,
+        action: isLocalOnlyAIProvider(settings.ai) ? 'local_server_ai' : 'cloud_ai',
+        bytesSent: utf8ByteLength('Connection test.'),
         summary: `Connection test (${settings.ai.provider})`,
       });
       return { ok: true, reply };
