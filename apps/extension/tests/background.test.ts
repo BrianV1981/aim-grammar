@@ -201,4 +201,19 @@ describe('background router security, Offline-Only, capabilities, and storage mu
     };
     expect(state.ledger.totalFixes).toBe(3);
   });
+
+  it('persists selected color theme and broadcasts sanitized theme to content scripts', async () => {
+    await handleExtensionRequest(
+      { type: 'UPDATE_SETTINGS', settings: { theme: 'cyber' } },
+      DASHBOARD_SENDER,
+    );
+
+    const tabState = (await handleExtensionRequest(
+      { type: 'GET_CONTENT_STATE' },
+      PAGE_SENDER,
+    )) as { settings: { theme: string; ai: Record<string, unknown> } };
+
+    expect(tabState.settings.theme).toBe('cyber');
+    expect('apiKey' in tabState.settings.ai).toBe(false);
+  });
 });

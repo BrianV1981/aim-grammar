@@ -1,5 +1,17 @@
 export type CheckMode = 'fast' | 'tutor';
 
+export type ColorTheme = 'emerald' | 'oled' | 'light' | 'navy' | 'cyber' | 'amber';
+
+export interface ColorThemeSpec {
+  id: ColorTheme;
+  name: string;
+  tagline: string;
+  bg: string;
+  accent: string;
+  secondary: string;
+  isLight: boolean;
+}
+
 export type EnglishDialect = 'American' | 'British' | 'Australian' | 'Canadian' | 'Indian';
 
 export type IssueCategory = 'spelling' | 'grammar' | 'punctuation' | 'style' | 'clarity';
@@ -142,6 +154,7 @@ export type SiteFilterMode = 'blocklist' | 'allowlist';
 export interface UserSettings {
   enabled: boolean;
   mode: CheckMode;
+  theme: ColorTheme;
   dialect: EnglishDialect;
   offlineOnly: boolean;
   autoContextAI: boolean;

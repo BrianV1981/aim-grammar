@@ -1,10 +1,12 @@
 import {
+  COLOR_THEMES,
   exportUserData,
   getDefaultProviderConfig,
   getLocalBrowserModelSpec,
   normalizeDomain,
   type AIProviderType,
   type CheckMode,
+  type ColorTheme,
   type EnglishDialect,
   type LocalModelStatus,
   type MistakeLedger,
@@ -14,6 +16,91 @@ import {
 } from '@aim-grammar/core';
 import { sendRuntimeMessage } from '../shared/messages.js';
 
+type DashboardTab = 'appearance' | 'tutor' | 'ai' | 'prefs';
+
+const TAB_LABELS: Record<DashboardTab, string> = {
+  appearance: 'APPEARANCE & THEMES',
+  tutor: 'GRAMMAR TUTOR & DRILLS',
+  ai: 'LOCAL & CLOUD AI',
+  prefs: 'DICTIONARY, SITES & RULES',
+};
+
+interface SettingSearchItem {
+  id: string;
+  tab: DashboardTab;
+  title: string;
+  keywords: string;
+}
+
+const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
+  {
+    id: 'colorTheme',
+    tab: 'appearance',
+    title: 'Color Scheme & Themes',
+    keywords: 'color scheme theme dark light emerald oled navy cyber amber matrix appearance palette',
+  },
+  {
+    id: 'livePreview',
+    tab: 'appearance',
+    title: 'Live Floating HUD Preview',
+    keywords: 'preview widget pill floating underline theme look',
+  },
+  {
+    id: 'displayPrefs',
+    tab: 'appearance',
+    title: 'HUD & Workflow Display',
+    keywords: 'floating bar badge pill fast mode tutor mode workflow display',
+  },
+  {
+    id: 'practiceDrill',
+    tab: 'tutor',
+    title: '60-Second Personal Practice Drill',
+    keywords: 'drill quiz practice tutor learn grammar exercise',
+  },
+  {
+    id: 'mistakeLedger',
+    tab: 'tutor',
+    title: 'Personal Mistake Ledger',
+    keywords: 'ledger mistakes history recurring typos clear reset stats',
+  },
+  {
+    id: 'privacyAi',
+    tab: 'ai',
+    title: 'Offline-Only Privacy & Auto Context AI',
+    keywords: 'offline privacy kill switch network auto context ai pause typing',
+  },
+  {
+    id: 'aiEngine',
+    tab: 'ai',
+    title: 'AI & Neural Grammar Engine',
+    keywords: 'webgpu wasm neural coedit t5 ollama lm studio gemini anthropic claude openai api key model download',
+  },
+  {
+    id: 'languageRules',
+    tab: 'prefs',
+    title: 'English Dialect & Syntax Masking',
+    keywords: 'dialect american british canadian australian indian masking code blocks urls handles',
+  },
+  {
+    id: 'personalDictionary',
+    tab: 'prefs',
+    title: 'Personal Dictionary',
+    keywords: 'dictionary custom words names jargon spelling ignore',
+  },
+  {
+    id: 'siteControls',
+    tab: 'prefs',
+    title: 'Site Controls (Blocklist / Allowlist)',
+    keywords: 'site controls blocklist allowlist domain pause disable website',
+  },
+  {
+    id: 'ignoredRules',
+    tab: 'prefs',
+    title: 'Ignored Grammar Rules',
+    keywords: 'ignored disabled rules re-enable harper',
+  },
+];
+
 let stateSettings: UserSettings;
 let stateLedger: MistakeLedger;
 let lastLocalStatus: LocalModelStatus | null = null;
@@ -21,15 +108,116 @@ let drills: PracticeDrillQuestion[] = [];
 let drillIdx = 0;
 let drillScore = 0;
 let drillAnswered = false;
+let stickyToastTimer: number | null = null;
+let flashTimer: number | null = null;
 
 function el<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
+}
+
+function applyTheme(theme: ColorTheme): void {
+  document.documentElement.setAttribute('data-theme', theme);
+}
+
+function showStickyToast(message: string): void {
+  const chip = el<HTMLSpanElement>('sticky-toast');
+  chip.textContent = message;
+  chip.classList.add('visible');
+  if (stickyToastTimer !== null) window.clearTimeout(stickyToastTimer);
+  stickyToastTimer = window.setTimeout(() => {
+    chip.classList.remove('visible');
+    stickyToastTimer = null;
+  }, 2400);
 }
 
 function setAiStatus(message: string, ok: boolean): void {
   const box = el<HTMLDivElement>('ai-status');
   box.textContent = message;
   box.className = `status-banner ${ok ? 'ok' : 'err'}`;
+}
+
+function renderThemeSwatches(activeTheme: ColorTheme): void {
+  const grid = el<HTMLDivElement>('theme-swatch-grid');
+  grid.innerHTML = '';
+
+  const activeSpec = COLOR_THEMES.find((t) => t.id === activeTheme) ?? COLOR_THEMES[0];
+  el<HTMLSpanElement>('active-theme-pill').textContent = activeSpec.name.toUpperCase();
+
+  for (const spec of COLOR_THEMES) {
+    const isSelected = spec.id === activeTheme;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `theme-option-card ${isSelected ? 'selected' : ''}`;
+    btn.dataset.themeOption = spec.id;
+
+    const swatch = document.createElement('span');
+    swatch.className = 'theme-swatch-chip';
+    swatch.style.background = spec.bg;
+    swatch.style.border = `2px solid ${spec.accent}`;
+    swatch.style.boxShadow = isSelected ? `0 0 14px ${spec.accent}44` : 'none';
+
+    const dot = document.createElement('span');
+    dot.className = 'theme-swatch-dot';
+    dot.style.background = spec.secondary;
+    dot.style.boxShadow = `0 0 6px ${spec.secondary}`;
+    swatch.appendChild(dot);
+
+    const textWrap = document.createElement('div');
+    textWrap.style.minWidth = '0';
+
+    const nameRow = document.createElement('div');
+    nameRow.className = 'theme-card-name';
+    nameRow.appendChild(document.createTextNode(spec.name));
+    if (isSelected) {
+      const tag = document.createElement('span');
+      tag.className = 'theme-card-active-tag';
+      tag.textContent = 'ACTIVE';
+      nameRow.appendChild(tag);
+    }
+
+    const sub = document.createElement('div');
+    sub.className = 'theme-card-sub';
+    sub.textContent = spec.tagline;
+
+    textWrap.append(nameRow, sub);
+    btn.append(swatch, textWrap);
+
+    btn.addEventListener('click', async () => {
+      applyTheme(spec.id);
+      renderThemeSwatches(spec.id);
+      try {
+        const res = await sendRuntimeMessage({
+          type: 'UPDATE_SETTINGS',
+          settings: { theme: spec.id },
+        });
+        stateSettings = res.settings;
+        applyTheme(stateSettings.theme);
+        renderThemeSwatches(stateSettings.theme);
+        showStickyToast(`THEME: ${spec.name.toUpperCase()} ✓`);
+      } catch {
+        // revert if save failed
+        if (stateSettings) {
+          applyTheme(stateSettings.theme);
+          renderThemeSwatches(stateSettings.theme);
+        }
+      }
+    });
+
+    grid.appendChild(btn);
+  }
+}
+
+function updateRailEngineBadge(settings: UserSettings): void {
+  const badge = el<HTMLSpanElement>('rail-engine-badge');
+  if (settings.ai.provider === 'local_browser') {
+    badge.textContent = settings.offlineOnly ? 'OFFLINE LOCAL AI' : 'HARPER + LOCAL AI';
+  } else if (settings.offlineOnly || settings.ai.provider === 'none') {
+    badge.textContent = 'OFFLINE HARPER ONLY';
+  } else if (settings.ai.provider === 'ollama') {
+    badge.textContent = 'HARPER + OLLAMA';
+  } else {
+    badge.textContent = `HARPER + ${settings.ai.provider.replace('_compatible', '').toUpperCase()}`;
+  }
 }
 
 function renderDrill(): void {
@@ -43,14 +231,14 @@ function renderDrill(): void {
   }
 
   if (drillIdx >= drills.length) {
-    progress.textContent = `Done · ${drillScore}/${drills.length}`;
+    progress.textContent = `DONE · ${drillScore}/${drills.length}`;
     body.innerHTML = '';
     const doneMsg = document.createElement('div');
     doneMsg.style.marginBottom = '10px';
     doneMsg.textContent = `Drill complete! You scored ${drillScore} / ${drills.length}.`;
     const restartBtn = document.createElement('button');
-    restartBtn.className = 'btn primary';
-    restartBtn.textContent = 'Run Another Set';
+    restartBtn.className = 'neon-cta-btn';
+    restartBtn.textContent = 'RUN ANOTHER SET';
     restartBtn.addEventListener('click', async () => {
       try {
         const res = await sendRuntimeMessage({ type: 'GET_DRILLS', limit: 5 });
@@ -95,7 +283,6 @@ function renderDrill(): void {
       const isRight = idx === q.correctIndex;
       if (isRight) drillScore++;
 
-      // Persist mastery outcome to the local Mistake Ledger
       sendRuntimeMessage({ type: 'RECORD_DRILL_OUTCOME', ruleId: q.ruleId, correct: isRight })
         .then((res) => {
           stateLedger = res.ledger;
@@ -111,13 +298,13 @@ function renderDrill(): void {
 
       feedback.innerHTML = '';
       const msg = document.createElement('div');
-      msg.style.color = isRight ? '#6ee7b7' : '#fcd34d';
-      msg.style.marginBottom = '8px';
+      msg.style.color = isRight ? 'var(--ok-text)' : 'var(--warn-text)';
+      msg.style.marginBottom = '10px';
       msg.textContent = `${isRight ? 'Correct! ' : `Best answer: "${q.options[q.correctIndex]}". `}${q.explanation}`;
 
       const nextBtn = document.createElement('button');
-      nextBtn.className = 'btn primary';
-      nextBtn.textContent = drillIdx + 1 < drills.length ? 'Next Question →' : 'See Score';
+      nextBtn.className = 'neon-cta-btn';
+      nextBtn.textContent = drillIdx + 1 < drills.length ? 'NEXT QUESTION →' : 'SEE SCORE';
       nextBtn.addEventListener('click', () => {
         drillIdx++;
         drillAnswered = false;
@@ -170,6 +357,7 @@ function renderLedger(ledger: MistakeLedger): void {
       const sampleEl = document.createElement('div');
       sampleEl.className = 'muted';
       sampleEl.style.marginTop = '4px';
+      sampleEl.style.fontFamily = 'var(--font-mono)';
       sampleEl.textContent = `${s.problemText} → ${s.fixedText || '(removed)'}  |  "${s.contextSnippet}"`;
       row.appendChild(sampleEl);
     }
@@ -188,30 +376,33 @@ function renderLocalModelStatus(status: LocalModelStatus): void {
 
   if (!matchesSelected) {
     bar.style.width = '0%';
-    bar.style.background = '#10b981';
+    bar.style.background = 'linear-gradient(90deg, var(--accent), var(--accent-secondary))';
     text.textContent = 'Model selected. Click Download & Cache Model to warm up this model.';
     btn.disabled = false;
-    btn.textContent = 'Download & Cache Model';
+    btn.textContent = 'DOWNLOAD & CACHE MODEL';
     return;
   }
 
   bar.style.width = `${status.progress}%`;
-  bar.style.background = status.state === 'error' ? '#ef4444' : '#10b981';
+  bar.style.background =
+    status.state === 'error'
+      ? 'var(--danger)'
+      : 'linear-gradient(90deg, var(--accent), var(--accent-secondary))';
   text.textContent = status.message;
   btn.disabled = status.state === 'downloading' || status.state === 'loading';
   btn.textContent =
     status.state === 'ready'
-      ? '✓ Cached & Ready'
+      ? '✓ CACHED & READY'
       : status.state === 'downloading' || status.state === 'loading'
-        ? `Loading (${status.progress}%)…`
-        : 'Download & Cache Model';
+        ? `LOADING (${status.progress}%)…`
+        : 'DOWNLOAD & CACHE MODEL';
 }
 
 function syncProviderVisibility(provider: AIProviderType, model: string): void {
   const isLocal = provider === 'local_browser';
   const isNone = provider === 'none';
-  el<HTMLDivElement>('local-model-box').style.display = isLocal ? 'block' : 'none';
-  el<HTMLDivElement>('external-ai-fields').style.display = isLocal || isNone ? 'none' : 'block';
+  el<HTMLDivElement>('local-model-box').style.display = isLocal ? 'flex' : 'none';
+  el<HTMLDivElement>('external-ai-fields').style.display = isLocal || isNone ? 'none' : 'flex';
   if (isLocal) {
     const spec = getLocalBrowserModelSpec(model);
     el<HTMLSelectElement>('local-model-select').value = spec.id;
@@ -223,6 +414,10 @@ function syncProviderVisibility(provider: AIProviderType, model: string): void {
 }
 
 function renderSettings(settings: UserSettings): void {
+  applyTheme(settings.theme);
+  renderThemeSwatches(settings.theme);
+  updateRailEngineBadge(settings);
+
   el<HTMLInputElement>('ai-offline-only').checked = settings.offlineOnly;
   el<HTMLInputElement>('ai-auto-context').checked = settings.autoContextAI;
   el<HTMLSelectElement>('ai-provider').value = settings.ai.provider;
@@ -235,6 +430,11 @@ function renderSettings(settings: UserSettings): void {
   el<HTMLSelectElement>('pref-mode').value = settings.mode;
   el<HTMLInputElement>('pref-masking').checked = settings.syntaxMasking;
   el<HTMLInputElement>('pref-badge').checked = settings.showFloatingBadge;
+  el<HTMLInputElement>('appearance-badge').checked = settings.showFloatingBadge;
+  el<HTMLButtonElement>('appearance-mode-fast').className =
+    settings.mode === 'fast' ? 'active' : '';
+  el<HTMLButtonElement>('appearance-mode-tutor').className =
+    settings.mode === 'tutor' ? 'active tutor' : '';
   el<HTMLSelectElement>('pref-site-mode').value = settings.siteFilterMode;
 
   // Dictionary chips
@@ -257,6 +457,7 @@ function renderSettings(settings: UserSettings): void {
           const res = await sendRuntimeMessage({ type: 'REMOVE_FROM_DICTIONARY', word });
           stateSettings = res.settings;
           renderSettings(stateSettings);
+          showStickyToast('WORD REMOVED ✓');
         } catch {
           // ignore
         }
@@ -293,6 +494,7 @@ function renderSettings(settings: UserSettings): void {
           const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: patch });
           stateSettings = res.settings;
           renderSettings(stateSettings);
+          showStickyToast('SITE LIST UPDATED ✓');
         } catch {
           // ignore
         }
@@ -325,6 +527,7 @@ function renderSettings(settings: UserSettings): void {
           });
           stateSettings = res.settings;
           renderSettings(stateSettings);
+          showStickyToast('RULE RE-ENABLED ✓');
         } catch {
           // ignore
         }
@@ -352,12 +555,100 @@ async function ensureCustomOriginPermission(baseUrl: string): Promise<void> {
 }
 
 function activateTab(tabName: string): void {
-  const valid = tabName === 'ai' || tabName === 'prefs' ? tabName : 'tutor';
-  document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((b) => {
+  const valid: DashboardTab =
+    tabName === 'appearance' || tabName === 'tutor' || tabName === 'ai' || tabName === 'prefs'
+      ? tabName
+      : 'appearance';
+
+  document.querySelectorAll<HTMLButtonElement>('.settings-rail-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.tab === valid);
   });
   document.querySelectorAll<HTMLElement>('.panel').forEach((p) => {
     p.classList.toggle('active', p.id === `tab-${valid}`);
+  });
+  el<HTMLSpanElement>('active-crumb').textContent = `/ ${TAB_LABELS[valid]}`;
+  el<HTMLElement>('main-scroll').scrollTop = 0;
+}
+
+function setupSettingsSearch(): void {
+  const input = el<HTMLInputElement>('settings-search');
+  const clearBtn = el<HTMLButtonElement>('settings-search-clear');
+  const resultsEl = el<HTMLDivElement>('settings-search-results');
+  const navEl = el<HTMLElement>('settings-rail-nav');
+
+  const renderSearch = () => {
+    const q = input.value.trim().toLowerCase();
+    clearBtn.classList.toggle('visible', q.length > 0);
+    if (!q) {
+      resultsEl.style.display = 'none';
+      navEl.style.display = 'flex';
+      return;
+    }
+
+    navEl.style.display = 'none';
+    resultsEl.style.display = 'flex';
+    resultsEl.innerHTML = '';
+
+    const hits = SETTINGS_CATALOG.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.keywords.includes(q) ||
+        TAB_LABELS[item.tab].toLowerCase().includes(q),
+    );
+
+    if (hits.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'muted';
+      empty.style.padding = '12px 10px';
+      empty.textContent = 'No matching settings';
+      resultsEl.appendChild(empty);
+      return;
+    }
+
+    for (const hit of hits) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'settings-rail-hit';
+
+      const title = document.createElement('span');
+      title.className = 'settings-rail-hit-title';
+      title.textContent = hit.title;
+
+      const sec = document.createElement('span');
+      sec.className = 'settings-rail-hit-sec';
+      sec.textContent = TAB_LABELS[hit.tab];
+
+      btn.append(title, sec);
+      btn.addEventListener('click', () => {
+        input.value = '';
+        renderSearch();
+        activateTab(hit.tab);
+        history.replaceState(null, '', `#${hit.tab}`);
+
+        window.setTimeout(() => {
+          const card = document.querySelector<HTMLElement>(`[data-setting-card="${hit.id}"]`);
+          if (!card) return;
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          document
+            .querySelectorAll<HTMLElement>('[data-setting-card][data-flash="1"]')
+            .forEach((c) => c.removeAttribute('data-flash'));
+          card.setAttribute('data-flash', '1');
+          if (flashTimer !== null) window.clearTimeout(flashTimer);
+          flashTimer = window.setTimeout(() => {
+            card.removeAttribute('data-flash');
+            flashTimer = null;
+          }, 2000);
+        }, 40);
+      });
+      resultsEl.appendChild(btn);
+    }
+  };
+
+  input.addEventListener('input', renderSearch);
+  clearBtn.addEventListener('click', () => {
+    input.value = '';
+    renderSearch();
+    input.focus();
   });
 }
 
@@ -367,16 +658,20 @@ async function init(): Promise<void> {
     verEl.textContent = `v${chrome.runtime.getManifest().version}`;
   }
 
-  document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((btn) => {
+  document.querySelectorAll<HTMLButtonElement>('.settings-rail-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const tab = btn.dataset.tab || 'tutor';
+      const tab = btn.dataset.tab || 'appearance';
       activateTab(tab);
       history.replaceState(null, '', `#${tab}`);
     });
   });
 
+  setupSettingsSearch();
+
   if (window.location.hash) {
     activateTab(window.location.hash.replace(/^#/, ''));
+  } else {
+    activateTab('appearance');
   }
   window.addEventListener('hashchange', () => {
     activateTab(window.location.hash.replace(/^#/, ''));
@@ -400,6 +695,56 @@ async function init(): Promise<void> {
   chrome.runtime.onMessage.addListener((msg: { type?: string; status?: LocalModelStatus }) => {
     if (msg?.type === 'OFFSCREEN_MODEL_STATUS' && msg.status) {
       renderLocalModelStatus(msg.status);
+    }
+  });
+
+  // Live-sync settings (e.g., color theme or mode toggled from Popup while Dashboard is open)
+  chrome.storage?.onChanged?.addListener((changes, areaName) => {
+    if (areaName !== 'local') return;
+    const next = changes.aim_grammar_settings_v1?.newValue as UserSettings | undefined;
+    if (next && typeof next === 'object') {
+      stateSettings = next;
+      renderSettings(stateSettings);
+    }
+  });
+
+  // Appearance HUD quick controls (synced with Prefs tab)
+  el<HTMLInputElement>('appearance-badge').addEventListener('change', async (e) => {
+    try {
+      const showFloatingBadge = (e.target as HTMLInputElement).checked;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { showFloatingBadge },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(showFloatingBadge ? 'FLOATING PILL ON ✓' : 'FLOATING PILL HIDDEN ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLButtonElement>('appearance-mode-fast').addEventListener('click', async () => {
+    if (stateSettings.mode === 'fast') return;
+    try {
+      const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { mode: 'fast' } });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast('FAST MODE ACTIVE ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLButtonElement>('appearance-mode-tutor').addEventListener('click', async () => {
+    if (stateSettings.mode === 'tutor') return;
+    try {
+      const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { mode: 'tutor' } });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast('TUTOR MODE ACTIVE ✓');
+    } catch {
+      // ignore
     }
   });
 
@@ -431,6 +776,7 @@ async function init(): Promise<void> {
         },
       });
       stateSettings = updated.settings;
+      updateRailEngineBadge(stateSettings);
       setAiStatus(
         'Downloading and caching local neural model in browser storage (one-time download)…',
         true,
@@ -438,6 +784,7 @@ async function init(): Promise<void> {
       const { status } = await sendRuntimeMessage({ type: 'PRELOAD_LOCAL_MODEL', modelId });
       renderLocalModelStatus(status);
       setAiStatus(`Local neural engine ready on ${status.device.toUpperCase()}!`, true);
+      showStickyToast('MODEL READY ✓');
     } catch (err) {
       setAiStatus(err instanceof Error ? err.message : String(err), false);
     }
@@ -448,12 +795,14 @@ async function init(): Promise<void> {
     try {
       const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { offlineOnly } });
       stateSettings = res.settings;
+      updateRailEngineBadge(stateSettings);
       setAiStatus(
         offlineOnly
           ? 'Offline-Only enabled. Zero outbound network requests will be made (cached local models still work).'
           : 'Offline-Only disabled. Configured local or cloud AI is now available.',
         true,
       );
+      showStickyToast(offlineOnly ? 'OFFLINE KILL SWITCH ON ✓' : 'OFFLINE KILL SWITCH OFF ✓');
     } catch (err) {
       setAiStatus(err instanceof Error ? err.message : String(err), false);
     }
@@ -473,6 +822,7 @@ async function init(): Promise<void> {
           : 'Auto Sentence-Context AI disabled. Use ✨ Smart Fix (Alt+Shift+A) on demand.',
         true,
       );
+      showStickyToast(autoContextAI ? 'AUTO CONTEXT AI ON ✓' : 'AUTO CONTEXT AI OFF ✓');
     } catch (err) {
       setAiStatus(err instanceof Error ? err.message : String(err), false);
     }
@@ -495,7 +845,9 @@ async function init(): Promise<void> {
         settings: { ai: { provider, model, baseUrl, apiKey } },
       });
       stateSettings = res.settings;
+      updateRailEngineBadge(stateSettings);
       setAiStatus('AI provider settings saved locally.', true);
+      showStickyToast('AI SETTINGS SAVED ✓');
     } catch (err) {
       setAiStatus(err instanceof Error ? err.message : String(err), false);
     }
@@ -518,6 +870,7 @@ async function init(): Promise<void> {
         settings: { ai: { provider, model, baseUrl, apiKey } },
       });
       stateSettings = saved.settings;
+      updateRailEngineBadge(stateSettings);
       setAiStatus(
         provider === 'local_browser'
           ? 'Running live neural grammar test in browser…'
@@ -526,6 +879,7 @@ async function init(): Promise<void> {
       );
       const result = await sendRuntimeMessage({ type: 'TEST_AI_CONNECTION' });
       setAiStatus(`Ready! ${result.reply.slice(0, 140)}`, true);
+      showStickyToast('ENGINE READY ✓');
     } catch (err) {
       setAiStatus(err instanceof Error ? err.message : String(err), false);
     }
@@ -537,6 +891,7 @@ async function init(): Promise<void> {
       const dialect = (e.target as HTMLSelectElement).value as EnglishDialect;
       const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { dialect } });
       stateSettings = res.settings;
+      showStickyToast(`DIALECT: ${dialect.toUpperCase()} ✓`);
     } catch {
       // ignore
     }
@@ -547,6 +902,8 @@ async function init(): Promise<void> {
       const mode = (e.target as HTMLSelectElement).value as CheckMode;
       const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { mode } });
       stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(`${mode.toUpperCase()} MODE ✓`);
     } catch {
       // ignore
     }
@@ -560,6 +917,7 @@ async function init(): Promise<void> {
         settings: { syntaxMasking },
       });
       stateSettings = res.settings;
+      showStickyToast(syntaxMasking ? 'MASKING ON ✓' : 'MASKING OFF ✓');
     } catch {
       // ignore
     }
@@ -573,6 +931,8 @@ async function init(): Promise<void> {
         settings: { showFloatingBadge },
       });
       stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(showFloatingBadge ? 'FLOATING PILL ON ✓' : 'FLOATING PILL HIDDEN ✓');
     } catch {
       // ignore
     }
@@ -587,6 +947,7 @@ async function init(): Promise<void> {
       });
       stateSettings = res.settings;
       renderSettings(stateSettings);
+      showStickyToast(`SITE MODE: ${siteFilterMode.toUpperCase()} ✓`);
     } catch {
       // ignore
     }
@@ -602,6 +963,7 @@ async function init(): Promise<void> {
       stateSettings = fresh.settings;
       input.value = '';
       renderSettings(stateSettings);
+      showStickyToast('WORD ADDED ✓');
     } catch {
       // ignore
     }
@@ -621,6 +983,7 @@ async function init(): Promise<void> {
         const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: patch });
         stateSettings = res.settings;
         renderSettings(stateSettings);
+        showStickyToast('DOMAIN ADDED ✓');
       }
       input.value = '';
     } catch {
@@ -639,6 +1002,7 @@ async function init(): Promise<void> {
       drillScore = 0;
       drillAnswered = false;
       renderDrill();
+      showStickyToast('LEDGER CLEARED ✓');
     } catch {
       // ignore
     }
@@ -654,6 +1018,7 @@ async function init(): Promise<void> {
     a.download = `aim-grammar-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showStickyToast('BACKUP EXPORTED ✓');
   });
 
   // Import JSON backup (preserves existing local API key)
@@ -679,6 +1044,7 @@ async function init(): Promise<void> {
       renderDrill();
       activateTab('ai');
       setAiStatus('Backup imported cleanly (existing API key preserved).', true);
+      showStickyToast('BACKUP RESTORED ✓');
     } catch (err) {
       activateTab('ai');
       setAiStatus(err instanceof Error ? err.message : 'Failed to import backup.', false);

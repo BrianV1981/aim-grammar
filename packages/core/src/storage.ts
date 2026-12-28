@@ -2,6 +2,8 @@ import { getDefaultProviderConfig, getEngineCapabilities } from './ai.js';
 import type {
   AIProviderType,
   CheckMode,
+  ColorTheme,
+  ColorThemeSpec,
   ContentScriptSettings,
   EnglishDialect,
   MistakeLedger,
@@ -10,7 +12,65 @@ import type {
 } from './types.js';
 import { createEmptyLedger } from './tutor.js';
 
+export const COLOR_THEMES: readonly ColorThemeSpec[] = [
+  {
+    id: 'emerald',
+    name: 'Emerald Matrix',
+    tagline: 'Obsidian black with neon emerald (AIM default)',
+    bg: '#050505',
+    accent: '#00ffa3',
+    secondary: '#00b8ff',
+    isLight: false,
+  },
+  {
+    id: 'oled',
+    name: 'Pure OLED Black',
+    tagline: 'True #000000 contrast with crisp emerald glow',
+    bg: '#000000',
+    accent: '#00ffa3',
+    secondary: '#00b8ff',
+    isLight: false,
+  },
+  {
+    id: 'light',
+    name: 'Daylight Crisp',
+    tagline: 'Clean bright surface for daylight workspaces',
+    bg: '#f8fafc',
+    accent: '#047857',
+    secondary: '#0369a1',
+    isLight: true,
+  },
+  {
+    id: 'navy',
+    name: 'Classic AIM Navy',
+    tagline: 'Tactical deep navy with command orange accents',
+    bg: '#050a14',
+    accent: '#ff5722',
+    secondary: '#38bdf8',
+    isLight: false,
+  },
+  {
+    id: 'cyber',
+    name: 'Cyber Amethyst',
+    tagline: 'Midnight violet with neon amethyst & cyan',
+    bg: '#07050f',
+    accent: '#a855f7',
+    secondary: '#22d3ee',
+    isLight: false,
+  },
+  {
+    id: 'amber',
+    name: 'Tactical Amber',
+    tagline: 'Phosphor obsidian with warm terminal gold',
+    bg: '#090704',
+    accent: '#f59e0b',
+    secondary: '#38bdf8',
+    isLight: false,
+  },
+] as const;
+
 const VALID_MODES = new Set<CheckMode>(['fast', 'tutor']);
+const VALID_THEMES = new Set<ColorTheme>(COLOR_THEMES.map((t) => t.id));
 const VALID_DIALECTS = new Set<EnglishDialect>([
   'American',
   'British',
@@ -31,6 +91,7 @@ const VALID_PROVIDERS = new Set<AIProviderType>([
 export const DEFAULT_SETTINGS: UserSettings = {
   enabled: true,
   mode: 'fast',
+  theme: 'emerald',
   dialect: 'American',
   offlineOnly: false,
   autoContextAI: false,
@@ -90,6 +151,8 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
   return {
     enabled: typeof partial.enabled === 'boolean' ? partial.enabled : DEFAULT_SETTINGS.enabled,
     mode: partial.mode && VALID_MODES.has(partial.mode) ? partial.mode : DEFAULT_SETTINGS.mode,
+    theme:
+      partial.theme && VALID_THEMES.has(partial.theme) ? partial.theme : DEFAULT_SETTINGS.theme,
     dialect:
       partial.dialect && VALID_DIALECTS.has(partial.dialect)
         ? partial.dialect
@@ -143,6 +206,7 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
   return {
     enabled: settings.enabled,
     mode: settings.mode,
+    theme: settings.theme,
     dialect: settings.dialect,
     offlineOnly: settings.offlineOnly,
     autoContextAI: settings.autoContextAI,

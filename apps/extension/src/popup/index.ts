@@ -1,6 +1,8 @@
 import {
+  COLOR_THEMES,
   isDomainEnabled,
   normalizeDomain,
+  type ColorTheme,
   type MistakeLedger,
   type UserSettings,
 } from '@aim-grammar/core';
@@ -14,9 +16,59 @@ function el<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
 }
 
+function applyTheme(theme: ColorTheme): void {
+  document.documentElement.setAttribute('data-theme', theme);
+}
+
+function renderThemeDots(activeTheme: ColorTheme): void {
+  const container = el<HTMLDivElement>('popup-theme-dots');
+  const label = el<HTMLSpanElement>('popup-theme-name');
+  const activeSpec = COLOR_THEMES.find((t) => t.id === activeTheme) ?? COLOR_THEMES[0];
+  label.textContent = activeSpec.name.toUpperCase();
+
+  container.innerHTML = '';
+  for (const spec of COLOR_THEMES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `theme-dot-btn ${spec.id === activeTheme ? 'active' : ''}`;
+    btn.title = `${spec.name} — ${spec.tagline}`;
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-checked', String(spec.id === activeTheme));
+    btn.setAttribute('aria-label', spec.name);
+    btn.style.background = spec.bg;
+    btn.style.border = `2px solid ${spec.accent}`;
+
+    const inner = document.createElement('span');
+    inner.className = 'theme-dot-inner';
+    inner.style.background = spec.accent;
+    btn.appendChild(inner);
+
+    btn.addEventListener('click', () => {
+      if (currentSettings?.theme === spec.id) return;
+      applyTheme(spec.id);
+      renderThemeDots(spec.id);
+      void applySettingsPatch({ theme: spec.id });
+    });
+
+    container.appendChild(btn);
+  }
+}
+
 function render(settings: UserSettings, ledger: MistakeLedger): void {
   currentSettings = settings;
   currentLedger = ledger;
+
+  applyTheme(settings.theme);
+  renderThemeDots(settings.theme);
+
+  const enginePill = el<HTMLSpanElement>('popup-engine-pill');
+  if (settings.ai.provider === 'local_browser') {
+    enginePill.textContent = settings.offlineOnly ? 'OFFLINE' : 'LOCAL AI';
+  } else if (settings.offlineOnly || settings.ai.provider === 'none') {
+    enginePill.textContent = 'HARPER';
+  } else {
+    enginePill.textContent = settings.ai.provider.replace('_compatible', '').toUpperCase();
+  }
 
   el<HTMLInputElement>('toggle-enabled').checked = settings.enabled;
   el<HTMLInputElement>('toggle-offline').checked = settings.offlineOnly;
@@ -42,9 +94,7 @@ function render(settings: UserSettings, ledger: MistakeLedger): void {
     el<HTMLElement>('site-status').textContent = enabledOnSite
       ? 'Active on this site'
       : 'Paused on this site';
-    el<HTMLButtonElement>('btn-toggle-site').textContent = enabledOnSite
-      ? 'Pause Site'
-      : 'Enable Site';
+    el<HTMLButtonElement>('btn-toggle-site').textContent = enabledOnSite ? 'PAUSE' : 'ENABLE';
   }
 
   el<HTMLElement>('stat-total').textContent = String(ledger.totalFixes);
@@ -123,6 +173,10 @@ async function init(): Promise<void> {
 
   el<HTMLButtonElement>('btn-open-dashboard').addEventListener('click', () => {
     chrome.runtime.openOptionsPage();
+  });
+
+  el<HTMLButtonElement>('btn-open-themes').addEventListener('click', () => {
+    void sendRuntimeMessage({ type: 'OPEN_DASHBOARD', tab: 'appearance' });
   });
 }
 

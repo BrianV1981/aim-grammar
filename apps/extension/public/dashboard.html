@@ -1,315 +1,1028 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="emerald">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AIM Grammar — Tutor &amp; Settings</title>
+  <title>AIM Grammar — Sovereign Cockpit &amp; Settings</title>
   <link rel="stylesheet" href="styles.css" />
   <style>
-    .container { max-width: 920px; margin: 0 auto; padding: 24px 18px 48px; }
-    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand img { width: 32px; height: 32px; border-radius: 8px; }
-    .brand h1 { margin: 0; font-size: 20px; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-    .tab-btn { border: none; background: transparent; color: var(--muted); font-weight: 700; padding: 8px 14px; border-radius: 8px; cursor: pointer; }
-    .tab-btn.active { background: var(--surface-2); color: var(--text); }
-    .panel { display: none; flex-direction: column; gap: 16px; }
-    .panel.active { display: flex; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
-    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-    .stat-card .num { font-size: 26px; font-weight: 800; color: #6ee7b7; }
-    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
-    .field label { font-weight: 600; font-size: 12.5px; color: #cbd5e1; }
-    .drill-sentence { font-size: 15px; background: #020617; border: 1px solid var(--border); padding: 12px; border-radius: 9px; margin: 10px 0; }
-    .drill-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
-    .drill-opt { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
-    .drill-opt:hover { border-color: var(--sky); }
-    .drill-opt.correct { background: rgba(16, 185, 129, 0.22); border-color: #10b981; color: #6ee7b7; }
-    .drill-opt.wrong { background: rgba(239, 68, 68, 0.22); border-color: #ef4444; color: #fca5a5; }
-    .ledger-row { border-top: 1px solid var(--border); padding: 10px 0; }
-    .ledger-row:first-child { border-top: none; padding-top: 0; }
-    .status-banner { padding: 9px 12px; border-radius: 8px; font-size: 12.5px; display: none; }
-    .status-banner.ok { display: block; background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
-    .status-banner.err { display: block; background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .cockpit-shell {
+      position: relative;
+      z-index: 1;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Frosted Top Header Bar */
+    .ld-header {
+      height: 54px;
+      padding: 0 18px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .hdr-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .hdr-crumb {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .hdr-sub {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-top: 1px;
+    }
+
+    .hdr-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .sticky-toast {
+      display: none;
+      animation: toastIn 0.18s ease-out;
+    }
+    .sticky-toast.visible {
+      display: inline-flex;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 2-Column Cockpit Layout */
+    .settings-shell-layout {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .settings-left-rail {
+      width: 244px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--border-hairline);
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: flex;
+      flex-direction: column;
+      padding: 12px 10px;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .settings-rail-search {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 9px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .settings-rail-search:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.16);
+    }
+
+    .settings-rail-search input {
+      border: none;
+      background: transparent;
+      height: 100%;
+      padding: 0;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-primary);
+      box-shadow: none;
+    }
+    .settings-rail-search input:focus {
+      border: none;
+      box-shadow: none;
+    }
+
+    .search-clear-btn {
+      display: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 0 2px;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .search-clear-btn.visible {
+      display: inline-flex;
+    }
+    .search-clear-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .settings-rail-nav,
+    .settings-rail-results {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .settings-rail-results {
+      display: none;
+    }
+
+    .settings-rail-group {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+      padding: 12px 9px 4px;
+      text-transform: uppercase;
+    }
+    .settings-rail-group:first-child {
+      padding-top: 2px;
+    }
+
+    .settings-rail-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .settings-rail-btn:hover {
+      background: rgba(var(--accent-rgb), 0.08);
+      color: var(--text-primary);
+    }
+
+    .settings-rail-btn.active {
+      background: rgba(var(--accent-rgb), 0.14);
+      border-color: rgba(var(--accent-rgb), 0.36);
+      color: var(--text-primary);
+    }
+
+    .settings-rail-btn.active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 6px;
+      bottom: 6px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .settings-rail-icon {
+      display: inline-flex;
+      align-items: center;
+      color: var(--accent);
+      opacity: 0.9;
+      flex-shrink: 0;
+    }
+
+    .settings-rail-hit {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+    }
+    .settings-rail-hit:hover {
+      background: rgba(var(--accent-rgb), 0.12);
+      border-color: rgba(var(--accent-rgb), 0.3);
+    }
+    .settings-rail-hit-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .settings-rail-hit-sec {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .rail-footer {
+      padding: 10px;
+      border-radius: 9px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .rail-footer-title {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Main Content Scroll Area */
+    .main-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 20px 24px 48px;
+      scrollbar-gutter: stable;
+    }
+
+    .panel-inner {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .panel {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel.active {
+      display: flex;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), transparent);
+      opacity: 0.65;
+    }
+    .stat-card .num {
+      font-family: var(--font-mono);
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    /* Live Floating Widget Preview inside Appearance Tab */
+    .preview-stage {
+      background: var(--bg-input);
+      border: 1px dashed var(--border-strong);
+      border-radius: 11px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .preview-sentence {
+      font-size: 14px;
+      color: var(--text-primary);
+      line-height: 1.6;
+    }
+
+    .preview-typo {
+      border-bottom: 2px solid var(--danger);
+      padding-bottom: 1px;
+    }
+
+    .preview-grammar {
+      border-bottom: 2px solid var(--warn);
+      padding-bottom: 1px;
+    }
+
+    .preview-bar {
+      align-self: flex-end;
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--bg-panel);
+      border: 1px solid rgba(var(--accent-rgb), 0.32);
+      box-shadow: var(--shadow-float);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .preview-tag {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(var(--accent-rgb), 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(var(--accent-rgb), 0.35);
+    }
+
+    .preview-btn-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: var(--accent);
+      color: var(--accent-fg);
+    }
+
+    .preview-btn-ghost {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+    }
+
+    /* Drills & Ledger */
+    .drill-sentence {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      padding: 13px 14px;
+      border-radius: 9px;
+      margin: 10px 0;
+      color: var(--text-primary);
+    }
+
+    .drill-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    .drill-opt {
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.14s ease;
+    }
+    .drill-opt:hover {
+      border-color: var(--accent);
+      background: rgba(var(--accent-rgb), 0.08);
+    }
+    .drill-opt.correct {
+      background: var(--ok-soft);
+      border-color: var(--ok);
+      color: var(--ok-text);
+    }
+    .drill-opt.wrong {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: var(--danger-text);
+    }
+
+    .ledger-row {
+      border-top: 1px solid var(--border-hairline);
+      padding: 10px 0;
+    }
+    .ledger-row:first-child {
+      border-top: none;
+      padding-top: 0;
+    }
+
+    /* Local Neural Box */
+    .local-neural-box {
+      padding: 13px 14px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid rgba(var(--accent-rgb), 0.3);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .progress-track {
+      height: 7px;
+      background: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border-hairline);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-secondary));
+      box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.5);
+      transition: width 0.2s ease;
+    }
+
+    .status-banner {
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      display: none;
+    }
+    .status-banner.ok {
+      display: block;
+      background: var(--ok-soft);
+      color: var(--ok-text);
+      border: 1px solid rgba(var(--accent-rgb), 0.4);
+    }
+    .status-banner.err {
+      display: block;
+      background: var(--danger-soft);
+      color: var(--danger-text);
+      border: 1px solid var(--danger-border);
+    }
+
+    svg.ico {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 780px) {
+      .settings-shell-layout {
+        flex-direction: column;
+      }
+      .settings-left-rail {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border-hairline);
+        padding: 10px;
+      }
+      .settings-rail-nav {
+        flex-direction: row;
+        overflow-x: auto;
+        overflow-y: hidden;
+        gap: 6px;
+      }
+      .settings-rail-group,
+      .rail-footer {
+        display: none;
+      }
+      .settings-rail-btn {
+        width: auto;
+        white-space: nowrap;
+        padding: 7px 11px;
+      }
+      .settings-rail-btn.active::before {
+        display: none;
+      }
+      .main-scroll {
+        padding: 14px 14px 36px;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="topbar">
-      <div class="brand">
-        <img src="assets/icon-48.png" alt="AIM Grammar" />
-        <div>
-          <h1>AIM Grammar</h1>
-          <div class="muted">Free local-first grammar checker, 1-click typo fixer &amp; Grammar Tutor</div>
+  <div class="ld-grid-backdrop"></div>
+  <div class="ld-aurora-wash"></div>
+
+  <div class="cockpit-shell">
+    <!-- Frosted Top Header -->
+    <header class="ld-header">
+      <div class="hdr-left">
+        <div class="ld-brand">
+          <div class="ld-brand-box" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+          </div>
+          <div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span class="ld-brand-word">AIM<span>GRAMMAR</span></span>
+              <span class="hdr-crumb" id="active-crumb">/ APPEARANCE</span>
+            </div>
+            <div class="hdr-sub">SOVEREIGN GRAMMAR COCKPIT // 100% LOCAL-FIRST</div>
+          </div>
         </div>
       </div>
-      <div class="row">
-        <span class="pill emerald" id="dashboard-version">v0.3.0</span>
-        <button class="btn" id="btn-import-json">Import JSON</button>
+
+      <div class="hdr-right">
+        <span class="e2ee-status-chip sticky-toast" id="sticky-toast" role="status">SAVED</span>
+        <span class="e2ee-status-chip">
+          <span class="pulse-led"></span>
+          <span id="dashboard-version">v0.3.1</span>
+        </span>
+        <button class="subbar-util-btn" id="btn-import-json" title="Import settings &amp; ledger JSON backup">
+          <svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>IMPORT</span>
+        </button>
         <input type="file" id="input-import-json" accept="application/json" style="display: none;" />
-        <button class="btn" id="btn-export-json">Export JSON Backup</button>
+        <button class="subbar-util-btn" id="btn-export-json" title="Export settings &amp; ledger JSON backup (API keys redacted)">
+          <svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>EXPORT</span>
+        </button>
       </div>
-    </div>
+    </header>
 
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="tutor">🎓 Grammar Tutor &amp; Drills</button>
-      <button class="tab-btn" data-tab="ai">🤖 Local &amp; Cloud AI</button>
-      <button class="tab-btn" data-tab="prefs">⚙️ Dictionary, Sites &amp; Rules</button>
-    </div>
+    <!-- 2-Column Settings Shell -->
+    <div class="settings-shell-layout">
+      <!-- Left Category Rail -->
+      <aside class="settings-left-rail" aria-label="Settings Categories">
+        <div class="settings-rail-search">
+          <svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="text" id="settings-search" placeholder="Search settings..." aria-label="Search settings" />
+          <button type="button" class="search-clear-btn" id="settings-search-clear" aria-label="Clear search">×</button>
+        </div>
 
-    <!-- TAB 1: TUTOR & DRILLS -->
-    <section class="panel active" id="tab-tutor">
-      <div class="grid-4">
-        <div class="stat-card">
-          <div class="num" id="d-total">0</div>
-          <div class="muted">Total Fixes Logged</div>
-        </div>
-        <div class="stat-card">
-          <div class="num" id="d-spelling">0</div>
-          <div class="muted">Typos Fixed</div>
-        </div>
-        <div class="stat-card">
-          <div class="num" id="d-grammar">0</div>
-          <div class="muted">Grammar &amp; Clarity</div>
-        </div>
-        <div class="stat-card">
-          <div class="num" id="d-patterns">0</div>
-          <div class="muted">Tracked Patterns</div>
-        </div>
-      </div>
+        <div class="settings-rail-results" id="settings-search-results"></div>
 
-      <div class="card" id="drill-card">
-        <div class="row">
-          <div>
-            <strong>60-Second Personal Practice Drill</strong>
-            <div class="muted">Built from your own recurring fixes + core grammar rules</div>
-          </div>
-          <span class="pill sky" id="drill-progress">1 / 5</span>
-        </div>
-        <div id="drill-body" style="margin-top: 12px;"></div>
-      </div>
-
-      <div class="card">
-        <div class="row" style="margin-bottom: 10px;">
-          <div>
-            <strong>Personal Mistake Ledger</strong>
-            <div class="muted">Stored 100% locally on your device — never uploaded</div>
-          </div>
-          <button class="btn danger" id="btn-reset-ledger">Clear Ledger</button>
-        </div>
-        <div id="ledger-list"></div>
-      </div>
-    </section>
-
-    <!-- TAB 2: LOCAL & CLOUD AI -->
-    <section class="panel" id="tab-ai">
-      <div class="card" style="display: flex; flex-direction: column; gap: 14px;">
-        <div class="row">
-          <div>
-            <span class="label-with-info">
-              <strong>Offline-Only Privacy Kill Switch</strong>
-              <span class="info-bubble align-left below" tabindex="0" data-tip="Blocks all outbound HTTP requests—including cloud APIs, external servers, and Hugging Face model downloads. Harper and already-cached local browser models continue working offline.">i</span>
+        <nav class="settings-rail-nav" id="settings-rail-nav">
+          <div class="settings-rail-group">INTERFACE</div>
+          <button type="button" class="settings-rail-btn active" data-tab="appearance">
+            <span class="settings-rail-icon">
+              <svg class="ico" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
             </span>
-            <div class="muted">Zero outbound network requests. Local Harper + already-cached browser models stay usable offline.</div>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" id="ai-offline-only" />
-            <span></span>
-          </label>
-        </div>
+            <span>APPEARANCE &amp; THEMES</span>
+          </button>
 
-        <div class="row">
-          <div>
-            <span class="label-with-info">
-              <strong>Auto Sentence-Context AI Checking</strong>
-              <span class="info-bubble align-left" tabindex="0" data-tip="Runs your configured cached Built-In Neural, Ollama, LM Studio, or Bring-Your-Own-Key cloud model automatically ~1 second after you pause typing so subtle real-word typos get underlined inline.">i</span>
+          <div class="settings-rail-group">LEARNING</div>
+          <button type="button" class="settings-rail-btn" data-tab="tutor">
+            <span class="settings-rail-icon">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
             </span>
-            <div class="muted">Automatically checks full sentence context ~1s after you pause typing (using cached Local Neural, Ollama, LM Studio, or Cloud AI).</div>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" id="ai-auto-context" />
-            <span></span>
-          </label>
-        </div>
-      </div>
+            <span>GRAMMAR TUTOR &amp; DRILLS</span>
+          </button>
 
-      <div class="card">
-        <h3 style="margin: 0 0 12px 0;">AI &amp; Neural Grammar Engine (Built-In Local WebGPU/WASM, Ollama, or Bring-Your-Own-Key Cloud)</h3>
-        <div class="field">
-          <label for="ai-provider" class="label-with-info">
-            <span>Provider</span>
-            <span class="info-bubble align-left" tabindex="0" data-tip="Built-In Browser Neural runs locally on WebGPU or CPU WASM after a one-time download (grammar + split only; no API key). Ollama/LM Studio connect to local LLMs. Gemini/Anthropic/OpenAI use your own API key for full tone rewrites and custom AI tutoring.">i</span>
-          </label>
-          <select id="ai-provider">
-            <option value="local_browser">🧠 Built-In Browser Neural Grammar (Free Local WebGPU/WASM — One-Time Download)</option>
-            <option value="ollama">Ollama (Local Server — localhost:11434)</option>
-            <option value="openai_compatible">OpenAI-Compatible (LM Studio / OpenRouter / OpenAI / vLLM)</option>
-            <option value="gemini">Google Gemini (Bring Your Own Key)</option>
-            <option value="anthropic">Anthropic Claude (Bring Your Own Key)</option>
-            <option value="none">None (Offline Harper + Context Rules Only)</option>
-          </select>
-        </div>
+          <div class="settings-rail-group">INTELLIGENCE</div>
+          <button type="button" class="settings-rail-btn" data-tab="ai">
+            <span class="settings-rail-icon">
+              <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>
+            </span>
+            <span>LOCAL &amp; CLOUD AI</span>
+          </button>
 
-        <div id="local-model-box" style="margin-bottom: 12px; padding: 12px; border-radius: 10px; background: #020617; border: 1px solid rgba(56, 189, 248, 0.3);">
-          <div class="field" style="margin-bottom: 8px;">
-            <label for="local-model-select" class="label-with-info">
-              <span>Built-In Neural Grammar Model (Cached Locally in Browser)</span>
-              <span class="info-bubble align-left" tabindex="0" data-tip="Downloaded once from Hugging Face and cached permanently in your browser. CoEdIT Small handles both grammar and sentence splitting (~90 MB); T5-Base focuses on higher grammar accuracy (~238 MB).">i</span>
-            </label>
-            <select id="local-model-select">
-              <option value="vikasghodke/quietchip-grammar-coedit-small-onnx">CoEdIT Small — Recommended: Grammar + Split Long Sentences (~90 MB cached once)</option>
-              <option value="Xenova/t5-base-grammar-correction">T5-Base Grammar Correction — Higher Grammar Accuracy (~238 MB cached once)</option>
-              <option value="Xenova/grammar-synthesis-small">Grammar Synthesis Small — Fastest (~91 MB cached once)</option>
-            </select>
-          </div>
-          <div class="muted" id="local-model-desc" style="margin-bottom: 8px;"></div>
-          <div style="height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-bottom: 8px;">
-            <div id="local-model-bar" style="height: 100%; width: 0%; background: #10b981; transition: width 0.2s ease;"></div>
-          </div>
-          <div class="row">
-            <span class="muted" id="local-model-status">Not downloaded yet.</span>
-            <button class="btn primary" id="btn-preload-local">Download &amp; Cache Model</button>
-          </div>
-        </div>
+          <div class="settings-rail-group">ENGINE &amp; PRIVACY</div>
+          <button type="button" class="settings-rail-btn" data-tab="prefs">
+            <span class="settings-rail-icon">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            </span>
+            <span>DICTIONARY, SITES &amp; RULES</span>
+          </button>
+        </nav>
 
-        <div id="external-ai-fields">
-          <div class="grid-2">
-            <div class="field">
-              <label for="ai-model" class="label-with-info">
-                <span>Model Name</span>
-                <span class="info-bubble align-left" tabindex="0" data-tip="Exact model identifier served by your provider: e.g. llama3.2 (Ollama), gemini-2.5-flash (Gemini), claude-3-5-haiku-latest (Anthropic), or gpt-4o-mini (OpenAI).">i</span>
-              </label>
-              <input type="text" id="ai-model" placeholder="e.g. llama3.2, gemini-2.5-flash, claude-3-5-haiku-latest" />
+        <div class="rail-footer">
+          <div class="rail-footer-title">
+            <span class="pulse-led"></span>
+            <span id="rail-engine-badge">HARPER + LOCAL AI</span>
+          </div>
+          <div class="muted" style="font-size: 10.5px;">Zero paywall · 100% open-source · hover any ? for plain-English help.</div>
+        </div>
+      </aside>
+
+      <!-- Main Scrollable Panel Area -->
+      <main class="main-scroll" id="main-scroll">
+        <div class="panel-inner">
+          <!-- TAB 0: APPEARANCE & COLOR THEMES -->
+          <section class="panel active" id="tab-appearance">
+            <div class="settings-group-card" data-setting-card="colorTheme">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>COLOR SCHEME</span>
+                    <span class="info-bubble align-left below" tabindex="0" data-tip="Instantly themes the Settings Cockpit, the toolbar Popup HUD, and the in-page Floating Action Pill &amp; Fix Popover across all open browser tabs.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 3px;">
+                    Applies across Settings, the toolbar popup HUD, and every in-page floating grammar pill.
+                  </div>
+                </div>
+                <span class="pill emerald" id="active-theme-pill">EMERALD MATRIX</span>
+              </div>
+              <div class="theme-swatch-grid" id="theme-swatch-grid"></div>
             </div>
-            <div class="field">
-              <label for="ai-base-url" class="label-with-info">
-                <span>Base URL</span>
-                <span class="info-bubble align-left" tabindex="0" data-tip="Auto-filled per provider (localhost:11434 for Ollama, localhost:1234/v1 for LM Studio, or official cloud API URL). Custom LAN/self-hosted URLs prompt for one-time Chrome host permission.">i</span>
-              </label>
-              <input type="url" id="ai-base-url" placeholder="http://localhost:11434" />
+
+            <div class="settings-group-card" data-setting-card="livePreview">
+              <div class="settings-group-title">
+                <span>LIVE FLOATING HUD PREVIEW</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Shows how your in-page underlines and floating action bar appear on live websites with the selected color scheme.">?</span>
+              </div>
+              <div class="preview-stage">
+                <div class="preview-sentence">
+                  We <span class="preview-typo">shoudl</span> ship this update <span class="preview-grammar">sooner then</span> expected so everyone gets local-first grammar checks.
+                </div>
+                <div class="preview-bar">
+                  <span class="pulse-led"></span>
+                  <span style="color: var(--text-secondary);">1 typo · 1 grammar</span>
+                  <span class="preview-tag">WebGPU</span>
+                  <span class="preview-btn-pill">Fix Safe (2)</span>
+                  <span class="preview-btn-ghost">Fast</span>
+                  <span class="preview-btn-ghost">✨ Smart Fix</span>
+                </div>
+              </div>
             </div>
-          </div>
 
-          <div class="field">
-            <label for="ai-api-key" class="label-with-info">
-              <span>API Key (blank for local Ollama / LM Studio)</span>
-              <span class="info-bubble align-left" tabindex="0" data-tip="Saved locally in extension storage only, never sent to webpage scripts, and automatically stripped from exported JSON backups.">i</span>
-            </label>
-            <input type="password" id="ai-api-key" placeholder="Optional for local models" />
-          </div>
-        </div>
-
-        <div class="row" style="justify-content: flex-start;">
-          <button class="btn primary" id="btn-save-ai">Save AI Settings</button>
-          <button class="btn" id="btn-test-ai">Test Engine</button>
-        </div>
-        <div id="ai-status" class="status-banner" style="margin-top: 10px;"></div>
-      </div>
-    </section>
-
-    <!-- TAB 3: DICTIONARY, SITES & RULES -->
-    <section class="panel" id="tab-prefs">
-      <div class="card grid-2">
-        <div>
-          <div class="field">
-            <label for="pref-dialect" class="label-with-info">
-              <span>English Dialect</span>
-              <span class="info-bubble align-left below" tabindex="0" data-tip="Selects spelling and regional conventions in Harper (for example, American 'color' vs. British 'colour').">i</span>
-            </label>
-            <select id="pref-dialect">
-              <option value="American">American English</option>
-              <option value="British">British English</option>
-              <option value="Canadian">Canadian English</option>
-              <option value="Australian">Australian English</option>
-              <option value="Indian">Indian English</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="pref-mode" class="label-with-info">
-              <span>Default Mode</span>
-              <span class="info-bubble align-left" tabindex="0" data-tip="Fast Mode prioritizes speed with hover-to-fix popovers. Tutor Mode opens full plain-English grammar lessons alongside every fix.">i</span>
-            </label>
-            <select id="pref-mode">
-              <option value="fast">Fast Mode ("Just Get It Done")</option>
-              <option value="tutor">Tutor Mode ("Learn Grammar")</option>
-            </select>
-          </div>
-        </div>
-
-        <div style="display: flex; flex-direction: column; gap: 14px; justify-content: center;">
-          <div class="row">
-            <div>
-              <span class="label-with-info">
-                <strong>Syntax-Aware Masking</strong>
-                <span class="info-bubble align-left below" tabindex="0" data-tip="Automatically hides fenced code blocks, inline backtick code, URLs, emails, @handles, and camelCase/snake_case variables so technical text is never mangled.">i</span>
-              </span>
-              <div class="muted">Ignore code blocks, URLs, @handles &amp; snake_case</div>
+            <div class="settings-group-card" data-setting-card="displayPrefs">
+              <div class="settings-group-title">
+                <span>HUD &amp; WORKFLOW DISPLAY</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Controls whether the floating action bar appears near focused text boxes and which interaction mode is active by default.">?</span>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Floating Action Pill</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Shows the compact floating pill near your active text box with 1-click Fix Typos, Fix Safe, Smart Fix, readability stats, and quick Settings gear.">?</span>
+                  </span>
+                  <div class="muted">Show 1-click Fix &amp; AI pill next to focused text boxes</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="appearance-badge" />
+                  <span></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Default Workflow Mode</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Fast Mode opens fixes on hover for instant cleanup. Tutor Mode expands plain-English grammar lessons alongside every fix.">?</span>
+                  </span>
+                  <div class="muted">Switch anytime with Alt+Shift+M</div>
+                </div>
+                <div class="segmented" style="width: 240px;">
+                  <button type="button" id="appearance-mode-fast">⚡ FAST</button>
+                  <button type="button" id="appearance-mode-tutor">🎓 TUTOR</button>
+                </div>
+              </div>
             </div>
-            <label class="toggle">
-              <input type="checkbox" id="pref-masking" />
-              <span></span>
-            </label>
-          </div>
-          <div class="row">
-            <div>
-              <span class="label-with-info">
-                <strong>Floating Action Bar</strong>
-                <span class="info-bubble align-left" tabindex="0" data-tip="Displays the compact floating pill near your active text box with 1-click Fix Typos, Fix All, Smart Fix, clarity stats, and the quick Settings gear.">i</span>
-              </span>
-              <div class="muted">Show 1-click Fix Typos &amp; AI pill next to editors</div>
+          </section>
+
+          <!-- TAB 1: TUTOR & DRILLS -->
+          <section class="panel" id="tab-tutor">
+            <div class="grid-4">
+              <div class="stat-card">
+                <div class="num" id="d-total">0</div>
+                <div class="muted">TOTAL FIXES LOGGED</div>
+              </div>
+              <div class="stat-card">
+                <div class="num" id="d-spelling">0</div>
+                <div class="muted">TYPOS FIXED</div>
+              </div>
+              <div class="stat-card">
+                <div class="num" id="d-grammar">0</div>
+                <div class="muted">GRAMMAR &amp; CLARITY</div>
+              </div>
+              <div class="stat-card">
+                <div class="num" id="d-patterns">0</div>
+                <div class="muted">TRACKED PATTERNS</div>
+              </div>
             </div>
-            <label class="toggle">
-              <input type="checkbox" id="pref-badge" />
-              <span></span>
-            </label>
-          </div>
-        </div>
-      </div>
 
-      <div class="grid-2">
-        <div class="card">
-          <h3 style="margin: 0 0 8px 0;" class="label-with-info">
-            <span>Personal Dictionary</span>
-            <span class="info-bubble align-left" tabindex="0" data-tip="Words, names, brands, or specialized jargon added here are imported directly into Harper so they are never flagged as misspellings.">i</span>
-          </h3>
-          <div class="row">
-            <input type="text" id="input-dict-word" placeholder="Add word or name…" />
-            <button class="btn primary" id="btn-add-dict">Add</button>
-          </div>
-          <div class="chip-list" id="dict-list"></div>
-        </div>
+            <div class="settings-group-card" id="drill-card" data-setting-card="practiceDrill">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>60-SECOND PERSONAL PRACTICE DRILL</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Interactive mini-quizzes generated directly from your own recurring fixes plus core grammar rules. Answering builds your local mastery streak.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 2px;">Built from your own recurring fixes + core grammar rules</div>
+                </div>
+                <span class="pill sky" id="drill-progress">1 / 5</span>
+              </div>
+              <div id="drill-body"></div>
+            </div>
 
-        <div class="card">
-          <h3 style="margin: 0 0 8px 0;" class="label-with-info">
-            <span>Site Controls</span>
-            <span class="info-bubble align-left" tabindex="0" data-tip="Blocklist runs everywhere except domains you exclude (like banking or sensitive portals). Allowlist disables AIM Grammar everywhere except sites you explicitly approve.">i</span>
-          </h3>
-          <div class="field">
-            <label for="pref-site-mode">Mode</label>
-            <select id="pref-site-mode">
-              <option value="blocklist">Blocklist (Run everywhere except listed sites)</option>
-              <option value="allowlist">Allowlist (Run ONLY on listed sites)</option>
-            </select>
-          </div>
-          <div class="row">
-            <input type="text" id="input-domain" placeholder="e.g. bank.example.com" />
-            <button class="btn primary" id="btn-add-domain">Add</button>
-          </div>
-          <div class="chip-list" id="domain-list"></div>
-        </div>
-      </div>
+            <div class="settings-group-card" data-setting-card="mistakeLedger">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>PERSONAL MISTAKE LEDGER</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Tracks your recurring typo and grammar patterns 100% locally in browser storage so Tutor Mode can personalize drills. Never uploaded.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 2px;">Stored 100% locally on your device — never uploaded</div>
+                </div>
+                <button class="danger-btn" id="btn-reset-ledger">CLEAR LEDGER</button>
+              </div>
+              <div id="ledger-list"></div>
+            </div>
+          </section>
 
-      <div class="card">
-        <h3 style="margin: 0 0 6px 0;" class="label-with-info">
-          <span>Ignored Rules</span>
-          <span class="info-bubble align-left" tabindex="0" data-tip="Individual grammar or style rules you clicked 'Ignore rule' on while typing. Click × on any chip to re-enable that rule.">i</span>
-        </h3>
-        <div class="muted">Click × to re-enable a rule you previously ignored.</div>
-        <div class="chip-list" id="disabled-rules-list"></div>
-      </div>
-    </section>
+          <!-- TAB 2: LOCAL & CLOUD AI -->
+          <section class="panel" id="tab-ai">
+            <div class="settings-group-card" data-setting-card="privacyAi">
+              <div class="settings-group-title">PRIVACY &amp; AUTOMATION GUARDS</div>
+
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Offline-Only Privacy Kill Switch</strong>
+                    <span class="info-bubble align-left below" tabindex="0" data-tip="Blocks all outbound HTTP requests—including cloud APIs, external servers, and Hugging Face model downloads. Harper and already-cached local browser models continue working offline.">?</span>
+                  </span>
+                  <div class="muted">Zero outbound network requests. Local Harper + already-cached browser models stay usable offline.</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="ai-offline-only" />
+                  <span></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Auto Sentence-Context AI Checking</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Runs your configured cached Built-In Neural, Ollama, LM Studio, or Bring-Your-Own-Key cloud model automatically ~1 second after you pause typing so subtle real-word typos get underlined inline.">?</span>
+                  </span>
+                  <div class="muted">Automatically checks full sentence context ~1s after you pause typing.</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="ai-auto-context" />
+                  <span></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="aiEngine">
+              <div class="settings-group-title">
+                <span>AI &amp; NEURAL GRAMMAR ENGINE</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Choose between free Built-In Browser Neural (WebGPU/WASM), local Ollama/LM Studio servers, or your own cloud API key (Gemini, Claude, OpenAI).">?</span>
+              </div>
+
+              <div class="field">
+                <label for="ai-provider" class="label-with-info">
+                  <span>Provider</span>
+                  <span class="info-bubble align-left" tabindex="0" data-tip="Built-In Browser Neural runs locally on WebGPU or CPU WASM after a one-time download (grammar + split only; no API key). Ollama/LM Studio connect to local LLMs. Gemini/Anthropic/OpenAI use your own API key for full tone rewrites and custom AI tutoring.">?</span>
+                </label>
+                <select id="ai-provider">
+                  <option value="local_browser">Built-In Browser Neural Grammar (Free Local WebGPU/WASM — One-Time Download)</option>
+                  <option value="ollama">Ollama (Local Server — localhost:11434)</option>
+                  <option value="openai_compatible">OpenAI-Compatible (LM Studio / OpenRouter / OpenAI / vLLM)</option>
+                  <option value="gemini">Google Gemini (Bring Your Own Key)</option>
+                  <option value="anthropic">Anthropic Claude (Bring Your Own Key)</option>
+                  <option value="none">None (Offline Harper + Context Rules Only)</option>
+                </select>
+              </div>
+
+              <div id="local-model-box" class="local-neural-box">
+                <div class="field">
+                  <label for="local-model-select" class="label-with-info">
+                    <span>Built-In Neural Grammar Model (Cached Locally)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Downloaded once from Hugging Face and cached permanently in your browser. CoEdIT Small handles both grammar and sentence splitting (~90 MB); T5-Base focuses on higher grammar accuracy (~238 MB).">?</span>
+                  </label>
+                  <select id="local-model-select">
+                    <option value="vikasghodke/quietchip-grammar-coedit-small-onnx">CoEdIT Small — Recommended: Grammar + Split Long Sentences (~90 MB cached once)</option>
+                    <option value="Xenova/t5-base-grammar-correction">T5-Base Grammar Correction — Higher Grammar Accuracy (~238 MB cached once)</option>
+                    <option value="Xenova/grammar-synthesis-small">Grammar Synthesis Small — Fastest (~91 MB cached once)</option>
+                  </select>
+                </div>
+                <div class="muted" id="local-model-desc"></div>
+                <div class="progress-track">
+                  <div id="local-model-bar" class="progress-fill"></div>
+                </div>
+                <div class="row">
+                  <span class="muted" id="local-model-status">Not downloaded yet.</span>
+                  <button class="neon-cta-btn" id="btn-preload-local">DOWNLOAD &amp; CACHE MODEL</button>
+                </div>
+              </div>
+
+              <div id="external-ai-fields" style="display: flex; flex-direction: column; gap: 11px;">
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="ai-model" class="label-with-info">
+                      <span>Model Name</span>
+                      <span class="info-bubble align-left" tabindex="0" data-tip="Exact model identifier served by your provider: e.g. llama3.2 (Ollama), gemini-2.5-flash (Gemini), claude-3-5-haiku-latest (Anthropic), or gpt-4o-mini (OpenAI).">?</span>
+                    </label>
+                    <input type="text" id="ai-model" placeholder="e.g. llama3.2, gemini-2.5-flash, claude-3-5-haiku-latest" />
+                  </div>
+                  <div class="field">
+                    <label for="ai-base-url" class="label-with-info">
+                      <span>Base URL</span>
+                      <span class="info-bubble align-left" tabindex="0" data-tip="Auto-filled per provider (localhost:11434 for Ollama, localhost:1234/v1 for LM Studio, or official cloud API URL). Custom LAN/self-hosted URLs prompt for one-time Chrome host permission.">?</span>
+                    </label>
+                    <input type="url" id="ai-base-url" placeholder="http://localhost:11434" />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="ai-api-key" class="label-with-info">
+                    <span>API Key (Blank for Local Ollama / LM Studio)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Saved locally in extension storage only, never sent to webpage scripts, and automatically stripped from exported JSON backups.">?</span>
+                  </label>
+                  <input type="password" id="ai-api-key" placeholder="Optional for local models" />
+                </div>
+              </div>
+
+              <div class="row" style="justify-content: flex-start;">
+                <button class="neon-cta-btn" id="btn-save-ai">SAVE AI SETTINGS</button>
+                <button class="subbar-util-btn" id="btn-test-ai">TEST ENGINE</button>
+              </div>
+              <div id="ai-status" class="status-banner"></div>
+            </div>
+          </section>
+
+          <!-- TAB 3: DICTIONARY, SITES & RULES -->
+          <section class="panel" id="tab-prefs">
+            <div class="settings-group-card" data-setting-card="languageRules">
+              <div class="settings-group-title">LANGUAGE, DIALECT &amp; PARSING</div>
+              <div class="grid-2">
+                <div style="display: flex; flex-direction: column; gap: 11px;">
+                  <div class="field">
+                    <label for="pref-dialect" class="label-with-info">
+                      <span>English Dialect</span>
+                      <span class="info-bubble align-left below" tabindex="0" data-tip="Selects spelling and regional conventions in Harper (for example, American 'color' vs. British 'colour').">?</span>
+                    </label>
+                    <select id="pref-dialect">
+                      <option value="American">American English</option>
+                      <option value="British">British English</option>
+                      <option value="Canadian">Canadian English</option>
+                      <option value="Australian">Australian English</option>
+                      <option value="Indian">Indian English</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pref-mode" class="label-with-info">
+                      <span>Default Mode</span>
+                      <span class="info-bubble align-left" tabindex="0" data-tip="Fast Mode prioritizes speed with hover-to-fix popovers. Tutor Mode opens full plain-English grammar lessons alongside every fix.">?</span>
+                    </label>
+                    <select id="pref-mode">
+                      <option value="fast">Fast Mode ("Just Get It Done")</option>
+                      <option value="tutor">Tutor Mode ("Learn Grammar")</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style="display: flex; flex-direction: column; justify-content: center; gap: 6px;">
+                  <div class="setting-row">
+                    <div>
+                      <span class="label-with-info">
+                        <strong>Syntax-Aware Masking</strong>
+                        <span class="info-bubble align-left below" tabindex="0" data-tip="Automatically hides fenced code blocks, inline backtick code, URLs, emails, @handles, and camelCase/snake_case variables so technical text is never mangled.">?</span>
+                      </span>
+                      <div class="muted">Ignore code blocks, URLs, @handles &amp; snake_case</div>
+                    </div>
+                    <label class="toggle">
+                      <input type="checkbox" id="pref-masking" />
+                      <span></span>
+                    </label>
+                  </div>
+                  <div class="setting-row">
+                    <div>
+                      <span class="label-with-info">
+                        <strong>Floating Action Bar</strong>
+                        <span class="info-bubble align-left" tabindex="0" data-tip="Displays the compact floating pill near your active text box with 1-click Fix Typos, Fix All, Smart Fix, clarity stats, and the quick Settings gear.">?</span>
+                      </span>
+                      <div class="muted">Show 1-click Fix Typos &amp; AI pill next to editors</div>
+                    </div>
+                    <label class="toggle">
+                      <input type="checkbox" id="pref-badge" />
+                      <span></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="settings-group-card" data-setting-card="personalDictionary">
+                <div class="settings-group-title">
+                  <span>PERSONAL DICTIONARY</span>
+                  <span class="info-bubble align-left" tabindex="0" data-tip="Words, names, brands, or specialized jargon added here are imported directly into Harper so they are never flagged as misspellings.">?</span>
+                </div>
+                <div class="row">
+                  <input type="text" id="input-dict-word" placeholder="Add word or name…" />
+                  <button class="neon-cta-btn" id="btn-add-dict">ADD</button>
+                </div>
+                <div class="chip-list" id="dict-list"></div>
+              </div>
+
+              <div class="settings-group-card" data-setting-card="siteControls">
+                <div class="settings-group-title">
+                  <span>SITE CONTROLS</span>
+                  <span class="info-bubble align-left" tabindex="0" data-tip="Blocklist runs everywhere except domains you exclude (like banking or sensitive portals). Allowlist disables AIM Grammar everywhere except sites you explicitly approve.">?</span>
+                </div>
+                <div class="field">
+                  <label for="pref-site-mode">Filter Mode</label>
+                  <select id="pref-site-mode">
+                    <option value="blocklist">Blocklist (Run everywhere except listed sites)</option>
+                    <option value="allowlist">Allowlist (Run ONLY on listed sites)</option>
+                  </select>
+                </div>
+                <div class="row">
+                  <input type="text" id="input-domain" placeholder="e.g. bank.example.com" />
+                  <button class="neon-cta-btn" id="btn-add-domain">ADD</button>
+                </div>
+                <div class="chip-list" id="domain-list"></div>
+              </div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="ignoredRules">
+              <div class="settings-group-title">
+                <span>IGNORED RULES</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Individual grammar or style rules you clicked 'Ignore rule' on while typing. Click × on any chip to re-enable that rule.">?</span>
+              </div>
+              <div class="muted">Click × to re-enable a rule you previously ignored.</div>
+              <div class="chip-list" id="disabled-rules-list"></div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
   </div>
 
   <script src="dashboard.js"></script>

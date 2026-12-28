@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   AimAIClient,
+  COLOR_THEMES,
   DEFAULT_SETTINGS,
   applySingleSuggestion,
   buildGrammarLesson,
@@ -172,5 +173,33 @@ describe('EGM Audit Regressions (@aim-grammar/core)', () => {
     const restored = importUserData(exported, full);
     expect(restored.settings.ai.apiKey).toBe('top-secret');
     expect(restored.ledger.totalFixes).toBe(1);
+  });
+
+  it('validates all 6 AIM-Connect color themes, propagates theme to content scripts, and round-trips via JSON backup', () => {
+    expect(DEFAULT_SETTINGS.theme).toBe('emerald');
+    expect(COLOR_THEMES.map((t) => t.id)).toEqual([
+      'emerald',
+      'oled',
+      'light',
+      'navy',
+      'cyber',
+      'amber',
+    ]);
+
+    const invalidMerged = mergeSettings({
+      theme: 'rainbow-invalid' as unknown as 'emerald',
+    });
+    expect(invalidMerged.theme).toBe('emerald');
+
+    const navySettings = mergeSettings({ theme: 'navy' });
+    expect(navySettings.theme).toBe('navy');
+
+    const tabSettings = toContentScriptSettings(navySettings);
+    expect(tabSettings.theme).toBe('navy');
+    expect('apiKey' in tabSettings.ai).toBe(false);
+
+    const backupJson = JSON.stringify(exportUserData(navySettings, createEmptyLedger()));
+    const restored = importUserData(backupJson, DEFAULT_SETTINGS);
+    expect(restored.settings.theme).toBe('navy');
   });
 });

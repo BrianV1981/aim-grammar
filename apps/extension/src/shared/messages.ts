@@ -38,7 +38,7 @@ export type ExtensionRequest =
   | { type: 'EXPLAIN_ISSUE_AI'; sentence: string; issue: GrammarIssue }
   | { type: 'PRELOAD_LOCAL_MODEL'; modelId?: string }
   | { type: 'GET_LOCAL_MODEL_STATUS' }
-  | { type: 'OPEN_DASHBOARD'; tab?: 'tutor' | 'ai' | 'prefs' }
+  | { type: 'OPEN_DASHBOARD'; tab?: 'appearance' | 'tutor' | 'ai' | 'prefs' }
   | { type: 'GET_DRILLS'; limit?: number }
   | { type: 'RESET_LEDGER' }
   | { type: 'IMPORT_BACKUP'; json: string }

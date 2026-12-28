@@ -246,7 +246,7 @@ const overlay = new ShadowOverlay({
     }
   },
 
-  onOpenSettings: (tab?: 'tutor' | 'ai' | 'prefs') => {
+  onOpenSettings: (tab?: 'appearance' | 'tutor' | 'ai' | 'prefs') => {
     sendRuntimeMessage({ type: 'OPEN_DASHBOARD', tab }).catch((err) => {
       if (isContextInvalidatedError(err)) overlay.showReloadNotice();
     });
@@ -576,6 +576,7 @@ chrome.runtime.onMessage.addListener((msg: TabCommandMessage) => {
   if (msg.type === 'SETTINGS_UPDATED') {
     settings = msg.settings;
     localStatus = msg.localStatus;
+    overlay.setTheme(settings.theme);
     if (!isEnabledOnCurrentSite()) {
       activeIssues = [];
       overlay.hideAll();
@@ -605,6 +606,7 @@ sendRuntimeMessage({ type: 'GET_CONTENT_STATE' })
   .then((state) => {
     settings = state.settings;
     localStatus = state.localStatus;
+    overlay.setTheme(settings.theme);
     const focused = findEditableRoot(document.activeElement);
     if (focused && isEnabledOnCurrentSite()) {
       activeEditor = focused;
