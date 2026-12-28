@@ -575,6 +575,7 @@ export interface OverlayRenderOptions {
   hasSelection?: boolean;
   selectionLength?: number;
   localStatus?: LocalModelStatus;
+  checking?: boolean;
 }
 
 export class ShadowOverlay {
@@ -839,7 +840,9 @@ export class ShadowOverlay {
 
     const counts = document.createElement('span');
     counts.className = 'ag-counts';
-    if (issues.length === 0) {
+    if (options.checking && issues.length === 0) {
+      counts.textContent = 'Checking…';
+    } else if (issues.length === 0) {
       counts.textContent = 'Clean';
     } else if (spellingCount > 0 && grammarCount > 0) {
       counts.textContent = `${spellingCount} typo${spellingCount === 1 ? '' : 's'} · ${grammarCount} grammar`;
@@ -1010,7 +1013,16 @@ export class ShadowOverlay {
 
     this.barEl.style.display = 'flex';
     const barRect = this.barEl.getBoundingClientRect();
-    const top = Math.min(window.innerHeight - barRect.height - 8, editorRect.bottom + 6);
+    const spaceBelow = window.innerHeight - editorRect.bottom - 8;
+    const spaceAbove = editorRect.top - 8;
+    let top: number;
+    if (spaceBelow >= barRect.height + 6) {
+      top = editorRect.bottom + 6;
+    } else if (spaceAbove >= barRect.height + 6) {
+      top = editorRect.top - barRect.height - 8;
+    } else {
+      top = Math.max(8, Math.min(window.innerHeight - barRect.height - 8, editorRect.bottom + 6));
+    }
     const left = Math.max(
       8,
       Math.min(window.innerWidth - barRect.width - 8, editorRect.right - barRect.width),

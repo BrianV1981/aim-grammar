@@ -43,6 +43,7 @@ let lintDebounceTimer: number | null = null;
 let contextAiTimer: number | null = null;
 let rafRenderId: number | null = null;
 let lastHasSelection = false;
+let lintPending = false;
 let lintSeq = 0;
 
 interface UndoSnapshot {
@@ -84,6 +85,7 @@ function renderOverlayForActive(): void {
   overlay.render(activeEditor, activeIssues, settings, {
     ...selMeta,
     localStatus,
+    checking: lintPending,
   });
 }
 
@@ -460,10 +462,16 @@ function scheduleLint(delayMs = 260): void {
 
   const target = activeEditor;
   const seq = ++lintSeq;
+  const currentVal = getEditorText(target);
+  lintPending = currentVal.trim().length > 0;
   lintDebounceTimer = window.setTimeout(async () => {
-    if (target !== activeEditor || !document.contains(target)) return;
+    if (target !== activeEditor || !document.contains(target)) {
+      lintPending = false;
+      return;
+    }
     const text = getEditorText(target);
     if (!text.trim()) {
+      lintPending = false;
       activeIssues = [];
       renderOverlayForActive();
       return;
@@ -471,6 +479,7 @@ function scheduleLint(delayMs = 260): void {
     try {
       const { issues } = await sendRuntimeMessage({ type: 'LINT_TEXT', text });
       if (seq !== lintSeq || target !== activeEditor || getEditorText(target) !== text) return;
+      lintPending = false;
       activeIssues = issues;
       renderOverlayForActive();
 
@@ -498,6 +507,7 @@ function scheduleLint(delayMs = 260): void {
         }, 1050);
       }
     } catch (err) {
+      if (seq === lintSeq) lintPending = false;
       if (isContextInvalidatedError(err)) {
         overlay.showReloadNotice();
       }
@@ -517,6 +527,7 @@ function handleFocusIn(e: FocusEvent): void {
     return;
   }
   scheduleLint(120);
+  renderOverlayForActive();
 }
 
 function handleInput(e: Event): void {
@@ -527,6 +538,7 @@ function handleInput(e: Event): void {
   activeIssues = [];
   if (!isEnabledOnCurrentSite()) return;
   scheduleLint(260);
+  renderOverlayForActive();
 }
 
 document.addEventListener('focusin', handleFocusIn, true);
@@ -610,7 +622,8 @@ sendRuntimeMessage({ type: 'GET_CONTENT_STATE' })
     const focused = findEditableRoot(document.activeElement);
     if (focused && isEnabledOnCurrentSite()) {
       activeEditor = focused;
-      scheduleLint(150);
+      scheduleLint(100);
+      renderOverlayForActive();
     }
   })
   .catch(() => {

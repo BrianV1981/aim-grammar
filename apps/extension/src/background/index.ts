@@ -341,6 +341,10 @@ export async function handleExtensionRequest(
 
     case 'GET_CONTENT_STATE': {
       const settings = await loadSettings();
+      // Eagerly warm up Harper WASM inside real browser Service Workers so the first keystroke lints in <5ms
+      if (typeof process === 'undefined') {
+        void getLinter(settings.dialect).catch(() => {});
+      }
       const localStatus = await getHydratedLocalStatus(settings.ai.model);
       return { settings: toContentScriptSettings(settings), localStatus };
     }
