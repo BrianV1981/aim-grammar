@@ -1,4 +1,5 @@
 import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
+import { formatVoiceDnaConstraint } from './voiceDna.js';
 import type {
   AIProviderConfig,
   EngineCapabilities,
@@ -8,6 +9,7 @@ import type {
   RewritePreset,
   RewriteResult,
   TutorExplanationResult,
+  VoiceDnaProfile,
 } from './types.js';
 
 export type FetchLike = typeof fetch;
@@ -238,6 +240,7 @@ export class AimAIClient {
     config: AIProviderConfig,
     offlineOnly = false,
     syntaxMasking = true,
+    voiceDna?: VoiceDnaProfile,
   ): Promise<RewriteResult> {
     const placeholders: Array<{ token: string; original: string }> = [];
     let promptInput = text;
@@ -261,6 +264,7 @@ export class AimAIClient {
     const systemPrompt = [
       'You are an expert writing coach for aim-grammar.',
       PRESET_INSTRUCTIONS[preset],
+      formatVoiceDnaConstraint(voiceDna),
       placeholders.length > 0
         ? 'Preserve every [[CODE_N]] placeholder verbatim in its exact position.'
         : '',

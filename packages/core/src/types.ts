@@ -22,6 +22,15 @@ export interface SlangLookupResult {
   sfw: boolean;
 }
 
+export interface VoiceDnaProfile {
+  samplesAnalyzed: number;
+  avgSentenceWords: number;
+  contractionRatio: number;
+  exclamationRate: number;
+  formalityScore: number;
+  styleTag: string;
+}
+
 export type ColorTheme = 'emerald' | 'oled' | 'light' | 'navy' | 'cyber' | 'amber';
 
 export interface ColorThemeSpec {
@@ -188,6 +197,10 @@ export interface UserSettings {
   siteRegisters: Record<string, WritingRegister>;
   liveSlangLookup: boolean;
   slangSfwFilter: boolean;
+  antiAiSlop: boolean;
+  showToneRadar: boolean;
+  doubleClickThesaurus: boolean;
+  voiceDna: VoiceDnaProfile;
   siteFilterMode: SiteFilterMode;
   blockedDomains: string[];
   allowedDomains: string[];

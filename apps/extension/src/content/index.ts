@@ -2,6 +2,7 @@ import {
   DEFAULT_SETTINGS,
   isDomainEnabled,
   issueMatchesText,
+  lookupOfflineDictionary,
   resolveOverlappingIssues,
   toContentScriptSettings,
   type BulkFixScope,
@@ -638,15 +639,57 @@ document.addEventListener(
     overlay.showSlangLookup(term, anchor, { loading: true });
     try {
       const res = await sendRuntimeMessage({ type: 'LOOKUP_SLANG', term });
-      overlay.showSlangLookup(term, anchor, {
-        result: res.result,
-        offlineBlocked: res.offlineBlocked,
-        liveEnabled: settings.liveSlangLookup,
-      });
+      if (res.result) {
+        overlay.showSlangLookup(term, anchor, {
+          result: res.result,
+          offlineBlocked: res.offlineBlocked,
+          liveEnabled: settings.liveSlangLookup,
+        });
+      } else {
+        const dictHit = lookupOfflineDictionary(term);
+        if (dictHit) {
+          overlay.showDictionaryLookup(term, anchor, dictHit);
+        } else {
+          overlay.showSlangLookup(term, anchor, {
+            result: null,
+            offlineBlocked: res.offlineBlocked,
+            liveEnabled: settings.liveSlangLookup,
+          });
+        }
+      }
     } catch (err) {
       overlay.closeLookup();
       handleRuntimeError(err, 'Slang lookup failed.');
     }
+  },
+  true,
+);
+
+// Double-click Offline Micro-Dictionary & Register-Ranked Thesaurus inside active editors
+document.addEventListener(
+  'dblclick',
+  (e: MouseEvent) => {
+    if (!settings.doubleClickThesaurus || !isEnabledOnCurrentSite()) return;
+    const rawTarget = resolveEventTarget(e);
+    const editable = findEditableRoot(rawTarget);
+    if (!editable) return;
+
+    const sel = getEditorSelection(editable);
+    const word = sel.text.trim();
+    if (sel.isCollapsed || !/^[A-Za-z]{2,28}$/.test(word)) return;
+
+    const dictHit = lookupOfflineDictionary(word);
+    if (!dictHit) return;
+
+    const beforeFull = getEditorText(editable);
+    const anchor = { x: e.clientX, y: e.clientY };
+    overlay.showDictionaryLookup(word, anchor, dictHit, (replacement) => {
+      if (!document.contains(editable) || getEditorText(editable) !== beforeFull) return;
+      lastUndoSnapshot = { editor: editable, text: beforeFull };
+      replaceEditorSelection(editable, sel, replacement);
+      overlay.showToast(`Swapped "${word}" → "${replacement}"`, { canUndo: true });
+      scheduleLint(80);
+    });
   },
   true,
 );

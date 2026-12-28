@@ -11,9 +11,11 @@ import type {
   MistakeLedger,
   SiteFilterMode,
   UserSettings,
+  VoiceDnaProfile,
   WritingRegister,
 } from './types.js';
 import { createEmptyLedger } from './tutor.js';
+import { createDefaultVoiceDna } from './voiceDna.js';
 
 export const COLOR_THEMES: readonly ColorThemeSpec[] = [
   {
@@ -120,6 +122,10 @@ export const DEFAULT_SETTINGS: UserSettings = {
   siteRegisters: {},
   liveSlangLookup: false,
   slangSfwFilter: true,
+  antiAiSlop: true,
+  showToneRadar: true,
+  doubleClickThesaurus: true,
+  voiceDna: createDefaultVoiceDna(),
   siteFilterMode: 'blocklist',
   blockedDomains: [],
   allowedDomains: [],
@@ -170,6 +176,35 @@ function sanitizeLexiconPacks(val: unknown, fallback: LexiconPackId[]): LexiconP
     }
   }
   return Array.from(seen);
+}
+
+function sanitizeVoiceDna(val: unknown): VoiceDnaProfile {
+  const def = createDefaultVoiceDna();
+  if (!val || typeof val !== 'object') return def;
+  const v = val as Partial<VoiceDnaProfile>;
+  return {
+    samplesAnalyzed:
+      typeof v.samplesAnalyzed === 'number' && v.samplesAnalyzed >= 0
+        ? Math.floor(v.samplesAnalyzed)
+        : def.samplesAnalyzed,
+    avgSentenceWords:
+      typeof v.avgSentenceWords === 'number' && v.avgSentenceWords > 0
+        ? v.avgSentenceWords
+        : def.avgSentenceWords,
+    contractionRatio:
+      typeof v.contractionRatio === 'number' && v.contractionRatio >= 0 && v.contractionRatio <= 1
+        ? v.contractionRatio
+        : def.contractionRatio,
+    exclamationRate:
+      typeof v.exclamationRate === 'number' && v.exclamationRate >= 0 && v.exclamationRate <= 1
+        ? v.exclamationRate
+        : def.exclamationRate,
+    formalityScore:
+      typeof v.formalityScore === 'number' && v.formalityScore >= 0 && v.formalityScore <= 1
+        ? v.formalityScore
+        : def.formalityScore,
+    styleTag: typeof v.styleTag === 'string' && v.styleTag.trim() ? v.styleTag.trim() : def.styleTag,
+  };
 }
 
 function sanitizeSiteRegisters(val: unknown): Record<string, WritingRegister> {
@@ -240,6 +275,19 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
       typeof partial.slangSfwFilter === 'boolean'
         ? partial.slangSfwFilter
         : DEFAULT_SETTINGS.slangSfwFilter,
+    antiAiSlop:
+      typeof partial.antiAiSlop === 'boolean'
+        ? partial.antiAiSlop
+        : DEFAULT_SETTINGS.antiAiSlop,
+    showToneRadar:
+      typeof partial.showToneRadar === 'boolean'
+        ? partial.showToneRadar
+        : DEFAULT_SETTINGS.showToneRadar,
+    doubleClickThesaurus:
+      typeof partial.doubleClickThesaurus === 'boolean'
+        ? partial.doubleClickThesaurus
+        : DEFAULT_SETTINGS.doubleClickThesaurus,
+    voiceDna: sanitizeVoiceDna(partial.voiceDna),
     siteFilterMode:
       partial.siteFilterMode && VALID_SITE_MODES.has(partial.siteFilterMode)
         ? partial.siteFilterMode
@@ -285,6 +333,10 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
     siteRegisters: { ...settings.siteRegisters },
     liveSlangLookup: settings.liveSlangLookup,
     slangSfwFilter: settings.slangSfwFilter,
+    antiAiSlop: settings.antiAiSlop,
+    showToneRadar: settings.showToneRadar,
+    doubleClickThesaurus: settings.doubleClickThesaurus,
+    voiceDna: { ...settings.voiceDna },
     siteFilterMode: settings.siteFilterMode,
     blockedDomains: [...settings.blockedDomains],
     allowedDomains: [...settings.allowedDomains],

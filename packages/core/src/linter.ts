@@ -8,6 +8,7 @@ import {
   type Linter,
   type Suggestion,
 } from 'harper.js';
+import { runAiSlopRules } from './aiSlopRules.js';
 import {
   detectMergedWords,
   detectStrayPunctuationWords,
@@ -217,6 +218,7 @@ export interface LintRequestOptions {
   enabledLexiconPacks?: LexiconPackId[];
   siteRegister?: WritingRegister;
   codeSwitchingShield?: boolean;
+  antiAiSlop?: boolean;
   disabledRules?: string[];
   language?: 'plaintext' | 'markdown';
 }
@@ -521,6 +523,14 @@ export class AimLinter {
         for (const ri of registerIssues) {
           if (useMasking && overlapsMaskedRange(ri.span, maskedRanges)) continue;
           issues.push(ri);
+        }
+      }
+
+      if (options.antiAiSlop) {
+        const slopIssues = runAiSlopRules(text, maskedText, disabledRules);
+        for (const si of slopIssues) {
+          if (useMasking && overlapsMaskedRange(si.span, maskedRanges)) continue;
+          issues.push(si);
         }
       }
 

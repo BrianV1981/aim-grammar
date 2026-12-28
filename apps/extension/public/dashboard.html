@@ -1077,6 +1077,66 @@
               </div>
             </div>
 
+            <div class="settings-group-card" data-setting-card="voiceCraft">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>ANTI-AI-SLOP, VOICE DNA &amp; CRAFT RADAR</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Catches robotic LLM clichés offline, learns a compact 100% local Voice DNA cadence fingerprint to keep AI rewrites sounding like you, enables double-click offline synonyms, and surfaces real-time Tone &amp; Craft telemetry.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 2px;">Keep your authentic voice — never sound like boilerplate corporate AI.</div>
+                </div>
+                <span class="pill emerald" id="voice-dna-tag">BALANCED &amp; HUMAN</span>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Anti-AI-Slop Cliché Shield</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Flags overused LLM/corporate phrases like 'delve into', 'rich tapestry', 'seamlessly integrate', and 'utilize' offline with punchy human replacements.">?</span>
+                  </span>
+                  <div class="muted">Highlight generic AI buzzwords with punchy human swaps</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="pref-anti-slop" />
+                  <span></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Double-Click Offline Thesaurus</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Double-click any word inside a text box for instant offline definitions, antonyms, and register-ranked synonyms (Casual, Neutral, Formal, Punchy) with 1-click casing-preserving swap.">?</span>
+                  </span>
+                  <div class="muted">100% offline WordNet-aligned definitions &amp; synonyms on double-click</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="pref-dblclick-thesaurus" />
+                  <span></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Local Tone &amp; Craft Radar</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Displays live local tone detection (Direct, Friendly, Formal, Urgent, Blunt, Hedging) alongside readability stats, with word-echo and sticky-sentence glue telemetry on hover.">?</span>
+                  </span>
+                  <div class="muted">Show live Tone badge &amp; Craft tooltip in the floating pill</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="pref-tone-radar" />
+                  <span></span>
+                </label>
+              </div>
+
+              <div class="row" style="padding-top: 8px; border-top: 1px solid var(--border-hairline);">
+                <div class="muted" id="voice-dna-stats">Voice DNA: learning locally as you write (0 samples)</div>
+                <button class="subbar-util-btn" id="btn-reset-voice-dna" style="height: 28px;">RESET VOICE DNA</button>
+              </div>
+            </div>
+
             <div class="grid-2">
               <div class="settings-group-card" data-setting-card="personalDictionary">
                 <div class="settings-group-title">

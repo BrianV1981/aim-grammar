@@ -17,6 +17,7 @@ import {
   resolveOverlappingIssues,
   resolveSiteRegister,
   toContentScriptSettings,
+  updateVoiceDna,
   type EnglishDialect,
   type GrammarIssue,
   type LocalModelStatus,
@@ -506,6 +507,7 @@ export async function handleExtensionRequest(
         enabledLexiconPacks: settings.enabledLexiconPacks,
         siteRegister: register,
         codeSwitchingShield: settings.codeSwitchingShield,
+        antiAiSlop: settings.antiAiSlop,
         disabledRules: settings.disabledRules,
         language: request.language ?? 'plaintext',
       });
@@ -645,6 +647,13 @@ export async function handleExtensionRequest(
           request.sourceText,
         );
         await saveLedger(ledger);
+        if (request.sourceText.length >= 40) {
+          const current = await loadSettings();
+          const nextDna = updateVoiceDna(current.voiceDna, request.sourceText);
+          if (nextDna.samplesAnalyzed !== current.voiceDna.samplesAnalyzed) {
+            await saveSettings({ ...current, voiceDna: nextDna });
+          }
+        }
       });
       return { recorded: true };
     }
@@ -744,6 +753,7 @@ export async function handleExtensionRequest(
         settings.ai,
         settings.offlineOnly,
         settings.syntaxMasking,
+        settings.voiceDna,
       );
       return { result };
     }

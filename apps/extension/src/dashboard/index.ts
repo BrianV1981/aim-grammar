@@ -1,6 +1,7 @@
 import {
   COLOR_THEMES,
   LEXICON_PACKS,
+  createDefaultVoiceDna,
   exportUserData,
   getDefaultProviderConfig,
   getLocalBrowserModelSpec,
@@ -99,6 +100,12 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     tab: 'prefs',
     title: 'Code-Switching Shield & Slang Decoder Lens',
     keywords: 'urban dictionary slang decoder alt click register code switching formal casual sfw',
+  },
+  {
+    id: 'voiceCraft',
+    tab: 'prefs',
+    title: 'Anti-AI-Slop, Voice DNA & Craft Radar',
+    keywords: 'slop ai cliche voice dna thesaurus synonyms dictionary double click tone radar echoes glue',
   },
   {
     id: 'personalDictionary',
@@ -459,6 +466,14 @@ function renderSettings(settings: UserSettings): void {
   el<HTMLInputElement>('pref-code-switch').checked = settings.codeSwitchingShield;
   el<HTMLInputElement>('pref-live-slang').checked = settings.liveSlangLookup;
   el<HTMLInputElement>('pref-slang-sfw').checked = settings.slangSfwFilter;
+  el<HTMLInputElement>('pref-anti-slop').checked = settings.antiAiSlop;
+  el<HTMLInputElement>('pref-dblclick-thesaurus').checked = settings.doubleClickThesaurus;
+  el<HTMLInputElement>('pref-tone-radar').checked = settings.showToneRadar;
+  el<HTMLSpanElement>('voice-dna-tag').textContent = settings.voiceDna.styleTag.toUpperCase();
+  el<HTMLElement>('voice-dna-stats').textContent =
+    settings.voiceDna.samplesAnalyzed > 0
+      ? `Local Voice DNA (${settings.voiceDna.samplesAnalyzed} samples) · ~${settings.voiceDna.avgSentenceWords} words/sentence · ${Math.round(settings.voiceDna.contractionRatio * 100)}% contractions`
+      : 'Local Voice DNA: learns your natural cadence automatically as you accept fixes (0 samples yet)';
 
   // Living Language Dictionary Packs
   const packsList = el<HTMLDivElement>('lexicon-packs-list');
@@ -1108,6 +1123,59 @@ async function init(): Promise<void> {
       });
       stateSettings = res.settings;
       showStickyToast(slangSfwFilter ? 'SFW FILTER ON ✓' : 'SFW FILTER OFF ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLInputElement>('pref-anti-slop').addEventListener('change', async (e) => {
+    try {
+      const antiAiSlop = (e.target as HTMLInputElement).checked;
+      const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { antiAiSlop } });
+      stateSettings = res.settings;
+      showStickyToast(antiAiSlop ? 'ANTI-AI-SLOP ON ✓' : 'ANTI-AI-SLOP OFF ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLInputElement>('pref-dblclick-thesaurus').addEventListener('change', async (e) => {
+    try {
+      const doubleClickThesaurus = (e.target as HTMLInputElement).checked;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { doubleClickThesaurus },
+      });
+      stateSettings = res.settings;
+      showStickyToast(doubleClickThesaurus ? 'THESAURUS ON ✓' : 'THESAURUS OFF ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLInputElement>('pref-tone-radar').addEventListener('change', async (e) => {
+    try {
+      const showToneRadar = (e.target as HTMLInputElement).checked;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { showToneRadar },
+      });
+      stateSettings = res.settings;
+      showStickyToast(showToneRadar ? 'TONE RADAR ON ✓' : 'TONE RADAR OFF ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLButtonElement>('btn-reset-voice-dna').addEventListener('click', async () => {
+    try {
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { voiceDna: createDefaultVoiceDna() },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast('VOICE DNA RESET ✓');
     } catch {
       // ignore
     }

@@ -1,10 +1,12 @@
 import {
   computeReadabilityStats,
+  matchLeadingCapitalization,
   type AppliedFix,
   type BulkFixScope,
   type CheckMode,
   type ColorTheme,
   type ContentScriptSettings,
+  type DictionaryLookupResult,
   type GrammarIssue,
   type IssueSuggestion,
   type LocalModelStatus,
@@ -693,6 +695,91 @@ export class ShadowOverlay {
     this.lookupEl.style.display = 'none';
   }
 
+  showDictionaryLookup(
+    sourceWord: string,
+    anchor: { x: number; y: number },
+    entry: DictionaryLookupResult,
+    onReplaceWord?: (replacement: string) => void,
+  ): void {
+    this.closePopover();
+    this.closeAiMenu();
+    this.lookupEl.innerHTML = '';
+
+    const head = document.createElement('div');
+    head.className = 'ag-pop-head';
+    const badge = document.createElement('span');
+    badge.className = 'ag-badge clarity';
+    badge.textContent = `${entry.pos.toUpperCase()} · OFFLINE THESAURUS`;
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'ag-close';
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => this.closeLookup());
+    head.append(badge, closeBtn);
+
+    const heading = document.createElement('div');
+    heading.style.fontFamily = 'var(--ag-font-mono)';
+    heading.style.fontWeight = '800';
+    heading.style.fontSize = '14px';
+    heading.style.color = 'var(--ag-accent)';
+    heading.style.marginBottom = '5px';
+    heading.textContent = sourceWord;
+
+    const def = document.createElement('p');
+    def.className = 'ag-msg';
+    def.textContent = entry.definition;
+
+    this.lookupEl.append(head, heading, def);
+
+    if (entry.synonyms.length > 0) {
+      const chips = document.createElement('div');
+      chips.className = 'ag-chips';
+      for (const syn of entry.synonyms) {
+        const replacement = matchLeadingCapitalization(sourceWord, syn.word);
+        const btn = document.createElement('button');
+        btn.className = 'ag-chip';
+        btn.textContent = `${replacement} (${syn.register})`;
+        btn.title = onReplaceWord
+          ? `Replace "${sourceWord}" with "${replacement}"`
+          : `${syn.register} synonym`;
+        if (onReplaceWord) {
+          btn.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.closeLookup();
+            onReplaceWord(replacement);
+          });
+        }
+        chips.appendChild(btn);
+      }
+      this.lookupEl.appendChild(chips);
+    }
+
+    if (entry.antonyms.length > 0) {
+      const ant = document.createElement('div');
+      ant.style.fontSize = '11px';
+      ant.style.color = 'var(--ag-muted)';
+      ant.style.marginBottom = '8px';
+      ant.textContent = `Antonyms: ${entry.antonyms.join(', ')}`;
+      this.lookupEl.appendChild(ant);
+    }
+
+    const footer = document.createElement('div');
+    footer.className = 'ag-pop-footer';
+    const attr = document.createElement('span');
+    attr.style.fontSize = '10px';
+    attr.style.color = 'var(--ag-muted)';
+    attr.textContent = '100% Offline · WordNet aligned';
+    footer.appendChild(attr);
+    this.lookupEl.appendChild(footer);
+
+    this.lookupEl.style.display = 'block';
+    const popRect = this.lookupEl.getBoundingClientRect();
+    const top = Math.max(12, Math.min(window.innerHeight - popRect.height - 12, anchor.y + 14));
+    const left = Math.max(12, Math.min(window.innerWidth - popRect.width - 12, anchor.x - 24));
+    this.lookupEl.style.top = `${top}px`;
+    this.lookupEl.style.left = `${left}px`;
+  }
+
   showSlangLookup(
     term: string,
     anchor: { x: number; y: number },
@@ -1001,8 +1088,14 @@ export class ShadowOverlay {
     if (stats.words >= 8) {
       const clarity = document.createElement('span');
       clarity.className = 'ag-clarity-tag';
-      clarity.textContent = `${stats.words}w · ${stats.clarityLabel}`;
-      clarity.title = `${stats.words} words · ${stats.sentences} sentences · Flesch-Kincaid Grade ${stats.gradeLevel} (${stats.clarityLabel}) · ${stats.readingTimeLabel}${stats.passiveVoiceCount > 0 ? ` · ${stats.passiveVoiceCount} passive` : ''}`;
+      const tonePart =
+        settings.showToneRadar && stats.tone !== 'Neutral' ? ` · ${stats.tone}` : '';
+      clarity.textContent = `${stats.words}w · ${stats.clarityLabel}${tonePart}`;
+      const echoNote =
+        stats.wordEchoes.length > 0
+          ? ` · echoes: ${stats.wordEchoes.map((e) => `${e.word}(${e.count}x)`).join(', ')}`
+          : '';
+      clarity.title = `${stats.words} words · ${stats.sentences} sentences · Grade ${stats.gradeLevel} (${stats.clarityLabel}) · Tone: ${stats.tone} · Glue: ${stats.glueIndexPct}% · ${stats.readingTimeLabel}${stats.passiveVoiceCount > 0 ? ` · ${stats.passiveVoiceCount} passive` : ''}${echoNote}`;
       this.barEl.appendChild(clarity);
     }
 
