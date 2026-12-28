@@ -1,0 +1,134 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(__dirname, '../../..');
+
+function listZipEntries(zipPath: string): string[] {
+  const buf = readFileSync(zipPath);
+  // Locate End of Central Directory (0x06054b50)
+  let eocdOffset = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  expect(eocdOffset, `Valid EOCD signature in ${zipPath}`).toBeGreaterThanOrEqual(0);
+  const totalEntries = buf.readUInt16LE(eocdOffset + 10);
+  const cdOffset = buf.readUInt32LE(eocdOffset + 16);
+
+  const names: string[] = [];
+  let cursor = cdOffset;
+  for (let i = 0; i < totalEntries; i++) {
+    expect(buf.readUInt32LE(cursor)).toBe(0x02014b50);
+    const nameLen = buf.readUInt16LE(cursor + 28);
+    const extraLen = buf.readUInt16LE(cursor + 30);
+    const commentLen = buf.readUInt16LE(cursor + 32);
+    names.push(buf.subarray(cursor + 46, cursor + 46 + nameLen).toString('utf8'));
+    cursor += 46 + nameLen + extraLen + commentLen;
+  }
+  return names;
+}
+
+describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, VS Code .vsix, Obsidian)', () => {
+  it('packages all 4 release artifacts with verified SHA256SUMS and loadable CJS bundles', async () => {
+    execFileSync('node', [resolve(repoRoot, 'scripts/package-all.mjs')], {
+      cwd: repoRoot,
+      stdio: 'pipe',
+    });
+
+    const version = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')).version as string;
+    const releaseDir = resolve(repoRoot, 'release');
+    const artifacts = {
+      chromeZip: resolve(releaseDir, `aim-grammar-chrome-v${version}.zip`),
+      firefoxXpi: resolve(releaseDir, `aim-grammar-firefox-v${version}.xpi`),
+      vscodeVsix: resolve(releaseDir, `aim-grammar-vscode-v${version}.vsix`),
+      obsidianZip: resolve(releaseDir, `aim-grammar-obsidian-v${version}.zip`),
+      obsidianDir: resolve(releaseDir, 'obsidian'),
+      checksums: resolve(releaseDir, 'SHA256SUMS.txt'),
+    };
+    const result = { releaseDir };
+
+    expect(existsSync(artifacts.chromeZip)).toBe(true);
+    expect(existsSync(artifacts.firefoxXpi)).toBe(true);
+    expect(existsSync(artifacts.vscodeVsix)).toBe(true);
+    expect(existsSync(artifacts.obsidianZip)).toBe(true);
+    expect(existsSync(artifacts.checksums)).toBe(true);
+
+    // Chrome Web Store .zip entries
+    const chromeEntries = listZipEntries(artifacts.chromeZip);
+    expect(chromeEntries).toContain('manifest.json');
+    expect(chromeEntries).toContain('background.js');
+    expect(chromeEntries).toContain('content.js');
+    expect(chromeEntries).toContain('offscreen.js');
+    expect(chromeEntries).toContain('assets/harper.wasm');
+
+    // Firefox AMO .xpi entries
+    const firefoxEntries = listZipEntries(artifacts.firefoxXpi);
+    expect(firefoxEntries).toContain('manifest.json');
+    expect(firefoxEntries).toContain('background.js');
+    expect(firefoxEntries).toContain('assets/harper.wasm');
+
+    // VS Code .vsix OPC structure
+    const vsixEntries = listZipEntries(artifacts.vscodeVsix);
+    expect(vsixEntries).toContain('[Content_Types].xml');
+    expect(vsixEntries).toContain('extension.vsixmanifest');
+    expect(vsixEntries).toContain('extension/package.json');
+    expect(vsixEntries).toContain('extension/dist/extension.js');
+    expect(vsixEntries).toContain('extension/LICENSE');
+    expect(vsixEntries).toContain('extension/icon.png');
+
+    // Obsidian production bundle
+    const obsidianEntries = listZipEntries(artifacts.obsidianZip);
+    expect(obsidianEntries).toContain('main.js');
+    expect(obsidianEntries).toContain('manifest.json');
+    expect(obsidianEntries).toContain('styles.css');
+
+    // Verify every entry in SHA256SUMS.txt matches its file on disk
+    const sumLines = readFileSync(artifacts.checksums, 'utf8').trim().split('\n');
+    expect(sumLines.length).toBe(7);
+    for (const line of sumLines) {
+      const [expectedHash, relPath] = line.split(/\s{2,}/);
+      const actualHash = createHash('sha256')
+        .update(readFileSync(resolve(result.releaseDir, relPath)))
+        .digest('hex');
+      expect(actualHash, `SHA-256 mismatch for ${relPath}`).toBe(expectedHash);
+    }
+
+    // Smoke-load the self-contained CJS bundles for Obsidian & VS Code
+    const req = createRequire(import.meta.url);
+    const obsidianBundle = req(resolve(artifacts.obsidianDir, 'main.js')) as {
+      AimGrammarObsidianEngine: new (cfg: unknown) => {
+        init: () => Promise<void>;
+        bulkFixNote: (md: string, scope: string) => Promise<{ fixedText: string }>;
+        dispose: () => Promise<void>;
+      };
+    };
+    const engine = new obsidianBundle.AimGrammarObsidianEngine({
+      dialect: 'American',
+      antiAiSlop: true,
+      enabledLexiconPacks: ['dev_ai'],
+      personalDictionary: [],
+    });
+    await engine.init();
+    const fixed = await engine.bulkFixNote('We should of shipped [[WikiLink]] faster then yesterday.', 'safe');
+    expect(fixed.fixedText).toContain('should have');
+    expect(fixed.fixedText).toContain('[[WikiLink]]');
+    await engine.dispose();
+
+    const vscodeBundle = req(resolve(repoRoot, 'apps/vscode/dist/extension.js')) as {
+      activate: unknown;
+      deactivate: unknown;
+      createVsCodeGrammarController: unknown;
+    };
+    expect(typeof vscodeBundle.activate).toBe('function');
+    expect(typeof vscodeBundle.deactivate).toBe('function');
+    expect(typeof vscodeBundle.createVsCodeGrammarController).toBe('function');
+  }, 60_000);
+});

@@ -4,6 +4,23 @@
   "description": "Free, 100% local-first Harper WASM grammar checker, 1-click bulk typo fixer, Anti-AI-Slop Shield, and Living Language packs for VS Code.",
   "version": "1.0.2",
   "publisher": "BrianV1981",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BrianV1981/aim-grammar.git"
+  },
+  "homepage": "https://github.com/BrianV1981/aim-grammar#readme",
+  "keywords": [
+    "grammar",
+    "spellcheck",
+    "harper",
+    "wasm",
+    "offline",
+    "local-first",
+    "markdown",
+    "writing"
+  ],
   "engines": {
     "vscode": "^1.85.0"
   },

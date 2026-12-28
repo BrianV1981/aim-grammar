@@ -6,7 +6,7 @@ import {
   type GrammarIssue,
   type LexiconPackId,
 } from '@aim-grammar/core';
-import { binary } from 'harper.js/binary';
+import { binaryInlined as binary } from 'harper.js/binaryInlined';
 
 /**
  * Minimal typed bridge for the VS Code Extension Host API so `@aim-grammar/vscode`
@@ -128,4 +128,61 @@ export async function createVsCodeGrammarController(vscode: VsCodeLike) {
       await linter.dispose();
     },
   };
+}
+
+let activeController: Awaited<ReturnType<typeof createVsCodeGrammarController>> | null = null;
+
+/**
+ * Standard VS Code Extension Host activation entrypoint.
+ * Dynamically resolves the `vscode` runtime module so tests and Node builds stay decoupled.
+ */
+export async function activate(context: { subscriptions: Array<{ dispose: () => unknown }> }): Promise<void> {
+  const dynamicRequire = Function('return require')() as (id: string) => VsCodeLike;
+  const vscode = dynamicRequire('vscode');
+  const controller = await createVsCodeGrammarController(vscode);
+  activeController = controller;
+
+  const docTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const scheduleLint = (doc: VsTextDocument) => {
+    const key = doc.uri.toString();
+    const prev = docTimers.get(key);
+    if (prev) clearTimeout(prev);
+    docTimers.set(
+      key,
+      setTimeout(() => {
+        docTimers.delete(key);
+        void controller.lintDocument(doc);
+      }, 220),
+    );
+  };
+
+  context.subscriptions.push(
+    vscode.workspace.onDidOpenTextDocument((doc) => void controller.lintDocument(doc)),
+    vscode.workspace.onDidChangeTextDocument((e) => scheduleLint(e.document)),
+    vscode.commands.registerCommand('aimGrammar.fixTypos', () => controller.runBulk('spelling')),
+    vscode.commands.registerCommand('aimGrammar.fixAllSafe', () => controller.runBulk('safe')),
+    vscode.commands.registerCommand('aimGrammar.addWord', () => {
+      vscode.window.showInformationMessage(
+        'AIM Grammar: Add custom words under Settings → aimGrammar.personalDictionary.',
+      );
+    }),
+    {
+      dispose: () => {
+        for (const t of docTimers.values()) clearTimeout(t);
+        docTimers.clear();
+        void controller.dispose();
+      },
+    },
+  );
+
+  if (vscode.window.activeTextEditor) {
+    void controller.lintDocument(vscode.window.activeTextEditor.document);
+  }
+}
+
+export async function deactivate(): Promise<void> {
+  if (activeController) {
+    await activeController.dispose();
+    activeController = null;
+  }
 }
