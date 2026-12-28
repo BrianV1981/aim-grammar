@@ -263,4 +263,31 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       handleExtensionRequest({ type: 'GET_STATE' }, FOREIGN_EXTENSION_SENDER),
     ).rejects.toThrow(/Unauthorized sender/);
   });
+
+  it('Phase A (#15/#16): resolves offline slang glossary, blocks live Urban Dictionary when offlineOnly is true, and updates per-site register', async () => {
+    const offlineHit = (await handleExtensionRequest(
+      { type: 'LOOKUP_SLANG', term: 'lowkey' },
+      PAGE_SENDER,
+    )) as { result: { source: string } | null; liveUsed: boolean };
+    expect(offlineHit.result?.source).toBe('offline_glossary');
+    expect(offlineHit.liveUsed).toBe(false);
+
+    await handleExtensionRequest(
+      { type: 'UPDATE_SETTINGS', settings: { liveSlangLookup: true, offlineOnly: true } },
+      DASHBOARD_SENDER,
+    );
+    const blocked = (await handleExtensionRequest(
+      { type: 'LOOKUP_SLANG', term: 'obscuretermnotoffline999' },
+      PAGE_SENDER,
+    )) as { result: unknown; liveUsed: boolean; offlineBlocked?: boolean };
+    expect(blocked.result).toBeNull();
+    expect(blocked.liveUsed).toBe(false);
+    expect(blocked.offlineBlocked).toBe(true);
+
+    const regRes = (await handleExtensionRequest(
+      { type: 'SET_SITE_REGISTER', hostname: 'mail.google.com', register: 'casual' },
+      DASHBOARD_SENDER,
+    )) as { settings: { siteRegisters: Record<string, string> } };
+    expect(regRes.settings.siteRegisters['mail.google.com']).toBe('casual');
+  });
 });

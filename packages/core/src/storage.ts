@@ -7,9 +7,11 @@ import type {
   ContentScriptSettings,
   EnglishDialect,
   FloatingBarPosition,
+  LexiconPackId,
   MistakeLedger,
   SiteFilterMode,
   UserSettings,
+  WritingRegister,
 } from './types.js';
 import { createEmptyLedger } from './tutor.js';
 
@@ -72,6 +74,19 @@ export const COLOR_THEMES: readonly ColorThemeSpec[] = [
 
 const VALID_MODES = new Set<CheckMode>(['fast', 'tutor']);
 const VALID_BAR_POSITIONS = new Set<FloatingBarPosition>(['bottom', 'above', 'auto']);
+const VALID_LEXICON_PACKS = new Set<LexiconPackId>([
+  'internet_slang',
+  'gaming',
+  'dev_ai',
+  'finance_crypto',
+  'trades_ops',
+]);
+const VALID_REGISTERS = new Set<WritingRegister>([
+  'casual',
+  'neutral',
+  'professional',
+  'technical',
+]);
 const VALID_THEMES = new Set<ColorTheme>(COLOR_THEMES.map((t) => t.id));
 const VALID_DIALECTS = new Set<EnglishDialect>([
   'American',
@@ -100,6 +115,11 @@ export const DEFAULT_SETTINGS: UserSettings = {
   syntaxMasking: true,
   showFloatingBadge: true,
   floatingBarPosition: 'bottom',
+  enabledLexiconPacks: ['internet_slang', 'dev_ai'],
+  codeSwitchingShield: true,
+  siteRegisters: {},
+  liveSlangLookup: false,
+  slangSfwFilter: true,
   siteFilterMode: 'blocklist',
   blockedDomains: [],
   allowedDomains: [],
@@ -141,6 +161,29 @@ function sanitizeStringArray(val: unknown, fallback: string[]): string[] {
   return val.filter((x): x is string => typeof x === 'string').map((x) => x.trim()).filter(Boolean);
 }
 
+function sanitizeLexiconPacks(val: unknown, fallback: LexiconPackId[]): LexiconPackId[] {
+  if (!Array.isArray(val)) return [...fallback];
+  const seen = new Set<LexiconPackId>();
+  for (const item of val) {
+    if (typeof item === 'string' && VALID_LEXICON_PACKS.has(item as LexiconPackId)) {
+      seen.add(item as LexiconPackId);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeSiteRegisters(val: unknown): Record<string, WritingRegister> {
+  if (!val || typeof val !== 'object') return {};
+  const out: Record<string, WritingRegister> = {};
+  for (const [key, reg] of Object.entries(val as Record<string, unknown>)) {
+    const domain = normalizeDomain(key);
+    if (domain && typeof reg === 'string' && VALID_REGISTERS.has(reg as WritingRegister)) {
+      out[domain] = reg as WritingRegister;
+    }
+  }
+  return out;
+}
+
 export function mergeSettings(partial?: Partial<UserSettings> | null): UserSettings {
   if (!partial || typeof partial !== 'object') {
     return { ...DEFAULT_SETTINGS, ai: { ...DEFAULT_SETTINGS.ai } };
@@ -180,6 +223,23 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
       partial.floatingBarPosition && VALID_BAR_POSITIONS.has(partial.floatingBarPosition)
         ? partial.floatingBarPosition
         : DEFAULT_SETTINGS.floatingBarPosition,
+    enabledLexiconPacks: sanitizeLexiconPacks(
+      partial.enabledLexiconPacks,
+      DEFAULT_SETTINGS.enabledLexiconPacks,
+    ),
+    codeSwitchingShield:
+      typeof partial.codeSwitchingShield === 'boolean'
+        ? partial.codeSwitchingShield
+        : DEFAULT_SETTINGS.codeSwitchingShield,
+    siteRegisters: sanitizeSiteRegisters(partial.siteRegisters),
+    liveSlangLookup:
+      typeof partial.liveSlangLookup === 'boolean'
+        ? partial.liveSlangLookup
+        : DEFAULT_SETTINGS.liveSlangLookup,
+    slangSfwFilter:
+      typeof partial.slangSfwFilter === 'boolean'
+        ? partial.slangSfwFilter
+        : DEFAULT_SETTINGS.slangSfwFilter,
     siteFilterMode:
       partial.siteFilterMode && VALID_SITE_MODES.has(partial.siteFilterMode)
         ? partial.siteFilterMode
@@ -220,6 +280,11 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
     syntaxMasking: settings.syntaxMasking,
     showFloatingBadge: settings.showFloatingBadge,
     floatingBarPosition: settings.floatingBarPosition,
+    enabledLexiconPacks: [...settings.enabledLexiconPacks],
+    codeSwitchingShield: settings.codeSwitchingShield,
+    siteRegisters: { ...settings.siteRegisters },
+    liveSlangLookup: settings.liveSlangLookup,
+    slangSfwFilter: settings.slangSfwFilter,
     siteFilterMode: settings.siteFilterMode,
     blockedDomains: [...settings.blockedDomains],
     allowedDomains: [...settings.allowedDomains],

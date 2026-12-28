@@ -1,5 +1,6 @@
 import {
   COLOR_THEMES,
+  LEXICON_PACKS,
   exportUserData,
   getDefaultProviderConfig,
   getLocalBrowserModelSpec,
@@ -9,6 +10,7 @@ import {
   type ColorTheme,
   type EnglishDialect,
   type FloatingBarPosition,
+  type LexiconPackId,
   type LocalModelStatus,
   type MistakeLedger,
   type PracticeDrillQuestion,
@@ -85,6 +87,18 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     tab: 'prefs',
     title: 'English Dialect & Syntax Masking',
     keywords: 'dialect american british canadian australian indian masking code blocks urls handles',
+  },
+  {
+    id: 'lexiconPacks',
+    tab: 'prefs',
+    title: 'Living Language Dictionary Packs',
+    keywords: 'slang gen-z internet gaming dev ai finance crypto trades lexicon packs jargon dictionary',
+  },
+  {
+    id: 'slangShield',
+    tab: 'prefs',
+    title: 'Code-Switching Shield & Slang Decoder Lens',
+    keywords: 'urban dictionary slang decoder alt click register code switching formal casual sfw',
   },
   {
     id: 'personalDictionary',
@@ -442,6 +456,64 @@ function renderSettings(settings: UserSettings): void {
   el<HTMLButtonElement>('appearance-mode-tutor').className =
     settings.mode === 'tutor' ? 'active tutor' : '';
   el<HTMLSelectElement>('pref-site-mode').value = settings.siteFilterMode;
+  el<HTMLInputElement>('pref-code-switch').checked = settings.codeSwitchingShield;
+  el<HTMLInputElement>('pref-live-slang').checked = settings.liveSlangLookup;
+  el<HTMLInputElement>('pref-slang-sfw').checked = settings.slangSfwFilter;
+
+  // Living Language Dictionary Packs
+  const packsList = el<HTMLDivElement>('lexicon-packs-list');
+  const activePacks = new Set<LexiconPackId>(settings.enabledLexiconPacks);
+  el<HTMLSpanElement>('lexicon-pack-count').textContent = `${activePacks.size} ACTIVE`;
+  packsList.innerHTML = '';
+  for (const pack of LEXICON_PACKS) {
+    const row = document.createElement('div');
+    row.className = 'setting-row';
+
+    const info = document.createElement('div');
+    const titleWrap = document.createElement('div');
+    titleWrap.style.display = 'flex';
+    titleWrap.style.alignItems = 'center';
+    titleWrap.style.gap = '8px';
+
+    const strong = document.createElement('strong');
+    strong.textContent = pack.name;
+    const countPill = document.createElement('span');
+    countPill.className = 'pill sky';
+    countPill.textContent = `${pack.words.length} WORDS`;
+    titleWrap.append(strong, countPill);
+
+    const sub = document.createElement('div');
+    sub.className = 'muted';
+    sub.textContent = pack.tagline;
+    info.append(titleWrap, sub);
+
+    const toggleLbl = document.createElement('label');
+    toggleLbl.className = 'toggle';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = activePacks.has(pack.id);
+    cb.addEventListener('change', async () => {
+      const next = new Set(stateSettings.enabledLexiconPacks);
+      if (cb.checked) next.add(pack.id);
+      else next.delete(pack.id);
+      try {
+        const res = await sendRuntimeMessage({
+          type: 'UPDATE_SETTINGS',
+          settings: { enabledLexiconPacks: Array.from(next) },
+        });
+        stateSettings = res.settings;
+        renderSettings(stateSettings);
+        showStickyToast(`${pack.name.toUpperCase()} ${cb.checked ? 'ON' : 'OFF'} ✓`);
+      } catch {
+        // ignore
+      }
+    });
+    const knob = document.createElement('span');
+    toggleLbl.append(cb, knob);
+
+    row.append(info, toggleLbl);
+    packsList.appendChild(row);
+  }
 
   // Dictionary chips
   const dictList = el<HTMLDivElement>('dict-list');
@@ -994,6 +1066,48 @@ async function init(): Promise<void> {
       stateSettings = res.settings;
       renderSettings(stateSettings);
       showStickyToast(`SITE MODE: ${siteFilterMode.toUpperCase()} ✓`);
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLInputElement>('pref-code-switch').addEventListener('change', async (e) => {
+    try {
+      const codeSwitchingShield = (e.target as HTMLInputElement).checked;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { codeSwitchingShield },
+      });
+      stateSettings = res.settings;
+      showStickyToast(codeSwitchingShield ? 'CODE-SWITCHING SHIELD ON ✓' : 'SHIELD OFF ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLInputElement>('pref-live-slang').addEventListener('change', async (e) => {
+    try {
+      const liveSlangLookup = (e.target as HTMLInputElement).checked;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { liveSlangLookup },
+      });
+      stateSettings = res.settings;
+      showStickyToast(liveSlangLookup ? 'LIVE URBAN DICT ON ✓' : 'OFFLINE GLOSSARY ONLY ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLInputElement>('pref-slang-sfw').addEventListener('change', async (e) => {
+    try {
+      const slangSfwFilter = (e.target as HTMLInputElement).checked;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { slangSfwFilter },
+      });
+      stateSettings = res.settings;
+      showStickyToast(slangSfwFilter ? 'SFW FILTER ON ✓' : 'SFW FILTER OFF ✓');
     } catch {
       // ignore
     }

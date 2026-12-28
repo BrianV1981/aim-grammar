@@ -2,9 +2,11 @@ import {
   COLOR_THEMES,
   isDomainEnabled,
   normalizeDomain,
+  resolveSiteRegister,
   type ColorTheme,
   type MistakeLedger,
   type UserSettings,
+  type WritingRegister,
 } from '@aim-grammar/core';
 import { sendRuntimeMessage } from '../shared/messages.js';
 import {
@@ -89,16 +91,26 @@ function render(settings: UserSettings, ledger: MistakeLedger): void {
   tutorBtn.className = settings.mode === 'tutor' ? 'active tutor' : '';
 
   const siteRow = el<HTMLDivElement>('site-row');
+  const regRow = el<HTMLDivElement>('register-row');
   if (!currentHost) {
     siteRow.style.display = 'none';
+    regRow.style.display = 'none';
   } else {
     siteRow.style.display = 'flex';
+    regRow.style.display = 'flex';
     const enabledOnSite = isDomainEnabled(currentHost, settings);
     el<HTMLElement>('site-name').textContent = currentHost;
     el<HTMLElement>('site-status').textContent = enabledOnSite
       ? 'Active on this site'
       : 'Paused on this site';
     el<HTMLButtonElement>('btn-toggle-site').textContent = enabledOnSite ? 'PAUSE' : 'ENABLE';
+
+    const resolved = resolveSiteRegister(currentHost, settings.siteRegisters);
+    const hasOverride = Boolean(settings.siteRegisters[currentHost]);
+    el<HTMLSelectElement>('select-site-register').value = hasOverride ? resolved.register : 'auto';
+    el<HTMLElement>('register-hint').textContent = hasOverride
+      ? `Custom: ${resolved.register}`
+      : `Auto (${resolved.register})`;
   }
 
   el<HTMLElement>('stat-total').textContent = String(ledger.totalFixes);
@@ -172,6 +184,21 @@ async function init(): Promise<void> {
     if (!currentHost) return;
     try {
       const next = await sendRuntimeMessage({ type: 'TOGGLE_SITE', hostname: currentHost });
+      render(next.settings, next.ledger);
+    } catch {
+      if (currentSettings && currentLedger) render(currentSettings, currentLedger);
+    }
+  });
+
+  el<HTMLSelectElement>('select-site-register').addEventListener('change', async (e) => {
+    if (!currentHost) return;
+    const register = (e.target as HTMLSelectElement).value as WritingRegister | 'auto';
+    try {
+      const next = await sendRuntimeMessage({
+        type: 'SET_SITE_REGISTER',
+        hostname: currentHost,
+        register,
+      });
       render(next.settings, next.ledger);
     } catch {
       if (currentSettings && currentLedger) render(currentSettings, currentLedger);

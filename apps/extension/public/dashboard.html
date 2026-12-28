@@ -1017,6 +1017,66 @@
               </div>
             </div>
 
+            <div class="settings-group-card" data-setting-card="lexiconPacks">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>LIVING LANGUAGE DICTIONARY PACKS</span>
+                    <span class="info-bubble align-left below" tabindex="0" data-tip="Toggle curated offline vocabulary packs so modern slang, gaming terms, developer jargon, and trade terminology are recognized instead of red-underlined as typos.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 2px;">100% offline vocabulary packs imported directly into Harper WASM.</div>
+                </div>
+                <span class="pill emerald" id="lexicon-pack-count">2 ACTIVE</span>
+              </div>
+              <div id="lexicon-packs-list" style="display: flex; flex-direction: column; gap: 4px;"></div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="slangShield">
+              <div class="settings-group-title">
+                <span>CODE-SWITCHING SHIELD &amp; SLANG DECODER LENS</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Code-Switching Shield keeps slang untouched on casual sites (X, Reddit, Discord) while offering optional formal swaps on professional sites (Gmail, LinkedIn). Hold Alt+Click on any word on any page to decode slang.">?</span>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Code-Switching Shield (Register Awareness)</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Never flags enabled slang as spelling errors. Only shows soft swap suggestions when writing on Professional sites like Gmail or LinkedIn.">?</span>
+                  </span>
+                  <div class="muted">Offer optional formal swaps for casual slang on work/email sites</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="pref-code-switch" />
+                  <span></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>Opt-In Live Urban Dictionary Lookup (Alt+Click)</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Alt+Click any word on any webpage to decode slang using our offline glossary first. Turning this on allows fallback lookup via Urban Dictionary API when Offline-Only mode is disabled.">?</span>
+                  </span>
+                  <div class="muted">Fallback to Urban Dictionary when a term is not in the offline glossary (blocked in Offline-Only)</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="pref-live-slang" />
+                  <span></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <span class="label-with-info">
+                    <strong>SFW Filter for Live Slang Definitions</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Filters profanity and explicit definitions out of live Urban Dictionary lookup cards.">?</span>
+                  </span>
+                  <div class="muted">Keep live slang definitions workplace-friendly</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="pref-slang-sfw" />
+                  <span></span>
+                </label>
+              </div>
+            </div>
+
             <div class="grid-2">
               <div class="settings-group-card" data-setting-card="personalDictionary">
                 <div class="settings-group-title">

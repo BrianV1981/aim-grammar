@@ -9,6 +9,7 @@ import {
   type IssueSuggestion,
   type LocalModelStatus,
   type RewritePreset,
+  type SlangLookupResult,
   type TutorExplanationResult,
 } from '@aim-grammar/core';
 import { getAllSpanClientRects, getEditorText, type EditableElement } from './editorAdapter.js';
@@ -584,6 +585,7 @@ export class ShadowOverlay {
   private underlinesLayer: HTMLDivElement;
   private barEl: HTMLDivElement;
   private popoverEl: HTMLDivElement;
+  private lookupEl: HTMLDivElement;
   private aiMenuEl: HTMLDivElement;
   private toastEl: HTMLDivElement;
 
@@ -644,6 +646,10 @@ export class ShadowOverlay {
     this.aiMenuEl.className = 'ag-ai-menu';
     this.aiMenuEl.style.display = 'none';
 
+    this.lookupEl = document.createElement('div');
+    this.lookupEl.className = 'ag-popover';
+    this.lookupEl.style.display = 'none';
+
     this.toastEl = document.createElement('div');
     this.toastEl.className = 'ag-toast';
     this.toastEl.style.display = 'none';
@@ -653,6 +659,7 @@ export class ShadowOverlay {
       this.underlinesLayer,
       this.barEl,
       this.popoverEl,
+      this.lookupEl,
       this.aiMenuEl,
       this.toastEl,
     );
@@ -678,7 +685,143 @@ export class ShadowOverlay {
     this.underlinesLayer.innerHTML = '';
     this.barEl.style.display = 'none';
     this.closePopover();
+    this.closeLookup();
     this.closeAiMenu();
+  }
+
+  closeLookup(): void {
+    this.lookupEl.style.display = 'none';
+  }
+
+  showSlangLookup(
+    term: string,
+    anchor: { x: number; y: number },
+    payload: {
+      loading?: boolean;
+      result?: SlangLookupResult | null;
+      offlineBlocked?: boolean;
+      liveEnabled?: boolean;
+    },
+  ): void {
+    this.closePopover();
+    this.closeAiMenu();
+    this.lookupEl.innerHTML = '';
+
+    const head = document.createElement('div');
+    head.className = 'ag-pop-head';
+
+    const badge = document.createElement('span');
+    badge.className = 'ag-badge clarity';
+    if (payload.loading) {
+      badge.textContent = 'DECODING…';
+    } else if (payload.result) {
+      const srcLabel =
+        payload.result.source === 'urban_dictionary'
+          ? 'URBAN DICT'
+          : payload.result.source === 'free_dictionary'
+            ? 'DICTIONARY'
+            : 'OFFLINE GLOSSARY';
+      badge.textContent = `${payload.result.register.toUpperCase()} · ${srcLabel}`;
+    } else {
+      badge.textContent = 'SLANG DECODER';
+    }
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'ag-close';
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => this.closeLookup());
+    head.append(badge, closeBtn);
+
+    const heading = document.createElement('div');
+    heading.style.fontFamily = 'var(--ag-font-mono)';
+    heading.style.fontWeight = '800';
+    heading.style.fontSize = '14px';
+    heading.style.color = 'var(--ag-accent)';
+    heading.style.marginBottom = '6px';
+    heading.textContent = payload.result?.term || term;
+
+    this.lookupEl.append(head, heading);
+
+    if (payload.loading) {
+      const msg = document.createElement('p');
+      msg.className = 'ag-msg';
+      msg.textContent = `Looking up "${term}"…`;
+      this.lookupEl.appendChild(msg);
+    } else if (payload.result) {
+      const def = document.createElement('p');
+      def.className = 'ag-msg';
+      def.textContent = payload.result.definition;
+      this.lookupEl.appendChild(def);
+
+      if (payload.result.example) {
+        const ex = document.createElement('div');
+        ex.className = 'ag-example';
+        ex.style.marginBottom = '8px';
+        ex.textContent = `"${payload.result.example}"`;
+        this.lookupEl.appendChild(ex);
+      }
+
+      if (payload.result.professionalSwaps && payload.result.professionalSwaps.length > 0) {
+        const swapLabel = document.createElement('div');
+        swapLabel.style.fontFamily = 'var(--ag-font-mono)';
+        swapLabel.style.fontSize = '10px';
+        swapLabel.style.color = 'var(--ag-muted)';
+        swapLabel.style.marginBottom = '4px';
+        swapLabel.textContent = 'FORMAL ALTERNATIVES:';
+        this.lookupEl.appendChild(swapLabel);
+
+        const chips = document.createElement('div');
+        chips.className = 'ag-chips';
+        for (const swap of payload.result.professionalSwaps) {
+          const chip = document.createElement('span');
+          chip.className = 'ag-engine-tag';
+          chip.textContent = swap;
+          chips.appendChild(chip);
+        }
+        this.lookupEl.appendChild(chips);
+      }
+    } else {
+      const msg = document.createElement('p');
+      msg.className = 'ag-msg';
+      msg.textContent = payload.offlineBlocked
+        ? `"${term}" is not in the offline glossary, and Offline-Only Privacy blocked live Urban Dictionary lookup.`
+        : payload.liveEnabled
+          ? `No SFW definition found for "${term}".`
+          : `"${term}" is not in the offline slang glossary. Enable Opt-In Live Urban Dictionary Lookup in Settings to decode live internet slang.`;
+      this.lookupEl.appendChild(msg);
+    }
+
+    const footer = document.createElement('div');
+    footer.className = 'ag-pop-footer';
+    const addBtn = document.createElement('button');
+    addBtn.className = 'ag-link tutor';
+    addBtn.textContent = '+ Personal Dictionary';
+    addBtn.addEventListener('click', () => {
+      this.closeLookup();
+      this.callbacks.onAddToDictionary(term.trim());
+    });
+    const cfgBtn = document.createElement('button');
+    cfgBtn.className = 'ag-link';
+    cfgBtn.textContent = '⚙ Slang Settings';
+    cfgBtn.addEventListener('click', () => {
+      this.closeLookup();
+      this.callbacks.onOpenSettings('prefs');
+    });
+    footer.append(addBtn, cfgBtn);
+    this.lookupEl.appendChild(footer);
+
+    this.lookupEl.style.display = 'block';
+    const popRect = this.lookupEl.getBoundingClientRect();
+    const top = Math.max(
+      12,
+      Math.min(window.innerHeight - popRect.height - 12, anchor.y + 14),
+    );
+    const left = Math.max(
+      12,
+      Math.min(window.innerWidth - popRect.width - 12, anchor.x - 24),
+    );
+    this.lookupEl.style.top = `${top}px`;
+    this.lookupEl.style.left = `${left}px`;
   }
 
   closePopover(): void {

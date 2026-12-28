@@ -9,8 +9,10 @@ import type {
   PracticeDrillQuestion,
   RewritePreset,
   RewriteResult,
+  SlangLookupResult,
   TutorExplanationResult,
   UserSettings,
+  WritingRegister,
 } from '@aim-grammar/core';
 
 export type ExtensionRequest =
@@ -19,7 +21,9 @@ export type ExtensionRequest =
   | { type: 'UPDATE_SETTINGS'; settings: Partial<UserSettings> }
   | { type: 'SET_MODE'; mode: CheckMode }
   | { type: 'TOGGLE_SITE'; hostname: string }
-  | { type: 'LINT_TEXT'; text: string; language?: 'plaintext' | 'markdown' }
+  | { type: 'SET_SITE_REGISTER'; hostname: string; register: WritingRegister | 'auto' }
+  | { type: 'LINT_TEXT'; text: string; language?: 'plaintext' | 'markdown'; hostname?: string }
+  | { type: 'LOOKUP_SLANG'; term: string }
   | { type: 'ANALYZE_CONTEXT_AI'; text: string }
   | { type: 'SMART_FIX_CONTEXT'; text: string }
   | { type: 'APPLY_BULK_FIX'; text: string; issues: GrammarIssue[]; scope: BulkFixScope }
@@ -79,7 +83,13 @@ export interface ExtensionResponseMap {
   UPDATE_SETTINGS: StateResponse;
   SET_MODE: ContentStateResponse;
   TOGGLE_SITE: StateResponse;
+  SET_SITE_REGISTER: StateResponse;
   LINT_TEXT: LintResponse;
+  LOOKUP_SLANG: {
+    result: SlangLookupResult | null;
+    liveUsed: boolean;
+    offlineBlocked?: boolean;
+  };
   ANALYZE_CONTEXT_AI: { issues: GrammarIssue[] };
   SMART_FIX_CONTEXT: {
     result: BulkFixResult;

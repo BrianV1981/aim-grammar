@@ -13,7 +13,9 @@ import {
   detectStrayPunctuationWords,
   runContextGrammarRules,
 } from './contextRules.js';
+import { getEnabledLexiconWords } from './lexicons.js';
 import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
+import { runCodeSwitchingShield } from './registerShield.js';
 import {
   extractNeighborWords,
   matchLeadingCapitalization,
@@ -24,8 +26,10 @@ import type {
   EnglishDialect,
   GrammarIssue,
   IssueSuggestion,
+  LexiconPackId,
   SuggestionActionKind,
   TextSpan,
+  WritingRegister,
 } from './types.js';
 
 const SAFE_BULK_FIX_KINDS = new Set([
@@ -170,6 +174,7 @@ export function filterIssuesByContext(
   options: {
     syntaxMasking?: boolean;
     personalDictionary?: string[];
+    enabledLexiconPacks?: LexiconPackId[];
     disabledRules?: string[];
   } = {},
 ): GrammarIssue[] {
@@ -177,7 +182,12 @@ export function filterIssuesByContext(
   const maskedRanges = useMasking ? maskTechnicalSyntax(originalText).maskedRanges : [];
   const disabled = new Set(options.disabledRules ?? []);
   const dictLower = new Set(
-    (options.personalDictionary ?? []).map((w) => w.trim().toLowerCase()).filter(Boolean),
+    [
+      ...(options.personalDictionary ?? []),
+      ...getEnabledLexiconWords(options.enabledLexiconPacks),
+    ]
+      .map((w) => w.trim().toLowerCase())
+      .filter(Boolean),
   );
 
   return issues.filter((issue) => {
@@ -204,6 +214,9 @@ export interface AimLinterOptions {
 export interface LintRequestOptions {
   syntaxMasking?: boolean;
   personalDictionary?: string[];
+  enabledLexiconPacks?: LexiconPackId[];
+  siteRegister?: WritingRegister;
+  codeSwitchingShield?: boolean;
   disabledRules?: string[];
   language?: 'plaintext' | 'markdown';
 }
@@ -357,12 +370,16 @@ export class AimLinter {
     return this.enqueue(async () => {
       const useMasking = options.syntaxMasking ?? true;
       const disabledRules = new Set(options.disabledRules ?? []);
+      const combinedDictionary = [
+        ...(options.personalDictionary ?? []),
+        ...getEnabledLexiconWords(options.enabledLexiconPacks),
+      ];
       const dictionaryLower = new Set(
-        (options.personalDictionary ?? []).map((w) => w.trim().toLowerCase()).filter(Boolean),
+        combinedDictionary.map((w) => w.trim().toLowerCase()).filter(Boolean),
       );
 
-      if (options.personalDictionary) {
-        await this.syncDictionaryLocked(options.personalDictionary);
+      if (options.personalDictionary || options.enabledLexiconPacks) {
+        await this.syncDictionaryLocked(combinedDictionary);
       }
 
       const { maskedText, maskedRanges } = useMasking
@@ -492,6 +509,19 @@ export class AimLinter {
           continue;
         }
         issues.push(ci);
+      }
+
+      if (options.codeSwitchingShield && options.siteRegister) {
+        const registerIssues = runCodeSwitchingShield(
+          text,
+          maskedText,
+          options.siteRegister,
+          disabledRules,
+        );
+        for (const ri of registerIssues) {
+          if (useMasking && overlapsMaskedRange(ri.span, maskedRanges)) continue;
+          issues.push(ri);
+        }
       }
 
       return resolveOverlappingIssues(issues);

@@ -2,6 +2,8 @@ export * from './types.js';
 export * from './masking.js';
 export * from './reranker.js';
 export * from './contextRules.js';
+export * from './lexicons.js';
+export * from './registerShield.js';
 export * from './diffToIssues.js';
 export * from './readability.js';
 export * from './tutor.js';

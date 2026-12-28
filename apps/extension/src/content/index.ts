@@ -329,7 +329,11 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
   const stale = issues.length === 0 || issues.some((i) => !issueMatchesText(currentText, i));
   if (stale) {
     try {
-      const fresh = await sendRuntimeMessage({ type: 'LINT_TEXT', text: currentText });
+      const fresh = await sendRuntimeMessage({
+        type: 'LINT_TEXT',
+        text: currentText,
+        hostname: window.location.hostname,
+      });
       if (
         targetEditor !== activeEditor ||
         !document.contains(targetEditor) ||
@@ -477,7 +481,11 @@ function scheduleLint(delayMs = 260): void {
       return;
     }
     try {
-      const { issues } = await sendRuntimeMessage({ type: 'LINT_TEXT', text });
+      const { issues } = await sendRuntimeMessage({
+        type: 'LINT_TEXT',
+        text,
+        hostname: window.location.hostname,
+      });
       if (seq !== lintSeq || target !== activeEditor || getEditorText(target) !== text) return;
       lintPending = false;
       activeIssues = issues;
@@ -568,9 +576,80 @@ document.addEventListener('selectionchange', () => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     overlay.closePopover();
+    overlay.closeLookup();
     overlay.closeAiMenu();
   }
 });
+
+function extractWordAtPoint(x: number, y: number): string {
+  const selText = window.getSelection()?.toString().trim() ?? '';
+  if (selText && selText.length >= 2 && selText.length <= 42) {
+    return selText;
+  }
+  const docWithCaret = document as Document & {
+    caretRangeFromPoint?: (px: number, py: number) => Range | null;
+  };
+  if (typeof docWithCaret.caretRangeFromPoint === 'function') {
+    const range = docWithCaret.caretRangeFromPoint(x, y);
+    if (range && range.startContainer.nodeType === Node.TEXT_NODE) {
+      const text = range.startContainer.textContent ?? '';
+      let s = range.startOffset;
+      let e = range.startOffset;
+      while (s > 0 && /[A-Za-z0-9'_-]/.test(text[s - 1])) s--;
+      while (e < text.length && /[A-Za-z0-9'_-]/.test(text[e])) e++;
+      const word = text.slice(s, e).trim();
+      if (word.length >= 2) return word;
+    }
+  }
+  return '';
+}
+
+// Alt+Click Slang & Urban Dictionary Decoder Lens (works on reading AND writing!)
+document.addEventListener(
+  'click',
+  async (e: MouseEvent) => {
+    if (!e.altKey || !isEnabledOnCurrentSite()) return;
+    const rawTarget = resolveEventTarget(e);
+    if (rawTarget instanceof HTMLElement && rawTarget.closest('#aim-grammar-root')) return;
+
+    let term = '';
+    if (rawTarget instanceof HTMLTextAreaElement || rawTarget instanceof HTMLInputElement) {
+      const val = rawTarget.value;
+      const start = rawTarget.selectionStart ?? 0;
+      const end = rawTarget.selectionEnd ?? start;
+      if (end > start && end - start <= 42) {
+        term = val.slice(start, end).trim();
+      } else {
+        let s = start;
+        let en = start;
+        while (s > 0 && /[A-Za-z0-9'_-]/.test(val[s - 1])) s--;
+        while (en < val.length && /[A-Za-z0-9'_-]/.test(val[en])) en++;
+        term = val.slice(s, en).trim();
+      }
+    } else {
+      term = extractWordAtPoint(e.clientX, e.clientY);
+    }
+
+    if (!term || term.length < 2) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const anchor = { x: e.clientX, y: e.clientY };
+    overlay.showSlangLookup(term, anchor, { loading: true });
+    try {
+      const res = await sendRuntimeMessage({ type: 'LOOKUP_SLANG', term });
+      overlay.showSlangLookup(term, anchor, {
+        result: res.result,
+        offlineBlocked: res.offlineBlocked,
+        liveEnabled: settings.liveSlangLookup,
+      });
+    } catch (err) {
+      overlay.closeLookup();
+      handleRuntimeError(err, 'Slang lookup failed.');
+    }
+  },
+  true,
+);
 
 // Clean up orphaned overlay if an SPA modal/composer unmounts the active editor
 const removalObserver = new MutationObserver(() => {

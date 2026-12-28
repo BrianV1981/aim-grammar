@@ -2,6 +2,26 @@ export type CheckMode = 'fast' | 'tutor';
 
 export type FloatingBarPosition = 'bottom' | 'above' | 'auto';
 
+export type LexiconPackId =
+  | 'internet_slang'
+  | 'gaming'
+  | 'dev_ai'
+  | 'finance_crypto'
+  | 'trades_ops';
+
+export type WritingRegister = 'casual' | 'neutral' | 'professional' | 'technical';
+
+export interface SlangLookupResult {
+  term: string;
+  normalized: string;
+  definition: string;
+  example?: string;
+  register: 'slang' | 'gaming' | 'tech' | 'idiom' | 'standard';
+  professionalSwaps?: string[];
+  source: 'offline_glossary' | 'urban_dictionary' | 'free_dictionary';
+  sfw: boolean;
+}
+
 export type ColorTheme = 'emerald' | 'oled' | 'light' | 'navy' | 'cyber' | 'amber';
 
 export interface ColorThemeSpec {
@@ -163,6 +183,11 @@ export interface UserSettings {
   syntaxMasking: boolean;
   showFloatingBadge: boolean;
   floatingBarPosition: FloatingBarPosition;
+  enabledLexiconPacks: LexiconPackId[];
+  codeSwitchingShield: boolean;
+  siteRegisters: Record<string, WritingRegister>;
+  liveSlangLookup: boolean;
+  slangSfwFilter: boolean;
   siteFilterMode: SiteFilterMode;
   blockedDomains: string[];
   allowedDomains: string[];

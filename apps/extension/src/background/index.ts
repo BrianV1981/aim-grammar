@@ -8,16 +8,19 @@ import {
   getEngineCapabilities,
   getLocalBrowserModelSpec,
   importUserData,
+  lookupOfflineSlang,
   mergeSettings,
   normalizeDomain,
   recordDrillOutcome,
   recordFixInLedger,
   recordIssueFixInLedger,
   resolveOverlappingIssues,
+  resolveSiteRegister,
   toContentScriptSettings,
   type EnglishDialect,
   type GrammarIssue,
   type LocalModelStatus,
+  type SlangLookupResult,
   type UserSettings,
 } from '@aim-grammar/core';
 import type { ExtensionRequest, MessageEnvelope, TabCommandMessage } from '../shared/messages.js';
@@ -34,11 +37,86 @@ import {
 } from '../shared/storage.js';
 
 const OFFSCREEN_IDLE_TTL_MS = 4 * 60 * 1000;
+const LIVE_SLANG_CACHE_MAX = 200;
+const liveSlangCache = new Map<string, SlangLookupResult | null>();
+const NSFW_WORD_REGEX =
+  /\b(fuck\w*|shit\w*|bitch\w*|cunt\w*|dick\w*|cock\w*|pussy|whore|slut|porn\w*|orgasm|penis|vagina|anal|blowjob)\b/i;
+
+function cleanUrbanText(raw: string): string {
+  return raw.replace(/\[([^\]]+)\]/g, '$1').replace(/\r\n/g, '\n').trim();
+}
+
+async function fetchLiveUrbanSlang(
+  term: string,
+  sfwFilter: boolean,
+): Promise<SlangLookupResult | null> {
+  const normalized = term.trim().toLowerCase();
+  if (!normalized || normalized.length > 60) return null;
+  const cacheKey = `${sfwFilter ? 'sfw' : 'raw'}:${normalized}`;
+  if (liveSlangCache.has(cacheKey)) {
+    return liveSlangCache.get(cacheKey) ?? null;
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(
+      `https://api.urbandictionary.com/v0/define?term=${encodeURIComponent(normalized)}`,
+      { signal: controller.signal },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      list?: Array<{
+        word?: string;
+        definition?: string;
+        example?: string;
+        thumbs_up?: number;
+        thumbs_down?: number;
+      }>;
+    };
+    const entries = Array.isArray(data?.list) ? data.list : [];
+    const sorted = [...entries].sort(
+      (a, b) =>
+        (b.thumbs_up ?? 0) - (b.thumbs_down ?? 0) - ((a.thumbs_up ?? 0) - (a.thumbs_down ?? 0)),
+    );
+
+    let chosen: SlangLookupResult | null = null;
+    for (const item of sorted) {
+      const def = cleanUrbanText(item.definition ?? '');
+      const ex = cleanUrbanText(item.example ?? '');
+      if (!def) continue;
+      const isSfw = !NSFW_WORD_REGEX.test(def) && !NSFW_WORD_REGEX.test(ex);
+      if (sfwFilter && !isSfw) continue;
+      chosen = {
+        term: (item.word ?? term).trim(),
+        normalized,
+        definition: def.length > 260 ? `${def.slice(0, 257)}…` : def,
+        example: ex ? (ex.length > 180 ? `${ex.slice(0, 177)}…` : ex) : undefined,
+        register: 'slang',
+        source: 'urban_dictionary',
+        sfw: isSfw,
+      };
+      break;
+    }
+
+    if (liveSlangCache.size >= LIVE_SLANG_CACHE_MAX) {
+      const firstKey = liveSlangCache.keys().next().value;
+      if (firstKey !== undefined) liveSlangCache.delete(firstKey);
+    }
+    liveSlangCache.set(cacheKey, chosen);
+    return chosen;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 export const ADMIN_ONLY_REQUEST_TYPES = new Set<ExtensionRequest['type']>([
   'GET_STATE',
   'UPDATE_SETTINGS',
   'TOGGLE_SITE',
+  'SET_SITE_REGISTER',
   'REMOVE_FROM_DICTIONARY',
   'PRELOAD_LOCAL_MODEL',
   'GET_LOCAL_MODEL_STATUS',
@@ -298,6 +376,7 @@ async function runConfiguredContextAI(
     const filtered = filterIssuesByContext(data.issues, text, {
       syntaxMasking: settings.syntaxMasking,
       personalDictionary: settings.personalDictionary,
+      enabledLexiconPacks: settings.enabledLexiconPacks,
       disabledRules: settings.disabledRules,
     });
     return {
@@ -316,6 +395,7 @@ async function runConfiguredContextAI(
   const filtered = filterIssuesByContext(rawIssues, text, {
     syntaxMasking: settings.syntaxMasking,
     personalDictionary: settings.personalDictionary,
+    enabledLexiconPacks: settings.enabledLexiconPacks,
     disabledRules: settings.disabledRules,
   });
   return { issues: filtered, engineLabel: `${settings.ai.provider} (${settings.ai.model})` };
@@ -398,17 +478,54 @@ export async function handleExtensionRequest(
       return { settings: next, ledger: await loadLedger() };
     }
 
+    case 'SET_SITE_REGISTER': {
+      const host = normalizeDomain(request.hostname);
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        if (!host) return current;
+        const nextRegs = { ...current.siteRegisters };
+        if (request.register === 'auto') {
+          delete nextRegs[host];
+        } else {
+          nextRegs[host] = request.register;
+        }
+        return saveSettings({ ...current, siteRegisters: nextRegs });
+      });
+      await broadcastSettings(next);
+      return { settings: next, ledger: await loadLedger() };
+    }
+
     case 'LINT_TEXT': {
       const settings = await loadSettings();
       const start = performance.now();
       const linter = await getLinter(settings.dialect);
+      const { register } = resolveSiteRegister(request.hostname, settings.siteRegisters);
       const issues = await linter.lint(request.text, {
         syntaxMasking: settings.syntaxMasking,
         personalDictionary: settings.personalDictionary,
+        enabledLexiconPacks: settings.enabledLexiconPacks,
+        siteRegister: register,
+        codeSwitchingShield: settings.codeSwitchingShield,
         disabledRules: settings.disabledRules,
         language: request.language ?? 'plaintext',
       });
       return { issues, elapsedMs: Math.round(performance.now() - start) };
+    }
+
+    case 'LOOKUP_SLANG': {
+      const settings = await loadSettings();
+      const offline = lookupOfflineSlang(request.term);
+      if (offline) {
+        return { result: offline, liveUsed: false };
+      }
+      if (!settings.liveSlangLookup) {
+        return { result: null, liveUsed: false };
+      }
+      if (settings.offlineOnly) {
+        return { result: null, liveUsed: false, offlineBlocked: true };
+      }
+      const live = await fetchLiveUrbanSlang(request.term, settings.slangSfwFilter);
+      return { result: live, liveUsed: true };
     }
 
     case 'ANALYZE_CONTEXT_AI': {
