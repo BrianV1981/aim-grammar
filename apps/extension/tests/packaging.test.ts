@@ -1,10 +1,13 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
+
+const execFileAsync = promisify(execFile);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../../..');
@@ -38,9 +41,9 @@ function listZipEntries(zipPath: string): string[] {
 
 describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, VS Code .vsix, Obsidian)', () => {
   it('packages all 4 release artifacts with verified SHA256SUMS and loadable CJS bundles', async () => {
-    execFileSync('node', [resolve(repoRoot, 'scripts/package-all.mjs')], {
+    await execFileAsync('node', [resolve(repoRoot, 'scripts/package-all.mjs')], {
       cwd: repoRoot,
-      stdio: 'pipe',
+      maxBuffer: 10 * 1024 * 1024,
     });
 
     const version = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')).version as string;
