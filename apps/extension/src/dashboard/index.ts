@@ -36,13 +36,14 @@ import {
   attachGlobalStandaloneButtonScrambles,
 } from '../shared/scramble.js';
 
-type DashboardTab = 'appearance' | 'tutor' | 'ai' | 'prefs';
+type DashboardTab = 'appearance' | 'tutor' | 'ai' | 'prefs' | 'guide';
 
 const TAB_LABELS: Record<DashboardTab, string> = {
   appearance: 'APPEARANCE & THEMES',
   tutor: 'GRAMMAR TUTOR & DRILLS',
   ai: 'LOCAL & CLOUD AI',
   prefs: 'DICTIONARY, SITES & RULES',
+  guide: 'USER GUIDE & DOCS',
 };
 
 interface SettingSearchItem {
@@ -172,6 +173,48 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     tab: 'prefs',
     title: 'Ignored Grammar Rules',
     keywords: 'ignored disabled rules re-enable harper',
+  },
+  {
+    id: 'guideInteractive',
+    tab: 'guide',
+    title: 'Interactive Quick-Try Sandbox',
+    keywords: 'user guide demo sandbox interactive try playground walkthrough examples',
+  },
+  {
+    id: 'guideQuickStart',
+    tab: 'guide',
+    title: '60-Second Quick Start & Workflow Modes',
+    keywords: 'quick start fast mode tutor mode stealth eyeball hide how to use help manual',
+  },
+  {
+    id: 'guideShortcuts',
+    tab: 'guide',
+    title: 'Keyboard Shortcuts & Inline Lenses',
+    keywords: 'shortcuts hotkeys keyboard alt shift s f a m h g thesaurus slang decoder slash snippets',
+  },
+  {
+    id: 'guideAiStack',
+    tab: 'guide',
+    title: '4-Tier Local-First AI Stack Setup',
+    keywords: 'tier 0 1 2 3 harper gemini nano coedit smollm qwen ollama origins byok setup guide',
+  },
+  {
+    id: 'guideExamPrivacy',
+    tab: 'guide',
+    title: 'Exam-Safe Lock, Zero-AI Receipt & Privacy Firewall Guide',
+    keywords: 'exam safe academic zero ai sha256 receipt privacy firewall offline proof guide',
+  },
+  {
+    id: 'guideFeatures',
+    tab: 'guide',
+    title: 'Living Language, Cadence Meter, Cartridges & Multilingual Guide',
+    keywords: 'living language burstiness cadence meter cartridges repo pack multilingual spanish french german guide',
+  },
+  {
+    id: 'guideTroubleshooting',
+    tab: 'guide',
+    title: 'Companion Apps & Troubleshooting',
+    keywords: 'troubleshooting help ollama 403 pill missing reload vscode obsidian desktop hud',
   },
 ];
 
@@ -1040,7 +1083,11 @@ async function ensureCustomOriginPermission(baseUrl: string): Promise<void> {
 
 function activateTab(tabName: string): void {
   const valid: DashboardTab =
-    tabName === 'appearance' || tabName === 'tutor' || tabName === 'ai' || tabName === 'prefs'
+    tabName === 'appearance' ||
+    tabName === 'tutor' ||
+    tabName === 'ai' ||
+    tabName === 'prefs' ||
+    tabName === 'guide'
       ? tabName
       : 'appearance';
 
@@ -1136,6 +1183,213 @@ function setupSettingsSearch(): void {
   });
 }
 
+interface GuideSandboxSegment {
+  text: string;
+  kind?: 'err' | 'warn' | 'info' | 'code';
+  replacement?: string;
+  rule?: string;
+  tip?: string;
+}
+
+interface GuideSandboxScenario {
+  id: string;
+  badge: string;
+  summary: string;
+  receiptNote: string;
+  segments: readonly GuideSandboxSegment[];
+}
+
+const GUIDE_SANDBOX_SCENARIOS: readonly GuideSandboxScenario[] = [
+  {
+    id: 'messy',
+    badge: 'TIER 0 · 0 B WAN',
+    summary: '3 deterministic fixes (stray semicolon, merged word, context typo)',
+    receiptNote: 'Fixed 3 issues locally in <5 ms: comp;laints → complaints, Thankyou → Thank you, should of → should have.',
+    segments: [
+      { text: 'We received zero ' },
+      { text: 'comp;laints', kind: 'err', replacement: 'complaints', rule: 'StraySemicolon', tip: 'Heals accidental mid-word semicolons without mangling code.' },
+      { text: ' after the launch! ' },
+      { text: 'Thankyou', kind: 'err', replacement: 'Thank you', rule: 'MergedWords', tip: 'Edit-distance-guarded word splitter restores missing spaces.' },
+      { text: ' — we ' },
+      { text: 'should of', kind: 'warn', replacement: 'should have', rule: 'ContextGrammar', tip: 'Catches common spoken grammar slips deterministically offline.' },
+      { text: ' shipped this sooner.' },
+    ],
+  },
+  {
+    id: 'code',
+    badge: 'SYNTAX MASKING · 0 FPs',
+    summary: '2 prose fixes · 3 technical tokens protected (0% code corruption)',
+    receiptNote: 'Fixed 2 prose typos (teh → the, deploymnet → deployment) while masking kubectl, --dry-run=client, and fetchUserData untouched.',
+    segments: [
+      { text: 'Run ' },
+      { text: 'kubectl apply --dry-run=client', kind: 'code' },
+      { text: ' before ' },
+      { text: 'teh', kind: 'err', replacement: 'the', rule: 'SpellCheck', tip: '4-token contextual LM reranker fixes fast-typing transpositions.' },
+      { text: ' ' },
+      { text: 'deploymnet', kind: 'err', replacement: 'deployment', rule: 'SpellCheck', tip: 'Fixes prose typos right next to code spans.' },
+      { text: ' of ' },
+      { text: 'fetchUserData()', kind: 'code' },
+      { text: '.' },
+    ],
+  },
+  {
+    id: 'slop',
+    badge: 'CADENCE 68/100 · HUMAN',
+    summary: '2 AI-slop clichés flagged · Burstiness & Humanity Cadence scored offline',
+    receiptNote: 'Replaced 2 robotic clichés (delve into → explore, seamlessly integrate → connect cleanly) — Cadence boosted from 42 → 79/100.',
+    segments: [
+      { text: 'Let us ' },
+      { text: 'delve into', kind: 'info', replacement: 'explore', rule: 'AntiAiSlop', tip: 'Flags overused LLM filler phrases and suggests crisp human verbs.' },
+      { text: ' how local plugins ' },
+      { text: 'seamlessly integrate', kind: 'info', replacement: 'connect cleanly', rule: 'AntiAiSlop', tip: 'Keeps prose direct, grounded, and natural.' },
+      { text: ' without cloud keylogging.' },
+    ],
+  },
+  {
+    id: 'exam',
+    badge: 'VERIFIED_ZERO_AI · SHA-256',
+    summary: 'Exam-Safe Lock active · 2 deterministic Tier 0 spelling fixes logged',
+    receiptNote: 'Receipt Verdict: VERIFIED_ZERO_AI · Generative Rewrites: 0 · External Bytes: 0 B · Deterministic Fixes: 2 (shoudl → should, evidance → evidence).',
+    segments: [
+      { text: 'The primary thesis ' },
+      { text: 'shoudl', kind: 'err', replacement: 'should', rule: 'SpellCheck', tip: 'Allowed under Exam-Safe Lock (deterministic Tier 0 spelling only).' },
+      { text: ' cite empirical ' },
+      { text: 'evidance', kind: 'err', replacement: 'evidence', rule: 'SpellCheck', tip: 'Recorded in your exportable SHA-256 Human-Authorship Receipt.' },
+      { text: ' from the 1968 study.' },
+    ],
+  },
+  {
+    id: 'es',
+    badge: 'LAZY PACK · ES · 0 B',
+    summary: '3 Spanish offline fixes via assets/lang/es.json (honored by Alt+Shift+A)',
+    receiptNote: 'Fixed 3 Spanish issues offline: informacion → información, tambien → también, porfavor → por favor.',
+    segments: [
+      { text: 'Hola, necesito ' },
+      { text: 'informacion', kind: 'err', replacement: 'información', rule: 'SpanishAccents', tip: 'Restores missing Spanish diacritics offline.' },
+      { text: ' rápida y ' },
+      { text: 'tambien', kind: 'err', replacement: 'también', rule: 'SpanishAccents', tip: 'Zero English bundle bloat; lazy-loaded only when enabled.' },
+      { text: ' revisa el reporte ' },
+      { text: 'porfavor', kind: 'warn', replacement: 'por favor', rule: 'SpanishSpacing', tip: 'Fixes common Spanish spacing & contraction slips (a el → al).' },
+      { text: '.' },
+    ],
+  },
+];
+
+function setupUserGuidePanel(): void {
+  const tabsWrap = document.getElementById('guide-sandbox-tabs');
+  const textEl = document.getElementById('guide-sandbox-text');
+  const statusEl = document.getElementById('guide-sandbox-status');
+  const badgeEl = document.getElementById('guide-sandbox-badge');
+  const receiptEl = document.getElementById('guide-sandbox-receipt');
+  const fixBtn = document.getElementById('guide-sandbox-fix') as HTMLButtonElement | null;
+  const resetBtn = document.getElementById('guide-sandbox-reset') as HTMLButtonElement | null;
+
+  document.querySelectorAll<HTMLButtonElement>('[data-jump-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.jumpTab;
+      if (target) {
+        activateTab(target);
+        history.replaceState(null, '', `#${target}`);
+      }
+    });
+  });
+
+  if (!tabsWrap || !textEl || !statusEl || !badgeEl || !receiptEl || !fixBtn || !resetBtn) return;
+
+  let activeId = GUIDE_SANDBOX_SCENARIOS[0].id;
+  let fixedIndices = new Set<number>();
+  let selectedTip = '';
+
+  const renderSandbox = () => {
+    const scenario =
+      GUIDE_SANDBOX_SCENARIOS.find((s) => s.id === activeId) ?? GUIDE_SANDBOX_SCENARIOS[0];
+    badgeEl.textContent = scenario.badge;
+
+    tabsWrap.querySelectorAll<HTMLButtonElement>('[data-guide-scenario]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.guideScenario === scenario.id);
+    });
+
+    textEl.replaceChildren();
+    let remaining = 0;
+    scenario.segments.forEach((seg, idx) => {
+      if (!seg.kind) {
+        textEl.appendChild(document.createTextNode(seg.text));
+        return;
+      }
+      if (seg.kind === 'code') {
+        const codeSpan = document.createElement('span');
+        codeSpan.className = 'guide-tok-code';
+        codeSpan.title = 'Protected by Syntax Masking (0% false positives)';
+        codeSpan.textContent = seg.text;
+        textEl.appendChild(codeSpan);
+        return;
+      }
+      if (fixedIndices.has(idx) && seg.replacement) {
+        const fixedSpan = document.createElement('strong');
+        fixedSpan.style.color = 'var(--ok-text)';
+        fixedSpan.textContent = seg.replacement;
+        textEl.appendChild(fixedSpan);
+        return;
+      }
+      remaining += 1;
+      const tok = document.createElement('span');
+      tok.className = `guide-tok-${seg.kind}`;
+      tok.title = `${seg.rule ?? 'Rule'}: click to apply "${seg.replacement ?? seg.text}"`;
+      tok.textContent = seg.text;
+      tok.addEventListener('click', () => {
+        fixedIndices.add(idx);
+        selectedTip = `${seg.rule ?? 'Rule'}: "${seg.text}" → "${seg.replacement ?? seg.text}" — ${seg.tip ?? ''}`;
+        renderSandbox();
+      });
+      textEl.appendChild(tok);
+    });
+
+    statusEl.textContent = remaining === 0 ? 'All issues resolved · 0 B external' : scenario.summary;
+    fixBtn.disabled = remaining === 0;
+    fixBtn.textContent = remaining === 0 ? 'ALL FIXED ✓' : `FIX SAFE (${remaining})`;
+
+    if (remaining === 0) {
+      receiptEl.textContent = scenario.receiptNote;
+      receiptEl.classList.add('visible');
+    } else if (selectedTip) {
+      receiptEl.textContent = selectedTip;
+      receiptEl.classList.add('visible');
+    } else {
+      receiptEl.textContent = '';
+      receiptEl.classList.remove('visible');
+    }
+  };
+
+  tabsWrap.querySelectorAll<HTMLButtonElement>('[data-guide-scenario]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeId = btn.dataset.guideScenario || GUIDE_SANDBOX_SCENARIOS[0].id;
+      fixedIndices = new Set<number>();
+      selectedTip = '';
+      renderSandbox();
+    });
+  });
+
+  fixBtn.addEventListener('click', () => {
+    const scenario =
+      GUIDE_SANDBOX_SCENARIOS.find((s) => s.id === activeId) ?? GUIDE_SANDBOX_SCENARIOS[0];
+    scenario.segments.forEach((seg, idx) => {
+      if (seg.kind && seg.kind !== 'code' && seg.replacement) {
+        fixedIndices.add(idx);
+      }
+    });
+    selectedTip = '';
+    renderSandbox();
+  });
+
+  resetBtn.addEventListener('click', () => {
+    fixedIndices = new Set<number>();
+    selectedTip = '';
+    renderSandbox();
+  });
+
+  renderSandbox();
+}
+
 async function init(): Promise<void> {
   const verEl = document.getElementById('dashboard-version');
   if (verEl) {
@@ -1151,6 +1405,7 @@ async function init(): Promise<void> {
   });
 
   setupSettingsSearch();
+  setupUserGuidePanel();
   attachGlobalStandaloneButtonScrambles(document);
   attachElementScramble(document.getElementById('hero-slogan-grad'));
   attachElementScramble(document.getElementById('brand-wordmark'));

@@ -611,6 +611,197 @@
       flex-shrink: 0;
     }
 
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .guide-tile {
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .guide-tile-title {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    .guide-tile p {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .guide-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+
+    .guide-table th,
+    .guide-table td {
+      text-align: left;
+      padding: 8px 9px;
+      border-bottom: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      vertical-align: top;
+    }
+
+    .guide-table th {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .guide-kbd {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--bg-input);
+      border: 1px solid rgba(var(--accent-rgb), 0.35);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .guide-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      overflow-x: auto;
+      margin-top: 6px;
+      white-space: pre-wrap;
+    }
+
+    .guide-sandbox-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .guide-scenario-btn {
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+    }
+
+    .guide-scenario-btn:hover,
+    .guide-scenario-btn.active {
+      border-color: var(--accent);
+      background: rgba(var(--accent-rgb), 0.14);
+      color: var(--text-primary);
+    }
+
+    .guide-sandbox-stage {
+      margin-top: 10px;
+      padding: 13px 14px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .guide-sandbox-text {
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: var(--text-primary);
+    }
+
+    .guide-tok-err {
+      border-bottom: 2px solid #ef4444;
+      background: rgba(239, 68, 68, 0.12);
+      border-radius: 3px;
+      padding: 0 2px;
+      cursor: pointer;
+    }
+
+    .guide-tok-warn {
+      border-bottom: 2px solid #f59e0b;
+      background: rgba(245, 158, 11, 0.12);
+      border-radius: 3px;
+      padding: 0 2px;
+      cursor: pointer;
+    }
+
+    .guide-tok-info {
+      border-bottom: 2px solid #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border-radius: 3px;
+      padding: 0 2px;
+      cursor: pointer;
+    }
+
+    .guide-tok-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(var(--accent-rgb), 0.12);
+      border: 1px solid rgba(var(--accent-rgb), 0.28);
+      color: var(--accent);
+    }
+
+    .guide-sandbox-bar {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .guide-sandbox-receipt {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(var(--accent-rgb), 0.08);
+      border: 1px solid rgba(var(--accent-rgb), 0.28);
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: none;
+    }
+
+    .guide-sandbox-receipt.visible {
+      display: block;
+    }
+
+    .guide-jump-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
     @media (max-width: 780px) {
       .settings-shell-layout {
         flex-direction: column;
@@ -731,6 +922,14 @@
               <svg class="ico" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
             </span>
             <span>DICTIONARY, SITES &amp; RULES</span>
+          </button>
+
+          <div class="settings-rail-group">DOCUMENTATION</div>
+          <button type="button" class="settings-rail-btn" data-tab="guide">
+            <span class="settings-rail-icon">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8M8 11h6"/></svg>
+            </span>
+            <span>USER GUIDE &amp; DOCS</span>
           </button>
         </nav>
 
@@ -1451,6 +1650,239 @@
               </div>
               <div class="muted">Click × to re-enable a rule you previously ignored.</div>
               <div class="chip-list" id="disabled-rules-list"></div>
+            </div>
+          </section>
+
+          <!-- TAB 4: BUILT-IN USER GUIDE & DOCUMENTATION -->
+          <section class="panel" id="tab-guide">
+            <div class="settings-group-card" data-setting-card="guideInteractive">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>INTERACTIVE QUICK-TRY SANDBOX</span>
+                    <span class="info-bubble align-left below" tabindex="0" data-tip="Test how AIM Grammar detects typos, protects code, flags AI slop, certifies Exam-Safe edits, and handles Spanish packs — 100% locally right inside Settings.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 3px;">
+                    Click any scenario below, tap an underlined phrase to inspect its fix, or hit <strong>Fix Safe</strong> to see the red/green diff receipt live (0 B WAN).
+                  </div>
+                </div>
+                <span class="pill emerald" id="guide-sandbox-badge">0 B EXTERNAL</span>
+              </div>
+
+              <div class="guide-sandbox-tabs" id="guide-sandbox-tabs">
+                <button type="button" class="guide-scenario-btn active" data-guide-scenario="messy">Messy Typing</button>
+                <button type="button" class="guide-scenario-btn" data-guide-scenario="code">Code &amp; CLI Masking</button>
+                <button type="button" class="guide-scenario-btn" data-guide-scenario="slop">Anti-AI-Slop &amp; Cadence</button>
+                <button type="button" class="guide-scenario-btn" data-guide-scenario="exam">Exam-Safe Receipt</button>
+                <button type="button" class="guide-scenario-btn" data-guide-scenario="es">Spanish Pack (ES)</button>
+              </div>
+
+              <div class="guide-sandbox-stage">
+                <div class="guide-sandbox-text" id="guide-sandbox-text"></div>
+                <div class="guide-sandbox-bar">
+                  <span class="muted" id="guide-sandbox-status" style="font-family: var(--font-mono); font-size: 11px;"></span>
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" class="neon-cta-btn" id="guide-sandbox-fix" style="height: 29px; padding: 0 11px; font-size: 10.5px;">FIX SAFE</button>
+                    <button type="button" class="subbar-util-btn" id="guide-sandbox-reset" style="height: 29px;">RESET</button>
+                  </div>
+                </div>
+                <div class="guide-sandbox-receipt" id="guide-sandbox-receipt"></div>
+              </div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="guideQuickStart">
+              <div class="settings-group-title">
+                <span>60-SECOND QUICK START &amp; WORKFLOW MODES</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Switch freely between Fast Mode (hover-to-fix) and Tutor Mode (grammar lessons + spaced-repetition drills), or shrink the pill with Stealth HUD &amp; Eyeball Hide.">?</span>
+              </div>
+              <div class="guide-grid">
+                <div class="guide-tile">
+                  <div class="guide-tile-title">1. Fast Mode (Default)</div>
+                  <p>Focus any web text box (Gmail, X, Reddit, Slack, GitHub, Notion, Docs). Hover any underline for a 1-click fix, or click <strong>Fix Safe</strong> for non-destructive bulk cleanup with an instant Undo diff receipt.</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">2. Tutor Mode (Alt+Shift+M)</div>
+                  <p>Expands plain-English grammar lessons (<em>Why it matters</em>, <em>Tip</em>, <em>Wrong vs. Right</em>) in every popover, tracks recurring patterns in your local Mistake Ledger, and graduates mastered rules.</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">3. Stealth HUD &amp; Eyeball Hide</div>
+                  <p>Choose <strong>Standard</strong>, <strong>Compact</strong>, or <strong>Stealth</strong> density, adjust scale (75–110%) &amp; idle opacity, enable Quiet Mode, or press <span class="guide-kbd">Alt+Shift+H</span> / click the Eyeball button to hide everything behind a subtle corner pip.</p>
+                </div>
+              </div>
+              <div class="guide-jump-row">
+                <button type="button" class="subbar-util-btn" data-jump-tab="appearance">OPEN APPEARANCE &amp; STEALTH HUD</button>
+                <button type="button" class="subbar-util-btn" data-jump-tab="tutor">OPEN GRAMMAR TUTOR &amp; DRILLS</button>
+              </div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="guideShortcuts">
+              <div class="settings-group-title">
+                <span>KEYBOARD SHORTCUTS &amp; INLINE LENSES</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="All core shortcuts and lenses run 100% offline with 0 B external egress.">?</span>
+              </div>
+              <table class="guide-table">
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th>Trigger</th>
+                    <th>Offline?</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Fix all unambiguous spelling typos</td>
+                    <td><span class="guide-kbd">Alt+Shift+S</span></td>
+                    <td>Yes (0 B)</td>
+                  </tr>
+                  <tr>
+                    <td>Fix all safe spelling, punctuation &amp; deterministic grammar</td>
+                    <td><span class="guide-kbd">Alt+Shift+F</span></td>
+                    <td>Yes (0 B)</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Smart Fix</strong> (sentence context + rules; selection-scoped; honors es/fr/de)</td>
+                    <td><span class="guide-kbd">Alt+Shift+A</span></td>
+                    <td>Yes (Tier 0/1/2/Ollama)</td>
+                  </tr>
+                  <tr>
+                    <td>Toggle <strong>Fast Mode</strong> ↔ <strong>Tutor Mode</strong></td>
+                    <td><span class="guide-kbd">Alt+Shift+M</span></td>
+                    <td>Yes (0 B)</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Eyeball Quick-Hide</strong> (hide/restore pill &amp; underlines on current tab)</td>
+                    <td><span class="guide-kbd">Alt+Shift+H</span></td>
+                    <td>Yes (0 B)</td>
+                  </tr>
+                  <tr>
+                    <td><strong>System-Wide Desktop Hotkey HUD</strong> (native Tauri v2 tray app)</td>
+                    <td><span class="guide-kbd">Alt+Shift+G</span></td>
+                    <td>Yes (0 B)</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Offline Micro-Thesaurus</strong> (register-labeled synonyms &amp; antonyms)</td>
+                    <td>Double-click word</td>
+                    <td>Yes (0 B)</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Living Language Slang Decoder</strong> (works while reading any webpage)</td>
+                    <td><span class="guide-kbd">Alt+Click</span> word</td>
+                    <td>Yes (0 B offline glossary)</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Local Slash Snippets</strong> (<code>/today</code>, <code>/sig</code>, custom macros)</td>
+                    <td>Type <code>/slug</code> + Space/Tab</td>
+                    <td>Yes (0 B)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="guideAiStack">
+              <div class="settings-group-title">
+                <span>4-TIER LOCAL-FIRST AI STACK</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Start at Tier 0 (0 B, instant) and optionally layer on-device Chrome Gemini Nano, built-in CoEdIT/SmolLM2 WASM/WebGPU, or local Ollama / BYOK cloud.">?</span>
+              </div>
+              <div class="guide-grid">
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Tier 0 — Instant Offline Core</div>
+                  <p>Harper Rust/WASM (5 English dialects), Gboard-grade 4-token contextual spelling reranker, 21 context rules, syntax masking, stray-semicolon healer, and merged-word splitter. Always on, 0 B WAN.</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Tier 1 — Chrome Built-In AI</div>
+                  <p>Zero-download on-device <strong>Gemini Nano</strong> on Chrome 138+ (<code>Proofreader</code> / <code>Rewriter</code> / <code>LanguageModel</code>). Allowed even with Strict Offline-Only Mode enabled.</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Tier 2 — Built-In Browser Neural</div>
+                  <p><strong>CoEdIT Small (~90 MB)</strong> SIMD WASM beats LanguageTool Cloud Free with zero Ollama; <strong>SmolLM2-360M</strong> &amp; <strong>Qwen2.5-0.5B</strong> unlock offline tone rewrites &amp; tutoring. Cached once, 0 B post-cache.</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Tier 3 — Ollama or BYOK Cloud</div>
+                  <p>Loopback <strong>Ollama</strong> (<code>127.0.0.1:11434</code>) or LM Studio (allowed offline, 0 B WAN), or opt-in OpenAI / OpenRouter / Gemini / Claude with Voice-Lock &amp; Minimal-Edit Guard.</p>
+                </div>
+              </div>
+              <div class="guide-code"># Allow Chrome/Brave extension origins when running local Ollama:
+OLLAMA_ORIGINS="chrome-extension://*" ollama serve</div>
+              <div class="guide-jump-row">
+                <button type="button" class="subbar-util-btn" data-jump-tab="ai">CONFIGURE LOCAL &amp; CLOUD AI</button>
+              </div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="guideExamPrivacy">
+              <div class="settings-group-title">
+                <span>ACADEMIC EXAM-SAFE LOCK, ZERO-AI RECEIPT &amp; PRIVACY FIREWALL</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Hard-lock generative AI off for exams/essays and export a SHA-256 signed JSON/Markdown Human-Authorship Proof Receipt.">?</span>
+              </div>
+              <div class="guide-grid">
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Academic Exam-Safe Lock</div>
+                  <p>Hard-locks all generative AI endpoints (Rewrites, Advisory AI, Smart Fix AI, AI Tutor) off while keeping Tier 0 deterministic spelling/punctuation/grammar fixes active. Any generative edit run during a session is permanently recorded—even if toggled off and back on.</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">SHA-256 Zero-AI Proof Receipt</div>
+                  <p>Click <strong>Reset Session</strong> before starting an assignment, then export a signed JSON or Markdown receipt proving <code>VERIFIED_ZERO_AI</code>, <code>0 B</code> external network egress, and every deterministic edit made.</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Verifiable Privacy Firewall</div>
+                  <p>Tracks exact UTF-8 bytes sent across every outbound path. Toggle <strong>Strict Offline-Only Mode</strong> to hard-block external WAN calls while keeping Tier 0, Gemini Nano, cached Tier 2, and localhost Ollama running.</p>
+                </div>
+              </div>
+              <div class="guide-jump-row">
+                <button type="button" class="subbar-util-btn" data-jump-tab="ai">OPEN EXAM-SAFE &amp; PRIVACY FIREWALL</button>
+              </div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="guideFeatures">
+              <div class="settings-group-title">
+                <span>LIVING LANGUAGE, CADENCE METER, CARTRIDGES &amp; MULTILINGUAL</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Customize domain slang packs, monitor offline writing rhythm, install curated style guides, and enable opt-in Spanish, French, or German packs.">?</span>
+              </div>
+              <div class="guide-grid">
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Living Language &amp; Code-Switching</div>
+                  <p>Toggle 5 offline packs (Internet Slang, Dev/AI, Gaming, Finance, Trades). Casual sites get zero slang squiggles; Professional sites show gentle sky-blue formal swaps.</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Anti-AI-Slop &amp; Humanity Cadence</div>
+                  <p>Catches 27 robotic LLM clichés offline and scores sentence burstiness/rhythm live in the floating pill, Cockpit, and Desktop HUD so flat prose stands out immediately.</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Style Cartridges &amp; Repo Sync</div>
+                  <p>Install 5 curated offline presets in 1 click (RFC, Executive, Academic, Inclusive, Support), or commit <code>.aim-grammar.pack.json</code> to your Git repo/vault for auto-discovery in VS Code, Obsidian &amp; Desktop HUD.</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Opt-In Spanish, French &amp; German</div>
+                  <p>Lazy-loaded offline <code>es</code> / <code>fr</code> / <code>de</code> packs (0% English bloat, 0 B WAN) with auto-detect and a per-site language pill switcher honored by both linting and Smart Fix.</p>
+                </div>
+              </div>
+              <div class="guide-jump-row">
+                <button type="button" class="subbar-util-btn" data-jump-tab="prefs">OPEN DICTIONARY, CARTRIDGES &amp; LANGUAGES</button>
+              </div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="guideTroubleshooting">
+              <div class="settings-group-title">
+                <span>COMPANION APPS &amp; TROUBLESHOOTING</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Quick fixes for common reload, Ollama CORS, and multi-app setup questions.">?</span>
+              </div>
+              <div class="guide-grid">
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Pill Not Showing After Reload?</div>
+                  <p>Press <span class="guide-kbd">Ctrl+R</span> / <span class="guide-kbd">Cmd+R</span> on already-open tabs after updating the extension, and check if Eyeball Quick-Hide (<span class="guide-kbd">Alt+Shift+H</span>) or Quiet Mode is active.</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Ollama 403 Forbidden?</div>
+                  <p>Restart Ollama with <code>OLLAMA_ORIGINS="chrome-extension://*" ollama serve</code> so Chromium extension service workers can reach localhost.</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">VS Code, Obsidian &amp; Desktop HUD</div>
+                  <p>Download the <code>.vsix</code>, Obsidian plugin bundle, or native Tauri v2 Desktop Hotkey HUD (<code>.exe</code>/<code>.msi</code>, <code>.deb</code>, <code>.dmg</code>) from GitHub Releases for system-wide <span class="guide-kbd">Alt+Shift+G</span> proofreading.</p>
+                </div>
+              </div>
+              <div class="guide-jump-row">
+                <a href="https://github.com/BrianV1981/aim-grammar/blob/main/docs/USER_GUIDE.md" target="_blank" rel="noreferrer" class="bracket-link-btn">[ FULL USER GUIDE ON GITHUB ]</a>
+                <a href="https://github.com/BrianV1981/aim-grammar/releases" target="_blank" rel="noreferrer" class="bracket-link-btn">[ DOWNLOAD DESKTOP HUD &amp; PLUGINS ]</a>
+              </div>
             </div>
           </section>
 

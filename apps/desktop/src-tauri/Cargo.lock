@@ -25,7 +25,7 @@ dependencies = [
 
 [[package]]
 name = "aim-grammar-desktop"
-version = "1.3.0"
+version = "1.3.1"
 dependencies = [
  "aim-grammar-hud-core",
  "serde",
@@ -38,7 +38,7 @@ dependencies = [
 
 [[package]]
 name = "aim-grammar-hud-core"
-version = "1.3.0"
+version = "1.3.1"
 dependencies = [
  "serde",
 ]

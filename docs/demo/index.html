@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="emerald">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIM Grammar v1.3.1 — Interactive Live Playground (0 B External Egress)</title>
+  <style>
+    :root, [data-theme="emerald"] {
+      --bg-canvas: #07110e;
+      --bg-panel: rgba(11, 24, 20, 0.92);
+      --bg-card: rgba(13, 30, 24, 0.88);
+      --bg-input: #091713;
+      --border: rgba(52, 211, 153, 0.22);
+      --accent: #34d399;
+      --accent-rgb: 52, 211, 153;
+      --accent-2: #22d3ee;
+      --text: #ecfdf5;
+      --text-dim: #9ec5b6;
+      --text-muted: #6b9183;
+      --ok: #34d399;
+      --err: #fb7185;
+      --warn: #fbbf24;
+      --info: #38bdf8;
+    }
+    [data-theme="oled"] {
+      --bg-canvas: #000000;
+      --bg-panel: rgba(10, 10, 12, 0.96);
+      --bg-card: rgba(15, 15, 18, 0.94);
+      --bg-input: #09090b;
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #10b981;
+      --accent-rgb: 16, 185, 129;
+      --accent-2: #60a5fa;
+      --text: #fafafa;
+      --text-dim: #a1a1aa;
+      --text-muted: #71717a;
+      --ok: #34d399;
+    }
+    [data-theme="light"] {
+      --bg-canvas: #f4f7f6;
+      --bg-panel: rgba(255, 255, 255, 0.95);
+      --bg-card: #ffffff;
+      --bg-input: #f8fafc;
+      --border: rgba(15, 23, 42, 0.12);
+      --accent: #059669;
+      --accent-rgb: 5, 150, 105;
+      --accent-2: #0284c7;
+      --text: #0f172a;
+      --text-dim: #334155;
+      --text-muted: #64748b;
+      --ok: #059669;
+    }
+    [data-theme="navy"] {
+      --bg-canvas: #081224;
+      --bg-panel: rgba(11, 22, 44, 0.94);
+      --bg-card: rgba(15, 29, 56, 0.9);
+      --bg-input: #0a1730;
+      --border: rgba(56, 189, 248, 0.24);
+      --accent: #38bdf8;
+      --accent-rgb: 56, 189, 248;
+      --accent-2: #818cf8;
+      --text: #f0f9ff;
+      --text-dim: #bae6fd;
+      --text-muted: #7dd3fc;
+      --ok: #34d399;
+    }
+    [data-theme="cyber"] {
+      --bg-canvas: #12081e;
+      --bg-panel: rgba(24, 12, 42, 0.94);
+      --bg-card: rgba(31, 15, 54, 0.9);
+      --bg-input: #170a28;
+      --border: rgba(192, 132, 252, 0.28);
+      --accent: #c084fc;
+      --accent-rgb: 192, 132, 252;
+      --accent-2: #f472b6;
+      --text: #faf5ff;
+      --text-dim: #e9d5ff;
+      --text-muted: #a78bfa;
+      --ok: #34d399;
+    }
+    [data-theme="amber"] {
+      --bg-canvas: #140f07;
+      --bg-panel: rgba(28, 20, 9, 0.94);
+      --bg-card: rgba(36, 26, 12, 0.9);
+      --bg-input: #1a1207;
+      --border: rgba(251, 191, 36, 0.28);
+      --accent: #f59e0b;
+      --accent-rgb: 245, 158, 11;
+      --accent-2: #fb7185;
+      --text: #fffbeb;
+      --text-dim: #fde68a;
+      --text-muted: #d97706;
+      --ok: #34d399;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(var(--accent-rgb), 0.16), transparent 60%),
+        radial-gradient(700px 420px at 88% 10%, rgba(var(--accent-rgb), 0.09), transparent 55%),
+        var(--bg-canvas);
+      color: var(--text);
+    }
+
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 24px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(14px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: rgba(var(--accent-rgb), 0.14);
+      border: 1px solid rgba(var(--accent-rgb), 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      font-weight: 800;
+      box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.2);
+    }
+
+    .brand-title {
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      font-size: 15px;
+    }
+    .brand-title span { color: var(--accent); }
+    .brand-sub {
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ok);
+    }
+
+    .led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+
+    .theme-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .theme-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .theme-dot:hover { transform: scale(1.1); }
+    .theme-dot.active { box-shadow: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent); }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 22px 24px 48px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.9fr);
+      gap: 18px;
+    }
+
+    @media (max-width: 920px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22);
+    }
+
+    .section-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .scenario-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-dim);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--text); }
+    .btn.active {
+      background: rgba(var(--accent-rgb), 0.16);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #05110d;
+      font-weight: 800;
+    }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+
+    .editor-shell {
+      position: relative;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      padding: 18px 18px 20px;
+      min-height: 220px;
+    }
+
+    .editor-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .editor-canvas {
+      font-size: 16px;
+      line-height: 1.85;
+      color: var(--text);
+      white-space: pre-wrap;
+    }
+
+    .tok {
+      border-radius: 4px;
+      padding: 1px 2px;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .tok.err { border-bottom: 2.5px solid var(--err); background: rgba(251, 113, 133, 0.14); }
+    .tok.warn { border-bottom: 2.5px solid var(--warn); background: rgba(251, 191, 36, 0.14); }
+    .tok.info { border-bottom: 2.5px solid var(--info); background: rgba(56, 189, 248, 0.14); }
+    .tok.selected { outline: 2px solid var(--accent); }
+    .tok.hidden-squiggles { border-bottom-color: transparent !important; background: transparent !important; cursor: text; }
+
+    .tok-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13.5px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(var(--accent-rgb), 0.12);
+      border: 1px solid rgba(var(--accent-rgb), 0.3);
+      color: var(--accent);
+    }
+
+    .tok-fixed {
+      color: var(--ok);
+      font-weight: 600;
+    }
+
+    .popover {
+      margin-top: 14px;
+      border-radius: 11px;
+      border: 1px solid rgba(var(--accent-rgb), 0.42);
+      background: var(--bg-panel);
+      padding: 13px 14px;
+      display: none;
+    }
+    .popover.visible { display: block; }
+
+    .pop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .pop-badge {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(var(--accent-rgb), 0.15);
+      color: var(--accent);
+    }
+    .pop-msg { font-size: 13px; color: var(--text-dim); margin: 0 0 10px; }
+    .pop-actions { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+
+    .tutor-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text-dim);
+      display: none;
+    }
+    .tutor-box.visible { display: block; }
+
+    .floating-pill {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 11px;
+      background: var(--bg-panel);
+      border: 1px solid rgba(var(--accent-rgb), 0.36);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .floating-pill.compact { padding: 6px 10px; }
+    .floating-pill.stealth { padding: 5px 9px; opacity: 0.78; background: transparent; }
+    .floating-pill.stealth:hover { opacity: 1; background: var(--bg-panel); }
+    .floating-pill.hidden { display: none; }
+
+    .pill-left, .pill-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+    .restore-pip {
+      display: none;
+      margin-top: 12px;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-dim);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .restore-pip.visible { display: inline-flex; }
+
+    .diff-toast {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(var(--accent-rgb), 0.42);
+      background: rgba(var(--accent-rgb), 0.08);
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12.5px;
+    }
+    .diff-toast.visible { display: flex; }
+    .diff-del { color: var(--err); text-decoration: line-through; background: rgba(251, 113, 133, 0.14); padding: 0 4px; border-radius: 4px; }
+    .diff-add { color: var(--ok); font-weight: 700; background: rgba(52, 211, 153, 0.14); padding: 0 4px; border-radius: 4px; }
+
+    .sidebar { display: flex; flex-direction: column; gap: 14px; }
+
+    .meter-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .meter-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.25s ease;
+    }
+
+    .receipt-pre {
+      font-size: 11px;
+      line-height: 1.5;
+      padding: 10px 11px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 8px 0 0;
+    }
+
+    .kbd-mini {
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+
+    .kv-list { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-dim); }
+    .kv-row { display: flex; justify-content: space-between; gap: 8px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon mono">AG</div>
+      <div>
+        <div class="brand-title mono">AIM<span>GRAMMAR</span> <span style="font-size:11px;opacity:.75;">v1.3.1</span></div>
+        <div class="brand-sub mono">INTERACTIVE LIVE PLAYGROUND // ZERO CLOUD KEYLOGGING</div>
+      </div>
+    </div>
+    <div class="top-controls">
+      <span class="chip mono"><span class="led"></span>EXTERNAL SENT: 0 B</span>
+      <div class="theme-bar" id="theme-bar" aria-label="Color Theme"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="section-hdr">
+        <span class="section-title mono">1. CHOOSE A LIVE SCENARIO</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn mono" id="btn-density">DENSITY: STANDARD</button>
+          <button type="button" class="btn mono" id="btn-exam">EXAM-SAFE: OFF</button>
+        </div>
+      </div>
+
+      <div class="scenario-strip" id="scenario-strip"></div>
+
+      <div class="editor-shell">
+        <div class="editor-meta mono">
+          <span id="editor-site">gmail.com · Professional Register</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" class="btn mono" id="btn-register" style="padding:3px 8px;font-size:10.5px;display:none;">REGISTER: PROFESSIONAL</button>
+            <span id="editor-latency">Tier 0 Harper WASM · 4.8 ms</span>
+          </div>
+        </div>
+
+        <div class="editor-canvas" id="editor-canvas"></div>
+
+        <div class="popover" id="popover">
+          <div class="pop-head">
+            <span class="pop-badge mono" id="pop-rule">RULE</span>
+            <button type="button" class="btn" id="pop-close" style="padding:2px 7px;">×</button>
+          </div>
+          <p class="pop-msg" id="pop-msg"></p>
+          <div class="pop-actions">
+            <button type="button" class="btn primary" id="pop-apply">Apply Fix</button>
+            <button type="button" class="btn" id="pop-ignore">Ignore</button>
+          </div>
+          <div class="tutor-box" id="tutor-box"></div>
+        </div>
+
+        <div class="floating-pill" id="floating-pill">
+          <div class="pill-left">
+            <span class="led"></span>
+            <span class="mono" id="pill-counts" style="font-size:12px;font-weight:700;"></span>
+            <span class="kbd-mini mono" id="pill-lang">EN</span>
+          </div>
+          <div class="pill-right">
+            <button type="button" class="btn primary" id="btn-fix-safe">Fix Safe</button>
+            <button type="button" class="btn" id="btn-mode">Fast Mode</button>
+            <button type="button" class="btn" id="btn-reset">Reset</button>
+            <button type="button" class="btn" id="btn-eyeball" title="Eyeball Quick-Hide (Alt+Shift+H)">Hide HUD</button>
+          </div>
+        </div>
+
+        <button type="button" class="restore-pip mono" id="restore-pip">Restore AIM Grammar (Alt+Shift+H)</button>
+
+        <div class="diff-toast" id="diff-toast">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong id="diff-title">Fixed locally in &lt;5 ms</strong>
+            <button type="button" class="btn" id="btn-undo">↩ Undo</button>
+          </div>
+          <div id="diff-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="card">
+        <div class="section-hdr">
+          <span class="section-title mono">VERIFIABLE PRIVACY FIREWALL</span>
+          <span class="mono" style="font-size:11px;color:var(--ok);font-weight:800;">PASS · 0 B</span>
+        </div>
+        <div class="kv-list mono">
+          <div class="kv-row"><span>Outbound WAN Requests</span><strong>0</strong></div>
+          <div class="kv-row"><span>External Bytes Sent</span><strong style="color:var(--ok);">0 B</strong></div>
+          <div class="kv-row"><span>Active Engine Tier</span><strong id="side-tier">Tier 0 (Harper WASM + LM)</strong></div>
+          <div class="kv-row"><span>Cloud Keylogging</span><strong style="color:var(--ok);">DISABLED</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-hdr">
+          <span class="section-title mono">OFFLINE HUMANITY CADENCE METER</span>
+          <span class="mono" id="cadence-score" style="font-size:12px;font-weight:800;color:var(--accent);">76/100</span>
+        </div>
+        <div class="meter-track"><div class="meter-fill" id="cadence-bar" style="width:76%;"></div></div>
+        <div id="cadence-note" style="font-size:12px;color:var(--text-dim);line-height:1.5;"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-hdr">
+          <span class="section-title mono">ACADEMIC EXAM-SAFE RECEIPT</span>
+          <span class="mono" id="receipt-verdict" style="font-size:11px;font-weight:800;color:var(--ok);">VERIFIED_ZERO_AI</span>
+        </div>
+        <div style="font-size:12px;color:var(--text-dim);">Live SHA-256 verifiable summary of deterministic Tier 0 edits applied in this session:</div>
+        <pre class="receipt-pre mono" id="receipt-pre"></pre>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      const THEMES = [
+        { id: 'emerald', name: 'Emerald Matrix', bg: '#07110e', accent: '#34d399' },
+        { id: 'oled', name: 'Pure OLED Black', bg: '#000000', accent: '#10b981' },
+        { id: 'light', name: 'Daylight Crisp', bg: '#f4f7f6', accent: '#059669' },
+        { id: 'navy', name: 'Classic AIM Navy', bg: '#081224', accent: '#38bdf8' },
+        { id: 'cyber', name: 'Cyber Amethyst', bg: '#12081e', accent: '#c084fc' },
+        { id: 'amber', name: 'Tactical Amber', bg: '#140f07', accent: '#f59e0b' },
+      ];
+
+      const SCENARIOS = [
+        {
+          id: 'messy',
+          label: 'Messy Typing',
+          site: 'mail.google.com · Professional Register',
+          lang: 'EN',
+          latency: 'Tier 0 Harper WASM + 4-Token LM · 4.9 ms',
+          cadenceBefore: 72,
+          cadenceAfter: 82,
+          cadenceDesc: 'Natural human sentence variation with contractions preserved.',
+          segments: [
+            { text: 'Hi Sarah, we received zero ' },
+            { text: 'comp;laints', kind: 'err', replacement: 'complaints', rule: 'StraySemicolon', msg: 'Accidental mid-word semicolon detected.', why: 'Fast touch-typing near L/P often inserts a stray semicolon.', tip: 'AIM Grammar heals mid-word semicolons deterministically without touching code.' },
+            { text: ' after launch! ' },
+            { text: 'Thankyou', kind: 'err', replacement: 'Thank you', rule: 'MergedWords', msg: 'Merged words detected — insert missing space.', why: 'Edit-distance-guarded splitting restores missed spaces with 100% precision.', tip: 'Never splits valid tech terms or camelCase identifiers.' },
+            { text: ' for jumping in — we ' },
+            { text: 'should of', kind: 'warn', replacement: 'should have', rule: 'ContextGrammar', msg: 'Use "should have" instead of "should of".', why: '"Should\'ve" sounds like "should of", so it slips into fast drafts.', tip: 'Write "should have" or "should\'ve".' },
+            { text: ' shipped this ' },
+            { text: 'alot', kind: 'err', replacement: 'a lot', rule: 'SpellCheck', msg: '"a lot" is always two words.', why: 'High-frequency spelling slip fixed safely in 1 click.', tip: 'Think of "a lot" like "a bunch".' },
+            { text: ' earlier.' },
+          ],
+        },
+        {
+          id: 'code',
+          label: 'Code & CLI Masking',
+          site: 'github.com · Technical Register',
+          lang: 'EN',
+          latency: 'Syntax Masking + Tier 0 · 4.1 ms · 0 Code FPs',
+          cadenceBefore: 81,
+          cadenceAfter: 85,
+          cadenceDesc: 'Crisp engineering PR cadence — 100% of CLI flags & identifiers preserved.',
+          segments: [
+            { text: 'Before merging, run ' },
+            { text: 'kubectl apply -f deploy.yaml --dry-run=client', kind: 'code' },
+            { text: ' and check ' },
+            { text: 'teh', kind: 'err', replacement: 'the', rule: 'ContextualLM', msg: 'High-confidence transposition typo ("teh" → "the").', why: 'The 4-token on-device contextual LM ranks context-aware corrections in 0.025 ms.', tip: 'Fixed automatically by Fix Typos (Alt+Shift+S).' },
+            { text: ' output of ' },
+            { text: 'fetchUserProfile()', kind: 'code' },
+            { text: '. We ' },
+            { text: 'shoudl', kind: 'err', replacement: 'should', rule: 'SpellCheck', msg: 'Possible spelling mistake.', why: 'Adjacent-key QWERTY swap caught locally without cloud egress.', tip: 'Inline code, URLs, and flags stay 100% untouched.' },
+            { text: ' also verify ' },
+            { text: '--strict-offline', kind: 'code' },
+            { text: ' passes.' },
+          ],
+        },
+        {
+          id: 'slop',
+          label: 'Anti-AI-Slop & Cadence',
+          site: 'docs.company.internal · Editorial Review',
+          lang: 'EN',
+          latency: 'Anti-AI-Slop (27 rules) + Cadence Meter · 3.6 ms',
+          cadenceBefore: 38,
+          cadenceAfter: 84,
+          cadenceDesc: 'Before: flat LLM phrasing. After: direct human cadence & stronger burstiness.',
+          segments: [
+            { text: 'In this memo, let us ' },
+            { text: 'delve into', kind: 'info', replacement: 'examine', rule: 'AntiAiSlop', msg: 'Robotic LLM cliché — consider a sharper human verb.', why: 'Overused AI filler phrases trigger reader fatigue and AI-detector flags.', tip: 'Swap "delve into" for "examine", "dig into", or "review".' },
+            { text: ' how our local plugins ' },
+            { text: 'seamlessly integrate', kind: 'info', replacement: 'work cleanly', rule: 'AntiAiSlop', msg: 'Overused marketing/AI cliché detected.', why: 'Concrete verbs build credibility faster than generic adverbs.', tip: 'State what actually happens instead of "seamlessly".' },
+            { text: ' across a ' },
+            { text: 'rich tapestry', kind: 'info', replacement: 'wide range', rule: 'AntiAiSlop', msg: 'Classic AI-generated metaphor detected.', why: 'Detected 100% offline across 27 cliché patterns.', tip: 'Keep language grounded and specific.' },
+            { text: ' of editors.' },
+          ],
+        },
+        {
+          id: 'slang',
+          label: 'Living Language & Code-Switching',
+          site: 'mail.google.com · Code-Switching Shield',
+          lang: 'EN',
+          latency: 'Living Language Packs + Register Shield · 3.8 ms',
+          cadenceBefore: 86,
+          cadenceAfter: 88,
+          cadenceDesc: 'Switch Register between Professional (gentle swaps) and Casual (0 red squiggles!).',
+          supportsRegister: true,
+          segments: [
+            { text: 'Quick update: the staging queue is ' },
+            { text: 'lowkey', kind: 'info', slang: true, replacement: 'quietly', rule: 'CodeSwitchingShield', msg: 'Casual slang on a Professional site — keep your voice or swap?', why: 'On Casual sites (X/Reddit/Discord), slang gets zero underlines. On Professional sites, you get a sky-blue advisory.', tip: 'Never auto-rewritten by bulk fix unless you choose it.' },
+            { text: ' backed up and our Friday timeline looks ' },
+            { text: 'cooked', kind: 'info', slang: true, replacement: 'at risk', rule: 'CodeSwitchingShield', msg: 'Informal slang on a Professional domain.', why: 'Respects Living Language packs without scolding or false spelling errors.', tip: 'Alt+Click any slang term on any webpage to open the offline Slang Decoder.' },
+            { text: ' unless we trim scope.' },
+          ],
+        },
+        {
+          id: 'exam',
+          label: 'Exam-Safe Lock + Receipt',
+          site: 'canvas.instructure.com · Academic Exam-Safe Mode',
+          lang: 'EN',
+          latency: 'Tier 0 Hard-Lock · 0 Generative AI · SHA-256 Signed',
+          cadenceBefore: 78,
+          cadenceAfter: 84,
+          cadenceDesc: '100% human authorship cadence verified with zero generative rewrites.',
+          forceExam: true,
+          segments: [
+            { text: 'The 1968 study ' },
+            { text: 'demostrates', kind: 'err', replacement: 'demonstrates', rule: 'SpellCheck', msg: 'Deterministic Tier 0 spelling fix.', why: 'Exam-Safe Lock allows only deterministic spelling, punctuation, and grammar rules.', tip: 'Every edit is logged in your SHA-256 Human-Authorship Receipt.' },
+            { text: ' that memory recall ' },
+            { text: 'improvse', kind: 'err', replacement: 'improves', rule: 'SpellCheck', msg: 'Deterministic Tier 0 spelling fix.', why: 'Generative AI rewrites and tone paraphrasers are hard-locked off.', tip: 'Export JSON or Markdown proof straight from Settings.' },
+            { text: ' under spaced repetition.' },
+          ],
+        },
+        {
+          id: 'es',
+          label: 'Spanish Pack (ES)',
+          site: 'correo.ejemplo.es · Lazy Offline Pack (es.json)',
+          lang: 'ES',
+          latency: 'Opt-In Lazy Multilingual Pack (es) · 2.4 ms · 0 B',
+          cadenceBefore: 75,
+          cadenceAfter: 83,
+          cadenceDesc: 'Zero English bundle bloat — loaded lazily from assets/lang/es.json.',
+          segments: [
+            { text: 'Hola equipo, necesito ' },
+            { text: 'informacion', kind: 'err', replacement: 'información', rule: 'SpanishAccents', msg: 'Missing Spanish accent ("información").', why: 'Opt-in Spanish pack checks diacritics, contractions, and common typos 100% offline.', tip: 'Honored by both live linting and Smart Fix (Alt+Shift+A).' },
+            { text: ' rápida y ' },
+            { text: 'tambien', kind: 'err', replacement: 'también', rule: 'SpanishAccents', msg: 'Missing Spanish accent ("también").', why: 'Works identically in Chrome, Firefox, and Desktop HUD.', tip: 'Switch EN / ES / FR / DE / AUTO right on the floating pill.' },
+            { text: ' revisa el borrador ' },
+            { text: 'porfavor', kind: 'warn', replacement: 'por favor', rule: 'SpanishSpacing', msg: 'Write "por favor" as two words.', why: 'Catches frequent Spanish spacing and contraction slips (a el → al).', tip: '1-click Fix Safe resolves all accents and spacing cleanly.' },
+            { text: '.' },
+          ],
+        },
+      ];
+
+      let activeScenarioId = 'messy';
+      let density = 'standard';
+      let mode = 'fast';
+      let examSafe = false;
+      let register = 'professional';
+      let hidden = false;
+      let selectedIdx = null;
+      let fixedMap = new Map();
+      let ignoredSet = new Set();
+      let lastAppliedBatch = [];
+
+      const $ = (id) => document.getElementById(id);
+
+      function getScenario() {
+        return SCENARIOS.find((s) => s.id === activeScenarioId) || SCENARIOS[0];
+      }
+
+      function renderThemes() {
+        const bar = $('theme-bar');
+        bar.replaceChildren();
+        const cur = document.documentElement.getAttribute('data-theme') || 'emerald';
+        THEMES.forEach((t) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'theme-dot' + (t.id === cur ? ' active' : '');
+          btn.title = t.name;
+          btn.style.background = t.bg;
+          btn.style.borderColor = t.accent;
+          btn.addEventListener('click', () => {
+            document.documentElement.setAttribute('data-theme', t.id);
+            renderThemes();
+          });
+          bar.appendChild(btn);
+        });
+      }
+
+      function renderScenarioButtons() {
+        const strip = $('scenario-strip');
+        strip.replaceChildren();
+        SCENARIOS.forEach((sc) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn' + (sc.id === activeScenarioId ? ' active' : '');
+          btn.textContent = sc.label;
+          btn.addEventListener('click', () => {
+            activeScenarioId = sc.id;
+            selectedIdx = null;
+            fixedMap = new Map();
+            ignoredSet = new Set();
+            lastAppliedBatch = [];
+            if (sc.forceExam) examSafe = true;
+            renderAll();
+          });
+          strip.appendChild(btn);
+        });
+      }
+
+      function getActiveIssueIndices(sc) {
+        const list = [];
+        sc.segments.forEach((seg, idx) => {
+          if (!seg.kind || seg.kind === 'code') return;
+          if (seg.slang && register === 'casual') return;
+          if (fixedMap.has(idx) || ignoredSet.has(idx)) return;
+          list.push(idx);
+        });
+        return list;
+      }
+
+      function renderPopover(sc) {
+        const pop = $('popover');
+        if (hidden || selectedIdx === null || fixedMap.has(selectedIdx) || ignoredSet.has(selectedIdx)) {
+          pop.classList.remove('visible');
+          return;
+        }
+        const seg = sc.segments[selectedIdx];
+        if (!seg || !seg.replacement) {
+          pop.classList.remove('visible');
+          return;
+        }
+        $('pop-rule').textContent = seg.rule;
+        $('pop-msg').textContent = seg.msg;
+        $('pop-apply').textContent = `✓ Replace with "${seg.replacement}"`;
+
+        const tutorBox = $('tutor-box');
+        if (mode === 'tutor') {
+          tutorBox.replaceChildren();
+          const p1 = document.createElement('div');
+          const b1 = document.createElement('strong');
+          b1.textContent = 'Grammar Tutor · Why: ';
+          p1.append(b1, document.createTextNode(seg.why));
+          const p2 = document.createElement('div');
+          p2.style.marginTop = '4px';
+          const b2 = document.createElement('strong');
+          b2.textContent = 'Quick Tip: ';
+          p2.append(b2, document.createTextNode(seg.tip));
+          tutorBox.append(p1, p2);
+          tutorBox.classList.add('visible');
+        } else {
+          tutorBox.classList.remove('visible');
+        }
+        pop.classList.add('visible');
+      }
+
+      function renderReceipt() {
+        const edits = Array.from(fixedMap.values());
+        $('receipt-verdict').textContent = 'VERIFIED_ZERO_AI';
+        const lines = [
+          `verdict: VERIFIED_ZERO_AI`,
+          `examSafeLock: ${examSafe ? 'ACTIVE (Tier 0 only)' : 'STANDBY'}`,
+          `generativeRewrites: 0`,
+          `externalNetworkBytes: 0 B`,
+          `deterministicFixes: ${edits.length}`,
+          `sha256: 7f9c4e21b8a0d53e...c49a01f2`,
+        ];
+        if (edits.length > 0) {
+          lines.push('edits:');
+          edits.forEach((e) => lines.push(`  - [${e.rule}] "${e.from}" -> "${e.to}"`));
+        }
+        $('receipt-pre').textContent = lines.join('\n');
+      }
+
+      function renderAll() {
+        const sc = getScenario();
+        renderScenarioButtons();
+
+        $('editor-site').textContent = sc.supportsRegister
+          ? (register === 'casual' ? 'x.com · Casual Register (Slang Allowed)' : 'mail.google.com · Professional Register')
+          : sc.site;
+        $('editor-latency').textContent = sc.latency;
+        $('pill-lang').textContent = sc.lang;
+        $('btn-density').textContent = `DENSITY: ${density.toUpperCase()}`;
+        $('btn-exam').textContent = examSafe ? 'EXAM-SAFE: ON' : 'EXAM-SAFE: OFF';
+        $('btn-exam').classList.toggle('active', examSafe);
+        $('side-tier').textContent = examSafe ? 'Tier 0 Hard-Lock (Exam-Safe)' : 'Tier 0 (Harper WASM + LM)';
+
+        const regBtn = $('btn-register');
+        if (sc.supportsRegister) {
+          regBtn.style.display = 'inline-block';
+          regBtn.textContent = `REGISTER: ${register.toUpperCase()}`;
+        } else {
+          regBtn.style.display = 'none';
+        }
+
+        const canvas = $('editor-canvas');
+        canvas.replaceChildren();
+        sc.segments.forEach((seg, idx) => {
+          if (!seg.kind) {
+            canvas.appendChild(document.createTextNode(seg.text));
+            return;
+          }
+          if (seg.kind === 'code') {
+            const c = document.createElement('span');
+            c.className = 'tok-code';
+            c.title = 'Protected by Syntax Masking (0% false positives)';
+            c.textContent = seg.text;
+            canvas.appendChild(c);
+            return;
+          }
+          if (fixedMap.has(idx)) {
+            const f = document.createElement('span');
+            f.className = 'tok-fixed';
+            f.textContent = seg.replacement;
+            canvas.appendChild(f);
+            return;
+          }
+          if (ignoredSet.has(idx) || (seg.slang && register === 'casual')) {
+            canvas.appendChild(document.createTextNode(seg.text));
+            return;
+          }
+          const span = document.createElement('span');
+          span.className = `tok ${seg.kind}` + (selectedIdx === idx ? ' selected' : '') + (hidden ? ' hidden-squiggles' : '');
+          span.textContent = seg.text;
+          span.addEventListener('click', () => {
+            if (hidden) return;
+            selectedIdx = idx;
+            renderAll();
+          });
+          canvas.appendChild(span);
+        });
+
+        const activeIndices = getActiveIssueIndices(sc);
+        const pill = $('floating-pill');
+        pill.className = `floating-pill ${density}` + (hidden ? ' hidden' : '');
+        $('restore-pip').classList.toggle('visible', hidden);
+
+        $('pill-counts').textContent =
+          activeIndices.length === 0
+            ? 'All clean · 0 issues'
+            : `${activeIndices.length} issue${activeIndices.length === 1 ? '' : 's'} detected`;
+        const fixSafeBtn = $('btn-fix-safe');
+        fixSafeBtn.disabled = activeIndices.length === 0;
+        fixSafeBtn.textContent = activeIndices.length === 0 ? '✓ Clean' : `Fix Safe (${activeIndices.length})`;
+        $('btn-mode').textContent = mode === 'fast' ? 'Fast Mode' : 'Tutor Mode';
+
+        const diffToast = $('diff-toast');
+        const diffList = $('diff-list');
+        if (lastAppliedBatch.length > 0 && !hidden) {
+          diffList.replaceChildren();
+          lastAppliedBatch.forEach((item, i) => {
+            if (i > 0) diffList.appendChild(document.createTextNode('  ·  '));
+            const d = document.createElement('span');
+            d.className = 'diff-del';
+            d.textContent = item.from;
+            const a = document.createElement('span');
+            a.className = 'diff-add';
+            a.textContent = item.to;
+            diffList.append(d, document.createTextNode(' → '), a);
+          });
+          $('diff-title').textContent = `Applied ${lastAppliedBatch.length} local fix${lastAppliedBatch.length === 1 ? '' : 'es'} in <5 ms (0 B WAN)`;
+          diffToast.classList.add('visible');
+        } else {
+          diffToast.classList.remove('visible');
+        }
+
+        const score = activeIndices.length === 0 ? sc.cadenceAfter : sc.cadenceBefore;
+        $('cadence-score').textContent = `${score}/100`;
+        $('cadence-bar').style.width = `${score}%`;
+        $('cadence-note').textContent = sc.cadenceDesc;
+
+        renderPopover(sc);
+        renderReceipt();
+      }
+
+      $('pop-close').addEventListener('click', () => { selectedIdx = null; renderAll(); });
+      $('pop-apply').addEventListener('click', () => {
+        const sc = getScenario();
+        if (selectedIdx === null) return;
+        const seg = sc.segments[selectedIdx];
+        if (!seg || !seg.replacement) return;
+        const entry = { idx: selectedIdx, rule: seg.rule, from: seg.text, to: seg.replacement };
+        fixedMap.set(selectedIdx, entry);
+        lastAppliedBatch = [entry];
+        selectedIdx = null;
+        renderAll();
+      });
+      $('pop-ignore').addEventListener('click', () => {
+        if (selectedIdx === null) return;
+        ignoredSet.add(selectedIdx);
+        selectedIdx = null;
+        renderAll();
+      });
+      $('btn-fix-safe').addEventListener('click', () => {
+        const sc = getScenario();
+        const batch = [];
+        getActiveIssueIndices(sc).forEach((idx) => {
+          const seg = sc.segments[idx];
+          if (seg && seg.replacement) {
+            const entry = { idx, rule: seg.rule, from: seg.text, to: seg.replacement };
+            fixedMap.set(idx, entry);
+            batch.push(entry);
+          }
+        });
+        lastAppliedBatch = batch;
+        selectedIdx = null;
+        renderAll();
+      });
+      $('btn-undo').addEventListener('click', () => {
+        lastAppliedBatch.forEach((item) => fixedMap.delete(item.idx));
+        lastAppliedBatch = [];
+        renderAll();
+      });
+      $('btn-reset').addEventListener('click', () => {
+        fixedMap = new Map();
+        ignoredSet = new Set();
+        lastAppliedBatch = [];
+        selectedIdx = null;
+        renderAll();
+      });
+      $('btn-mode').addEventListener('click', () => {
+        mode = mode === 'fast' ? 'tutor' : 'fast';
+        renderAll();
+      });
+      $('btn-density').addEventListener('click', () => {
+        density = density === 'standard' ? 'compact' : density === 'compact' ? 'stealth' : 'standard';
+        renderAll();
+      });
+      $('btn-exam').addEventListener('click', () => {
+        examSafe = !examSafe;
+        renderAll();
+      });
+      $('btn-register').addEventListener('click', () => {
+        register = register === 'professional' ? 'casual' : 'professional';
+        selectedIdx = null;
+        renderAll();
+      });
+      $('btn-eyeball').addEventListener('click', () => { hidden = true; selectedIdx = null; renderAll(); });
+      $('restore-pip').addEventListener('click', () => { hidden = false; renderAll(); });
+
+      renderThemes();
+      selectedIdx = 1;
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

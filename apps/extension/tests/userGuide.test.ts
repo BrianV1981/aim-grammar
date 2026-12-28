@@ -1,0 +1,62 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const extRoot = process.cwd();
+const repoRoot = resolve(extRoot, '../..');
+
+describe('#65: In-App Settings User Guide, Popup Shortcut & Standalone Interactive Playground', () => {
+  it('wires the searchable User Guide & Docs tab into dashboard.html, dashboard/index.ts, and popup', () => {
+    const dashHtml = readFileSync(resolve(extRoot, 'public/dashboard.html'), 'utf8');
+    const dashTs = readFileSync(resolve(extRoot, 'src/dashboard/index.ts'), 'utf8');
+    const popupHtml = readFileSync(resolve(extRoot, 'public/popup.html'), 'utf8');
+    const popupTs = readFileSync(resolve(extRoot, 'src/popup/index.ts'), 'utf8');
+    const messagesTs = readFileSync(resolve(extRoot, 'src/shared/messages.ts'), 'utf8');
+
+    expect(dashHtml).toContain('data-tab="guide"');
+    expect(dashHtml).toContain('id="tab-guide"');
+    expect(dashHtml).toContain('data-setting-card="guideInteractive"');
+    expect(dashHtml).toContain('data-setting-card="guideShortcuts"');
+    expect(dashHtml).toContain('data-setting-card="guideAiStack"');
+    expect(dashHtml).toContain('data-setting-card="guideExamPrivacy"');
+    for (const kbd of ['Alt+Shift+S', 'Alt+Shift+F', 'Alt+Shift+A', 'Alt+Shift+M', 'Alt+Shift+H', 'Alt+Shift+G']) {
+      expect(dashHtml).toContain(kbd);
+    }
+
+    expect(dashTs).toContain("guide: 'USER GUIDE & DOCS'");
+    expect(dashTs).toContain("tabName === 'guide'");
+    expect(dashTs).toContain('setupUserGuidePanel()');
+
+    expect(popupHtml).toContain('id="btn-open-guide"');
+    expect(popupTs).toContain("tab: 'guide'");
+    expect(messagesTs).toContain("'guide'");
+  });
+
+  it('ships self-contained offline Interactive Playground (docs/demo/index.html) and honest #52 baseline template', () => {
+    const demoHtml = readFileSync(resolve(repoRoot, 'docs/demo/index.html'), 'utf8');
+    expect(demoHtml).toContain('AIM Grammar');
+    expect(demoHtml).toContain('EXTERNAL SENT: 0 B');
+    expect(demoHtml).toContain('VERIFIED_ZERO_AI');
+    expect(demoHtml).not.toMatch(/https?:\/\/(cdn\.|unpkg\.com|fonts\.googleapis\.com)/i);
+
+    const template = JSON.parse(
+      readFileSync(resolve(repoRoot, 'benchmarks/blind-study/captures-template.json'), 'utf8'),
+    ) as {
+      captures: Array<{
+        outputs: {
+          aim_grammar_tier0: string | null;
+          grammarly_pro: string | null;
+          languagetool_premium: string | null;
+          quillbot_premium: string | null;
+        };
+      }>;
+    };
+    expect(template.captures).toHaveLength(40);
+    for (const item of template.captures) {
+      expect(typeof item.outputs.aim_grammar_tier0).toBe('string');
+      expect(item.outputs.grammarly_pro).toBeNull();
+      expect(item.outputs.languagetool_premium).toBeNull();
+      expect(item.outputs.quillbot_premium).toBeNull();
+    }
+  });
+});

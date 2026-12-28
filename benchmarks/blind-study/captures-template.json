@@ -1,0 +1,445 @@
+{
+  "version": 1,
+  "captures": [
+    {
+      "id": "email-01",
+      "category": "work_email",
+      "original": "Hi Sarah, I shoudl have sent the Q3 numbers yesterday but our billing export broke mid-run. I'm re-running it now and will drop the clean CSV in your inbox before noon.",
+      "outputs": {
+        "aim_grammar_tier0": "Hi Sarah, I should have sent the Q3 numbers yesterday but our billing export broke mid-run. I'm rerunning it now and will drop the clean CSV in your inbox before noon.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "email-02",
+      "category": "work_email",
+      "original": "Quick heads up: we wont be able to ship the SSO patch until Thursday because staging certs expired. Let me know if we need to notify enterprise accounts early.",
+      "outputs": {
+        "aim_grammar_tier0": "Quick heads up: we want be able to ship the So patch until Thursday because staging certs expired. Let me know if we need to notify enterprise accounts early.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "email-03",
+      "category": "work_email",
+      "original": "Thanks alot for jumping on that customer call on short notice. Your walkthrough made the migration path way clearer then the old PDF.",
+      "outputs": {
+        "aim_grammar_tier0": "Thanks a lot for jumping on that customer call on short notice. Your walkthrough made the migration path way clearer then the old PDF.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "email-04",
+      "category": "work_email",
+      "original": "Can yo take a quick look at the attached SOW before I send it to legal? I think section 4 still has a few rough edges on SLA credits.",
+      "outputs": {
+        "aim_grammar_tier0": "Can you take a quick look at the attached SOW before I send it to legal? I think section 4 still has a few rough edges on SLA credits.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "email-05",
+      "category": "work_email",
+      "original": "We should of caught this regression in code review, not after the Monday deploy. I'm writing a postmortem doc today and adding a smoke test so it doesnt happen again.",
+      "outputs": {
+        "aim_grammar_tier0": "We should have caught this regression in code review, not after the Monday deploy. I'm writing a postmortem doc today and adding a smoke test so it doesn't happen again.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "email-06",
+      "category": "work_email",
+      "original": "Following up on the vendor renewal—their quote jumped 28% with zero new seats. Unless they match last year's rate, I'd rather switch to an open-source option.",
+      "outputs": {
+        "aim_grammar_tier0": "Following up on the vendor renewal—their quote jumped 28% with zero new seats. Unless they match last year's rate, I'd rather switch to an open-source option.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "email-07",
+      "category": "work_email",
+      "original": "Hey team, I'll be out Friday morning for a dentist appointment. Ping Alex if anything urgent pops up in the support queue while Im away.",
+      "outputs": {
+        "aim_grammar_tier0": "Hey team, I'll be out Friday morning for a dentist appointment. Ping Alex if anything urgent pops up in the support queue while I'm away.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "email-08",
+      "category": "work_email",
+      "original": "Please check the setings on your staging workspace before tomorrow's demo. Two of the webhooks were still pointing at an old ngrok tunnel.",
+      "outputs": {
+        "aim_grammar_tier0": "Please check the settings on your staging workspace before tomorrow's demo. Two of the webhooks were still pointing at an old grok tunnel.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "pr-01",
+      "category": "github_pr",
+      "original": "This PR fixes a race condition where rapid keystrokes could apply stale spans after the editor text changed. Added a sequence counter and unit tests covering async debounce cancellation.",
+      "outputs": {
+        "aim_grammar_tier0": "This PR fixes a race condition where rapid keystrokes could apply stale spans after the editor text changed. Added a sequence counter and unit tests covering async debounce cancellation.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "pr-02",
+      "category": "github_pr",
+      "original": "Nit: we can simplify `resolveSpan()` by bailing early when `text.length === 0`. Also, this comment says 'sync' even tho the helper is now async.",
+      "outputs": {
+        "aim_grammar_tier0": "Nit: we can simplify `resolveSpan()` by bailing early when `text.length === 0`. Also, this comment says 'sync' even tho the helper is now async.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "pr-03",
+      "category": "github_pr",
+      "original": "I'm seeing a subtle memory leak when the offscreen worker reloads twice without calling `.dispose()`. Could we guard that inside a `try/finally` block?",
+      "outputs": {
+        "aim_grammar_tier0": "I'm seeing a subtle memory leak when the offscreen worker reloads twice without calling `.dispose()`. Could we guard that inside a `try/finally` block?",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "pr-04",
+      "category": "github_pr",
+      "original": "LGTM overall! One small ask: lets keep the `wasm` asset path relative so Windows and Linux builds both resolve cleanly in CI.",
+      "outputs": {
+        "aim_grammar_tier0": "Lam overall! One small ask: lets keep the `wasm` asset path relative so Windows and Linux builds both resolve cleanly in CI.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "pr-05",
+      "category": "github_pr",
+      "original": "Breaking change: removed the unused `api.dictionaryapi.dev` host permission from `manifest.json` so the store listing matches our 0 B network claim 1:1.",
+      "outputs": {
+        "aim_grammar_tier0": "Breaking change: removed the unused `api.dictionaryapi.dev` host permission from `manifest.json` so the store listing matches our 0 B network claim 1:1.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "pr-06",
+      "category": "github_pr",
+      "original": "Wait—if `config.offlineOnly` is true, shouldn't `http://127.0.0.1:11434` still work for local Ollama? Right now the guard blocks loopback too.",
+      "outputs": {
+        "aim_grammar_tier0": "Wait—if `config.offlineOnly` is true, shouldn't `http://127.0.0.1:11434` still work for local Ollama? Right now the guard blocks loopback too.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "pr-07",
+      "category": "github_pr",
+      "original": "Tested locally on Firefox MV3 and Chrome 134. The shadow DOM composer keeps caret position intact and native Ctrl+Z works without losing bold tags.",
+      "outputs": {
+        "aim_grammar_tier0": "Tested locally on Firefox MV3 and Chrome 134. The shadow DOM composer keeps caret position intact and native Curl+Z works without losing bold tags.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "pr-08",
+      "category": "github_pr",
+      "original": "Can we split this 900-line diff into two smaller PRs? Reviewing the parser refactor seperately from the UI CSS tweaks will make this way faster to merge.",
+      "outputs": {
+        "aim_grammar_tier0": "Can we split this 900-line diff into two smaller PRs? Reviewing the parser refactor separately from the UI CSS tweaks will make this way faster to merge.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "social-01",
+      "category": "x_reddit",
+      "original": "Unpopular opinion: paying $144/yr just to have a cloud extension upload every private email and Slack DM you type is wild when WASM runs locally in 12ms.",
+      "outputs": {
+        "aim_grammar_tier0": "Unpopular opinion: paying $144/yr just to have a cloud extension upload every private email and Slack DM you type is wild when WASM runs locally in 12ms.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "social-02",
+      "category": "x_reddit",
+      "original": "Just shipped v1.3 of our open-source grammar checker—zero paywalls, zero telemetry, and it doesn't flatten your writing into generic corporate LinkedIn slop.",
+      "outputs": {
+        "aim_grammar_tier0": "Just shipped vi.3 of our open-source grammar checker—zero paywalls, zero telemetry, and it doesn't flatten your writing into generic corporate LinkedIn slop.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "social-03",
+      "category": "x_reddit",
+      "original": "Anyone else notice how AI rewriters love the words 'delve', 'tapestry', and 'seamlessly'? The moment I see those three words in a cold email I archive it.",
+      "outputs": {
+        "aim_grammar_tier0": "Anyone else notice how AI rewrites love the words 'delve', 'tapestry', and 'seamlessly'? The moment I see those three words in a cold email I archive it.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "social-04",
+      "category": "x_reddit",
+      "original": "Hot take: most dev tools dont need a subscription tier. Give people a clean local binary, MIT license, and optional BYOK if they want cloud models.",
+      "outputs": {
+        "aim_grammar_tier0": "Hot take: most dev tools don't need a subscription tier. Give people a clean local binary, MIT license, and optional Book if they want cloud models.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "social-05",
+      "category": "x_reddit",
+      "original": "Spent 3 hours debugging why Playwright headless missed our MV3 service worker—turns out you need `--headless=new` with `headless=False`. Posting so nobody else loses an afternoon.",
+      "outputs": {
+        "aim_grammar_tier0": "Spent 3 hours debugging why Playwright headless missed our MV3 service worker—turns out you need `--headless=new` with `headless=False`. Posting so nobody else loses an afternoon.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "social-06",
+      "category": "x_reddit",
+      "original": "My biggest pet peeve with modern spellcheckers is when they 'correct' slang like `lgtm` or `nerf` on Discord but miss real typos like `seing` -> `sing`.",
+      "outputs": {
+        "aim_grammar_tier0": "My biggest pet peeve with modern spell checkers is when they 'correct' slang like `lgtm` or `nerf` on Discord but miss real typos like `seing` -> `sing`.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "social-07",
+      "category": "x_reddit",
+      "original": "Built a tiny stealth mode for our browser HUD because giant glowing badges covering half of a chat box drive me crazy. One eyeball click and it vanishes.",
+      "outputs": {
+        "aim_grammar_tier0": "Built a tiny stealth mode for our browser HUD because giant glowing badges covering half of a chat box drive me crazy. One eyeball click and it vanishes.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "social-08",
+      "category": "x_reddit",
+      "original": "Why do universities ban spellcheckers? Because generative tools silently rewrite whole paragraphs and trigger false AI flags. Students just need deterministic typo fixes with a receipt.",
+      "outputs": {
+        "aim_grammar_tier0": "Why do universities ban spell checkers? Because generative tools silently rewrite whole paragraphs and trigger false AI flags. Students just need deterministic typo fixes with a receipt.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "doc-01",
+      "category": "tech_doc",
+      "original": "Before running the benchmark suite, verify that Node 22 and Playwright Chromium are installed locally. All raw JSON artifacts are written under `benchmarks/results/` for independent inspection.",
+      "outputs": {
+        "aim_grammar_tier0": "Before running the benchmark suite, verify that Node 22 and Playwright Chromium are installed locally. All raw JSON artifacts are written under `benchmarks/results/` for independent inspection.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "doc-02",
+      "category": "tech_doc",
+      "original": "When `offlineOnly` is enabled, the background router blocks every non-loopback HTTP request and logs `0 B` external egress in the verifiable privacy firewall.",
+      "outputs": {
+        "aim_grammar_tier0": "When `offlineOnly` is enabled, the background router blocks every non-loopback HTTP request and logs `0 B` external egress in the verifiable privacy firewall.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "doc-03",
+      "category": "tech_doc",
+      "original": "To enforce team terminology across repositories, commit a `.aim-grammar.pack.json` file at the repo root. VS Code and Obsidian auto-discover it without any central server.",
+      "outputs": {
+        "aim_grammar_tier0": "To enforce team terminology across repositories, commit a `.aim-grammar.pack.json` file at the repo root. VS Code and Obsidian auto-discover it without any central server.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "doc-04",
+      "category": "tech_doc",
+      "original": "Note that Chrome MV3 Service Workers disallow dynamic `import()`, so opt-in language packs (`es`, `fr`, `de`) are loaded lazily as local JSON assets only when enabled.",
+      "outputs": {
+        "aim_grammar_tier0": "Note that Chrome MV3 Service Workers disallow dynamic `import()`, so opt-in language packs (`es`, `fr`, `de`) are loaded lazily as local JSON assets only when enabled.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "doc-05",
+      "category": "tech_doc",
+      "original": "If an editor lives inside an open ShadowRoot, never rely on `document.contains(node)` because it returns false for shadow children; always check `node.isConnected` instead.",
+      "outputs": {
+        "aim_grammar_tier0": "If an editor lives inside an open Shadowbox, never rely on `document.contains(node)` because it returns false for shadow children; always check `node.isConnected` instead.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "doc-06",
+      "category": "tech_doc",
+      "original": "Our minimal-edit guard rejects unnecessary synonym swaps and contraction churn so local neural models fix real agreement and article errors without rewriting the author's voice.",
+      "outputs": {
+        "aim_grammar_tier0": "Our minimal-edit guard rejects unnecessary synonym swaps and contraction churn so local neural models fix real agreement and article errors without rewriting the author's voice.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "doc-07",
+      "category": "tech_doc",
+      "original": "For Spanish, French, and German drafts, enable the corresponding opt-in pack in Settings. Language auto-detection routes eligible text automatically while keeping English bundles slim.",
+      "outputs": {
+        "aim_grammar_tier0": "For Spanish, French, and German drafts, enable the corresponding opt-in pack in Settings. Language autodetection routes eligible text automatically while keeping English bundles slim.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "doc-08",
+      "category": "tech_doc",
+      "original": "Each release artifact (Chrome `.zip`, Firefox `.xpi`, VS Code `.vsix`, Obsidian bundle, and desktop installers) is published with deterministic SHA-256 checksums.",
+      "outputs": {
+        "aim_grammar_tier0": "Each release artifact (Chrome `.zip`, Firefox `.xpi`, VS Code `.vsix`, Obsidian bundle, and desktop installers) is published with deterministic SHA-256 checksums.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "note-01",
+      "category": "casual_note",
+      "original": "This is what I seing when taking into the accuont opf the sentence—it needs to understand context instead of blindly picking the shortest dictionary word.",
+      "outputs": {
+        "aim_grammar_tier0": "This is what I seeing when taking into the account of the sentence—it needs to understand context instead of blindly picking the shortest dictionary word.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "note-02",
+      "category": "casual_note",
+      "original": "I am runing into an isue with my acount and need to send the adress and mesage before tomorow morning.",
+      "outputs": {
+        "aim_grammar_tier0": "I am running into an issue with my account and need to send the address and message before tomorrow morning.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "note-03",
+      "category": "casual_note",
+      "original": "She wasnt sure if they were geting bettr results after we tweaked the keyboard distance weights, so we ran a quick side-by-side check.",
+      "outputs": {
+        "aim_grammar_tier0": "She wasn't sure if they were getting better results after we tweaked the keyboard distance weights, so we ran a quick side-by-side check.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "note-04",
+      "category": "casual_note",
+      "original": "We shouldnt ignore the realy obvious mispelling in the onboarding banner—first impressions matter alot when people try a new tool.",
+      "outputs": {
+        "aim_grammar_tier0": "We shouldn't ignore the really obvious misspelling in the onboarding banner—first impressions matter allot when people try a new tool.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "note-05",
+      "category": "casual_note",
+      "original": "Youre going to love what hes doing with his projct. It runs completely offline on an old laptop and still feels instant.",
+      "outputs": {
+        "aim_grammar_tier0": "You're going to love what he's doing with his project. It runs completely offline on an old laptop and still feels instant.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "note-06",
+      "category": "casual_note",
+      "original": "I havent seen that befor in my life! The desktop hotkey grabbed my draft from Slack, fixed three typos, and restored my clipboard cleanly.",
+      "outputs": {
+        "aim_grammar_tier0": "I haven't seen that before in my life! The desktop hotkey grabbed my draft from Slack, fixed three typos, and restored my clipboard cleanly.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "note-07",
+      "category": "casual_note",
+      "original": "Okay, I think its works decent on short messages, but we definitely need to test longer multi-paragraph essays with lots of commas and quotes.",
+      "outputs": {
+        "aim_grammar_tier0": "Okay, I think it works decently on short messages, but we definitely need to test longer multi-paragraph essays with lots of commas and quotes.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    },
+    {
+      "id": "note-08",
+      "category": "casual_note",
+      "original": "Reminder for Monday: grab coffee, review the blind A/B study sheet without peeking at the vendor key, and tag the release once CI turns green.",
+      "outputs": {
+        "aim_grammar_tier0": "Reminder for Monday: grab coffee, review the blind A/B study sheet without peeking at the vendor key, and tag the release once CI turns green.",
+        "grammarly_pro": null,
+        "languagetool_premium": null,
+        "quillbot_premium": null
+      }
+    }
+  ]
+}

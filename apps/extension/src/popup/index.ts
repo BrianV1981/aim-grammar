@@ -225,6 +225,10 @@ async function init(): Promise<void> {
     chrome.runtime.openOptionsPage();
   });
 
+  el<HTMLButtonElement>('btn-open-guide').addEventListener('click', () => {
+    void sendRuntimeMessage({ type: 'OPEN_DASHBOARD', tab: 'guide' });
+  });
+
   el<HTMLButtonElement>('btn-open-themes').addEventListener('click', () => {
     void sendRuntimeMessage({ type: 'OPEN_DASHBOARD', tab: 'appearance' });
   });
