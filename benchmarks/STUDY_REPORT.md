@@ -1,7 +1,7 @@
-# AIM Grammar `v1.1.0` — Empirical Competitive Benchmark Study
+# AIM Grammar `v1.2.0` — Empirical Competitive Benchmark Study
 
 > **Study Date:** 2026-12-28
-> **Version:** `v1.1.0` (5-workspace + Tauri aligned; all 3 tracks + 5 screenshots + 5 charts freshly generated on `v1.1.0`)
+> **Version:** `v1.2.0` (5-workspace + Tauri aligned; Tracks 1–4 measured on `v1.1.0` core baseline + Track 5 `#51` Zero-Ollama In-Browser AI measured live on `v1.2.0` offscreen; 5 live screenshots + 6 `@2x` charts)
 > **Reproducibility Policy:** Zero synthetic or extrapolated metrics. Every latency, accuracy score, false-positive count, outbound byte total, heap measurement, and screenshot in this study was generated directly by scripts in [`benchmarks/`](./) and persisted to [`benchmarks/results/`](./results/). Unscraped competitors are explicitly marked `"Not measured"`.
 
 ---
@@ -156,7 +156,7 @@ Raw outputs: [`results/inbrowser-ai-results.json`](./results/inbrowser-ai-result
 
 | Vendor / Plan | Annual Rate | Monthly Rate | Notable Tier Details | Official Source URL (Verified `2026-12-28`) |
 |---|---|---|---|---|
-| **AIM Grammar `v1.1.0`** | **`$0.00/yr`** | **`$0.00/mo`** | MIT open source; 0% paywalled; on-device WASM/WebGPU/Ollama | https://github.com/BrianV1981/aim-grammar |
+| **AIM Grammar `v1.2.0`** | **`$0.00/yr`** | **`$0.00/mo`** | MIT open source; 0% paywalled; on-device WASM/WebGPU/Ollama + Desktop HUD | https://github.com/BrianV1981/aim-grammar |
 | **Grammarly Pro** | `$144.00/yr` (`$12/mo`) | `$30.00/mo` (`$360/yr`) | 20+ languages, Brand Tones, Snippets, Style Guides, 2,000 AI prompts/mo | https://www.grammarly.com/plans |
 | **LanguageTool Premium** | `$69.90/yr` (`$5.83/mo`) | `$24.90/mo` (`$298.80/yr`) | 30+ languages, unlimited AI rephrases, 150k chars/check; free OSS self-host JVM server | https://languagetool.org/premium |
 | **QuillBot Premium** | `$99.95/yr` (`$8.33/mo`) | `$19.95/mo` (`$239.40/yr`) | Unlimited paraphrasing modes, multi-language, plagiarism quota | https://quillbot.com/upgrade |

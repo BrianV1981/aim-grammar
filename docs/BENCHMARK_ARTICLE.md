@@ -1,16 +1,14 @@
-# We Benchmarked Our Local-First Grammar Engine Against Cloud Checkers — Here Are the Unedited Numbers (`v1.1.0`)
+# We Benchmarked Our Local-First Grammar Engine Against Cloud Checkers — Here Are the Unedited Numbers (`v1.2.0`)
 
 Most grammar tools sell you the same bargain: send every keystroke you write—work emails, proprietary code, private drafts—to someone else's cloud, pay **$70 to $144 a year**, and accept paywalls on snippets, style guides, and tone tools.
 
-We built **[AIM Grammar](https://github.com/BrianV1981/aim-grammar)** (`v1.1.0`, MIT licensed) to break that bargain: a zero-paywall, 100% local-first grammar engine, AI assistant, and writing tutor running on WebAssembly (`harper.js`), Chrome Built-In AI / WebGPU small language models, and local Ollama.
+We built **[AIM Grammar](https://github.com/BrianV1981/aim-grammar)** (`v1.2.0`, MIT licensed) to break that bargain: a zero-paywall, 100% local-first grammar engine, AI assistant, Grammar Tutor, and compiled system-wide Desktop Hotkey HUD running on WebAssembly (`harper.js`), Chrome Built-In AI / in-browser `CoEdIT-Small` & WebGPU SLMs, and local Ollama.
 
 Claims are cheap. Benchmarks—and independent hostile audits—are not.
 
-So we built an open, reproducible benchmark suite across **747 academic sentences**, **60 hostile real-world writing prompts**, and a **live Chromium MV3 browser session instrumented with Chrome DevTools Protocol (CDP)**. After closing all 9 findings from our independent red-team audit (`#34`, `#37`–`#46`), we shipped a deterministic Minimal-Edit Neural Diff Guard (`applyMinimalEditGuard`) and expanded Tier 0 agreement/article/irregular-tense rules (`#48`), then re-ran the entire `v1.1.0` suite fresh from scratch.
+So we built an open, reproducible benchmark suite across **747 academic sentences**, **60 hostile real-world writing prompts**, a **live Chromium MV3 browser session instrumented with Chrome DevTools Protocol (CDP)**, and **live Zero-Ollama in-browser neural benchmarks (`#51`)**. After closing all findings from our independent red-team audits and shipping our deterministic Minimal-Edit Neural Diff Guard (`applyMinimalEditGuard`, `#48`), compiled Tauri v2 Desktop Hotkey HUD (`#50`), and Zero-Ollama In-Browser AI suite (`#51`), here are the unedited `v1.2.0` numbers.
 
-Here are the unedited `v1.1.0` numbers.
-
-![AIM Grammar v1.1.0 — 10-Axis Deep Competitive Breakdown](../benchmarks/assets/chart-05-deep-competitor-matrix.png)
+![AIM Grammar v1.2.0 — 10-Axis Deep Competitive Breakdown](../benchmarks/assets/chart-05-deep-competitor-matrix.png)
 
 ---
 

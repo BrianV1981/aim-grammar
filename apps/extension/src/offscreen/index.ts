@@ -145,7 +145,7 @@ function extractAssistantText(
 }
 
 const CAUSAL_PREAMBLE_RE =
-  /^(?:(?:here(?:'s| is)\s+)?(?:the\s+)?(?:corrected|revised|fixed|updated)\s+(?:sentence|text|version)|corrected|revised|answer|output|a)\s*:\s*/i;
+  /^(?:(?:here(?:'s| is)\s+)?(?:the\s+)?(?:corrected|revised|fixed|updated)\s+(?:sentence|text|version)(?:\s+is)?|corrected|revised|answer|output|a)\s*:\s*/i;
 
 export function stripCausalPreamble(raw: string): string {
   return raw

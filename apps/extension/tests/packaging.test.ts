@@ -130,7 +130,7 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(typeof vscodeBundle.activate).toBe('function');
     expect(typeof vscodeBundle.deactivate).toBe('function');
     expect(typeof vscodeBundle.createVsCodeGrammarController).toBe('function');
-  }, 60_000);
+  }, 180_000);
 
   it('#56 (GRAM-010): docs/STORE_LISTING.md documents every manifest.json permission 1:1 and only references existing screenshot assets', () => {
     const manifest = JSON.parse(

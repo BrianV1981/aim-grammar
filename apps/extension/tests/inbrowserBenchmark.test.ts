@@ -59,6 +59,9 @@ describe('Phase G (#51): Zero-Ollama In-Browser Neural Benchmarks & Offscreen Ha
     expect(stripCausalPreamble("Here's the corrected text: There are many bugs.")).toBe(
       'There are many bugs.',
     );
+    expect(stripCausalPreamble('The corrected version is: We met in the morning.')).toBe(
+      'We met in the morning.',
+    );
     expect(stripCausalPreamble('A: The cause was an asteroid.')).toBe(
       'The cause was an asteroid.',
     );
