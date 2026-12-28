@@ -482,7 +482,7 @@ async function runSmartFix(): Promise<void> {
   const targetText = useSelection ? sel.text : fullText;
 
   try {
-    const { result, usedAI, aiError } = await sendRuntimeMessage({
+    const { result, usedAI, usedSystemOne, aiError } = await sendRuntimeMessage({
       type: 'SMART_FIX_CONTEXT',
       text: targetText,
       hostname: window.location.hostname,
@@ -497,13 +497,15 @@ async function runSmartFix(): Promise<void> {
       return;
     }
 
+    const aiLabel = usedSystemOne ? 'System-1 AI' : usedAI ? 'Context AI' : '';
+
     if (result.applied.length === 0) {
       if (aiError) {
         overlay.showToast(`Offline check clean (AI unreachable: ${aiError.slice(0, 70)})`);
       } else {
         overlay.showToast(
-          usedAI
-            ? `Context AI${useSelection ? ' (selection)' : ''}: looks clean!`
+          aiLabel
+            ? `${aiLabel}${useSelection ? ' (selection)' : ''}: looks clean!`
             : 'Context check: looks clean!',
         );
       }
@@ -523,7 +525,7 @@ async function runSmartFix(): Promise<void> {
     activeIssues = [];
     renderOverlayForActive();
     const scopeTag = useSelection ? ' in selection' : '';
-    const suffix = usedAI ? ' · Context AI' : aiError ? ' · offline fallback' : '';
+    const suffix = aiLabel ? ` · ${aiLabel}` : aiError ? ' · offline fallback' : '';
     overlay.showToast(`${result.summary}${scopeTag}${suffix}`, {
       canUndo: true,
       applied: result.applied,

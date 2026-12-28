@@ -589,6 +589,7 @@ export async function handleExtensionRequest(
             ...current,
             ...request.settings,
             ai: { ...current.ai, ...(request.settings.ai ?? {}) },
+            systemOne: { ...current.systemOne, ...(request.settings.systemOne ?? {}) },
           }),
         );
       });
@@ -727,6 +728,8 @@ export async function handleExtensionRequest(
 
       let aiIssues: GrammarIssue[] = [];
       let usedAI = false;
+      let usedSystemOne = false;
+      let usedSystem2 = false;
       let aiError: string | undefined;
       let shouldRunSystem2 = true;
 
@@ -759,6 +762,8 @@ export async function handleExtensionRequest(
             });
             offlineIssues = s1Res.approvedIssues;
             shouldRunSystem2 = s1Res.needsSystem2;
+            usedSystemOne = true;
+            usedAI = true;
           }
         } catch (err) {
           aiError = err instanceof Error ? err.message : String(err);
@@ -779,6 +784,7 @@ export async function handleExtensionRequest(
         try {
           const aiRes = await runConfiguredContextAI(request.text, settings, 'grammar');
           aiIssues = aiRes.issues;
+          usedSystem2 = true;
           usedAI = true;
         } catch (err) {
           aiError = err instanceof Error ? err.message : String(err);
@@ -789,7 +795,7 @@ export async function handleExtensionRequest(
       const merged = resolveOverlappingIssues([...aiIssues, ...offlineIssues]);
       const result = computeBulkFix(request.text, merged, 'safe');
       const appliedGenerativeFix =
-        usedAI &&
+        usedSystem2 &&
         (result.applied.some(
           (a) => aiIssueIds.has(a.issueId) || GENERATIVE_ISSUE_RULE_IDS.has(a.ruleId),
         ) ||
@@ -824,7 +830,7 @@ export async function handleExtensionRequest(
           if (examLog) await saveExamSession(examLog);
         });
       }
-      return { result, usedAI, aiError };
+      return { result, usedAI, usedSystemOne, aiError };
     }
 
     case 'FIX_ADVISORY_ISSUE': {

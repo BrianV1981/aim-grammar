@@ -235,7 +235,7 @@ flowchart LR
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 114 Vitest unit tests (66 core + 48 extension/desktop)
+npm test                      # Runs all 115 Vitest unit tests (66 core + 49 extension/desktop)
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core + Chromium MV3 extension (apps/extension/dist)
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)

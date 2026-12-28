@@ -1684,38 +1684,32 @@ async function init(): Promise<void> {
     el<HTMLElement>('s1-esc-val').textContent = val.toFixed(2);
   });
 
+  const readSystemOneForm = () => ({
+    provider: el<HTMLSelectElement>('s1-provider').value as SystemOneProviderType,
+    model: el<HTMLInputElement>('s1-model').value.trim(),
+    baseUrl: el<HTMLInputElement>('s1-base-url').value.trim(),
+    apiKey: el<HTMLInputElement>('s1-api-key').value.trim(),
+    confidenceThreshold: Number(el<HTMLInputElement>('s1-conf-threshold').value) / 100,
+    escalationThreshold: Number(el<HTMLInputElement>('s1-esc-threshold').value) / 100,
+    escalateToSystem2: el<HTMLInputElement>('s1-escalate-s2').checked,
+  });
+
   el<HTMLButtonElement>('btn-save-s1').addEventListener('click', async () => {
-    const provider = el<HTMLSelectElement>('s1-provider').value as SystemOneProviderType;
-    const model = el<HTMLInputElement>('s1-model').value.trim();
-    const baseUrl = el<HTMLInputElement>('s1-base-url').value.trim();
-    const apiKey = el<HTMLInputElement>('s1-api-key').value.trim();
-    const confidenceThreshold = Number(el<HTMLInputElement>('s1-conf-threshold').value) / 100;
-    const escalationThreshold = Number(el<HTMLInputElement>('s1-esc-threshold').value) / 100;
-    const escalateToSystem2 = el<HTMLInputElement>('s1-escalate-s2').checked;
+    const s1 = readSystemOneForm();
     try {
-      if (provider !== 'none' && baseUrl) {
-        await ensureCustomOriginPermission(baseUrl);
+      if (s1.provider !== 'none' && s1.baseUrl) {
+        await ensureCustomOriginPermission(s1.baseUrl);
       }
       const res = await sendRuntimeMessage({
         type: 'UPDATE_SETTINGS',
-        settings: {
-          systemOne: {
-            provider,
-            model,
-            baseUrl,
-            apiKey,
-            confidenceThreshold,
-            escalationThreshold,
-            escalateToSystem2,
-          },
-        },
+        settings: { systemOne: s1 },
       });
       stateSettings = res.settings;
       renderSettings(stateSettings);
       setSystemOneStatus(
-        provider === 'none'
+        s1.provider === 'none'
           ? 'System-One Decision Router disabled (Tier 0 Fast-Path only).'
-          : `Saved System-1 (${provider}: ${model}).`,
+          : `Saved System-1 (${s1.provider}: ${s1.model}).`,
         true,
       );
       showStickyToast('SYSTEM-1 SAVED ✓');
@@ -1725,13 +1719,25 @@ async function init(): Promise<void> {
   });
 
   el<HTMLButtonElement>('btn-test-s1').addEventListener('click', async () => {
-    setSystemOneStatus('Testing single-pass System-1 decision endpoint…', true);
+    const s1 = readSystemOneForm();
     try {
+      if (s1.provider !== 'none' && s1.baseUrl) {
+        await ensureCustomOriginPermission(s1.baseUrl);
+      }
+      const saved = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { systemOne: s1 },
+      });
+      stateSettings = saved.settings;
+      renderSettings(stateSettings);
+      setSystemOneStatus('Testing single-pass System-1 decision endpoint…', true);
       const res = await sendRuntimeMessage({ type: 'TEST_SYSTEM_ONE_CONNECTION' });
       setSystemOneStatus(res.reply, res.ok);
       const auditRes = await sendRuntimeMessage({ type: 'GET_PRIVACY_AUDIT' });
       renderPrivacyAudit(auditRes.audit);
-      showStickyToast('SYSTEM-1 READY ✓');
+      if (res.ok) {
+        showStickyToast('SYSTEM-1 READY ✓');
+      }
     } catch (err) {
       setSystemOneStatus(err instanceof Error ? err.message : String(err), false);
     }

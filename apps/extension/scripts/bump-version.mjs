@@ -53,4 +53,11 @@ for (const cargoTomlTarget of cargoTomlTargets) {
   writeFileSync(cargoTomlTarget, updatedCargo, 'utf8');
 }
 
+const demoHtmlTarget = resolve(repoRoot, 'docs/demo/index.html');
+const demoHtml = readFileSync(demoHtmlTarget, 'utf8');
+const updatedDemo = demoHtml
+  .replace(/(<title>AIM Grammar v)[^ ]+( —)/, `$1${nextVersion}$2`)
+  .replace(/(AIM<span>GRAMMAR<\/span> <span[^>]*>v)[^<]+(<\/span>)/, `$1${nextVersion}$2`);
+writeFileSync(demoHtmlTarget, updatedDemo, 'utf8');
+
 console.log(`[aim-grammar] Bumped version to ${nextVersion}`);

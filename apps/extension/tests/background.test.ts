@@ -724,11 +724,12 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       const smartRes = (await handleExtensionRequest(
         { type: 'SMART_FIX_CONTEXT', text: "I don't thing it will break.", hostname: 'docs.example.com' },
         PAGE_SENDER,
-      )) as { usedAI: boolean; result: { fixedText: string } };
+      )) as { usedAI: boolean; usedSystemOne?: boolean; result: { fixedText: string } };
 
-      expect(smartRes.usedAI).toBe(false); // System-2 was skipped by System-1 router!
+      expect(smartRes.usedAI).toBe(true); // GRAM-018: System-1 adjudication reports AI assistance
+      expect(smartRes.usedSystemOne).toBe(true);
       expect(smartRes.result.fixedText).toBe("I don't think it will break.");
-      expect(mockSendMessage).not.toHaveBeenCalled();
+      expect(mockSendMessage).not.toHaveBeenCalled(); // System-2 offscreen/cloud was still skipped!
 
       const auditRes = (await handleExtensionRequest(
         { type: 'GET_PRIVACY_AUDIT' },
@@ -740,5 +741,71 @@ describe('background router security, Offline-Only, capabilities, and storage mu
     } finally {
       fetchSpy.mockRestore();
     }
+  });
+
+  it('GRAM-017: UPDATE_SETTINGS shallow-merges partial systemOne patches (preserving apiKey/fields) and btn-test-s1 saves & requests origin permission before testing', async () => {
+    await handleExtensionRequest(
+      {
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          systemOne: {
+            provider: 'openrouter_decisions',
+            baseUrl: 'https://openrouter.ai/api/v1/decisions',
+            apiKey: 'sk-or-preserve-me',
+            model: 'cloudflare/clef-flash',
+            confidenceThreshold: 0.65,
+            escalateToSystem2: true,
+            escalationThreshold: 0.3,
+          },
+        },
+      },
+      DASHBOARD_SENDER,
+    );
+
+    // Partial systemOne update (e.g. slider threshold tweak) must NOT wipe apiKey, provider, baseUrl, or model
+    const updated = (await handleExtensionRequest(
+      {
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          systemOne: { confidenceThreshold: 0.72 },
+        },
+      },
+      DASHBOARD_SENDER,
+    )) as {
+      settings: {
+        systemOne: {
+          provider: string;
+          baseUrl: string;
+          apiKey: string;
+          model: string;
+          confidenceThreshold: number;
+          escalationThreshold: number;
+          escalateToSystem2: boolean;
+        };
+      };
+    };
+
+    expect(updated.settings.systemOne.provider).toBe('openrouter_decisions');
+    expect(updated.settings.systemOne.baseUrl).toBe('https://openrouter.ai/api/v1/decisions');
+    expect(updated.settings.systemOne.apiKey).toBe('sk-or-preserve-me');
+    expect(updated.settings.systemOne.model).toBe('cloudflare/clef-flash');
+    expect(updated.settings.systemOne.confidenceThreshold).toBe(0.72);
+    expect(updated.settings.systemOne.escalationThreshold).toBe(0.3);
+    expect(updated.settings.systemOne.escalateToSystem2).toBe(true);
+
+    // Static contract guard: btn-test-s1 persists form inputs and requests origin permission before TEST_SYSTEM_ONE_CONNECTION
+    const dashSrc = readFileSync(resolve(process.cwd(), 'src/dashboard/index.ts'), 'utf8');
+    const testBtnStart = dashSrc.indexOf("el<HTMLButtonElement>('btn-test-s1')");
+    const testBtnEnd = dashSrc.indexOf("el<HTMLSelectElement>('local-model-select')", testBtnStart);
+    expect(testBtnStart).toBeGreaterThan(-1);
+    expect(testBtnEnd).toBeGreaterThan(testBtnStart);
+    const testBtnSlice = dashSrc.slice(testBtnStart, testBtnEnd);
+    expect(testBtnSlice).toContain('readSystemOneForm()');
+    expect(testBtnSlice).toContain('ensureCustomOriginPermission');
+    expect(testBtnSlice).toContain("type: 'UPDATE_SETTINGS'");
+    expect(testBtnSlice).toContain("type: 'TEST_SYSTEM_ONE_CONNECTION'");
+    expect(testBtnSlice.indexOf("type: 'UPDATE_SETTINGS'")).toBeLessThan(
+      testBtnSlice.indexOf("type: 'TEST_SYSTEM_ONE_CONNECTION'"),
+    );
   });
 });

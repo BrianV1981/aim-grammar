@@ -33,8 +33,12 @@ describe('#65: In-App Settings User Guide, Popup Shortcut & Standalone Interacti
   });
 
   it('ships self-contained offline Interactive Playground (docs/demo/index.html) and honest #52 baseline template', () => {
+    const rootPkg = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')) as {
+      version: string;
+    };
     const demoHtml = readFileSync(resolve(repoRoot, 'docs/demo/index.html'), 'utf8');
-    expect(demoHtml).toContain('AIM Grammar');
+    expect(demoHtml).toContain(`AIM Grammar v${rootPkg.version}`);
+    expect(demoHtml).toContain(`v${rootPkg.version}</span>`);
     expect(demoHtml).toContain('EXTERNAL SENT: 0 B');
     expect(demoHtml).toContain('VERIFIED_ZERO_AI');
     expect(demoHtml).not.toMatch(/https?:\/\/(cdn\.|unpkg\.com|fonts\.googleapis\.com)/i);

@@ -22,7 +22,13 @@ import type { PrivacyAuditState } from './privacyLog.js';
 export type ExtensionRequest =
   | { type: 'GET_STATE' }
   | { type: 'GET_CONTENT_STATE' }
-  | { type: 'UPDATE_SETTINGS'; settings: Partial<UserSettings> }
+  | {
+      type: 'UPDATE_SETTINGS';
+      settings: Partial<Omit<UserSettings, 'ai' | 'systemOne'>> & {
+        ai?: Partial<UserSettings['ai']>;
+        systemOne?: Partial<UserSettings['systemOne']>;
+      };
+    }
   | { type: 'SET_MODE'; mode: CheckMode }
   | { type: 'TOGGLE_SITE'; hostname: string }
   | { type: 'SET_SITE_REGISTER'; hostname: string; register: WritingRegister | 'auto' }
@@ -118,6 +124,7 @@ export interface ExtensionResponseMap {
   SMART_FIX_CONTEXT: {
     result: BulkFixResult;
     usedAI: boolean;
+    usedSystemOne?: boolean;
     aiError?: string;
   };
   APPLY_BULK_FIX: BulkFixResponse;
