@@ -1,9 +1,9 @@
 # aim-grammar — Engineering Handoff
 
-> **Updated:** 2026-12-28 14:35 EST
-> **Updated by:** Antigravity (`9dcb897e-5519-428a-b602-383e36293d5d`)
-> **Priority Mission:** Ship Operator-prioritized UX & Core Moat upgrades (**`#61`** Stealth/Minimalist HUD + UI Scale/Opacity + Quiet Mode + Eyeball Hide Toggle, **`#57`** Gboard-Grade On-Device Contextual Spelling Reranker) and execute **Phase H (`#52`–`#54`)** + 2026 Moats (`#58`–`#60`) per master tracker `#55`, running `aim-auditor` delta audit and `/aim-handoff` after every phase
-> **Operator:** `@BrianV1981` (Operator Name in `AGENTS.md` still needs to be confirmed/filled in if requested)
+> **Updated:** 2026-12-28 15:29 EST
+> **Updated by:** Antigravity (`d15c5c3b-487b-4e4c-aed6-cfd1f1aa2297`)
+> **Priority Mission:** Complete **`aim-auditor` Pass 8** delta audit remediation (if any) on `v1.3.0`, tag & publish **`v1.3.0`** GitHub Release, and execute Operator interactive capture + blind rating for **`#52`** (40-draft Blind Human A/B Study) to close master tracker **`#55`**
+> **Operator:** Brian Vasquez (`@BrianV1981`)
 
 ---
 
@@ -25,19 +25,20 @@
 | `1adb58a2` | `v1.0.2` `aim-auditor` Remediation & Pass 2 `A−` Verdict (`dabd9af`, `#34`, `#37`–`#45`): 7/7 UTF-8 Privacy Firewall paths + removed unused `api.dictionaryapi.dev`, zero estimated chart cells + cited vendor URLs, `offlineOnly` allowing `chrome_builtin` & loopback Ollama/LM Studio, full `SMART_FIX_CONTEXT` options + cartridge filter, unconfounded Cat E voice ablation + LT Free vs. Paid disclosure + combined Tier 0+3 latency, Firefox `chrome.offscreen` guard, `.github/workflows/ci.yml`, 5-workspace `1.0.2` sync, `69/69` tests + live `v1.0.2` E2E PASS; upgraded audit grade `C+` → `A−` and opened Phase F–H roadmap (`#46`–`#55`) | ✅ RESOLVED |
 | `aebb80c6` | **Phase F (`v1.1.0`, `A+` Certified — `60025c6` → `7a6b8b4`, `#46`–`#49`, `#56`):** Flipped `BrianV1981/aim-grammar` `PUBLIC` (`0` host-path leaks, all `archive-fix/*` pruned, 10/10 manifests incl. `tauri.conf.json` & `Cargo.toml` synced in `bump-version.mjs`, 4 consecutive green public GitHub Actions CI runs culminating in `52324597705`); shipped `npm run package:all` (Chrome `.zip`, Firefox `.xpi`, VS Code `.vsix` + `binaryInlined`, Obsidian bundle + `SHA256SUMS.txt` + `release.yml` + 1:1 `docs/STORE_LISTING.md`); shipped `applyMinimalEditGuard` + 7 deterministic Tier 0 ESL agreement/article/tense rules pushing JFLEG Stride 50 to **`61.56` GLEU+ / `63.06` F₀.₅** (beating LT Cloud `50.57`/`51.42` on BOTH metrics), Full 747 Tier 0 to **`49.26`/`40.32`** (beating Vanilla Harper), Voice Jaccard to **`95.2%`**, and Cat C to **`10/10`**; shipped live 5-engine Playwright editor matrix (`e2e-editor-matrix.py`: ProseMirror/TipTap, Lexical, Slate, scrollable `contenteditable` `Δ=1.0px`, Shadow DOM `.isConnected` fix + IME safety) wired into `npm run test:e2e` & CI (`75/75` Vitest PASS); certified **`A+` (`0` open findings, `10/10` `GRAM-001`–`010` closed)** by `aim-auditor` Pass 4 | ✅ RESOLVED |
 | `9dcb897e` | **Phase G (`v1.2.0`, `S-Tier` `A+` Certified — `9b3cec4` → `d9c38dc`, `#50`–`#51`, `#62`–`#63`):** Published `v1.1.0` GitHub Release (`52326720024`, 8 assets) & tagged/pushed **`v1.2.0`**; shipped **`#50`** Compiled Tauri v2 System-Wide Desktop Hotkey HUD (`aim-grammar-hud-core` pure-Rust crate 6/6 tests, strict zero-WAN CSP + `capabilities/default.json`, deterministic PNG/ICO/ICNS icons, bundled offline Harper WASM HUD + 6 themes + diff/Undo, live `e2e-hud.py` `19–39ms`/`0 B` WAN, and **3/3 OS GREEN** `.github/workflows/desktop.yml` run `52365350671` producing Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg`); shipped **`#51`** Zero-Ollama In-Browser AI Benchmarks (`CoEdIT-Small` `52.61` GLEU+ / `50.12` F₀.₅ / `265.83ms` / `30.60 MB` heap / `0 B` post-cache CDP WAN — beating LT Cloud Free with zero Ollama; honest `SmolLM2-360M`, `Qwen2.5-0.5B` & Tier 1 Gemini Nano live probe; `chart-06-zero-ollama-tiers.png`; fixed real offscreen SwiftShader WebGPU trap, `SmolLM2` `q8` WASM pin & `stripCausalPreamble()`); resolved `GRAM-011`–`013` (`#62`–`#63`: async `promisify(execFile)` in `packaging.test.ts`, `v1.2.0` docs parity, preamble regex) with `82/82` Vitest + `6/6` Rust + GREEN CI `52368676385`; re-certified **`A+` (`13/13` `GRAM-001`–`013` closed, `0` open findings)** by `aim-auditor` Pass 7; filed next-wave UX/moat issues `#57`–`#61` | ✅ RESOLVED |
+| `d15c5c3b` | **UX/Core Priority + 2026 Moats + Phase H (`v1.3.0` — `8a40ef9` → `19afc68`, `#61`, `#57`–`#60`, `#53`–`#54`, `#52` harness):** Personalized Operator Name in `AGENTS.md`; shipped **`#61`** (`a857690`, `v1.2.1`) Stealth/Minimalist HUD (`Standard`/`Compact`/`Stealth`), UI Scale (`75%`–`110%`), Idle Opacity (`15%`–`100%`), Transparent Ghost BG, Quiet Mode, Smart Compact-Form Auto-Skip (`<120px`), and Eyeball (`👁` / `Alt+Shift+H`) Quick-Hide Toggle + corner restore pip (`stealthHud.test.ts` + live `e2e-smoke.py`); shipped **`#57`** (`33f42a6`, `v1.2.2`) Gboard-Grade On-Device Contextual Spelling Reranker (`contextualLm.ts` 3-tier Zipf + 4-token bigram/trigram LM `~0.025ms/call` `0 B` WAN, dropped-double `0.42` physics, exact dropped-apostrophe contraction recovery, LM-based `SplitWords` vs. `SpellCheck` disambiguation); shipped **`#58`** (`ebe1f70`) Academic Exam-Safe Lock (Tier 0 hard-lock) + SHA-256 signed JSON/Markdown Zero-AI Edit Receipt (`examReceipt.ts`); shipped **`#59`** (`2451a39`) Offline Burstiness & Humanity Cadence Meter across core/overlay/Cockpit/Desktop HUD; shipped **`#60`** (`676234d`) Git-committed `.aim-grammar.pack.json` auto-discovery in VS Code, Obsidian & Desktop HUD; shipped **`#54`** (`66f7fcc`) 5 curated ReDoS-safe `.aim-pack.json` cartridges, `schemas/aim-pack.schema.json`, and 1-click offline Cockpit Preset Gallery; shipped **`#53`** (`8bad399`) opt-in lazy-loaded offline Spanish/French/German packs (`assets/lang/*.json`, `<1%` English bundle delta) + auto-detect + pill language switcher; prepared **`#52`** (`19afc68`, `v1.3.0`) 40-draft reproducible Blind Human A/B Study harness & Wilson 95% CI scorer (kept open with zero fabricated vendor data); verified **`104/104` Vitest + `6/6` Rust + 5-workspace `typecheck` + live smoke/5-engine/Desktop HUD E2E PASS**; synced Windows & Firefox; dispatched `aim-auditor` Pass 8 delta audit via A-Mail | ✅ RESOLVED |
 
 ---
 
 ## 1. PROJECT IDENTITY
-`aim-grammar` (`v1.2.0`, MIT licensed, **`PUBLIC`**, `aim-auditor` Pass 7 Grade **`A+`**, `0` open findings, `13/13` `GRAM-001`–`013` closed) is a free, zero-paywall, local-first replacement for Grammarly built as a 5-workspace TypeScript + Rust monorepo (`packages/core`, `apps/extension`, `apps/vscode`, `apps/obsidian`, `apps/desktop`). It combines a 4-tier local-first stack (instant offline Harper WASM + 21 deterministic context/agreement/article rules + Living Language packs + Anti-AI-Slop + Style Cartridges, Chrome Built-In Gemini Nano, built-in Zero-Ollama `CoEdIT-Small` SIMD WASM (`52.61` GLEU+, `0 B` post-cache CDP) & WebGPU/WASM Causal SLMs, and local Ollama / opt-in BYOK cloud AI with Voice DNA & `applyMinimalEditGuard`) with the AIM-Connect V4 6-theme UI, verifiable `0 B` UTF-8 Privacy Firewall, compiled 3-OS Tauri v2 System-Wide Desktop Hotkey HUD (`Alt+Shift+G`), Slang/Micro-Thesaurus lenses, Slash Snippets, Dual-Mode UX (**Fast Mode** + **Tutor Mode**), 1-click store packaging (`npm run package:all`), a 5-engine Playwright rich-text editor matrix (`npm run test:e2e`), and a 5-track reproducible empirical benchmark suite (`npm run benchmark` + `npm run benchmark:inbrowser`).
+`aim-grammar` (`v1.3.0`, MIT licensed, **`PUBLIC`**, `aim-auditor` Pass 7 `A+` / Pass 8 dispatched for `v1.3.0`) is a free, zero-paywall, local-first replacement for Grammarly built as a 5-workspace TypeScript + Rust monorepo (`packages/core`, `apps/extension`, `apps/vscode`, `apps/obsidian`, `apps/desktop`). It combines a 4-tier local-first stack (instant offline Harper WASM + Gboard-grade 4-token contextual spelling reranker + 21 deterministic context/agreement/article rules + opt-in lazy-loaded `es`/`fr`/`de` packs + Living Language packs + Anti-AI-Slop + Offline Burstiness/Humanity Cadence Meter + Git-committed `.aim-grammar.pack.json` & 5-preset Style Cartridge Gallery + Academic Exam-Safe Lock & SHA-256 Zero-AI Proof Receipt, Chrome Built-In Gemini Nano, built-in Zero-Ollama `CoEdIT-Small` SIMD WASM & WebGPU/WASM Causal SLMs, and local Ollama / opt-in BYOK cloud AI with Voice DNA & `applyMinimalEditGuard`) with the AIM-Connect V4 6-theme UI, Stealth/Minimalist HUD + Eyeball (`👁`/`Alt+Shift+H`) Quick-Hide Toggle, verifiable `0 B` UTF-8 Privacy Firewall, compiled 3-OS Tauri v2 System-Wide Desktop Hotkey HUD (`Alt+Shift+G`), Slang/Micro-Thesaurus lenses, Slash Snippets, Dual-Mode UX (**Fast Mode** + **Tutor Mode**), 1-click store packaging (`npm run package:all`), a 5-engine Playwright rich-text editor matrix (`npm run test:e2e`), and a 5-track reproducible empirical benchmark suite (`npm run benchmark` + `npm run benchmark:inbrowser`).
 
-- **Repo:** `https://github.com/BrianV1981/aim-grammar` (**`PUBLIC`**; `main` at `d9c38dc`, sole branch, clean; `v1.1.0` & `v1.2.0` tagged; `#1`–`#51`, `#56`, `#62`–`#63` closed; `#52`–`#55`, `#57`–`#61` open)
+- **Repo:** `https://github.com/BrianV1981/aim-grammar` (**`PUBLIC`**; `main` at `19afc68`, sole branch, clean; `v1.1.0` & `v1.2.0` tagged; `#1`–`#51`, `#53`–`#54`, `#56`–`#63` closed; `#52` & `#55` open)
 - **Host:** WSL2 Ubuntu on Windows 11 (`Node v22.22.0`, `npm 10.9.4`, `rustc 1.93.0`, `cargo 1.93.0`, `gh` authenticated as `BrianV1981`, `ollama` with `qwen2.5vl:3b`)
-- **Built Extension & Packaged Release Paths (`v1.2.0`):**
+- **Built Extension & Packaged Release Paths (`v1.3.0`):**
   - WSL Linux Chromium/Chrome: `apps/extension/dist`
   - Windows 11 Chrome/Brave/Edge: `C:\Users\<user>\aim-grammar-ext` (`/mnt/c/Users/<user>/aim-grammar-ext`)
   - Firefox MV3 (`about:debugging`): `apps/extension/dist-firefox`
-  - Packaged Release Bundles (`npm run package:all`, gitignored): `release/aim-grammar-chrome-v1.2.0.zip`, `release/aim-grammar-firefox-v1.2.0.xpi`, `release/aim-grammar-vscode-v1.2.0.vsix`, `release/aim-grammar-obsidian-v1.2.0.zip`, `release/obsidian/`, `release/SHA256SUMS.txt`
+  - Packaged Release Bundles (`npm run package:all`, gitignored): `release/aim-grammar-chrome-v1.3.0.zip`, `release/aim-grammar-firefox-v1.3.0.xpi`, `release/aim-grammar-vscode-v1.3.0.vsix`, `release/aim-grammar-obsidian-v1.3.0.zip`, `release/obsidian/`, `release/SHA256SUMS.txt`
   - Native 3-OS Desktop HUD Installers (`.github/workflows/desktop.yml` / GitHub Releases): Linux `.deb`, Windows `.exe` (NSIS) & `.msi`, macOS `.dmg`
 
 ### Your Knowledge Base
@@ -55,36 +56,21 @@
 
 ---
 
-## 2. YOUR MISSION: OPERATOR-PRIORITY UX/CORE MOATS (`#61`, `#57`) & PHASE H (`#52`–`#54`, `#58`–`#60`)
-Confirm execution order with the Operator — starting with the two immediate real-world requests raised during Phase G (`#61` Stealth/Minimalist HUD + Eyeball Hide toggle & `#57` Gboard-grade contextual spelling reranker), followed by Phase H (`#52`–`#54`) and the 2026 moat tickets (`#58`–`#60`).
+## 2. YOUR MISSION: `aim-auditor` PASS 8 CLOSEOUT, `v1.3.0` RELEASE & `#52` BLIND HUMAN STUDY
+All code/UX/moat tickets (`#61`, `#57`, `#58`, `#59`, `#60`, `#54`, `#53`) are shipped on `main` (`19afc68`, `v1.3.0`) with `104/104` Vitest + `6/6` Rust + full E2E green, and `aim-auditor` Pass 8 has been dispatched via A-Mail.
 
-### Execution Queue (Recommended Order — Confirm With Operator)
-#### 1️⃣ `#61` — Stealth / Minimalist HUD, UI Scale & Opacity Controls, Quiet Mode & Eyeball Hide Toggle
-**Problem:** Operator noted the floating pill and inline underlines can feel visually heavy when typing in compact forms, and requested a 1-click eyeball (`👁`) hide icon plus settings for a very small, sleek, near-invisible/transparent-background minimalist UI with adjustable size.
-**Fix:** Add an Eyeball (`👁`/Eye-Off) button on `.ag-bar` + `Alt+Shift+H` hotkey collapsing the overlay into a tiny corner re-show pip for the current page; add Settings controls for UI Density (`standard` | `compact` | `stealth` ghost transparent-bg), UI Scale (`75%`–`110%`), Idle Opacity (`15%`–`100%`), Quiet Mode (auto-hide when 0 issues), and smart short-input auto-skip (`<120px` utility inputs).
+### Execution Queue
+#### 1️⃣ Receive & Remediate `aim-auditor` Pass 8 Delta Audit (`v1.3.0`)
+**Problem:** Pass 8 delta audit is in-flight via A-Mail for `v1.3.0` (`19afc68`). Docs (`README.md`, `docs/USER_GUIDE.md`) should also be refreshed to `v1.3.0` if flagged or before tagging `v1.3.0`.
+**Fix:** Check `amail inbox aim-grammar --state active`, open tracked issues for any Pass 8 findings, remediate in worktrees, re-verify `A+`, and tag/push `v1.3.0` GitHub Release once `A+` certified and public CI is green.
+
+#### 2️⃣ `#52` — Interactive Human Capture & Blind Rating (40-Draft Study)
+**Problem:** `#52` requires interactive human capture from licensed Grammarly Pro, LanguageTool Premium, and QuillBot Premium accounts (respecting vendor ToS — zero scraping and zero fabricated numbers).
+**Fix:** Coordinate with Brian to run `node benchmarks/blind-study/run-blind-study.mjs --generate-aim`, capture competitor outputs interactively into `captures-template.json`, generate `blind-sheet.json` (`--blind-pack`), score blind, run `--score` to populate Wilson 95% CIs into `benchmarks/BLIND_HUMAN_STUDY.md`, and close `#52` & master tracker `#55`.
 **Key files:**
-- `packages/core/src/types.ts` & `storage.ts`
-- `apps/extension/src/content/overlay.ts` & `overlayStyles.ts`
-- `apps/extension/src/content/index.ts`
-- `apps/extension/public/dashboard.html` & `src/dashboard/index.ts`
-
-#### 2️⃣ `#57` — Gboard-Grade On-Device Contextual Spelling Reranker (Bigram/Trigram LM + Dropped-Double Weighting)
-**Problem:** Operator hit live real-world slips where `"what I seing"` corrected to `"sing"` instead of `"seeing"` and `"taking into the accuont opf the sentence"` ignored sentence context. Root cause in `packages/core/src/reranker.ts`: deleting adjacent `'e'` near `'s'` got discounted `0.55` while restoring a dropped double letter (`e→ee`) paid full `0.95`, and Tier 0 lacks a contextual n-gram probability scorer like Android Gboard's on-device LM.
-**Fix:** Add dropped-double-letter insertion discount (`e→ee`, `t→tt`, `l→ll`, `s→ss`, `o→oo`) + fat-finger extra-key weighting (`opf→of`) in `keyboardWeightedDistance()`, ship a compact 100% offline English word-frequency + contextual bigram/trigram probability scorer (`<2ms`, `0 B` WAN) using `prev2, prev1, next1, next2` context, and add TDD regressions for `seing → seeing`, `accuont opf → account of`, `doesnt → doesn't`.
-**Key files:**
-- `packages/core/src/reranker.ts`
-- `packages/core/src/linter.ts`
-- `packages/core/tests/contextGrammar.test.ts`
-
-#### 3️⃣ Phase H & 2026 Moats (`#52`–`#54`, `#58`–`#60`)
-- **`#58`** Academic Exam-Safe Mode (strict Tier 0 lock) + exportable Verifiable Zero-AI Edit Receipt (Turnitin/GPTZero defense)
-- **`#59`** Offline Burstiness & Humanity Cadence Meter (Anti-Homogenization Shield)
-- **`#60`** Git-Committed Repo Style Cartridges (`.aim-grammar.pack.json`) auto-discovered in VS Code/Obsidian
-- **`#52`** Blind Human A/B Preference Study vs. Grammarly Pro / LT Premium / QuillBot Premium
-- **`#53`** Opt-In Multilingual Language Packs (`es`/`fr`/`de`)
-- **`#54`** Curated Community `.aim-pack.json` Style Cartridge Gallery & 1-Click Preset Importer
-
-*(After every completed phase: request `aim-auditor` delta audit via A-Mail and execute `/aim-handoff`.)*
+- `benchmarks/BLIND_HUMAN_STUDY.md`
+- `benchmarks/blind-study/drafts.json`
+- `benchmarks/blind-study/run-blind-study.mjs`
 
 ---
 
@@ -156,8 +142,9 @@ Confirm execution order with the Operator — starting with the two immediate re
 | **Benchmarks & Audit (`v1.0.1`–`v1.0.2`)** | Reproducible JFLEG/Hostile/CDP Suite, Study & Article, MIT `LICENSE`, `USER_GUIDE.md`, CI workflow, `aim-auditor` Pass 1 (`C+`) → Pass 2 (`A−`) | Yes | ✅ Shipped (`v1.0.2`) |
 | **Phase F (`#46`–`#49`, `#56`)** | **`A+`:** Public OSS flip, Store/Release Packaging (CWS/AMO/VS Code/Obsidian), Minimal-Edit Guard (`61.56` GLEU+ / `63.06` F₀.₅), 5-Engine Rich-Text Matrix, Pass 4 **`A+`** (`0` open) | Yes | ✅ Shipped (`v1.1.0`) |
 | **Phase G (`#50`–`#51`, `#62`–`#63`)** | **`S-Tier` `A+`:** Compiled 3-OS Tauri v2 System-Wide Desktop Hotkey HUD (`.deb`/`.exe`/`.msi`/`.dmg`) + Zero-Ollama In-Browser AI Benchmarks (`CoEdIT-Small` `52.61` GLEU+, `0 B` post-cache CDP) + Pass 7 **`A+`** (`13/13` closed) | Yes | ✅ Shipped (`v1.2.0`) |
-| **UX & Core Priority (`#61`, `#57`)** | Stealth/Minimalist HUD + Scale/Opacity + Quiet Mode + Eyeball Hide Toggle (`#61`); Gboard-Grade Contextual Spelling Reranker (`#57`) | Yes | 🔜 Active Next |
-| **Phase H & 2026 Moats (`#52`–`#54`, `#58`–`#60`)** | Blind Human A/B Study, Opt-In Multilingual Packs (es/fr/de), Curated Cartridge Gallery, Exam-Safe Zero-AI Receipt (`#58`), Burstiness Meter (`#59`), Git-Committed `.aim-grammar.pack.json` (`#60`) | Yes | Queued (`#55`) |
+| **UX & Core Priority (`#61`, `#57`)** | Stealth/Minimalist HUD + Scale/Opacity + Quiet Mode + Eyeball Hide Toggle (`#61`); Gboard-Grade Contextual Spelling Reranker (`#57`) | Yes | ✅ Shipped (`v1.2.1`–`v1.2.2`) |
+| **2026 Moats (`#58`–`#60`)** | Academic Exam-Safe Lock & SHA-256 Zero-AI Receipt (`#58`), Offline Burstiness/Humanity Cadence Meter (`#59`), Git-Committed `.aim-grammar.pack.json` (`#60`) | Yes | ✅ Shipped (`v1.3.0`) |
+| **Phase H (`#53`–`#54`, `#52`)** | Curated 5-Cartridge Gallery + JSON Schema (`#54` ✅), Opt-In `es`/`fr`/`de` Lazy Offline Packs (`#53` ✅), 40-Draft Blind Human A/B Study Harness (`#52` 🔜 awaiting human capture) | Yes | 🔜 Pass 8 Audit + `#52` Human Capture |
 
 ---
 
@@ -173,7 +160,7 @@ Confirm execution order with the Operator — starting with the two immediate re
 ---
 
 ## 9. IMMEDIATE NEXT STEPS
-1. Run `git status -sb && npm run typecheck && npm test && cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml && gh release view v1.2.0 --json tagName,assets` to confirm clean `v1.2.0` `A+` baseline (`main` @ `d9c38dc`, `82/82` Vitest + `6/6` Rust passing, `v1.2.0` GitHub Release with store bundles + 3-OS native HUD installers).
-2. Confirm with the Operator execution order for the next sprint: recommended **`#61`** (Stealth/Minimalist HUD, UI Scale/Opacity, Quiet Mode & Eyeball Hide Toggle) → **`#57`** (Gboard-Grade On-Device Contextual Spelling Reranker) → Phase H (`#52`–`#54`) & 2026 Moats (`#58`–`#60`).
-3. For each ticket, branch via `./aim fix <id>`, install isolated worktree deps (`npm install --prefer-offline`), build with TDD tests, verify `npm ci --prefer-offline && npm run typecheck && npm test && cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml && npm run build:firefox && npm run test:e2e && python3 apps/desktop/scripts/e2e-hud.py`, bump version when changing extension/desktop, promote with `printf "yes\n" | ../../aim promote`, prune both local and remote `archive-fix/*`, and re-sync Windows (`npm run sync:win`).
-4. At the end of every phase, dispatch `aim-auditor` via A-Mail (`amail send --from aim-grammar --to aim-auditor ... --operator-approved --wake`) for delta audit and execute **`/aim-handoff`**.
+1. Run `amail check aim-grammar && amail inbox aim-grammar --state active` to read `aim-auditor` Pass 8 delta verdict for `v1.3.0` (`19afc68`).
+2. Run `git status -sb && npm run typecheck && npm test && cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml` to verify the clean `v1.3.0` baseline (`104/104` Vitest + `6/6` Rust passing).
+3. Remediate any Pass 8 findings (plus refresh `README.md` & `docs/USER_GUIDE.md` for `v1.3.0` features), confirm green GitHub Actions CI + `A+` verdict, and tag/push `v1.3.0` Release.
+4. Coordinate with Brian for interactive human capture & blind rating on **`#52`** (`benchmarks/BLIND_HUMAN_STUDY.md`), close `#52` & `#55`, and execute `/aim-handoff`.

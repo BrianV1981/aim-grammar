@@ -1,4 +1,4 @@
-# Empirical Benchmarks & `aim-auditor` History (`v1.2.0`)
+# Empirical Benchmarks & `aim-auditor` History (`v1.3.0`)
 
 ## Automated Benchmark Suite (`npm run benchmark`)
 - **Track 1 — Official JFLEG Academic GEC Test Set (`keisks/jfleg`, Napoles et al. EACL 2017; `benchmarks/run-core-benchmarks.mjs`):**
@@ -36,8 +36,7 @@
 
 ## Phased Roadmap (`A− → A+ → S-Tier`, Master Tracker `#55`)
 - **Phase F (`A+`, ✅ COMPLETE):** `#46`–`#49`, `#56` (`v1.1.0` GitHub Release published).
-- **Phase G (`S-Tier` `A+`, ✅ COMPLETE):** `#50` (Compiled 3-OS Tauri v2 Desktop Hotkey HUD), `#51` (Zero-Ollama In-Browser AI Benchmarks), `#62`–`#63` (`GRAM-011`–`013` closed; `v1.2.0` tagged & pushed).
-- **Next Queue (Operator Priority UX + Phase H & 2026 Moats):**
-  - High-priority UX & Core: **`#61`** (Stealth/Minimalist HUD, UI Scale/Opacity, Quiet Mode & Eyeball Hide toggle), **`#57`** (Gboard-grade on-device contextual spelling reranker fixing `seing → sing` & `accuont opf`).
-  - Phase H (`#55`): `#52` (Blind human A/B study vs. paid incumbents), `#53` (Opt-in Spanish/French/German packs), `#54` (Curated `.aim-pack.json` Style Cartridge gallery).
-  - 2026 Moats: `#58` (Academic Exam-Safe Mode & Zero-AI receipt), `#59` (Offline Burstiness & Humanity cadence meter), `#60` (Git-committed `.aim-grammar.pack.json` team cartridges).
+- **Phase G (`S-Tier` `A+`, ✅ COMPLETE):** `#50` (Compiled 3-OS Tauri v2 Desktop Hotkey HUD), `#51` (Zero-Ollama In-Browser AI Benchmarks), `#62`–`#63` (`GRAM-011`–`013` closed; `v1.2.0` tagged & published).
+- **UX/Core Priority + 2026 Moats + Phase H (`v1.3.0`, ✅ SHIPPED — Pass 8 Audit Dispatched):**
+  - Closed: **`#61`** (Stealth HUD + Eyeball Hide), **`#57`** (Gboard Contextual Reranker), **`#58`** (Academic Exam-Safe Lock & SHA-256 Zero-AI Receipt), **`#59`** (Offline Burstiness/Humanity Cadence Meter), **`#60`** (Git-Committed `.aim-grammar.pack.json` auto-discovery), **`#54`** (5 Curated Cartridges + JSON Schema + 1-Click Cockpit Gallery), **`#53`** (Opt-In `es`/`fr`/`de` Lazy Offline Packs).
+  - Open awaiting human capture: **`#52`** (40-draft Blind Human A/B Study harness & Wilson 95% CI scorer shipped in `benchmarks/blind-study/`; awaiting interactive paid-vendor capture & blind rating by Operator — zero fabricated competitor data) and master tracker **`#55`**.
