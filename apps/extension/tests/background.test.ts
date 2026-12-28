@@ -11,6 +11,7 @@ const mockGetContexts = vi.fn(async () => []);
 
 const chromeMock = {
   runtime: {
+    id: 'test-ext-id',
     getURL: (path: string) => `chrome-extension://test-ext-id/${path}`,
     getContexts: mockGetContexts,
     sendMessage: mockSendMessage,
@@ -215,5 +216,51 @@ describe('background router security, Offline-Only, capabilities, and storage mu
 
     expect(tabState.settings.theme).toBe('cyber');
     expect('apiKey' in tabState.settings.ai).toBe(false);
+  });
+
+  it('Issue #13: allows dashboard opened in a browser tab (sender.tab + extension URL) to preload local neural model while blocking untrusted tabs and foreign extensions', async () => {
+    const DASHBOARD_TAB_SENDER = {
+      id: 'test-ext-id',
+      tab: { id: 7 } as chrome.tabs.Tab,
+      url: 'chrome-extension://test-ext-id/dashboard.html',
+    };
+    const UNTRUSTED_NO_URL_TAB = {
+      tab: { id: 88 } as chrome.tabs.Tab,
+    };
+    const FOREIGN_EXTENSION_SENDER = {
+      id: 'evil-ext-id',
+      tab: { id: 9 } as chrome.tabs.Tab,
+      url: 'chrome-extension://evil-ext-id/dashboard.html',
+    };
+
+    // Simulate cold-start race on first offscreen sendMessage, succeeding on retry
+    mockSendMessage
+      .mockRejectedValueOnce(new Error('Could not establish connection. Receiving end does not exist.'))
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          state: 'ready',
+          modelId: 'vikasghodke/quietchip-grammar-coedit-small-onnx',
+          device: 'webgpu',
+          progress: 100,
+          message: 'Ready on WEBGPU',
+        },
+      });
+
+    const res = (await handleExtensionRequest(
+      { type: 'PRELOAD_LOCAL_MODEL', modelId: 'vikasghodke/quietchip-grammar-coedit-small-onnx' },
+      DASHBOARD_TAB_SENDER,
+    )) as { status: { state: string; device: string } };
+
+    expect(mockCreateDocument).toHaveBeenCalledTimes(1);
+    expect(res.status.state).toBe('ready');
+    expect(res.status.device).toBe('webgpu');
+
+    await expect(
+      handleExtensionRequest({ type: 'GET_STATE' }, UNTRUSTED_NO_URL_TAB),
+    ).rejects.toThrow(/Unauthorized sender/);
+    await expect(
+      handleExtensionRequest({ type: 'GET_STATE' }, FOREIGN_EXTENSION_SENDER),
+    ).rejects.toThrow(/Unauthorized sender/);
   });
 });

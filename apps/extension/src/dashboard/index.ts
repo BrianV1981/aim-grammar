@@ -677,20 +677,26 @@ async function init(): Promise<void> {
     activateTab(window.location.hash.replace(/^#/, ''));
   });
 
-  const [state, drillRes, localStatusRes] = await Promise.all([
-    sendRuntimeMessage({ type: 'GET_STATE' }),
-    sendRuntimeMessage({ type: 'GET_DRILLS', limit: 5 }),
-    sendRuntimeMessage({ type: 'GET_LOCAL_MODEL_STATUS' }),
-  ]);
+  try {
+    const [state, drillRes, localStatusRes] = await Promise.all([
+      sendRuntimeMessage({ type: 'GET_STATE' }),
+      sendRuntimeMessage({ type: 'GET_DRILLS', limit: 5 }),
+      sendRuntimeMessage({ type: 'GET_LOCAL_MODEL_STATUS' }),
+    ]);
 
-  stateSettings = state.settings;
-  stateLedger = state.ledger;
-  drills = drillRes.drills;
+    stateSettings = state.settings;
+    stateLedger = state.ledger;
+    drills = drillRes.drills;
 
-  renderSettings(stateSettings);
-  renderLocalModelStatus(localStatusRes.status);
-  renderLedger(stateLedger);
-  renderDrill();
+    renderSettings(stateSettings);
+    renderLocalModelStatus(localStatusRes.status);
+    renderLedger(stateLedger);
+    renderDrill();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    setAiStatus(`Failed to load extension state: ${msg}`, false);
+    showStickyToast('LOAD ERROR');
+  }
 
   chrome.runtime.onMessage.addListener((msg: { type?: string; status?: LocalModelStatus }) => {
     if (msg?.type === 'OFFSCREEN_MODEL_STATUS' && msg.status) {
@@ -764,12 +770,26 @@ async function init(): Promise<void> {
 
   el<HTMLButtonElement>('btn-preload-local').addEventListener('click', async () => {
     const modelId = el<HTMLSelectElement>('local-model-select').value;
+    const btn = el<HTMLButtonElement>('btn-preload-local');
+    const bar = el<HTMLDivElement>('local-model-bar');
+    const statusEl = el<HTMLElement>('local-model-status');
+
+    btn.disabled = true;
+    btn.textContent = 'INITIALIZING…';
+    bar.style.width = '5%';
+    bar.style.background = 'linear-gradient(90deg, var(--accent), var(--accent-secondary))';
+    statusEl.textContent = 'Starting local neural engine & connecting to Hugging Face…';
+    setAiStatus(
+      'Downloading and caching local neural model in browser storage (one-time download)…',
+      true,
+    );
+
     try {
       const updated = await sendRuntimeMessage({
         type: 'UPDATE_SETTINGS',
         settings: {
           ai: {
-            ...stateSettings.ai,
+            ...(stateSettings?.ai ?? getDefaultProviderConfig('local_browser')),
             provider: 'local_browser',
             model: modelId,
           },
@@ -777,16 +797,18 @@ async function init(): Promise<void> {
       });
       stateSettings = updated.settings;
       updateRailEngineBadge(stateSettings);
-      setAiStatus(
-        'Downloading and caching local neural model in browser storage (one-time download)…',
-        true,
-      );
       const { status } = await sendRuntimeMessage({ type: 'PRELOAD_LOCAL_MODEL', modelId });
       renderLocalModelStatus(status);
       setAiStatus(`Local neural engine ready on ${status.device.toUpperCase()}!`, true);
       showStickyToast('MODEL READY ✓');
     } catch (err) {
-      setAiStatus(err instanceof Error ? err.message : String(err), false);
+      const msg = err instanceof Error ? err.message : String(err);
+      btn.disabled = false;
+      btn.textContent = 'DOWNLOAD & CACHE MODEL';
+      bar.style.width = '0%';
+      bar.style.background = 'var(--danger)';
+      statusEl.textContent = msg;
+      setAiStatus(msg, false);
     }
   });
 

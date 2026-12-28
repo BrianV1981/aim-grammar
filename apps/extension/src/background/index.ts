@@ -50,12 +50,18 @@ export const ADMIN_ONLY_REQUEST_TYPES = new Set<ExtensionRequest['type']>([
 ]);
 
 export function isPrivilegedExtensionSender(
-  sender: Pick<chrome.runtime.MessageSender, 'tab' | 'url'>,
+  sender: Pick<chrome.runtime.MessageSender, 'id' | 'tab' | 'url'>,
   extensionOrigin: string,
+  expectedExtensionId?: string,
 ): boolean {
-  if (sender.tab) return false;
-  if (!sender.url) return true; // Internal extension contexts without tab
-  return sender.url.startsWith(extensionOrigin);
+  if (expectedExtensionId && sender.id && sender.id !== expectedExtensionId) {
+    return false;
+  }
+  if (sender.url) {
+    return sender.url.startsWith(extensionOrigin);
+  }
+  // Internal contexts without a URL (e.g. popup/offscreen) are privileged only when not in a webpage tab
+  return !sender.tab;
 }
 
 let linterInstance: AimLinter | null = null;
@@ -140,17 +146,33 @@ async function ensureOffscreenDocument(): Promise<void> {
 async function callOffscreen<T>(payload: Record<string, unknown>): Promise<T> {
   await ensureOffscreenDocument();
   scheduleOffscreenIdleReap();
-  const res = (await chrome.runtime.sendMessage({
-    target: 'offscreen',
-    ...payload,
-  })) as MessageEnvelope<T>;
-  if (!res) {
-    throw new Error('Local neural offscreen engine did not respond.');
+
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const res = (await chrome.runtime.sendMessage({
+        target: 'offscreen',
+        ...payload,
+      })) as MessageEnvelope<T> | undefined;
+      if (res) {
+        if (!res.ok) {
+          throw new Error(res.error);
+        }
+        return res.data;
+      }
+      lastErr = new Error('Local neural offscreen engine did not respond.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/Receiving end does not exist|Could not establish connection/i.test(msg)) {
+        throw err;
+      }
+      lastErr = err;
+    }
+    await new Promise((r) => setTimeout(r, 150));
   }
-  if (!res.ok) {
-    throw new Error(res.error);
-  }
-  return res.data;
+  throw lastErr instanceof Error
+    ? lastErr
+    : new Error('Local neural offscreen engine did not respond.');
 }
 
 async function getHydratedLocalStatus(activeModelId?: string): Promise<LocalModelStatus> {
@@ -301,12 +323,12 @@ async function runConfiguredContextAI(
 
 export async function handleExtensionRequest(
   request: ExtensionRequest,
-  sender: Pick<chrome.runtime.MessageSender, 'tab' | 'url'>,
+  sender: Pick<chrome.runtime.MessageSender, 'id' | 'tab' | 'url'>,
 ): Promise<unknown> {
   const extensionOrigin = chrome.runtime.getURL('');
   if (
     ADMIN_ONLY_REQUEST_TYPES.has(request.type) &&
-    !isPrivilegedExtensionSender(sender, extensionOrigin)
+    !isPrivilegedExtensionSender(sender, extensionOrigin, chrome.runtime?.id)
   ) {
     throw new Error(`Unauthorized sender for privileged action: ${request.type}`);
   }
