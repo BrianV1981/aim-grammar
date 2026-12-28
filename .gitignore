@@ -6,6 +6,7 @@ workspace/
 archive/
 node_modules/
 dist/
+dist-firefox/
 coverage/
 .vite/
 *.tsbuildinfo
