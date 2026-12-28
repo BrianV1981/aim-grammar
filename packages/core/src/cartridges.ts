@@ -199,3 +199,190 @@ export function parseStyleCartridgeJson(rawJson: string): AimStyleCartridge {
 export function exportStyleCartridgeJson(pack: AimStyleCartridge): string {
   return JSON.stringify(pack, null, 2);
 }
+
+/**
+ * Validates a parsed JSON object against the `schemas/aim-pack.schema.json` contract
+ * (ReDoS-safe literal terms, bounded arrays, strict kebab-case id, version === 1).
+ */
+export function validateStyleCartridgeObject(input: unknown): {
+  valid: boolean;
+  errors: string[];
+} {
+  const errors: string[] = [];
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { valid: false, errors: ['Cartridge root must be a JSON object.'] };
+  }
+  const obj = input as Record<string, unknown>;
+  const allowedKeys = new Set([
+    '$schema',
+    'version',
+    'id',
+    'name',
+    'author',
+    'description',
+    'enabled',
+    'dictionaryWords',
+    'exactCasingTerms',
+    'termReplacements',
+  ]);
+  for (const k of Object.keys(obj)) {
+    if (!allowedKeys.has(k)) errors.push(`Unexpected property: "${k}"`);
+  }
+  if (obj.version !== 1) errors.push('version must be 1');
+  if (typeof obj.id !== 'string' || !/^[a-z0-9][a-z0-9-]{1,63}$/.test(obj.id)) {
+    errors.push('id must be a kebab-case string (2-64 chars)');
+  }
+  if (typeof obj.name !== 'string' || obj.name.trim().length < 2 || obj.name.length > 80) {
+    errors.push('name must be 2-80 chars');
+  }
+  if (typeof obj.author !== 'string' || obj.author.trim().length < 1 || obj.author.length > 80) {
+    errors.push('author must be 1-80 chars');
+  }
+  if (typeof obj.description !== 'string' || obj.description.length > 280) {
+    errors.push('description must be a string <= 280 chars');
+  }
+  if (typeof obj.enabled !== 'boolean') errors.push('enabled must be boolean');
+  if (!Array.isArray(obj.dictionaryWords) || obj.dictionaryWords.length > 500) {
+    errors.push('dictionaryWords must be an array (<= 500 items)');
+  }
+  if (!Array.isArray(obj.exactCasingTerms) || obj.exactCasingTerms.length > 200) {
+    errors.push('exactCasingTerms must be an array (<= 200 items)');
+  }
+  if (!Array.isArray(obj.termReplacements) || obj.termReplacements.length > 200) {
+    errors.push('termReplacements must be an array (<= 200 items)');
+  } else {
+    for (const r of obj.termReplacements) {
+      if (!r || typeof r !== 'object') {
+        errors.push('termReplacements entry must be an object');
+        continue;
+      }
+      const rule = r as Record<string, unknown>;
+      if (typeof rule.from !== 'string' || rule.from.trim().length < 2 || rule.from.length > 80) {
+        errors.push('termReplacements[].from must be 2-80 chars');
+      }
+      if (typeof rule.to !== 'string' || rule.to.trim().length < 1 || rule.to.length > 80) {
+        errors.push('termReplacements[].to must be 1-80 chars');
+      }
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
+
+/**
+ * 100% bundled offline Curated Community Style Cartridge Gallery (#54).
+ * Mirrors `cartridges/*.aim-pack.json` 1:1 with zero external network calls (0 B WAN).
+ */
+export const CURATED_STYLE_CARTRIDGES: readonly AimStyleCartridge[] = [
+  {
+    version: 1,
+    id: 'engineering-rfcs',
+    name: 'Engineering RFCs',
+    author: 'AIM Grammar Community',
+    description:
+      'Crisp RFC/ADR technical writing: canonical tech casing, active requirement language, and zero vague filler.',
+    enabled: true,
+    dictionaryWords: [
+      'idempotent', 'idempotency', 'backpressure', 'rollout', 'rollback', 'runbook',
+      'observability', 'slo', 'slos', 'sla', 'grpc', 'protobuf', 'sharding',
+      'failover', 'quorum', 'monorepo', 'worktree',
+    ],
+    exactCasingTerms: [
+      'TypeScript', 'JavaScript', 'PostgreSQL', 'GraphQL', 'Kubernetes',
+      'GitHub', 'WebGPU', 'WebAssembly', 'OAuth', 'OpenAPI',
+    ],
+    termReplacements: [
+      { from: 'in order to', to: 'to', reason: 'Tighten RFC prose by cutting redundant filler.' },
+      { from: 'utilize', to: 'use', reason: 'Prefer direct, concrete engineering verbs.' },
+      { from: 'at this point in time', to: 'now', reason: 'Replace wordy time phrases with direct wording.' },
+      { from: 'due to the fact that', to: 'because', reason: 'Keep causal explanations direct in design docs.' },
+      { from: 'whitelist', to: 'allowlist', reason: 'Use clear, standard security terminology.' },
+      { from: 'blacklist', to: 'blocklist', reason: 'Use clear, standard security terminology.' },
+    ],
+  },
+  {
+    version: 1,
+    id: 'academic-apa',
+    name: 'Academic APA',
+    author: 'AIM Grammar Community',
+    description:
+      'APA 7th-edition clarity: concise scholarly phrasing, clean statistical notation casing, and zero colloquial padding.',
+    enabled: true,
+    dictionaryWords: [
+      'anova', 'manova', 'likert', 'cronbach', 'p-value', 'effect-size', 'pretest',
+      'posttest', 'covariate', 'confounder', 'longitudinal', 'meta-analysis', 'preprint',
+    ],
+    exactCasingTerms: ['APA', 'ANOVA', 'MANOVA', 'IRB', 'DOI', 'p-value', "Cohen's d"],
+    termReplacements: [
+      { from: 'a lot of', to: 'many', reason: 'Use precise academic quantifiers in APA manuscripts.' },
+      { from: 'proves that', to: 'suggests that', reason: 'Empirical studies provide evidence rather than absolute proof.' },
+      { from: 'in regards to', to: 'regarding', reason: 'Use standard formal preposition phrasing.' },
+      { from: 'irregardless', to: 'regardless', reason: "Use standard academic form 'regardless'." },
+      { from: 'very unique', to: 'unique', reason: "'Unique' is an absolute adjective and needs no intensifier." },
+    ],
+  },
+  {
+    version: 1,
+    id: 'plain-english-legal',
+    name: 'Plain-English Legal',
+    author: 'AIM Grammar Community',
+    description:
+      'Replaces archaic legalese with clear, enforceable plain English while keeping core statutory terms intact.',
+    enabled: true,
+    dictionaryWords: [
+      'indemnify', 'indemnification', 'severability', 'subprocessor', 'subprocessors',
+      'arbitration', 'fiduciary', 'force majeure', 'licensor', 'licensee',
+      'sublicense', 'gdpr', 'hipaa', 'ccpa',
+    ],
+    exactCasingTerms: ['GDPR', 'HIPAA', 'CCPA', 'SOC 2', 'NDA', 'DPA', 'MSA'],
+    termReplacements: [
+      { from: 'prior to', to: 'before', reason: "Plain-English legal standard: use 'before' instead of 'prior to'." },
+      { from: 'subsequent to', to: 'after', reason: "Plain-English legal standard: use 'after'." },
+      { from: 'pursuant to', to: 'under', reason: "Replace archaic legalese with clear 'under'." },
+      { from: 'in the event that', to: 'if', reason: 'Shorter conditionals reduce ambiguity in contracts.' },
+      { from: 'heretofore', to: 'until now', reason: 'Avoid archaic adverbs in modern agreements.' },
+      { from: 'forthwith', to: 'immediately', reason: "State concrete timing instead of 'forthwith'." },
+    ],
+  },
+  {
+    version: 1,
+    id: 'punchy-creator-x',
+    name: 'Punchy Creator / X',
+    author: 'AIM Grammar Community',
+    description:
+      'High-signal creator threads, newsletters, and social posts: trims corporate fluff and keeps human rhythm punchy.',
+    enabled: true,
+    dictionaryWords: [
+      'substack', 'indie', 'shipped', 'shipping', 'build-in-public', 'clickthrough',
+      'repost', 'bookmark', 'paywall', 'paywalls', 'open-source', 'local-first',
+    ],
+    exactCasingTerms: ['YouTube', 'Substack', 'GitHub', 'LinkedIn', 'Reddit', 'OpenAI'],
+    termReplacements: [
+      { from: 'leverage', to: 'use', reason: 'Sound like a human creator, not a corporate deck.' },
+      { from: 'synergy', to: 'fit', reason: 'Cut buzzwords to keep reader trust high.' },
+      { from: "in today's fast-paced world", to: 'today', reason: 'Drop generic filler hooks that kill retention.' },
+      { from: 'I just wanted to reach out', to: 'Quick note', reason: 'Open with value instead of apologetic filler.' },
+      { from: 'game-changer', to: 'breakthrough', reason: 'Avoid overused hype clichés.' },
+    ],
+  },
+  {
+    version: 1,
+    id: 'support-customer-ops',
+    name: 'Support & Customer Ops',
+    author: 'AIM Grammar Community',
+    description:
+      'Empathetic, clear customer support replies: eliminates passive-aggressive phrasing and keeps resolution steps crisp.',
+    enabled: true,
+    dictionaryWords: [
+      'zendesk', 'intercom', 'triage', 'triaged', 'escalate', 'escalated',
+      'workaround', 'repro', 'onboarding', 'offboarding', 'chargeback', 'prorated',
+    ],
+    exactCasingTerms: ['Zendesk', 'Intercom', 'SSO', 'SAML', '2FA', 'MFA'],
+    termReplacements: [
+      { from: 'as per my last email', to: 'to recap', reason: 'Avoid passive-aggressive phrasing in support threads.' },
+      { from: 'please be advised', to: 'please note', reason: 'Use warm, direct customer language.' },
+      { from: 'at your earliest convenience', to: 'when you have a moment', reason: 'Keep follow-ups natural and human.' },
+      { from: 'sorry for the inconvenience', to: 'sorry for the trouble', reason: 'Sound genuinely helpful rather than scripted.' },
+      { from: 'user error', to: 'configuration mismatch', reason: 'Focus on fixing the issue without blaming the customer.' },
+    ],
+  },
+] as const;

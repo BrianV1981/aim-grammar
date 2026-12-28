@@ -1,0 +1,58 @@
+{
+  "$schema": "../schemas/aim-pack.schema.json",
+  "version": 1,
+  "id": "punchy-creator-x",
+  "name": "Punchy Creator / X",
+  "author": "AIM Grammar Community",
+  "description": "High-signal creator threads, newsletters, and social posts: trims corporate fluff and keeps human rhythm punchy.",
+  "enabled": true,
+  "dictionaryWords": [
+    "substack",
+    "indie",
+    "shipped",
+    "shipping",
+    "build-in-public",
+    "clickthrough",
+    "repost",
+    "bookmark",
+    "paywall",
+    "paywalls",
+    "open-source",
+    "local-first"
+  ],
+  "exactCasingTerms": [
+    "YouTube",
+    "Substack",
+    "GitHub",
+    "LinkedIn",
+    "Reddit",
+    "OpenAI"
+  ],
+  "termReplacements": [
+    {
+      "from": "leverage",
+      "to": "use",
+      "reason": "Sound like a human creator, not a corporate deck."
+    },
+    {
+      "from": "synergy",
+      "to": "fit",
+      "reason": "Cut buzzwords to keep reader trust high."
+    },
+    {
+      "from": "in today's fast-paced world",
+      "to": "today",
+      "reason": "Drop generic filler hooks that kill retention."
+    },
+    {
+      "from": "I just wanted to reach out",
+      "to": "Quick note",
+      "reason": "Open with value instead of apologetic filler."
+    },
+    {
+      "from": "game-changer",
+      "to": "breakthrough",
+      "reason": "Avoid overused hype clichés."
+    }
+  ]
+}

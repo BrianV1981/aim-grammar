@@ -1,0 +1,72 @@
+{
+  "$schema": "../schemas/aim-pack.schema.json",
+  "version": 1,
+  "id": "engineering-rfcs",
+  "name": "Engineering RFCs",
+  "author": "AIM Grammar Community",
+  "description": "Crisp RFC/ADR technical writing: canonical tech casing, active requirement language, and zero vague filler.",
+  "enabled": true,
+  "dictionaryWords": [
+    "idempotent",
+    "idempotency",
+    "backpressure",
+    "rollout",
+    "rollback",
+    "runbook",
+    "observability",
+    "slo",
+    "slos",
+    "sla",
+    "grpc",
+    "protobuf",
+    "sharding",
+    "failover",
+    "quorum",
+    "monorepo",
+    "worktree"
+  ],
+  "exactCasingTerms": [
+    "TypeScript",
+    "JavaScript",
+    "PostgreSQL",
+    "GraphQL",
+    "Kubernetes",
+    "GitHub",
+    "WebGPU",
+    "WebAssembly",
+    "OAuth",
+    "OpenAPI"
+  ],
+  "termReplacements": [
+    {
+      "from": "in order to",
+      "to": "to",
+      "reason": "Tighten RFC prose by cutting redundant filler."
+    },
+    {
+      "from": "utilize",
+      "to": "use",
+      "reason": "Prefer direct, concrete engineering verbs."
+    },
+    {
+      "from": "at this point in time",
+      "to": "now",
+      "reason": "Replace wordy time phrases with direct wording."
+    },
+    {
+      "from": "due to the fact that",
+      "to": "because",
+      "reason": "Keep causal explanations direct in design docs."
+    },
+    {
+      "from": "whitelist",
+      "to": "allowlist",
+      "reason": "Use clear, standard security terminology."
+    },
+    {
+      "from": "blacklist",
+      "to": "blocklist",
+      "reason": "Use clear, standard security terminology."
+    }
+  ]
+}

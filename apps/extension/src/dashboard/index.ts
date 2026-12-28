@@ -1,5 +1,6 @@
 import {
   COLOR_THEMES,
+  CURATED_STYLE_CARTRIDGES,
   LEXICON_PACKS,
   computeWeeklyWritingWrapped,
   createDefaultVoiceDna,
@@ -735,6 +736,52 @@ function renderSettings(settings: UserSettings): void {
       right.append(toggleLbl, delBtn);
       row.append(left, right);
       snippetsList.appendChild(row);
+    }
+  }
+
+  // 1-Click Curated Preset Gallery (100% bundled offline)
+  const galleryList = el<HTMLDivElement>('cartridge-gallery-list');
+  if (galleryList) {
+    galleryList.innerHTML = '';
+    const installedIds = new Set(settings.styleCartridges.map((c) => c.id));
+    for (const preset of CURATED_STYLE_CARTRIDGES) {
+      const installed = installedIds.has(preset.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = installed ? 'pill emerald' : 'subbar-util-btn';
+      btn.style.height = '26px';
+      btn.style.cursor = 'pointer';
+      btn.title = `${preset.description} (${preset.exactCasingTerms.length} casing · ${preset.termReplacements.length} terms · ${preset.dictionaryWords.length} words)`;
+      btn.textContent = installed ? `✓ ${preset.name}` : `+ ${preset.name}`;
+      btn.addEventListener('click', async () => {
+        try {
+          const next = installed
+            ? stateSettings.styleCartridges.filter((c) => c.id !== preset.id)
+            : [
+                ...stateSettings.styleCartridges.filter((c) => c.id !== preset.id),
+                {
+                  ...preset,
+                  dictionaryWords: [...preset.dictionaryWords],
+                  exactCasingTerms: [...preset.exactCasingTerms],
+                  termReplacements: preset.termReplacements.map((r) => ({ ...r })),
+                },
+              ];
+          const res = await sendRuntimeMessage({
+            type: 'UPDATE_SETTINGS',
+            settings: { styleCartridges: next },
+          });
+          stateSettings = res.settings;
+          renderSettings(stateSettings);
+          showStickyToast(
+            installed
+              ? `REMOVED ${preset.name.toUpperCase()} ✓`
+              : `LOADED ${preset.name.toUpperCase()} ✓`,
+          );
+        } catch {
+          // ignore
+        }
+      });
+      galleryList.appendChild(btn);
     }
   }
 

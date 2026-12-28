@@ -1,0 +1,58 @@
+{
+  "$schema": "../schemas/aim-pack.schema.json",
+  "version": 1,
+  "id": "support-customer-ops",
+  "name": "Support & Customer Ops",
+  "author": "AIM Grammar Community",
+  "description": "Empathetic, clear customer support replies: eliminates passive-aggressive phrasing and keeps resolution steps crisp.",
+  "enabled": true,
+  "dictionaryWords": [
+    "zendesk",
+    "intercom",
+    "triage",
+    "triaged",
+    "escalate",
+    "escalated",
+    "workaround",
+    "repro",
+    "onboarding",
+    "offboarding",
+    "chargeback",
+    "prorated"
+  ],
+  "exactCasingTerms": [
+    "Zendesk",
+    "Intercom",
+    "SSO",
+    "SAML",
+    "2FA",
+    "MFA"
+  ],
+  "termReplacements": [
+    {
+      "from": "as per my last email",
+      "to": "to recap",
+      "reason": "Avoid passive-aggressive phrasing in support threads."
+    },
+    {
+      "from": "please be advised",
+      "to": "please note",
+      "reason": "Use warm, direct customer language."
+    },
+    {
+      "from": "at your earliest convenience",
+      "to": "when you have a moment",
+      "reason": "Keep follow-ups natural and human."
+    },
+    {
+      "from": "sorry for the inconvenience",
+      "to": "sorry for the trouble",
+      "reason": "Sound genuinely helpful rather than scripted."
+    },
+    {
+      "from": "user error",
+      "to": "configuration mismatch",
+      "reason": "Focus on fixing the issue without blaming the customer."
+    }
+  ]
+}

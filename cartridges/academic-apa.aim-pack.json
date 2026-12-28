@@ -1,0 +1,60 @@
+{
+  "$schema": "../schemas/aim-pack.schema.json",
+  "version": 1,
+  "id": "academic-apa",
+  "name": "Academic APA",
+  "author": "AIM Grammar Community",
+  "description": "APA 7th-edition clarity: concise scholarly phrasing, clean statistical notation casing, and zero colloquial padding.",
+  "enabled": true,
+  "dictionaryWords": [
+    "anova",
+    "manova",
+    "likert",
+    "cronbach",
+    "p-value",
+    "effect-size",
+    "pretest",
+    "posttest",
+    "covariate",
+    "confounder",
+    "longitudinal",
+    "meta-analysis",
+    "preprint"
+  ],
+  "exactCasingTerms": [
+    "APA",
+    "ANOVA",
+    "MANOVA",
+    "IRB",
+    "DOI",
+    "p-value",
+    "Cohen's d"
+  ],
+  "termReplacements": [
+    {
+      "from": "a lot of",
+      "to": "many",
+      "reason": "Use precise academic quantifiers in APA manuscripts."
+    },
+    {
+      "from": "proves that",
+      "to": "suggests that",
+      "reason": "Empirical studies provide evidence rather than absolute proof."
+    },
+    {
+      "from": "in regards to",
+      "to": "regarding",
+      "reason": "Use standard formal preposition phrasing."
+    },
+    {
+      "from": "irregardless",
+      "to": "regardless",
+      "reason": "Use standard academic form 'regardless'."
+    },
+    {
+      "from": "very unique",
+      "to": "unique",
+      "reason": "'Unique' is an absolute adjective and needs no intensifier."
+    }
+  ]
+}

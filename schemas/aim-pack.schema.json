@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/BrianV1981/aim-grammar/schemas/aim-pack.schema.json",
+  "title": "AIM Grammar Style Cartridge (.aim-pack.json / .aim-grammar.pack.json)",
+  "description": "Portable, ReDoS-safe, version-controlled style guide cartridge for zero-server solo and team writing governance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "id",
+    "name",
+    "author",
+    "description",
+    "enabled",
+    "dictionaryWords",
+    "exactCasingTerms",
+    "termReplacements"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema reference."
+    },
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Cartridge schema version (must be 1)."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$",
+      "description": "Stable kebab-case cartridge identifier."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 80,
+      "description": "Human-readable cartridge title."
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "Author or organization name."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 280,
+      "description": "Plain-English summary of what this cartridge enforces."
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Whether the cartridge is active by default upon import."
+    },
+    "dictionaryWords": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 64
+      },
+      "description": "Domain-specific terms whitelisted from false-positive spelling alerts."
+    },
+    "exactCasingTerms": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 64
+      },
+      "description": "Literal brand/technical terms whose exact capitalization is enforced (ReDoS-safe literal match only)."
+    },
+    "termReplacements": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to"],
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80,
+            "description": "Literal source word or phrase to flag (no arbitrary regex)."
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Preferred replacement word or phrase."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 180,
+            "description": "Short rationale displayed in the inline popover and Tutor card."
+          }
+        }
+      },
+      "description": "Preferred terminology and plain-English replacements."
+    }
+  }
+}

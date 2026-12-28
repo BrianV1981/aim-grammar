@@ -1,0 +1,66 @@
+{
+  "$schema": "../schemas/aim-pack.schema.json",
+  "version": 1,
+  "id": "plain-english-legal",
+  "name": "Plain-English Legal",
+  "author": "AIM Grammar Community",
+  "description": "Replaces archaic legalese with clear, enforceable plain English while keeping core statutory terms intact.",
+  "enabled": true,
+  "dictionaryWords": [
+    "indemnify",
+    "indemnification",
+    "severability",
+    "subprocessor",
+    "subprocessors",
+    "arbitration",
+    "fiduciary",
+    "force majeure",
+    "licensor",
+    "licensee",
+    "sublicense",
+    "gdpr",
+    "hipaa",
+    "ccpa"
+  ],
+  "exactCasingTerms": [
+    "GDPR",
+    "HIPAA",
+    "CCPA",
+    "SOC 2",
+    "NDA",
+    "DPA",
+    "MSA"
+  ],
+  "termReplacements": [
+    {
+      "from": "prior to",
+      "to": "before",
+      "reason": "Plain-English legal standard: use 'before' instead of 'prior to'."
+    },
+    {
+      "from": "subsequent to",
+      "to": "after",
+      "reason": "Plain-English legal standard: use 'after'."
+    },
+    {
+      "from": "pursuant to",
+      "to": "under",
+      "reason": "Replace archaic legalese with clear 'under'."
+    },
+    {
+      "from": "in the event that",
+      "to": "if",
+      "reason": "Shorter conditionals reduce ambiguity in contracts."
+    },
+    {
+      "from": "heretofore",
+      "to": "until now",
+      "reason": "Avoid archaic adverbs in modern agreements."
+    },
+    {
+      "from": "forthwith",
+      "to": "immediately",
+      "reason": "State concrete timing instead of 'forthwith'."
+    }
+  ]
+}
