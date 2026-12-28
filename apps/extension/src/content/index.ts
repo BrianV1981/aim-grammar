@@ -116,6 +116,10 @@ const overlay = new ShadowOverlay({
     }
   },
 
+  onOpenSettings: (tab?: 'tutor' | 'ai' | 'prefs') => {
+    sendRuntimeMessage({ type: 'OPEN_DASHBOARD', tab }).catch(() => {});
+  },
+
   onRequestRewrite: async (preset: RewritePreset) => {
     if (!activeEditor) return;
     const beforeText = getEditorText(activeEditor).trim();

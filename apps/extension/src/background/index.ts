@@ -433,6 +433,22 @@ async function handleRequest(request: ExtensionRequest): Promise<unknown> {
       return { status: cachedLocalStatus };
     }
 
+    case 'OPEN_DASHBOARD': {
+      const hash = request.tab ? `#${request.tab}` : '';
+      const baseUrl = chrome.runtime.getURL('dashboard.html');
+      const targetUrl = `${baseUrl}${hash}`;
+      const existingTabs = await chrome.tabs.query({ url: `${baseUrl}*` });
+      if (existingTabs[0]?.id !== undefined) {
+        await chrome.tabs.update(existingTabs[0].id, { active: true, url: targetUrl });
+        if (existingTabs[0].windowId !== undefined) {
+          await chrome.windows.update(existingTabs[0].windowId, { focused: true }).catch(() => {});
+        }
+      } else {
+        await chrome.tabs.create({ url: targetUrl });
+      }
+      return { opened: true };
+    }
+
     case 'GET_DRILLS': {
       const ledger = await loadLedger();
       return { drills: generatePracticeDrills(ledger, request.limit ?? 5) };

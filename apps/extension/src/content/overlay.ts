@@ -19,6 +19,7 @@ export interface OverlayCallbacks {
   onAddToDictionary: (word: string) => void;
   onDisableRule: (ruleId: string) => void;
   onToggleMode: (mode: CheckMode) => void;
+  onOpenSettings: (tab?: 'tutor' | 'ai' | 'prefs') => void;
   onRequestRewrite: (preset: RewritePreset) => Promise<void>;
   onRequestAiExplain: (issue: GrammarIssue) => Promise<TutorExplanationResult>;
 }
@@ -535,7 +536,7 @@ export class ShadowOverlay {
       e.preventDefault();
       e.stopPropagation();
       if (!aiAvailable) {
-        this.showToast('Offline-Only mode is active. Switch to Built-In Local Neural or disable Offline-Only in Settings.');
+        this.callbacks.onOpenSettings('ai');
         return;
       }
       if (this.aiMenuOpen) {
@@ -545,6 +546,20 @@ export class ShadowOverlay {
       }
     });
     this.barEl.appendChild(aiBtn);
+
+    const gearBtn = document.createElement('button');
+    gearBtn.className = 'ag-btn';
+    gearBtn.textContent = '⚙';
+    gearBtn.title = 'Open AIM Grammar Tutor & Local/Cloud AI Settings';
+    gearBtn.style.padding = '5px 8px';
+    gearBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.closePopover();
+      this.closeAiMenu();
+      this.callbacks.onOpenSettings('ai');
+    });
+    this.barEl.appendChild(gearBtn);
 
     this.barEl.style.display = 'flex';
     const barRect = this.barEl.getBoundingClientRect();
@@ -660,18 +675,23 @@ export class ShadowOverlay {
 
         const fixBtn = document.createElement('button');
         fixBtn.className = 'ag-chip';
-        fixBtn.disabled = this.advisoryFixLoading || !aiReady;
+        fixBtn.disabled = this.advisoryFixLoading;
         fixBtn.textContent = this.advisoryFixLoading
           ? 'Generating fix…'
           : !aiReady
-            ? 'Enable Local Neural / AI in Settings to auto-split'
+            ? '⚙ Configure Local Neural / AI to Auto-Split'
             : issue.ruleId === 'LongSentences'
               ? '✨ Split & Fix Sentence with AI'
               : '✨ Generate Fix with AI';
         fixBtn.addEventListener('mousedown', async (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (this.advisoryFixLoading || !aiReady) return;
+          if (this.advisoryFixLoading) return;
+          if (!aiReady) {
+            this.closePopover();
+            this.callbacks.onOpenSettings('ai');
+            return;
+          }
           this.advisoryFixLoading = true;
           this.advisoryFixError = '';
           this.renderPopoverContent(issue, anchor, settings);
@@ -857,6 +877,20 @@ export class ShadowOverlay {
       });
       this.aiMenuEl.appendChild(btn);
     }
+
+    const cfgBtn = document.createElement('button');
+    cfgBtn.className = 'ag-ai-item';
+    cfgBtn.style.borderTop = '1px solid rgba(148, 163, 184, 0.2)';
+    cfgBtn.style.marginTop = '3px';
+    cfgBtn.style.paddingTop = '8px';
+    cfgBtn.innerHTML = '⚙ Configure Local &amp; Cloud AI…<small>Switch WebGPU Neural, Ollama, Gemini, OpenAI</small>';
+    cfgBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.closeAiMenu();
+      this.callbacks.onOpenSettings('ai');
+    });
+    this.aiMenuEl.appendChild(cfgBtn);
 
     const barRect = this.barEl.getBoundingClientRect();
     this.aiMenuEl.style.display = 'flex';

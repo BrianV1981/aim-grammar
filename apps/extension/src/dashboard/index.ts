@@ -278,16 +278,31 @@ function renderSettings(settings: UserSettings): void {
   }
 }
 
+function activateTab(tabName: string): void {
+  const valid = tabName === 'ai' || tabName === 'prefs' ? tabName : 'tutor';
+  document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === valid);
+  });
+  document.querySelectorAll<HTMLElement>('.panel').forEach((p) => {
+    p.classList.toggle('active', p.id === `tab-${valid}`);
+  });
+}
+
 async function init(): Promise<void> {
-  // Tab switching
+  // Tab switching + URL hash deep-linking (#tutor, #ai, #prefs)
   document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const tab = btn.dataset.tab;
-      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-      document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
-      btn.classList.add('active');
-      el<HTMLElement>(`tab-${tab}`).classList.add('active');
+      const tab = btn.dataset.tab || 'tutor';
+      activateTab(tab);
+      history.replaceState(null, '', `#${tab}`);
     });
+  });
+
+  if (window.location.hash) {
+    activateTab(window.location.hash.replace(/^#/, ''));
+  }
+  window.addEventListener('hashchange', () => {
+    activateTab(window.location.hash.replace(/^#/, ''));
   });
 
   const [state, drillRes, localStatusRes] = await Promise.all([

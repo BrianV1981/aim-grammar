@@ -33,6 +33,7 @@ export type ExtensionRequest =
   | { type: 'EXPLAIN_ISSUE_AI'; sentence: string; issue: GrammarIssue }
   | { type: 'PRELOAD_LOCAL_MODEL'; modelId?: string }
   | { type: 'GET_LOCAL_MODEL_STATUS' }
+  | { type: 'OPEN_DASHBOARD'; tab?: 'tutor' | 'ai' | 'prefs' }
   | { type: 'GET_DRILLS'; limit?: number }
   | { type: 'RESET_LEDGER' }
   | { type: 'TEST_AI_CONNECTION' };
@@ -81,6 +82,7 @@ export interface ExtensionResponseMap {
   EXPLAIN_ISSUE_AI: { result: TutorExplanationResult };
   PRELOAD_LOCAL_MODEL: { status: LocalModelStatus };
   GET_LOCAL_MODEL_STATUS: { status: LocalModelStatus };
+  OPEN_DASHBOARD: { opened: boolean };
   GET_DRILLS: { drills: PracticeDrillQuestion[] };
   RESET_LEDGER: { ledger: MistakeLedger };
   TEST_AI_CONNECTION: { ok: boolean; reply: string };
