@@ -1,6 +1,6 @@
 # aim-grammar — Engineering Handoff
 
-> **Updated:** 2026-12-28 17:23 EST
+> **Updated:** 2026-12-28 17:37 EST
 > **Updated by:** Antigravity (`8b7bcb0f-d3b0-4053-9bc9-ebf7e1635fae`)
 > **Priority Mission:** Dispatch **`aim-auditor` Pass 10** delta audit on `v1.4.0` (`2042829`) and tag & publish **`v1.4.0`** GitHub Release upon `A+` clearance (`#52` is explicitly **on-hold** per Operator)
 > **Operator:** Brian Vasquez (`@BrianV1981`)
@@ -33,7 +33,7 @@
 ## 1. PROJECT IDENTITY
 `aim-grammar` (`v1.4.0`, MIT licensed, **`PUBLIC`**, `aim-auditor` Pass 9 `A+` on `v1.3.0` / ready for Pass 10 on `v1.4.0`) is a free, zero-paywall, local-first replacement for Grammarly built as a 5-workspace TypeScript + Rust monorepo (`packages/core`, `apps/extension`, `apps/vscode`, `apps/obsidian`, `apps/desktop`). It combines a 4-tier local-first stack + **System-One Calibrated Decision Router** (instant offline Harper WASM + Tier 0 Do-No-Harm Tech Shield + Gboard-grade 4-token contextual spelling reranker + 25 deterministic context/contraction/comparison/agreement rules + opt-in lazy-loaded `es`/`fr`/`de` packs + Living Language packs + Anti-AI-Slop + Offline Burstiness/Humanity Cadence Meter + Git-committed `.aim-grammar.pack.json` & 5-preset Style Cartridge Gallery + Academic Exam-Safe Lock & SHA-256 Zero-AI Proof Receipt; single-pass `0`-output-token **System-One Router** supporting Local Ollama `d1:3b` `0 B` WAN + BYOK OpenRouter `Clef`/`Jev` + Custom Decisions; Chrome Built-In Gemini Nano; Zero-Ollama `CoEdIT-Small` SIMD WASM & WebGPU/WASM Causal SLMs; and local Ollama / opt-in BYOK cloud AI with Voice DNA & `applyMinimalEditGuard`) with the AIM-Connect V4 6-theme UI, built-in **User Guide & Docs** Settings tab + standalone offline **Interactive Playground** (`docs/demo/index.html`), Stealth/Minimalist HUD + Eyeball (`👁`/`Alt+Shift+H`), verifiable `0 B` UTF-8 Privacy Firewall, compiled 3-OS Tauri v2 System-Wide Desktop Hotkey HUD (`Alt+Shift+G`), 1-click store packaging (`npm run package:all`), 5-engine Playwright rich-text matrix (`npm run test:e2e`), and 6-track reproducible empirical benchmark suite (`benchmark`, `benchmark:inbrowser`, `benchmark:systemone`).
 
-- **Repo:** `https://github.com/BrianV1981/aim-grammar` (**`PUBLIC`**; `main` at `2042829`, sole branch, clean; `v1.1.0`, `v1.2.0`, `v1.3.0` GitHub Releases live; `#1`–`#51`, `#53`–`#54`, `#56`–`#66` closed; `#52` & `#55` open)
+- **Repo:** `https://github.com/BrianV1981/aim-grammar` (**`PUBLIC`**; `main` at `4de67f5` / code at `2042829`, sole branch, clean; `v1.1.0`, `v1.2.0`, `v1.3.0` GitHub Releases live; `#1`–`#51`, `#53`–`#54`, `#56`–`#66` closed; `#52` `on-hold` & `#55` open)
 - **Host:** WSL2 Ubuntu on Windows 11 (`Node v22.22.0`, `npm 10.9.4`, `rustc 1.93.0`, `cargo 1.93.0`, `gh` authenticated as `BrianV1981`, `ollama 0.40.14` with `qwen2.5vl:3b`, `d1:3b`, `d1-omni:600m`)
 - **Built Extension & Packaged Release Paths (`v1.4.0`):**
   - WSL Linux Chromium/Chrome: `apps/extension/dist`
