@@ -1,14 +1,14 @@
-# AIM Grammar (`v1.2.0`)
+# AIM Grammar (`v1.3.0`)
 
-Free, MIT-licensed, local-first replacement for Grammarly — **1-click bulk typo fixer**, voice-preserving AI writing assistant, **Grammar Tutor**, and **compiled system-wide Desktop Hotkey HUD (`Alt+Shift+G`)**. Zero paywalls, zero upsells, zero cloud keylogging (`0 B` verified external egress via Chrome DevTools Protocol).
+Free, MIT-licensed, local-first replacement for Grammarly — **1-click bulk typo fixer**, Gboard-grade on-device contextual spelling reranker, voice-preserving AI writing assistant, **Academic Exam-Safe Lock + SHA-256 Zero-AI Proof Receipt**, **Grammar Tutor**, **Stealth/Minimalist HUD**, and **compiled system-wide Desktop Hotkey HUD (`Alt+Shift+G`)**. Zero paywalls, zero upsells, zero cloud keylogging (`0 B` verified external egress via Chrome DevTools Protocol).
 
-![AIM Grammar v1.2.0 — 10-Axis Deep Competitive Breakdown](./benchmarks/assets/chart-05-deep-competitor-matrix.png)
+![AIM Grammar v1.3.0 — 10-Axis Deep Competitive Breakdown](./benchmarks/assets/chart-05-deep-competitor-matrix.png)
 
-> **Documentation:** [Complete User Guide](./docs/USER_GUIDE.md) · [Empirical Benchmark Study](./benchmarks/STUDY_REPORT.md) · [Full Benchmark Article](./docs/BENCHMARK_ARTICLE.md) · [Store Listing & Privacy Policy](./docs/STORE_LISTING.md) · [Desktop HUD Guide](./apps/desktop/README.md) · [License (MIT)](./LICENSE)
+> **Documentation:** [Complete User Guide](./docs/USER_GUIDE.md) · [Empirical Benchmark Study](./benchmarks/STUDY_REPORT.md) · [Full Benchmark Article](./docs/BENCHMARK_ARTICLE.md) · [Blind Human A/B Study Protocol](./benchmarks/BLIND_HUMAN_STUDY.md) · [Store Listing & Privacy Policy](./docs/STORE_LISTING.md) · [Desktop HUD Guide](./apps/desktop/README.md) · [License (MIT)](./LICENSE)
 
 ---
 
-## Empirical Highlights (`v1.2.0` — Measured Live, Reproducible via `npm run benchmark` & `npm run benchmark:inbrowser`)
+## Empirical Highlights (`v1.3.0` — Measured Live, Reproducible via `npm run benchmark` & `npm run benchmark:inbrowser`)
 
 | Benchmark Track | Vanilla Harper WASM | LanguageTool Cloud (Free API, `$0/yr`) | AIM Grammar Tier 0 (WASM) | AIM Tier 0+2 (`CoEdIT-Small`, **Zero Ollama**) | AIM Tier 0+3 (Local Ollama `qwen2.5vl:3b` + Minimal-Edit Guard) |
 |---|---|---|---|---|---|
@@ -24,7 +24,7 @@ Free, MIT-licensed, local-first replacement for Grammarly — **1-click bulk typ
 | **External WAN Egress (CDP Audit + 100 API calls)** | `0 B` | `10,851 B` (`100/100` upsells) | **`0 B`** (`0` canary leaks) | **`0 B`** *(post-cache CDP)* | **`0 B`** (`127.0.0.1` loopback) |
 | **Airplane-Mode Survival (`offline=true`)** | Core only | `0.0%` Cloud (Self-host JVM OK) | **`100.0%` (`5/5` core features)** | **`100.0%`** *(cached)* | **`100.0%`** (local Ollama) |
 
-> *Note on LanguageTool comparison:* Automated live HTTP tests used LanguageTool's official Free public API (`v6.9-SNAPSHOT`, `$0/yr`); LanguageTool Premium (`$69.90/yr`) adds extra style rules and AI paraphrasing not evaluated via the public endpoint.
+> *Note on LanguageTool comparison:* Automated live HTTP tests used LanguageTool's official Free public API (`v6.9-SNAPSHOT`, `$0/yr`); LanguageTool Premium (`$69.90/yr`) adds extra style rules and AI paraphrasing not evaluated via the public endpoint. A reproducible 40-draft Blind Human A/B Preference Study (`#52`, [`benchmarks/BLIND_HUMAN_STUDY.md`](./benchmarks/BLIND_HUMAN_STUDY.md)) is ready for interactive human capture against licensed Grammarly Pro, LanguageTool Premium, and QuillBot Premium accounts (zero scraping, zero fabricated data).
 
 ![Track 5 — Zero-Ollama In-Browser Neural Benchmarks](./benchmarks/assets/chart-06-zero-ollama-tiers.png)
 
@@ -37,11 +37,15 @@ Free, MIT-licensed, local-first replacement for Grammarly — **1-click bulk typ
 ## Architecture (4-Tier Local-First Stack)
 - **Tier 0 — Instant Offline Core (`packages/core`):**
   - **Harper (`harper.js`)** Rust → WebAssembly grammar & spellcheck engine running locally (5 English dialects)
-  - **QWERTY + Transposition Reranker**, **Offline Context Rules**, **Stray-Semicolon Healer** (`comp;laints`, `it;s`, `the;morning`), and **Guarded Merged-Word Splitter** (`Thankyou`, `chanceof`, `doesnot`, `completlyin`)
+  - **Gboard-Grade On-Device Contextual Spelling Reranker (`contextualLm.ts`):** 3-tier Zipf unigram + 4-token bigram/trigram contextual LM (`~0.025 ms/call`, `0 B` WAN), dropped-double keyboard physics, exact dropped-apostrophe contraction recovery (`cant` → `can't`), and LM-based `SplitWords` vs. `SpellCheck` disambiguation
+  - **21 Offline Context Rules**, **Stray-Semicolon Healer** (`comp;laints`, `it;s`, `the;morning`), and **Guarded Merged-Word Splitter** (`Thankyou`, `chanceof`, `doesnot`, `completlyin`)
+  - **Opt-In Lazy-Loaded Offline Multilingual Packs (`#53`):** Spanish (`es`), French (`fr`), and German (`de`) packs shipped as lazy `assets/lang/*.json` payloads (`<1%` overhead for English-only users) with offline auto-detect and per-site pill language switcher (also honored by `Alt+Shift+A` Smart Fix)
   - **Syntax-Aware Masking** (protects fenced code blocks, inline `` `code` ``, URLs, emails, CLI flags, file paths, and `camelCase`/`snake_case` identifiers across both offline and AI passes)
   - **Living Language Packs & Code-Switching Shield:** 5 toggleable packs (`internet_slang`, `gaming`, `dev_ai`, `finance_crypto`, `trades_ops`), per-site register awareness (`casual` / `professional` / `technical`), and `Alt+Click` offline Slang Decoder lens
-  - **Offline Micro-Thesaurus & Anti-AI-Slop Shield:** Double-click WordNet-aligned register-labeled synonyms, 20+ offline AI-cliché detectors, local Voice DNA stylometric fingerprinting, and Tone/Craft radar
-  - **Productivity & Mastery:** Local Slash Snippets (`/today`, `/sig`), portable `.aim-pack.json` Style Cartridges, Grammar Tutor with Mistake Ledger, Spaced-Repetition Rule Graduation, and Local Weekly Writing Wrapped
+  - **Offline Micro-Thesaurus, Anti-AI-Slop Shield & Humanity Cadence Meter:** Double-click WordNet-aligned register-labeled synonyms, 27 offline AI-cliché detectors, local Voice DNA stylometric fingerprinting, Tone/Craft radar, and **Offline Burstiness & Humanity Cadence Meter (`#59`)** across browser overlay, Cockpit, and Desktop HUD
+  - **Academic Exam-Safe Lock & Zero-AI Proof Receipt (`#58`):** 1-click Tier 0 hard-lock that blocks all generative AI endpoints (while auditing every local or cloud generative edit across `REWRITE_TEXT`, `FIX_ADVISORY_ISSUE`, and `SMART_FIX_CONTEXT`) and exports a **SHA-256 signed JSON/Markdown Human-Authorship Receipt** (`VERIFIED_ZERO_AI` vs. `GENERATIVE_EDITS_RECORDED`)
+  - **Stealth / Minimalist HUD & Eyeball Quick-Hide (`#61`):** `Standard` / `Compact` / `Stealth` density modes, UI Scale (`75%–110%`), Idle Opacity (`15%–100%`), Transparent Ghost BG, Quiet Mode, Smart Compact-Form Auto-Skip (`<120px`), and instant **Eyeball (`👁` / `Alt+Shift+H`)** quick-hide toggle with corner restore pip
+  - **Productivity, Mastery & Sovereign Style Cartridges (`#54`, `#60`):** Local Slash Snippets (`/today`, `/sig`), **5 curated offline `.aim-pack.json` presets** + JSON Schema (`schemas/aim-pack.schema.json`) in a 1-click Cockpit Gallery, **Git-committed `.aim-grammar.pack.json` auto-discovery** in VS Code, Obsidian & Desktop HUD, Grammar Tutor with Mistake Ledger, Spaced-Repetition Rule Graduation, and Local Weekly Writing Wrapped
 - **Tier 1 — Chrome Built-In AI (`apps/extension/src/offscreen/chromeBuiltin.ts`):**
   - Auto-detects native on-device **Gemini Nano** (`Proofreader` / `Rewriter` / `LanguageModel` APIs on Chrome 138+) — works even with **Strict Offline-Only Mode** enabled
 - **Tier 2 — Built-In Browser Neural Grammar & Causal SLMs (`apps/extension/src/offscreen/index.ts`):**
@@ -49,22 +53,22 @@ Free, MIT-licensed, local-first replacement for Grammarly — **1-click bulk typ
   - Modern WebGPU (`q4f16`, rejecting software SwiftShader/llvmpipe adapters in favor of native SIMD WASM `q8`/`q4`) causal SLMs (`SmolLM2-360M-Instruct`, `Qwen2.5-0.5B-Instruct`) unlocking 100% offline tone rewrites and sentence tutoring
   - Downloaded once from Hugging Face and cached locally (logged in the Privacy Firewall); strictly blocked when **Offline-Only** is enabled and uncached
 - **Tier 3 — Local LLM or Bring-Your-Own-Key Cloud AI (`packages/core/src/ai.ts`):**
-  - Connects to loopback local **Ollama** (`http://localhost:11434`) or **LM Studio** (permitted under **Offline-Only Mode**, `0 B` external WAN egress), or opt-in BYOK cloud (**OpenAI**, **OpenRouter**, **Google Gemini**, **Anthropic Claude**) with Voice-Lock + local Voice DNA constraints
+  - Connects to loopback local **Ollama** (`http://localhost:11434`) or **LM Studio** (permitted under **Offline-Only Mode**, `0 B` external WAN egress), or opt-in BYOK cloud (**OpenAI**, **OpenRouter**, **Google Gemini**, **Anthropic Claude**) with Voice-Lock + local Voice DNA constraints and `applyMinimalEditGuard`
 
 ## Workspaces
 | Workspace | Path | Status |
 |---|---|---|
-| Core Engine | `packages/core` | Production (`v1.2.0`, 48 unit tests) |
-| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.2.0`, `dist/`, `dist-firefox/`, `.zip` & `.xpi` store bundles, 34 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
-| VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.2.0`, self-contained `esbuild` + `harper.js/binaryInlined`) |
-| Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.2.0`, `main.js` + `manifest.json` + `styles.css` + `.zip`) |
-| Tauri v2 Desktop Hotkey HUD | `apps/desktop` | Compiled native tray app (`v1.2.0`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
+| Core Engine | `packages/core` | Production (`v1.3.0`, 62 unit tests) |
+| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.3.0`, `dist/`, `dist-firefox/`, `.zip` & `.xpi` store bundles, 45 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
+| VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.3.0`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
+| Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.3.0`, `main.js` + `manifest.json` + `styles.css` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
+| Tauri v2 Desktop Hotkey HUD | `apps/desktop` | Compiled native tray app (`v1.3.0`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
 
 ## Quick Start
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 82 Vitest unit tests (core + extension + desktop HUD)
+npm test                      # Runs all 107 Vitest unit tests (62 core + 45 extension/desktop)
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core + Chromium MV3 extension (apps/extension/dist)
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)
@@ -76,12 +80,12 @@ npm run benchmark:inbrowser   # Reproduces Track 5 Zero-Ollama In-Browser AI ben
 
 ### Load Unpacked in Chrome / Brave / Edge / Firefox
 - **Chrome / Brave / Edge / Arc:** Open `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select `apps/extension/dist` (or on Windows 11 + WSL2, run `npm run sync:win` and load `C:\Users\<user>\aim-grammar-ext`).
-- **Firefox:** Run `npm run build:firefox` → open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → select `apps/extension/dist-firefox/manifest.json` (Tier 0 Harper WASM + Tier 3 Ollama/BYOK supported; Chromium `chrome.offscreen` Tier 1/2 fails gracefully with a clear notice).
+- **Firefox:** Run `npm run build:firefox` → open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → select `apps/extension/dist-firefox/manifest.json` (Tier 0 Harper WASM + lazy `es`/`fr`/`de` packs + Tier 3 Ollama/BYOK supported; Chromium `chrome.offscreen` Tier 1/2 fails gracefully with a clear notice).
 - **System-Wide Desktop Hotkey HUD:** Download native `.exe`/`.msi` (Windows), `.deb` (Linux), or `.dmg` (macOS) from GitHub Releases / `.github/workflows/desktop.yml`, or build locally via `apps/desktop/README.md`.
-- See [docs/USER_GUIDE.md](./docs/USER_GUIDE.md) for full setup, keyboard shortcuts, Ollama/BYOK configuration, Style Cartridges, and troubleshooting.
+- See [docs/USER_GUIDE.md](./docs/USER_GUIDE.md) for full setup, keyboard shortcuts, Stealth HUD, Exam-Safe Lock, Ollama/BYOK configuration, Style Cartridges, Multilingual packs, and troubleshooting.
 
 ## Honest Limitations (Where Incumbents Still Lead)
-- **Non-English languages:** LanguageTool supports 30+ languages and Grammarly Pro supports 20+ languages; AIM Grammar currently focuses on English (5 dialects; opt-in multilingual packs tracked in `#53`).
+- **Broad non-English grammar coverage:** AIM Grammar (`v1.3.0`) ships English (5 dialects) plus opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs (`#53`) covering accents, contractions, common typos, and core grammar rules with `0 B` network egress; LanguageTool (30+ languages) and Grammarly Pro (20+ languages) still offer deeper morphology and wider language coverage.
 - **Mobile keyboards & native Office add-ins:** Grammarly, LanguageTool, and ProWritingAid offer mature mobile keyboards and deep MS Word/Scrivener plugins; AIM Grammar provides cross-platform browser extensions, VS Code/Obsidian plugins, and our compiled Tauri v2 Desktop Hotkey HUD (`Alt+Shift+G`) for native desktop apps.
 
 ## License

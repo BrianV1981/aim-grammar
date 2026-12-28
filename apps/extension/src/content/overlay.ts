@@ -947,6 +947,7 @@ export class ShadowOverlay {
         advisoryBox.append(preview, applyBtn);
       } else {
         const canSimplify =
+          !settings.examSafeMode &&
           settings.ai.capabilities.simplify &&
           (settings.ai.provider === 'local_browser'
             ? !settings.offlineOnly || this.lastOptions.localStatus?.state === 'ready'
@@ -954,20 +955,22 @@ export class ShadowOverlay {
 
         const fixBtn = document.createElement('button');
         fixBtn.className = 'ag-chip';
-        fixBtn.disabled = this.advisoryFixLoading;
+        fixBtn.disabled = this.advisoryFixLoading || settings.examSafeMode;
         fixBtn.textContent = this.advisoryFixLoading
           ? 'Generating fix…'
-          : !canSimplify
-            ? isLongSentence
-              ? '⚙ Configure CoEdIT / Ollama / Cloud AI to Split'
-              : '⚙ Configure AI in Settings to Auto-Fix'
-            : isLongSentence
-              ? '✨ Split & Fix Sentence with AI'
-              : '✨ Generate Fix with AI';
+          : settings.examSafeMode
+            ? '🎓 Exam-Safe Lock active (AI fixes disabled)'
+            : !canSimplify
+              ? isLongSentence
+                ? '⚙ Configure CoEdIT / Ollama / Cloud AI to Split'
+                : '⚙ Configure AI in Settings to Auto-Fix'
+              : isLongSentence
+                ? '✨ Split & Fix Sentence with AI'
+                : '✨ Generate Fix with AI';
         fixBtn.addEventListener('mousedown', async (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (this.advisoryFixLoading) return;
+          if (this.advisoryFixLoading || settings.examSafeMode) return;
           if (!canSimplify) {
             this.closePopover();
             this.callbacks.onOpenSettings('ai');

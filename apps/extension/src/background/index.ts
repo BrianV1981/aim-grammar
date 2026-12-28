@@ -33,6 +33,8 @@ import {
   type LocalModelStatus,
   type MultilingualPack,
   type OptInLanguageId,
+  type RewriteResult,
+  type SiteLanguagePreference,
   type SlangLookupResult,
   type UserSettings,
 } from '@aim-grammar/core';
@@ -173,6 +175,65 @@ let linterInitPromise: Promise<AimLinter> | null = null;
 let currentDialect: EnglishDialect = 'American';
 const aiClient = new AimAIClient();
 const loadedLanguagePacks = new Map<OptInLanguageId, MultilingualPack>();
+
+const GENERATIVE_ISSUE_RULE_IDS = new Set(['NeuralGEC', 'ContextAI', 'ChromeBuiltinAI']);
+
+async function logGenerativeRewriteInExamSession(): Promise<void> {
+  await withStorageLock(async () => {
+    const examLog = await loadExamSession();
+    await saveExamSession(recordGenerativeRewriteEvent(examLog));
+  });
+}
+
+async function runOfflineLint(
+  text: string,
+  settings: UserSettings,
+  options: {
+    hostname?: string;
+    language?: 'plaintext' | 'markdown';
+    languageOverride?: SiteLanguagePreference;
+  },
+): Promise<GrammarIssue[]> {
+  const host = normalizeDomain(options.hostname ?? '');
+  const sitePref =
+    options.languageOverride ?? (host ? settings.siteLanguages[host] : undefined) ?? 'auto';
+  const effectiveLang = resolveEffectiveLanguage(text, sitePref, settings.enabledLanguages);
+
+  if (effectiveLang !== 'en') {
+    const pack = await loadLazyLanguagePack(effectiveLang);
+    if (pack) {
+      const langIssues = lintWithMultilingualPack(text, pack, {
+        syntaxMasking: settings.syntaxMasking,
+        personalDictionary: settings.personalDictionary,
+        disabledRules: settings.disabledRules,
+      });
+      const cartIssues =
+        settings.styleCartridges.length > 0
+          ? runStyleCartridges(
+              text,
+              text,
+              settings.styleCartridges,
+              new Set(settings.disabledRules),
+            )
+          : [];
+      return resolveOverlappingIssues([...langIssues, ...cartIssues]);
+    }
+  }
+
+  const linter = await getLinter(settings.dialect);
+  const { register } = resolveSiteRegister(options.hostname, settings.siteRegisters);
+  return linter.lint(text, {
+    syntaxMasking: settings.syntaxMasking,
+    personalDictionary: settings.personalDictionary,
+    enabledLexiconPacks: settings.enabledLexiconPacks,
+    styleCartridges: settings.styleCartridges,
+    siteRegister: register,
+    codeSwitchingShield: settings.codeSwitchingShield,
+    antiAiSlop: settings.antiAiSlop,
+    disabledRules: settings.disabledRules,
+    language: options.language ?? 'plaintext',
+  });
+}
 
 async function loadLazyLanguagePack(code: OptInLanguageId): Promise<MultilingualPack | null> {
   const cached = loadedLanguagePacks.get(code);
@@ -603,51 +664,10 @@ export async function handleExtensionRequest(
     case 'LINT_TEXT': {
       const settings = await loadSettings();
       const start = performance.now();
-      const host = normalizeDomain(request.hostname ?? '');
-      const sitePref =
-        request.languageOverride ?? (host ? settings.siteLanguages[host] : undefined) ?? 'auto';
-      const effectiveLang = resolveEffectiveLanguage(
-        request.text,
-        sitePref,
-        settings.enabledLanguages,
-      );
-
-      if (effectiveLang !== 'en') {
-        const pack = await loadLazyLanguagePack(effectiveLang);
-        if (pack) {
-          const langIssues = lintWithMultilingualPack(request.text, pack, {
-            syntaxMasking: settings.syntaxMasking,
-            personalDictionary: settings.personalDictionary,
-            disabledRules: settings.disabledRules,
-          });
-          const cartIssues =
-            settings.styleCartridges.length > 0
-              ? runStyleCartridges(
-                  request.text,
-                  request.text,
-                  settings.styleCartridges,
-                  new Set(settings.disabledRules),
-                )
-              : [];
-          return {
-            issues: resolveOverlappingIssues([...langIssues, ...cartIssues]),
-            elapsedMs: Math.round(performance.now() - start),
-          };
-        }
-      }
-
-      const linter = await getLinter(settings.dialect);
-      const { register } = resolveSiteRegister(request.hostname, settings.siteRegisters);
-      const issues = await linter.lint(request.text, {
-        syntaxMasking: settings.syntaxMasking,
-        personalDictionary: settings.personalDictionary,
-        enabledLexiconPacks: settings.enabledLexiconPacks,
-        styleCartridges: settings.styleCartridges,
-        siteRegister: register,
-        codeSwitchingShield: settings.codeSwitchingShield,
-        antiAiSlop: settings.antiAiSlop,
-        disabledRules: settings.disabledRules,
-        language: request.language ?? 'plaintext',
+      const issues = await runOfflineLint(request.text, settings, {
+        hostname: request.hostname,
+        language: request.language,
+        languageOverride: request.languageOverride,
       });
       return { issues, elapsedMs: Math.round(performance.now() - start) };
     }
@@ -695,18 +715,10 @@ export async function handleExtensionRequest(
 
     case 'SMART_FIX_CONTEXT': {
       const settings = await loadSettings();
-      const linter = await getLinter(settings.dialect);
-      const { register } = resolveSiteRegister(request.hostname, settings.siteRegisters);
-      const offlineIssues = await linter.lint(request.text, {
-        syntaxMasking: settings.syntaxMasking,
-        personalDictionary: settings.personalDictionary,
-        enabledLexiconPacks: settings.enabledLexiconPacks,
-        styleCartridges: settings.styleCartridges,
-        siteRegister: register,
-        codeSwitchingShield: settings.codeSwitchingShield,
-        antiAiSlop: settings.antiAiSlop,
-        disabledRules: settings.disabledRules,
-        language: request.language ?? 'plaintext',
+      const offlineIssues = await runOfflineLint(request.text, settings, {
+        hostname: request.hostname,
+        language: request.language,
+        languageOverride: request.languageOverride,
       });
 
       let aiIssues: GrammarIssue[] = [];
@@ -733,16 +745,29 @@ export async function handleExtensionRequest(
         }
       }
 
+      const aiIssueIds = new Set(aiIssues.map((i) => i.id));
       const merged = resolveOverlappingIssues([...aiIssues, ...offlineIssues]);
       const result = computeBulkFix(request.text, merged, 'safe');
-      if (result.applied.length > 0) {
+      const appliedGenerativeFix =
+        usedAI &&
+        (result.applied.some(
+          (a) => aiIssueIds.has(a.issueId) || GENERATIVE_ISSUE_RULE_IDS.has(a.ruleId),
+        ) ||
+          (aiIssues.length > 0 && result.applied.length > 0));
+
+      if (result.applied.length > 0 || appliedGenerativeFix) {
         await withStorageLock(async () => {
           let ledger = await loadLedger();
-          let examLog = settings.examSafeMode ? await loadExamSession() : null;
+          let examLog =
+            settings.examSafeMode || appliedGenerativeFix ? await loadExamSession() : null;
           const host = normalizeDomain(request.hostname ?? '') || 'local';
           for (const applied of result.applied) {
             ledger = recordFixInLedger(ledger, applied, request.text);
-            if (examLog) {
+            if (
+              examLog &&
+              settings.examSafeMode &&
+              !GENERATIVE_ISSUE_RULE_IDS.has(applied.ruleId)
+            ) {
               examLog = recordExamSafeEdit(examLog, {
                 hostname: host,
                 ruleId: applied.ruleId,
@@ -751,6 +776,9 @@ export async function handleExtensionRequest(
                 replacementText: applied.replacementText,
               });
             }
+          }
+          if (examLog && appliedGenerativeFix) {
+            examLog = recordGenerativeRewriteEvent(examLog);
           }
           await saveLedger(ledger);
           if (examLog) await saveExamSession(examLog);
@@ -780,6 +808,7 @@ export async function handleExtensionRequest(
         }
         const aiRes = await runConfiguredContextAI(request.sentence, settings, 'simplify');
         const fixed = aiRes.correctedText?.trim() || request.sentence;
+        await logGenerativeRewriteInExamSession();
         return { replacementText: fixed, engineLabel: aiRes.engineLabel };
       }
       const fixed = await aiClient.fixAdvisoryIssue(
@@ -794,6 +823,7 @@ export async function handleExtensionRequest(
         bytesSent: utf8ByteLength(request.sentence),
         summary: `Advisory fix (${request.issue.ruleId}) via ${settings.ai.provider}`,
       });
+      await logGenerativeRewriteInExamSession();
       return {
         replacementText: fixed,
         engineLabel: `${settings.ai.provider} (${settings.ai.model})`,
@@ -803,14 +833,22 @@ export async function handleExtensionRequest(
     case 'APPLY_BULK_FIX': {
       const result = computeBulkFix(request.text, request.issues, request.scope);
       if (result.applied.length > 0) {
+        const hasGenerativeFix = result.applied.some((a) =>
+          GENERATIVE_ISSUE_RULE_IDS.has(a.ruleId),
+        );
         await withStorageLock(async () => {
           const settings = await loadSettings();
           let ledger = await loadLedger();
-          let examLog = settings.examSafeMode ? await loadExamSession() : null;
+          let examLog =
+            settings.examSafeMode || hasGenerativeFix ? await loadExamSession() : null;
           const host = normalizeDomain(request.hostname ?? '') || 'local';
           for (const applied of result.applied) {
             ledger = recordFixInLedger(ledger, applied, request.text);
-            if (examLog) {
+            if (
+              examLog &&
+              settings.examSafeMode &&
+              !GENERATIVE_ISSUE_RULE_IDS.has(applied.ruleId)
+            ) {
               examLog = recordExamSafeEdit(examLog, {
                 hostname: host,
                 ruleId: applied.ruleId,
@@ -819,6 +857,9 @@ export async function handleExtensionRequest(
                 replacementText: applied.replacementText,
               });
             }
+          }
+          if (examLog && hasGenerativeFix) {
+            examLog = recordGenerativeRewriteEvent(examLog);
           }
           await saveLedger(ledger);
           if (examLog) await saveExamSession(examLog);
@@ -838,15 +879,20 @@ export async function handleExtensionRequest(
           request.sourceText,
         );
         await saveLedger(ledger);
-        if (current.examSafeMode) {
+        const isGenerativeFix = GENERATIVE_ISSUE_RULE_IDS.has(request.issue.ruleId);
+        if (current.examSafeMode || isGenerativeFix) {
           let examLog = await loadExamSession();
-          examLog = recordExamSafeEdit(examLog, {
-            hostname: normalizeDomain(request.hostname ?? '') || 'local',
-            ruleId: request.issue.ruleId,
-            category: request.issue.category,
-            problemText: request.issue.problemText,
-            replacementText: request.replacementText,
-          });
+          if (isGenerativeFix) {
+            examLog = recordGenerativeRewriteEvent(examLog);
+          } else {
+            examLog = recordExamSafeEdit(examLog, {
+              hostname: normalizeDomain(request.hostname ?? '') || 'local',
+              ruleId: request.issue.ruleId,
+              category: request.issue.category,
+              problemText: request.issue.problemText,
+              replacementText: request.replacementText,
+            });
+          }
           await saveExamSession(examLog);
         }
         if (request.sourceText.length >= 40) {
@@ -923,11 +969,8 @@ export async function handleExtensionRequest(
           'Academic Exam-Safe Lock is active: generative AI rewrites are hard-locked off. Only Tier 0 deterministic spelling/punctuation/grammar fixes are allowed.',
         );
       }
-      await withStorageLock(async () => {
-        const examLog = await loadExamSession();
-        await saveExamSession(recordGenerativeRewriteEvent(examLog));
-      });
       const caps = getEngineCapabilities(settings.ai);
+      let result: RewriteResult;
       if (settings.ai.provider === 'chrome_builtin') {
         const { rewrittenText } = await callOffscreen<{ rewrittenText: string }>({
           type: 'OFFSCREEN_CHROME_BUILTIN_REWRITE',
@@ -936,17 +979,14 @@ export async function handleExtensionRequest(
           offlineOnly: settings.offlineOnly,
           voiceDna: settings.voiceDna,
         });
-        return {
-          result: {
-            originalText: request.text,
-            rewrittenText: rewrittenText || request.text,
-            preset: request.preset,
-            provider: 'chrome_builtin',
-            model: 'gemini-nano',
-          },
+        result = {
+          originalText: request.text,
+          rewrittenText: rewrittenText || request.text,
+          preset: request.preset,
+          provider: 'chrome_builtin',
+          model: 'gemini-nano',
         };
-      }
-      if (settings.ai.provider === 'local_browser') {
+      } else if (settings.ai.provider === 'local_browser') {
         if (caps.toneRewrite && request.preset !== 'minimal_voice_lock') {
           const modelId = getLocalBrowserModelSpec(settings.ai.model).id;
           const cachedIds = await loadCachedModelIds();
@@ -963,58 +1003,55 @@ export async function handleExtensionRequest(
             offlineOnly: settings.offlineOnly,
             voiceDna: settings.voiceDna,
           });
-          return {
-            result: {
-              originalText: request.text,
-              rewrittenText: rewrittenText || request.text,
-              preset: request.preset,
-              provider: 'local_browser',
-              model: modelId,
-            },
+          result = {
+            originalText: request.text,
+            rewrittenText: rewrittenText || request.text,
+            preset: request.preset,
+            provider: 'local_browser',
+            model: modelId,
           };
-        }
-        if (request.preset !== 'minimal_voice_lock' && !caps.toneRewrite) {
+        } else if (request.preset !== 'minimal_voice_lock' && !caps.toneRewrite) {
           if ((request.preset === 'concise' || request.preset === 'direct') && caps.simplify) {
             const aiRes = await runConfiguredContextAI(request.text, settings, 'simplify');
-            return {
-              result: {
-                originalText: request.text,
-                rewrittenText: aiRes.correctedText || request.text,
-                preset: request.preset,
-                provider: 'local_browser',
-                model: settings.ai.model,
-              },
+            result = {
+              originalText: request.text,
+              rewrittenText: aiRes.correctedText || request.text,
+              preset: request.preset,
+              provider: 'local_browser',
+              model: settings.ai.model,
             };
+          } else {
+            throw new Error(
+              'Tone rewrites (Formal, Casual, Direct) require Ollama, LM Studio, or a cloud API key in Settings.',
+            );
           }
-          throw new Error(
-            'Tone rewrites (Formal, Casual, Direct) require Ollama, LM Studio, or a cloud API key in Settings.',
-          );
-        }
-        const aiRes = await runConfiguredContextAI(request.text, settings, 'grammar');
-        return {
-          result: {
+        } else {
+          const aiRes = await runConfiguredContextAI(request.text, settings, 'grammar');
+          result = {
             originalText: request.text,
             rewrittenText: aiRes.correctedText || request.text,
             preset: request.preset,
             provider: 'local_browser',
             model: settings.ai.model,
-          },
-        };
+          };
+        }
+      } else {
+        result = await aiClient.rewriteText(
+          request.text,
+          request.preset,
+          settings.ai,
+          settings.offlineOnly,
+          settings.syntaxMasking,
+          settings.voiceDna,
+        );
+        await recordPrivacyAuditEvent({
+          urlOrHost: settings.ai.baseUrl || settings.ai.provider,
+          action: isLocalOnlyAIProvider(settings.ai) ? 'local_server_ai' : 'cloud_ai',
+          bytesSent: utf8ByteLength(request.text),
+          summary: `Rewrite (${request.preset}) via ${settings.ai.provider}`,
+        });
       }
-      const result = await aiClient.rewriteText(
-        request.text,
-        request.preset,
-        settings.ai,
-        settings.offlineOnly,
-        settings.syntaxMasking,
-        settings.voiceDna,
-      );
-      await recordPrivacyAuditEvent({
-        urlOrHost: settings.ai.baseUrl || settings.ai.provider,
-        action: isLocalOnlyAIProvider(settings.ai) ? 'local_server_ai' : 'cloud_ai',
-        bytesSent: utf8ByteLength(request.text),
-        summary: `Rewrite (${request.preset}) via ${settings.ai.provider}`,
-      });
+      await logGenerativeRewriteInExamSession();
       return { result };
     }
 

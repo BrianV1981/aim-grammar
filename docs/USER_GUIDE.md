@@ -1,13 +1,13 @@
-# AIM Grammar — Complete User Guide (`v1.0.2`)
+# AIM Grammar — Complete User Guide (`v1.3.0`)
 
-AIM Grammar is a free, MIT-licensed, local-first grammar checker, 1-click bulk fixer, voice-preserving AI writing assistant, and Grammar Tutor. Everything runs locally on your machine by default (`0 B` external network egress).
+AIM Grammar is a free, MIT-licensed, local-first grammar checker, 1-click bulk fixer, voice-preserving AI writing assistant, Academic Exam-Safe proofreader, and Grammar Tutor. Everything runs locally on your machine by default (`0 B` external network egress).
 
 ---
 
 ## 1. Installation
 
-### Option A: Chrome, Brave, Edge, or Arc (Unpacked Dev Build)
-1. Clone and build from source:
+### Option A: Chrome, Brave, Edge, or Arc (Unpacked Dev Build or `.zip`)
+1. Clone and build from source (or download `aim-grammar-chrome-v1.3.0.zip` from GitHub Releases):
    ```bash
    git clone https://github.com/BrianV1981/aim-grammar.git
    cd aim-grammar
@@ -23,17 +23,22 @@ AIM Grammar is a free, MIT-licensed, local-first grammar checker, 1-click bulk f
 
 > **Using alongside Grammarly:** Disable Grammarly at `chrome://extensions/?id=kbfnbcaeplbcioakkpcpgfkobkghlhen` so both overlays do not draw over the same text box.
 
-### Option B: Firefox (MV3)
-1. Build the Firefox manifest bundle:
+### Option B: Firefox (MV3 / `.xpi`)
+1. Build the Firefox manifest bundle (or download `aim-grammar-firefox-v1.3.0.xpi`):
    ```bash
    npm run build:firefox
    ```
 2. Open `about:debugging#/runtime/this-firefox`.
 3. Click **Load Temporary Add-on…** and select `apps/extension/dist-firefox/manifest.json`.
 
+### Option C: VS Code, Obsidian & Compiled Desktop Hotkey HUD (`Alt+Shift+G`)
+- **VS Code:** Install `aim-grammar-vscode-v1.3.0.vsix` (built via `npm run package:all`). Auto-discovers `.aim-grammar.pack.json` in your repo root.
+- **Obsidian:** Copy `release/obsidian/` (`main.js`, `manifest.json`, `styles.css`) into `<vault>/.obsidian/plugins/aim-grammar/`. Auto-discovers `.aim-grammar.pack.json` in your vault root.
+- **System-Wide Desktop Hotkey HUD:** Install the native `.exe`/`.msi` (Windows), `.deb` (Linux), or `.dmg` (macOS) from GitHub Releases, then press **`Alt+Shift+G`** inside any desktop app to proofread the selected text offline (`0 B` WAN). See [apps/desktop/README.md](../apps/desktop/README.md).
+
 ---
 
-## 2. Daily Workflow: Fast Mode vs. Tutor Mode
+## 2. Daily Workflow: Fast Mode, Tutor Mode & Stealth HUD
 
 Focus any `<textarea>`, `<input>`, or rich `contenteditable` editor (Gmail, X, Reddit, Slack, GitHub, Notion, Docs, etc.). A floating pill attaches below the editor in under `50 ms`.
 
@@ -45,6 +50,10 @@ Focus any `<textarea>`, `<input>`, or rich `contenteditable` editor (Gmail, X, R
 - **Tutor Mode (`Alt+Shift+M` — Mastery-Based Learning):**
   - Every popover expands a plain-English grammar lesson (*Why it matters*, *Quick tip*, *Wrong vs. Right examples*).
   - Tracks recurring patterns privately in your local **Mistake Ledger** (`Dashboard → Grammar Tutor & Drills`), generates 60-second practice drills, **graduates** rules after 5 straight drill wins or 14 quiet days, and computes a 100% local **Weekly Writing Wrapped** card.
+- **Stealth / Minimalist HUD & Eyeball Quick-Hide (`#61`):**
+  - Choose **`Standard`**, **`Compact`**, or **`Stealth`** density in **Appearance & Themes**.
+  - Tune **UI Scale** (`75%–110%`), **Idle Opacity** (`15%–100%`), **Transparent Ghost BG**, **Quiet Mode** (only appears when issues exist), and **Smart Compact-Form Auto-Skip** (skips utility inputs `<120px`).
+  - Click the **Eyeball (`👁`)** button on the floating pill or press **`Alt+Shift+H`** to instantly hide the HUD and underlines; click the subtle corner restore pip (or press `Alt+Shift+H` again) to bring it right back.
 
 ---
 
@@ -54,8 +63,10 @@ Focus any `<textarea>`, `<input>`, or rich `contenteditable` editor (Gmail, X, R
 |---|---|---|
 | Fix all misspellings | `Alt+Shift+S` | Yes (`0 B`) |
 | Fix all safe spelling + grammar | `Alt+Shift+F` | Yes (`0 B`) |
-| **Smart Fix** (context AI + rules; selection-scoped when highlighted) | `Alt+Shift+A` | Yes (with Tier 1/2/Ollama) |
+| **Smart Fix** (context AI + rules; selection-scoped when highlighted; honors `es`/`fr`/`de` packs) | `Alt+Shift+A` | Yes (with Tier 0/1/2/Ollama) |
 | Toggle **Fast Mode** ↔ **Tutor Mode** | `Alt+Shift+M` | Yes (`0 B`) |
+| **Eyeball Quick-Hide Toggle** (hide/restore HUD & squiggles on current tab) | `Alt+Shift+H` | Yes (`0 B`) |
+| **System-Wide Desktop Hotkey HUD** (native Tauri v2 tray app) | `Alt+Shift+G` | Yes (`0 B`) |
 | **Offline Micro-Thesaurus** (register-labeled synonyms & antonyms) | **Double-click** any word in an editor | Yes (`0 B`) |
 | **Living Language Slang Decoder** (reading & writing) | **`Alt+Click`** any word on any page | Yes (`0 B` offline glossary; optional live Urban Dict when opted in) |
 | **Local Slash Snippets** (`/today`, `/sig`, custom slugs) | Type `/slug` + `Space` or `Tab` | Yes (`0 B`) |
@@ -67,19 +78,19 @@ Focus any `<textarea>`, `<input>`, or rich `contenteditable` editor (Gmail, X, R
 Open the **AIM-Connect V4 Settings Cockpit** via the toolbar icon, right-click → **Options**, or clicking **`⚙`** on the floating pill.
 
 ### Tier 0 — Instant Offline Core (Always On, `0 B`)
-Powered by Harper WASM (`harper.js`), QWERTY/Damerau typo reranking, syntax masking, 14 context rules, Living Language packs, Code-Switching Shield, Anti-AI-Slop Shield, Micro-Thesaurus, and Slash Snippets. Zero downloads beyond the extension.
+Powered by Harper WASM (`harper.js`), a **Gboard-grade on-device 4-token contextual spelling reranker** (`~0.025 ms/call` with dropped-double physics, dropped-apostrophe contraction recovery, and LM `SplitWords` disambiguation), syntax masking, 21 deterministic context/agreement/article/tense rules, Living Language packs, Code-Switching Shield, Anti-AI-Slop Shield, Offline Burstiness/Humanity Cadence Meter, Micro-Thesaurus, Slash Snippets, and opt-in lazy-loaded `es`/`fr`/`de` packs.
 
 ### Tier 1 — Chrome Built-In AI (Gemini Nano, 0 MB Download)
 1. Navigate to **Local & Cloud AI** → select **Chrome Built-In AI (Gemini Nano)**.
-2. Supported on Chrome 138+ with on-device Gemini Nano enabled. Unlocks zero-download, hardware-accelerated proofreads, tone rewrites, and grammar explanations strictly on-device.
+2. Supported on Chrome 138+ with on-device Gemini Nano enabled. Unlocks zero-download, hardware-accelerated proofreads, tone rewrites, and grammar explanations strictly on-device — even with **Strict Offline-Only Mode** active.
 
 ### Tier 2 — Built-In Browser Neural Grammar & WebGPU SLMs (No API Key)
 1. Select **Built-In Browser Neural** and choose a model:
-   - **CoEdIT Small (~90 MB, Recommended):** Fast contextual grammar + sentence splitting on deterministic SIMD WASM (`q8`).
-   - **SmolLM2-360M Instruct (~230 MB):** Modern WebGPU (`q4f16`, WASM fallback) causal SLM unlocking 100% offline Formal/Casual/Concise/Direct rewrites and custom sentence tutoring.
+   - **CoEdIT Small (~90 MB, Recommended):** Fast contextual grammar + sentence splitting on deterministic SIMD WASM (`q8`, `52.61` JFLEG GLEU+ with zero Ollama).
+   - **SmolLM2-360M Instruct (~230 MB):** Modern WebGPU (`q4f16`, WASM `q8` fallback) causal SLM unlocking 100% offline Formal/Casual/Concise/Direct rewrites and custom sentence tutoring.
    - **Qwen2.5-0.5B Instruct (~340 MB):** Higher-precision sub-1B WebGPU SLM for offline tone rewrites and tutoring.
    - **T5-Base Grammar (~238 MB)** / **Grammar Synthesis Small (~91 MB):** Dedicated seq2seq grammar models on SIMD WASM.
-2. Click **Download & Cache Model** once. After caching, inference runs completely offline inside an idle-reaped offscreen worker (`4 min` idle auto-close).
+2. Click **Download & Cache Model** once. After caching, inference runs completely offline inside an idle-reaped offscreen worker (`4 min` idle auto-close) with `0 B` WAN egress.
 
 ### Tier 3 — Local Ollama or Bring-Your-Own-Key (BYOK) Cloud AI
 - **Local Ollama (`0 B` external WAN egress):**
@@ -91,13 +102,23 @@ Powered by Harper WASM (`harper.js`), QWERTY/Damerau typo reranking, syntax mask
 - **BYOK Cloud (Opt-In Only):**
   - Supports **OpenAI-Compatible** (LM Studio, vLLM, OpenRouter, OpenAI), **Google Gemini** (`x-goog-api-key` header), and **Anthropic Claude**.
   - API keys stay exclusively in background extension storage and are **stripped** before settings reach webpage content scripts.
-  - Syntax masking replaces code blocks, inline code, URLs, and CLI flags with `[[CODE_N]]` placeholders before sending prose to any model.
+  - Syntax masking replaces code blocks, inline code, URLs, and CLI flags with `[[CODE_N]]` placeholders before sending prose to any model, and `applyMinimalEditGuard` preserves your natural voice.
 
 ---
 
-## 5. Living Language Packs, Code-Switching & Anti-AI-Slop
+## 5. Academic Exam-Safe Lock & SHA-256 Zero-AI Proof Receipt (`#58`)
 
-### Living Language Lexicons (`Dictionary, Sites & Rules`)
+Built for students, researchers, and compliance-sensitive writers who need **provable zero-AI authorship**:
+1. Toggle **Academic Exam-Safe Lock** ON in the Cockpit (or Toolbar Popup) and click **Start Fresh Assignment Session** before writing.
+2. While active, **every generative AI endpoint is hard-locked off** (`REWRITE_TEXT`, `FIX_ADVISORY_ISSUE`, `EXPLAIN_ISSUE_AI`, `ANALYZE_CONTEXT_AI`, and the AI part of `SMART_FIX_CONTEXT`), leaving only deterministic Tier 0 spelling, punctuation, and grammar fixes active.
+3. Any generative edit run during the session (even if Exam-Safe is toggled off temporarily to use local `0 B` Ollama/CoEdIT/Gemini Nano and toggled back on) is permanently recorded in the session counter so the receipt cannot falsely certify `VERIFIED_ZERO_AI`.
+4. Click **Export Receipt (JSON / Markdown)** in the Cockpit to download a **SHA-256 signed `HumanAuthorshipReceipt`** proving `VERIFIED_ZERO_AI`, `0 B` external network egress, and every deterministic fix applied.
+
+---
+
+## 6. Living Language, Anti-AI-Slop, Burstiness Meter & Multilingual Packs
+
+### Living Language Lexicons & Per-Site Code-Switching Shield
 Toggle any of 5 modular offline vocabulary packs:
 - **Internet & Gen-Z Slang** (`lowkey`, `cooked`, `no cap`, `delulu`, `rizz`, `bussin`, `based`, `touch grass`)
 - **Developer / AI / DevOps** (`wasm`, `monorepo`, `upsert`, `idempotent`, `kubectl`, `worktree`, `quantized`)
@@ -105,38 +126,42 @@ Toggle any of 5 modular offline vocabulary packs:
 - **Finance & Crypto** (`bps`, `ebitda`, `drawdown`, `slippage`, `tvl`)
 - **Trades & Field Ops** (`hvac`, `psi`, `gpm`, `softwash`, `sh`, `osha`)
 
-### Per-Site Code-Switching Shield
-AIM Grammar maps domains to default registers (`mail.google.com` / `linkedin.com` → **Professional**; `x.com` / `reddit.com` / `discord.com` → **Casual**; `github.com` / `linear.app` → **Technical**):
-- On **Casual** sites, enabled slang words get **zero** red squiggles.
-- On **Professional** sites, casual slang triggers a gentle sky-blue advisory offering formal 1-click alternatives (*"keep your voice or swap for 'overwhelmed'?"*)—never marked as a spelling error and never auto-changed by bulk fix.
+Domains map to default registers (`mail.google.com` / `linkedin.com` → **Professional**; `x.com` / `reddit.com` / `discord.com` → **Casual**; `github.com` / `linear.app` → **Technical**): zero slang false positives on casual sites, and gentle sky-blue formal swaps on professional sites.
 
-### Anti-AI-Slop Shield & Voice DNA
-- **Anti-AI-Slop Shield** flags 20+ robotic LLM clichés (*delve into*, *rich tapestry*, *seamlessly integrate*, *in today's fast-paced landscape*) with crisp human swaps—100% offline.
-- **Voice DNA** computes a tiny, purely numerical local fingerprint (`avgSentenceWords`, `contractionRatio`, `exclamationRate`, `formalityScore`—never stores raw drafts) and injects a 3-line constraint into every AI rewrite so your contractions, cadence, and tone stay intact.
+### Anti-AI-Slop Shield, Voice DNA & Offline Burstiness / Humanity Cadence Meter (`#59`)
+- **Anti-AI-Slop Shield** flags 27 robotic LLM clichés (*delve into*, *rich tapestry*, *seamlessly integrate*, *in today's fast-paced landscape*) with crisp human swaps — 100% offline.
+- **Offline Burstiness & Humanity Cadence Meter** scores sentence-length rhythm (`CoV`, burstiness, robotic uniformity) right in the floating pill, Cockpit, and Desktop HUD so flat AI-cadence paragraphs stand out immediately.
+- **Voice DNA** computes a tiny, purely numerical local fingerprint (`avgSentenceWords`, `contractionRatio`, `exclamationRate`, `formalityScore` — never stores raw drafts) and injects a 3-line constraint into opt-in AI rewrites so your cadence stays intact.
+
+### Opt-In Lazy-Loaded Offline Multilingual Packs (`#53`)
+Enable **Spanish (`es`)**, **French (`fr`)**, or **German (`de`)** in **Dictionary, Sites & Rules → Opt-In Offline Languages**:
+- Packs live in lazy-loaded `assets/lang/*.json` files (`0` runtime cost for English-only users, `0 B` WAN).
+- Auto-detect switches cleanly when enabled, or click the compact **language pill** (`EN` / `ES` / `FR` / `DE` / `AUTO`) on the floating bar to pin a language per site (honored by both live linting and `Alt+Shift+A` Smart Fix).
 
 ---
 
-## 6. Slash Snippets & Portable Style Cartridges (`.aim-pack.json`)
+## 7. Slash Snippets, Curated Style Cartridges & Repo `.aim-grammar.pack.json` (`#54`, `#60`)
 
 - **Slash Snippets:** Type `/today` + `Space` (or configure custom `/sig`, `/cal`, `/bug` triggers with dynamic tokens `{{date}}`, `{{iso_date}}`, `{{time}}`, `{{domain}}`).
-- **Sovereign Style Cartridges (`.aim-pack.json`):** Import or export team/project style guides (custom dictionary words, capitalization rules, find/replace rules, snippets) as plain JSON committed right alongside your Git repo—zero SaaS seat fees. All custom rules are bounded and ReDoS-safe.
+- **Curated 5-Cartridge Offline Gallery (`#54`):** Install **Engineering RFC & Docs**, **Plain English / Executive Brief**, **Academic & Research Paper**, **Inclusive & Accessible Copy**, or **Customer Support & Empathy** with 1 click directly from the Cockpit (`0 B` WAN, ReDoS-safe literal rules validated against `schemas/aim-pack.schema.json`).
+- **Git-Committed `.aim-grammar.pack.json` (`#60`):** Commit an `.aim-grammar.pack.json` cartridge at the root of your repository or Obsidian vault — **VS Code**, **Obsidian**, and the **Desktop HUD** automatically discover and apply your team's terminology and style rules with zero SaaS seat fees.
 
 ---
 
-## 7. Verifiable Privacy Firewall & Offline-Only Gate
+## 8. Verifiable Privacy Firewall & Offline-Only Gate
 
 - Check the bottom-left rail of the Cockpit or toolbar Popup for **`EXTERNAL SENT: 0 B`**.
-- Every opt-in outbound AI or live-slang request is logged locally with timestamp, provider, character count, and masked preview.
+- Every opt-in outbound AI, Hugging Face model download, or live-slang request is logged locally with exact UTF-8 byte count, timestamp, provider, and masked preview.
 - Toggle **Strict Offline-Only Mode** to hard-block every external WAN HTTP call (cloud BYOK, remote non-loopback servers, uncached Hugging Face model downloads, and live Urban Dictionary lookups), while continuing to allow 100% on-device Tier 0 Harper WASM, Tier 1 Chrome Built-In AI (Gemini Nano), cached Tier 2 local models, and loopback Tier 3 Ollama/LM Studio (`http://localhost` / `http://127.0.0.1`).
 
 ---
 
-## 8. Appearance, Backup & Troubleshooting
+## 9. Appearance, Backup & Troubleshooting
 
-- **6 Live Color Themes:** Switch between *Emerald Matrix*, *Pure OLED Black*, *Daylight Crisp*, *Classic AIM Navy*, *Cyber Amethyst*, and *Tactical Amber* — syncs live across every open tab.
+- **6 Live Color Themes:** Switch between *Emerald Matrix*, *Pure OLED Black*, *Daylight Crisp*, *Classic AIM Navy*, *Cyber Amethyst*, and *Tactical Amber* — syncs live across every open tab and the Desktop HUD.
 - **Floating Pill Anchor:** Choose `Bottom` (default), `Above`, or `Auto` in **Appearance & Themes**.
 - **Full JSON Backup:** Export/Import your personal dictionary, snippets, cartridges, and Mistake Ledger from the top-right Cockpit header (API keys are automatically redacted on export).
 - **Troubleshooting:**
-  - *Pill doesn't appear after reloading extension:* Refresh the target tab (`Ctrl+R`) once so the updated content script attaches.
+  - *Pill doesn't appear after reloading extension:* Refresh the target tab (`Ctrl+R`) once so the updated content script attaches, or check if Eyeball Quick-Hide (`Alt+Shift+H`) or Quiet Mode is active.
   - *Ollama returns `403 Forbidden`:* Restart Ollama with `OLLAMA_ORIGINS="chrome-extension://*" ollama serve`.
   - *Site-specific disable:* Use the toolbar popup's **Pause on this site** toggle or configure Allowlist/Blocklist in **Dictionary, Sites & Rules**.

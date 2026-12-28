@@ -1,3 +1,6 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, buildGrammarLesson, type GrammarIssue } from '@aim-grammar/core';
 
@@ -433,5 +436,226 @@ describe('background router security, Offline-Only, capabilities, and storage mu
     expect(markdown).toContain('VERIFIED_ZERO_AI');
     expect(markdown).toContain('shoudl');
     expect(markdown).toContain('should');
+  });
+
+  it('GRAM-015: only logs REWRITE_TEXT after generative output succeeds (failed validation preserves VERIFIED_ZERO_AI)', async () => {
+    await handleExtensionRequest(
+      { type: 'UPDATE_SETTINGS', settings: { examSafeMode: false, offlineOnly: true, ai: DEFAULT_SETTINGS.ai } },
+      DASHBOARD_SENDER,
+    );
+    await handleExtensionRequest({ type: 'RESET_EXAM_SESSION' }, DASHBOARD_SENDER);
+    await handleExtensionRequest({ type: 'CLEAR_PRIVACY_AUDIT' }, DASHBOARD_SENDER);
+
+    // Unsupported tone rewrite throws before any generative model runs
+    await expect(
+      handleExtensionRequest(
+        { type: 'REWRITE_TEXT', text: 'Hey team, quick update.', preset: 'formal' },
+        PAGE_SENDER,
+      ),
+    ).rejects.toThrow(/Tone rewrites/i);
+
+    // Uncached local_browser under offlineOnly throws before any generative model runs
+    await expect(
+      handleExtensionRequest(
+        { type: 'REWRITE_TEXT', text: 'Hello world.', preset: 'minimal_voice_lock' },
+        PAGE_SENDER,
+      ),
+    ).rejects.toThrow(/Offline-Only/i);
+
+    const { receipt } = (await handleExtensionRequest(
+      { type: 'GET_EXAM_RECEIPT' },
+      DASHBOARD_SENDER,
+    )) as {
+      receipt: { verdict: string; summary: { generativeRewritesCount: number } };
+    };
+    expect(receipt.summary.generativeRewritesCount).toBe(0);
+    expect(receipt.verdict).toBe('VERIFIED_ZERO_AI');
+  });
+
+  it('GRAM-015: records local generative edits from FIX_ADVISORY_ISSUE & AI SMART_FIX_CONTEXT even when Exam-Safe is toggled off and back on, and gates overlay canSimplify', async () => {
+    const longIssue: GrammarIssue = {
+      id: 'LongSentences:0:80',
+      ruleId: 'LongSentences',
+      lintKind: 'Readability',
+      category: 'style',
+      severity: 'suggestion',
+      span: { start: 0, end: 80 },
+      problemText: 'This is a very long sentence that keeps going on and on without any pause at all.',
+      message: 'Long sentence',
+      suggestions: [],
+      safeForSpellingFix: false,
+      safeForBulkFix: false,
+      lesson: buildGrammarLesson('LongSentences', 'Readability', 'Long sentence'),
+    };
+
+    // 1. Toggle Exam-Safe OFF, run local 0 B WAN FIX_ADVISORY_ISSUE, then re-enable Exam-Safe
+    await handleExtensionRequest(
+      { type: 'UPDATE_SETTINGS', settings: { examSafeMode: false, offlineOnly: false, ai: DEFAULT_SETTINGS.ai } },
+      DASHBOARD_SENDER,
+    );
+    await handleExtensionRequest({ type: 'RESET_EXAM_SESSION' }, DASHBOARD_SENDER);
+    await handleExtensionRequest({ type: 'CLEAR_PRIVACY_AUDIT' }, DASHBOARD_SENDER);
+
+    mockSendMessage.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        correctedText: 'This sentence is shorter. It reads much more clearly.',
+        issues: [],
+        status: {
+          state: 'ready',
+          modelId: DEFAULT_SETTINGS.ai.model,
+          device: 'wasm',
+          progress: 100,
+          message: 'Ready on WASM',
+        },
+      },
+    });
+    const advisoryRes = (await handleExtensionRequest(
+      {
+        type: 'FIX_ADVISORY_ISSUE',
+        sentence: longIssue.problemText,
+        issue: longIssue,
+      },
+      PAGE_SENDER,
+    )) as { replacementText: string };
+    expect(advisoryRes.replacementText).toContain('shorter');
+
+    // Clear privacy audit (0 B external) and toggle Exam-Safe back ON — receipt MUST NOT certify VERIFIED_ZERO_AI
+    await handleExtensionRequest({ type: 'CLEAR_PRIVACY_AUDIT' }, DASHBOARD_SENDER);
+    await handleExtensionRequest(
+      { type: 'UPDATE_SETTINGS', settings: { examSafeMode: true } },
+      DASHBOARD_SENDER,
+    );
+    const afterAdvisory = (await handleExtensionRequest(
+      { type: 'GET_EXAM_RECEIPT' },
+      DASHBOARD_SENDER,
+    )) as {
+      receipt: { verdict: string; summary: { generativeRewritesCount: number; externalNetworkBytes: number } };
+    };
+    expect(afterAdvisory.receipt.summary.externalNetworkBytes).toBe(0);
+    expect(afterAdvisory.receipt.summary.generativeRewritesCount).toBe(1);
+    expect(afterAdvisory.receipt.verdict).toBe('GENERATIVE_EDITS_RECORDED');
+
+    // 2. Fresh session: toggle Exam-Safe OFF, run 0 B WAN chrome_builtin SMART_FIX_CONTEXT, then re-enable Exam-Safe
+    await handleExtensionRequest(
+      {
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          examSafeMode: false,
+          offlineOnly: true,
+          ai: { provider: 'chrome_builtin', baseUrl: '', apiKey: '', model: 'gemini-nano' },
+        },
+      },
+      DASHBOARD_SENDER,
+    );
+    await handleExtensionRequest({ type: 'RESET_EXAM_SESSION' }, DASHBOARD_SENDER);
+    await handleExtensionRequest({ type: 'CLEAR_PRIVACY_AUDIT' }, DASHBOARD_SENDER);
+
+    const neuralIssue: GrammarIssue = {
+      id: 'NeuralGEC:15:20',
+      ruleId: 'NeuralGEC',
+      lintKind: 'Grammar',
+      category: 'grammar',
+      severity: 'error',
+      span: { start: 15, end: 20 },
+      problemText: 'store',
+      message: 'Context AI grammar fix',
+      suggestions: [{ kind: 'replace', replacementText: 'market', label: 'market' }],
+      safeForSpellingFix: false,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson('NeuralGEC', 'Grammar', 'Context AI grammar fix'),
+    };
+    mockSendMessage.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        correctedText: 'We went to the market yesterday.',
+        issues: [neuralIssue],
+      },
+    });
+    const wasmBytes = readFileSync(
+      resolve(process.cwd(), '../../node_modules/harper.js/dist/harper_wasm_bg.wasm'),
+    );
+    const wasmFetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith('assets/harper.wasm')) {
+        return new Response(wasmBytes, {
+          status: 200,
+          headers: { 'content-type': 'application/wasm' },
+        });
+      }
+      throw new Error(`Unexpected fetch in test: ${url}`);
+    });
+
+    try {
+      const smartRes = (await handleExtensionRequest(
+        {
+          type: 'SMART_FIX_CONTEXT',
+          text: 'We went to the store yesterday.',
+          hostname: 'canvas.instructure.com',
+        },
+        PAGE_SENDER,
+      )) as { usedAI: boolean; result: { fixedText: string; applied: unknown[] } };
+      expect(smartRes.usedAI).toBe(true);
+      expect(smartRes.result.fixedText).toBe('We went to the market yesterday.');
+    } finally {
+      wasmFetchSpy.mockRestore();
+    }
+
+    await handleExtensionRequest(
+      { type: 'UPDATE_SETTINGS', settings: { examSafeMode: true } },
+      DASHBOARD_SENDER,
+    );
+    const afterSmartFix = (await handleExtensionRequest(
+      { type: 'GET_EXAM_RECEIPT' },
+      DASHBOARD_SENDER,
+    )) as {
+      receipt: { verdict: string; summary: { generativeRewritesCount: number; externalNetworkBytes: number } };
+    };
+    expect(afterSmartFix.receipt.summary.externalNetworkBytes).toBe(0);
+    expect(afterSmartFix.receipt.summary.generativeRewritesCount).toBe(1);
+    expect(afterSmartFix.receipt.verdict).toBe('GENERATIVE_EDITS_RECORDED');
+
+    // 3. Static contract guard: overlay.ts gates advisory AI simplify button on !settings.examSafeMode
+    const overlaySrc = readFileSync(resolve(process.cwd(), 'src/content/overlay.ts'), 'utf8');
+    expect(overlaySrc).toMatch(/const canSimplify\s*=\s*!settings\.examSafeMode\s*&&/);
+  });
+
+  it('GRAM-016: SMART_FIX_CONTEXT (Alt+Shift+A) respects #53 opt-in multilingual packs (es) instead of falling back to English Harper WASM', async () => {
+    const esPackJson = readFileSync(resolve(process.cwd(), '../../packages/core/packs/es.json'), 'utf8');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(esPackJson, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+
+    try {
+      await handleExtensionRequest(
+        {
+          type: 'UPDATE_SETTINGS',
+          settings: {
+            enabledLanguages: ['es'],
+            ai: { provider: 'none', baseUrl: '', apiKey: '', model: '' },
+          },
+        },
+        DASHBOARD_SENDER,
+      );
+
+      const res = (await handleExtensionRequest(
+        {
+          type: 'SMART_FIX_CONTEXT',
+          text: 'Hola, necesito informacion rapida y tambien revisa porfavor.',
+          hostname: 'correo.ejemplo.es',
+        },
+        PAGE_SENDER,
+      )) as { result: { fixedText: string; applied: Array<{ problemText: string; replacementText: string }> } };
+
+      expect(res.result.applied.length).toBeGreaterThanOrEqual(3);
+      expect(res.result.fixedText).toContain('información');
+      expect(res.result.fixedText).toContain('también');
+      expect(res.result.fixedText).toContain('por favor');
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

@@ -36,7 +36,13 @@ export type ExtensionRequest =
     }
   | { type: 'LOOKUP_SLANG'; term: string }
   | { type: 'ANALYZE_CONTEXT_AI'; text: string }
-  | { type: 'SMART_FIX_CONTEXT'; text: string; hostname?: string; language?: 'plaintext' | 'markdown' }
+  | {
+      type: 'SMART_FIX_CONTEXT';
+      text: string;
+      hostname?: string;
+      language?: 'plaintext' | 'markdown';
+      languageOverride?: SiteLanguagePreference;
+    }
   | { type: 'APPLY_BULK_FIX'; text: string; issues: GrammarIssue[]; scope: BulkFixScope; hostname?: string }
   | {
       type: 'RECORD_SINGLE_FIX';
