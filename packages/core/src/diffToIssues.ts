@@ -20,6 +20,40 @@ const ABBREVIATIONS = new Set([
 const MAX_CHUNK_CHARS = 360;
 const MAX_LCS_CELLS = 250_000;
 
+/**
+ * Detects degenerate / repetitive neural decoder outputs (e.g., WebGPU INT8 T5 KV-cache
+ * loops like "this this this...") so corrupted text is never surfaced to the user.
+ */
+export function isDegenerateNeuralOutput(original: string, candidate: string): boolean {
+  const trimmed = candidate.trim();
+  if (!trimmed) return true;
+
+  if (trimmed.length > Math.max(original.length * 2.2 + 30, 80)) {
+    return true;
+  }
+
+  const repeatMatch = trimmed.match(/\b([\p{L}\p{N}']+)\b(?:\s+\1\b){2,}/iu);
+  if (repeatMatch && !original.toLowerCase().includes(repeatMatch[0].toLowerCase())) {
+    return true;
+  }
+
+  const words = trimmed.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+  if (words.length >= 6) {
+    const counts = new Map<string, number>();
+    let maxCount = 0;
+    for (const w of words) {
+      const next = (counts.get(w) ?? 0) + 1;
+      counts.set(w, next);
+      if (next > maxCount) maxCount = next;
+    }
+    if (maxCount / words.length >= 0.45) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function splitOversizedChunk(text: string, baseStart: number): SentenceChunk[] {
   if (text.length <= MAX_CHUNK_CHARS) {
     return [{ text, start: baseStart, end: baseStart + text.length }];

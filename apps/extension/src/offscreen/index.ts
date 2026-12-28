@@ -2,6 +2,7 @@ import { env, pipeline } from '@huggingface/transformers';
 import {
   diffCorrectedTextToIssues,
   getLocalBrowserModelSpec,
+  isDegenerateNeuralOutput,
   maskTechnicalSyntax,
   splitIntoSentences,
   type GrammarIssue,
@@ -56,18 +57,9 @@ function publishStatus(patch: Partial<LocalModelStatus>): void {
     });
 }
 
+// Quantized INT8 (q8) T5 ONNX merged decoders are built for SIMD WASM; WebGPU EP triggers
+// KV-cache repetition loops ("this this this...") on Windows Dawn/D3D12 drivers.
 async function detectPreferredDevice(): Promise<'webgpu' | 'wasm'> {
-  try {
-    const nav = navigator as Navigator & {
-      gpu?: { requestAdapter?: () => Promise<unknown | null> };
-    };
-    if (nav.gpu && typeof nav.gpu.requestAdapter === 'function') {
-      const adapter = await nav.gpu.requestAdapter();
-      if (adapter) return 'webgpu';
-    }
-  } catch {
-    // WebGPU unavailable; fall back cleanly to SIMD WASM
-  }
   return 'wasm';
 }
 
@@ -128,12 +120,28 @@ async function ensurePipelineLocked(
     }
   };
 
+  const spec = getLocalBrowserModelSpec(modelId);
   const tryLoad = async (device: 'webgpu' | 'wasm'): Promise<DisposablePipeline> => {
     const runner = (await pipeline('text2text-generation', targetModel, {
       device,
       dtype: 'q8',
       progress_callback: onProgress,
     })) as unknown as DisposablePipeline;
+
+    // Built-in 1-sentence sanity self-test to catch runtime/driver decoder corruption immediately
+    const smokeInput = "She don't like paywalls.";
+    const smokeOut = await runner(`${spec.grammarPrefix}${smokeInput}`, {
+      max_new_tokens: 32,
+      do_sample: false,
+      num_beams: 1,
+      repetition_penalty: 1.15,
+      no_repeat_ngram_size: 3,
+    });
+    const smokeText = smokeOut?.[0]?.generated_text?.trim() || '';
+    if (isDegenerateNeuralOutput(smokeInput, smokeText)) {
+      await runner.dispose?.();
+      throw new Error(`Neural runtime produced degenerate output on ${device.toUpperCase()}`);
+    }
     return runner;
   };
 
@@ -248,9 +256,12 @@ async function runNeuralCorrectionLocked(
       const out = await runner(prompt, {
         max_new_tokens: Math.min(256, Math.max(48, Math.ceil(chunk.text.length * 0.6) + 32)),
         do_sample: false,
-        num_beams: 2,
+        num_beams: 1,
+        repetition_penalty: 1.15,
+        no_repeat_ngram_size: 3,
       });
-      generated = out?.[0]?.generated_text?.trim() || chunk.text;
+      const candidate = out?.[0]?.generated_text?.trim() || chunk.text;
+      generated = isDegenerateNeuralOutput(chunk.text, candidate) ? chunk.text : candidate;
       setCachedSentence(cacheKey, generated);
     }
 

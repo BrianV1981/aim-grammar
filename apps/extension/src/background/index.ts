@@ -720,7 +720,7 @@ export async function handleExtensionRequest(
       const settings = await loadSettings();
       if (settings.ai.provider === 'local_browser') {
         const aiRes = await runConfiguredContextAI(
-          "I think its works decent on horribly typed wort's.",
+          "She don't like paywalls and its not working decent.",
           settings,
           'grammar',
         );

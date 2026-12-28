@@ -6,6 +6,7 @@ import type {
   ColorThemeSpec,
   ContentScriptSettings,
   EnglishDialect,
+  FloatingBarPosition,
   MistakeLedger,
   SiteFilterMode,
   UserSettings,
@@ -70,6 +71,7 @@ export const COLOR_THEMES: readonly ColorThemeSpec[] = [
 ] as const;
 
 const VALID_MODES = new Set<CheckMode>(['fast', 'tutor']);
+const VALID_BAR_POSITIONS = new Set<FloatingBarPosition>(['bottom', 'above', 'auto']);
 const VALID_THEMES = new Set<ColorTheme>(COLOR_THEMES.map((t) => t.id));
 const VALID_DIALECTS = new Set<EnglishDialect>([
   'American',
@@ -97,6 +99,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autoContextAI: false,
   syntaxMasking: true,
   showFloatingBadge: true,
+  floatingBarPosition: 'bottom',
   siteFilterMode: 'blocklist',
   blockedDomains: [],
   allowedDomains: [],
@@ -173,6 +176,10 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
       typeof partial.showFloatingBadge === 'boolean'
         ? partial.showFloatingBadge
         : DEFAULT_SETTINGS.showFloatingBadge,
+    floatingBarPosition:
+      partial.floatingBarPosition && VALID_BAR_POSITIONS.has(partial.floatingBarPosition)
+        ? partial.floatingBarPosition
+        : DEFAULT_SETTINGS.floatingBarPosition,
     siteFilterMode:
       partial.siteFilterMode && VALID_SITE_MODES.has(partial.siteFilterMode)
         ? partial.siteFilterMode
@@ -212,6 +219,7 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
     autoContextAI: settings.autoContextAI,
     syntaxMasking: settings.syntaxMasking,
     showFloatingBadge: settings.showFloatingBadge,
+    floatingBarPosition: settings.floatingBarPosition,
     siteFilterMode: settings.siteFilterMode,
     blockedDomains: [...settings.blockedDomains],
     allowedDomains: [...settings.allowedDomains],

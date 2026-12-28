@@ -8,6 +8,7 @@ import {
   type CheckMode,
   type ColorTheme,
   type EnglishDialect,
+  type FloatingBarPosition,
   type LocalModelStatus,
   type MistakeLedger,
   type PracticeDrillQuestion,
@@ -49,7 +50,7 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     id: 'displayPrefs',
     tab: 'appearance',
     title: 'HUD & Workflow Display',
-    keywords: 'floating bar badge pill fast mode tutor mode workflow display',
+    keywords: 'floating bar badge pill position bottom above auto hover moving fast mode tutor mode workflow display',
   },
   {
     id: 'practiceDrill',
@@ -431,6 +432,7 @@ function renderSettings(settings: UserSettings): void {
   el<HTMLInputElement>('pref-masking').checked = settings.syntaxMasking;
   el<HTMLInputElement>('pref-badge').checked = settings.showFloatingBadge;
   el<HTMLInputElement>('appearance-badge').checked = settings.showFloatingBadge;
+  el<HTMLSelectElement>('appearance-bar-position').value = settings.floatingBarPosition;
   el<HTMLButtonElement>('appearance-mode-fast').className =
     settings.mode === 'fast' ? 'active' : '';
   el<HTMLButtonElement>('appearance-mode-tutor').className =
@@ -725,6 +727,21 @@ async function init(): Promise<void> {
       stateSettings = res.settings;
       renderSettings(stateSettings);
       showStickyToast(showFloatingBadge ? 'FLOATING PILL ON ✓' : 'FLOATING PILL HIDDEN ✓');
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLSelectElement>('appearance-bar-position').addEventListener('change', async (e) => {
+    try {
+      const floatingBarPosition = (e.target as HTMLSelectElement).value as FloatingBarPosition;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { floatingBarPosition },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(`PILL POSITION: ${floatingBarPosition.toUpperCase()} ✓`);
     } catch {
       // ignore
     }

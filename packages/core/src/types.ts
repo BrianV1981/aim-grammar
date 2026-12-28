@@ -1,5 +1,7 @@
 export type CheckMode = 'fast' | 'tutor';
 
+export type FloatingBarPosition = 'bottom' | 'above' | 'auto';
+
 export type ColorTheme = 'emerald' | 'oled' | 'light' | 'navy' | 'cyber' | 'amber';
 
 export interface ColorThemeSpec {
@@ -160,6 +162,7 @@ export interface UserSettings {
   autoContextAI: boolean;
   syntaxMasking: boolean;
   showFloatingBadge: boolean;
+  floatingBarPosition: FloatingBarPosition;
   siteFilterMode: SiteFilterMode;
   blockedDomains: string[];
   allowedDomains: string[];

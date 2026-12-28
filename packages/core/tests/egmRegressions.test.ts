@@ -14,6 +14,7 @@ import {
   getDefaultProviderConfig,
   getEngineCapabilities,
   importUserData,
+  isDegenerateNeuralOutput,
   mergeSettings,
   recordDrillOutcome,
   recordFixInLedger,
@@ -201,5 +202,29 @@ describe('EGM Audit Regressions (@aim-grammar/core)', () => {
     const backupJson = JSON.stringify(exportUserData(navySettings, createEmptyLedger()));
     const restored = importUserData(backupJson, DEFAULT_SETTINGS);
     expect(restored.settings.theme).toBe('navy');
+  });
+
+  it('rejects degenerate neural repetition loops ("this this this...") and validates floatingBarPosition', () => {
+    expect(
+      isDegenerateNeuralOutput(
+        "She don't like paywalls.",
+        'this this this this this this this this this this',
+      ),
+    ).toBe(true);
+    expect(isDegenerateNeuralOutput("She don't like paywalls.", '')).toBe(true);
+    expect(
+      isDegenerateNeuralOutput(
+        "She don't like paywalls.",
+        "She doesn't like paywalls.",
+      ),
+    ).toBe(false);
+
+    expect(DEFAULT_SETTINGS.floatingBarPosition).toBe('bottom');
+    expect(
+      mergeSettings({ floatingBarPosition: 'bogus' as unknown as 'bottom' }).floatingBarPosition,
+    ).toBe('bottom');
+    const above = mergeSettings({ floatingBarPosition: 'above' });
+    expect(above.floatingBarPosition).toBe('above');
+    expect(toContentScriptSettings(above).floatingBarPosition).toBe('above');
   });
 });

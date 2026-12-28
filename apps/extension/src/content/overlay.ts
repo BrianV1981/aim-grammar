@@ -1013,15 +1013,23 @@ export class ShadowOverlay {
 
     this.barEl.style.display = 'flex';
     const barRect = this.barEl.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - editorRect.bottom - 8;
-    const spaceAbove = editorRect.top - 8;
+    const posMode = settings.floatingBarPosition || 'bottom';
     let top: number;
-    if (spaceBelow >= barRect.height + 6) {
-      top = editorRect.bottom + 6;
-    } else if (spaceAbove >= barRect.height + 6) {
-      top = editorRect.top - barRect.height - 8;
+    if (posMode === 'above') {
+      top = Math.max(8, editorRect.top - barRect.height - 8);
+    } else if (posMode === 'auto') {
+      const spaceBelow = window.innerHeight - editorRect.bottom - 8;
+      const spaceAbove = editorRect.top - 8;
+      if (spaceBelow >= barRect.height + 6) {
+        top = editorRect.bottom + 6;
+      } else if (spaceAbove >= barRect.height + 6) {
+        top = editorRect.top - barRect.height - 8;
+      } else {
+        top = Math.min(window.innerHeight - barRect.height - 8, editorRect.bottom + 6);
+      }
     } else {
-      top = Math.max(8, Math.min(window.innerHeight - barRect.height - 8, editorRect.bottom + 6));
+      // Default ('bottom'): anchored stably near the bottom edge of the active editor
+      top = Math.min(window.innerHeight - barRect.height - 8, editorRect.bottom + 6);
     }
     const left = Math.max(
       8,
