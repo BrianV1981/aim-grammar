@@ -1,11 +1,11 @@
-# Architecture — `aim-grammar` (v1.1.0)
+# Architecture — `aim-grammar` (v1.2.0)
 
 ## Monorepo Layout (5-Package Shared Core + Platform Adapters)
 - **`packages/core` (`@aim-grammar/core`)** — Platform-agnostic TypeScript engine powering all targets without duplicating grammar, lexicon, slang, thesaurus, anti-AI-slop, Voice DNA, snippet, cartridge, AI, minimal-edit guard, or tutoring logic.
 - **`apps/extension` (`@aim-grammar/extension`)** — Chromium Manifest V3 extension (`dist/`, Chrome/Edge/Brave/Arc) + Firefox Manifest V3 build (`dist-firefox/`), packaged into Chrome `.zip` & Firefox `.xpi` via `npm run package:all`.
 - **`apps/vscode`** — Self-contained VS Code extension (`.vsix` packaged via `esbuild` + `harper.js/binaryInlined`, `activate`/`deactivate`, `DiagnosticCollection` + Bulk Fix commands on `@aim-grammar/core`).
 - **`apps/obsidian`** — Self-contained Obsidian plugin (`main.js` + `manifest.json` + `styles.css` + `.zip` via `esbuild` + `harper.js/binaryInlined`, `maskObsidian.ts` masking YAML frontmatter, `[[wikilinks]]`, `![[embeds]]`, `#tags`).
-- **`apps/desktop`** — Tauri v2 System-Wide Hotkey HUD tray app scaffold (`Alt+Shift+G` global hotkey across Linux/Windows/macOS sharing `@aim-grammar/core`; native binary compilation queued in Phase G `#50`).
+- **`apps/desktop`** — Compiled **Tauri v2 System-Wide Hotkey HUD** native tray binary (`#50`, `Alt+Shift+G` global hotkey across Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`), combining pure-Rust `apps/desktop/src-tauri/hud-core` (`ClipboardSession` snapshot/restore guard, `is_loopback_endpoint` WAN firewall, `UndoRing`, 6/6 Rust unit tests), minimal `capabilities/default.json` + strict loopback-only CSP, and self-contained offline Harper WASM HUD UI (`dist/app.js`, 6 themes, red/green diff preview, Undo, live `e2e-hud.py` at `19–39ms` warm & `0 B` WAN).
 
 ## 4-Tier Local-First Checking Stack
 1. **Tier 1 — Instant Offline Engine (`packages/core/src/linter.ts`, `reranker.ts`, `contextRules.ts`, `masking.ts`, `lexicons.ts`, `registerShield.ts`, `aiSlopRules.ts`, `cartridges.ts`):**
@@ -21,7 +21,7 @@
 3. **Tier 3 — Built-In Browser Neural Grammar & Local WebGPU SLMs (`apps/extension/src/offscreen/index.ts`, `packages/core/src/diffToIssues.ts`):**
    - `@huggingface/transformers` v3 + single bundled `ort-wasm-simd-threaded.jsep.{mjs,wasm}` running in an MV3 Offscreen Document (`offscreen.html`, `numThreads = 1`).
    - **Seq2Seq GEC Models (SIMD WASM):** `vikasghodke/quietchip-grammar-coedit-small-onnx` (default, ~90 MB, grammar + simplify/split), `Xenova/t5-base-grammar-correction` (~238 MB), and `Xenova/grammar-synthesis-small` (~91 MB). All `q8` T5 models explicitly execute on `device: 'wasm'` with `num_beams: 1`, `repetition_penalty: 1.15`, `no_repeat_ngram_size: 3`, mandatory 1-sentence warmup self-test, and `isDegenerateNeuralOutput()` guard (avoiding Windows WebGPU INT8 KV-cache repetition collapse).
-   - **Causal Local SLMs (WebGPU `q4f16` with WASM `q4` fallback):** `onnx-community/SmolLM2-360M-Instruct-ONNX` and `onnx-community/Qwen2.5-0.5B-Instruct-ONNX` via `text-generation`, unlocking 100% offline Tone Rewrites and AI Grammar Tutor explanations.
+   - **Causal Local SLMs (Hardware WebGPU `q4f16`, with native SIMD WASM `q8`/`q4` fallback):** `onnx-community/SmolLM2-360M-Instruct-ONNX` (pinned to `q8` on WASM because 4-bit `q4` collapsed instruction adherence) and `onnx-community/Qwen2.5-0.5B-Instruct-ONNX` (`q4` on WASM) via `text-generation`, guarded by `isHardwareWebGpuAdapter()` (rejecting software SwiftShader/llvmpipe/WARP adapters) and `stripCausalPreamble()`, unlocking 100% offline Tone Rewrites and AI Grammar Tutor explanations.
    - Word-level Unicode LCS diff (`diffToIssues.ts`) converts neural corrections into surgical inline `GrammarIssue[]` spans while preserving abbreviations (`Dr.`, `v1.1.0`), decimals (`3.14`), accented words (`café`), and smart apostrophes (`I’m`).
    - **Minimal-Edit Neural Diff Guard (`applyMinimalEditGuard` in `diffToIssues.ts`):** Wired across Tiers 1, 2, and 3 (`minimal_voice_lock` & grammar checks) to deterministically reject contraction/expansion churn (`will not ↔ won't`), valid-word synonym swaps (`understand → grasp`, `recieve → get`), stylistic filler insertions, and multi-word paraphrases while preserving spelling, agreement, article, irregular tense, and structural grammar fixes.
 4. **Tier 4 — Local LLM & Bring-Your-Own-Key Cloud AI (`packages/core/src/ai.ts`, `voiceDna.ts`):**

@@ -1,4 +1,4 @@
-# Empirical Benchmarks & `aim-auditor` History (`v1.1.0`)
+# Empirical Benchmarks & `aim-auditor` History (`v1.2.0`)
 
 ## Automated Benchmark Suite (`npm run benchmark`)
 - **Track 1 — Official JFLEG Academic GEC Test Set (`keisks/jfleg`, Napoles et al. EACL 2017; `benchmarks/run-core-benchmarks.mjs`):**
@@ -17,16 +17,27 @@
   - **CDP Privacy Audit (with 3 canary secrets):** `0` external requests, **`0 B` external bytes**, `0` canary leaks (`PASS_ZERO_BYTES`), repo-relative `extensionPath: "apps/extension/dist"`. Contrast: LT Free API sent `10,851 B` across 100 calls with `100/100` `premiumHint` upsells.
   - **Airplane-Mode Survival (`offline=true`):** **AIM `100.0%` (`5/5`)** vs. `0.0%` LT Cloud API (`OFFLINE_FAILED`).
   - **Memory & Scaling (`v1.1.0`):** 100w `294.50 ms` (`+1.45 MB`), 1,500w `336.62 ms` (`+1.45 MB`), 5,000w (`168` typos caught, `4` visible underlines) `465.09 ms` (`+2.22 MB`).
-- **Artifacts:** `benchmarks/STUDY_REPORT.md`, `docs/BENCHMARK_ARTICLE.md`, `docs/USER_GUIDE.md`, `docs/STORE_LISTING.md`, 5 live proof screenshots + 5 `@2x` data charts (`chart-01`–`chart-05`, zero unmeasured estimates).
+- **Track 5 — Zero-Ollama In-Browser Neural Benchmarks (`#51`, `npm run benchmark:inbrowser`, `benchmarks/results/inbrowser-ai-results.json`):**
+  - Measured live inside compiled Chromium MV3 `offscreen.html` locked to `offlineOnly=true` + CDP `Network` auditing after one-time model caching:
+  - **`CoEdIT-Small` (`q8` SIMD WASM, ~90 MB):** **`52.61` GLEU+** (`+2.04` over LT Cloud Free `50.57`), **`50.12` Edit F₀.₅**, `9/10` Cat C, **`265.83 ms`** combined median latency, **`30.60 MB`** peak JS heap, **`0 B` post-cache WAN (`PASS_ZERO_BYTES`)** — zero Ollama required.
+  - **`Qwen2.5-0.5B-Instruct` (`q4` WASM):** `44.55` GLEU+ / `31.88` F₀.₅ (`7,712.81 ms`, `40.21 MB`, `0 B` WAN); **`SmolLM2-360M-Instruct` (`q8` WASM):** `36.31` GLEU+ / `22.00` F₀.₅ (`3,068.84 ms`, `19.16 MB`, `0 B` WAN) — empirically confirming task-trained seq2seq `CoEdIT-Small` beats general sub-1B chat SLMs for raw GEC by `+8–16` GLEU+ at `11–29×` lower latency.
+  - **Tier 1 (`chrome_builtin` Gemini Nano):** Live probe recorded honestly as `unavailable_in_chromium_binary` (open-source Playwright Chromium lacks Google's proprietary Optimization Guide weights).
+- **Artifacts:** `benchmarks/STUDY_REPORT.md`, `docs/BENCHMARK_ARTICLE.md`, `docs/USER_GUIDE.md`, `docs/STORE_LISTING.md`, 5 live proof screenshots + 6 `@2x` data charts (`chart-01`–`chart-06`, zero unmeasured estimates).
 
-## `aim-auditor` Verification History (`#34`, `#46`–`#49`, `#56`)
+## `aim-auditor` Verification History (`#34`, `#46`–`#51`, `#56`, `#62`–`#63`)
 - **Living Audit Path:** `../aim-agents/aim-auditor/artifacts/AUDIT_AIM_GRAMMAR.md` (external auditor workspace)
 - **Pass 1 (`5eea514`, `v1.0.1`) — Grade `C+`:** Minted `GRAM-001`–`009` (`3` HIGH, `5` MED, `1` LOW).
 - **Pass 2 (`dabd9af`, `v1.0.2`, `#37`–`#45` closed) — Grade `A−`:** Closed `7/9` (`GRAM-007`/`009` partial pending public flip).
-- **Pass 3 (`f9a43ee`, `v1.1.0`, Phase F `#46`–`#49` closed) — Grade `A`:** Closed `GRAM-007`/`009` (all 9/9 Pass 1 findings closed, `#48` red-team clean, 3 green public CI runs); minted 1 LOW finding `GRAM-010` (`docs/STORE_LISTING.md` paths + 4 permissions).
-- **Pass 4 (`7a6b8b4`, `v1.1.0`, `#56` closed) — Grade `A+` (`0` open findings, certified public-OSS fleet anchor):** Closed `GRAM-010` with 15/15 1:1 manifest permission coverage + 5/5 verified `benchmarks/assets/*.png` paths + TDD parity test (`75/75` Vitest PASS, 4th consecutive green public GitHub Actions CI run `52324597705` in `2m5s`). Cleared for `v1.1.0` tag/release and CWS/AMO/VS Code/Obsidian store submissions.
+- **Pass 3 (`f9a43ee`, `v1.1.0`, Phase F `#46`–`#49` closed) — Grade `A`:** Closed `GRAM-007`/`009`; minted 1 LOW finding `GRAM-010` (`docs/STORE_LISTING.md`).
+- **Pass 4 (`7a6b8b4`, `v1.1.0`, `#56` closed) — Grade `A+` (`0` open findings):** Closed `GRAM-010` (`10/10` closed, `75/75` Vitest PASS, green public CI `52324597705`). Published `v1.1.0` GitHub Release (`52326720024`).
+- **Pass 5 (`f61027b`, `v1.2.0`, Phase G `#50`–`#51` closed) — Grade `B+`:** Verified `#50` Desktop HUD security/3-OS CI and `#51` Track 5 benchmarks 1:1; minted `GRAM-011` (`packaging.test.ts` 60s timeout on 2-vCPU CI), `GRAM-012` (`README.md`/docs `v1.2.0` sync), and `GRAM-013` (`CAUSAL_PREAMBLE_RE` `"The corrected version is:"`).
+- **Pass 6 (`febeb0b`, `#62` closed) — Grade `A`:** Closed `GRAM-012` & `GRAM-013`, verified green CI `52367034038` + 3/3 OS Desktop HUD `52365350671`; caught subtle Vitest worker 60s RPC heartbeat timeout caused by synchronous `execFileSync` in `packaging.test.ts` (`GRAM-011` partial).
+- **Pass 7 (`d9c38dc`, `#63` closed) — Grade `A+` (`13/13` `GRAM-001`..`013` CLOSED, `0` open findings, CLEARED FOR `v1.2.0`):** Switched `packaging.test.ts` to async `promisify(execFile)`; verified `82/82` Vitest PASS (`rc=0`), `6/6` Rust `hud-core`, `19.3ms` live HUD E2E (`0 B` WAN), green CI `52368676385` + 3/3 OS Desktop HUD `52365350671`.
 
 ## Phased Roadmap (`A− → A+ → S-Tier`, Master Tracker `#55`)
-- **Phase F (`A+`, ✅ COMPLETE):** `#46` (Pre-public + green CI), `#47` (Store/release packaging: CWS `.zip`, AMO `.xpi`, VS Code `.vsix`, Obsidian bundle), `#48` (Minimal-edit neural diff guard + Tier 0 agreement/article rules), `#49` (5-engine rich-text editor matrix + Shadow DOM/IME), `#56` (`GRAM-010` store listing parity).
-- **Phase G (`S-Tier`, 🔜 NEXT):** `#50` (Compiled Tauri v2 Desktop Hotkey HUD binary), `#51` (Zero-Ollama in-browser Gemini Nano + WebGPU SLM benchmarks).
-- **Phase H (`S-Tier`, Queued):** `#52` (Blind human A/B study vs. Grammarly Pro / LT Premium / QuillBot Premium), `#53` (Opt-in Spanish/French/German packs), `#54` (Curated community `.aim-pack.json` Style Cartridge gallery).
+- **Phase F (`A+`, ✅ COMPLETE):** `#46`–`#49`, `#56` (`v1.1.0` GitHub Release published).
+- **Phase G (`S-Tier` `A+`, ✅ COMPLETE):** `#50` (Compiled 3-OS Tauri v2 Desktop Hotkey HUD), `#51` (Zero-Ollama In-Browser AI Benchmarks), `#62`–`#63` (`GRAM-011`–`013` closed; `v1.2.0` tagged & pushed).
+- **Next Queue (Operator Priority UX + Phase H & 2026 Moats):**
+  - High-priority UX & Core: **`#61`** (Stealth/Minimalist HUD, UI Scale/Opacity, Quiet Mode & Eyeball Hide toggle), **`#57`** (Gboard-grade on-device contextual spelling reranker fixing `seing → sing` & `accuont opf`).
+  - Phase H (`#55`): `#52` (Blind human A/B study vs. paid incumbents), `#53` (Opt-in Spanish/French/German packs), `#54` (Curated `.aim-pack.json` Style Cartridge gallery).
+  - 2026 Moats: `#58` (Academic Exam-Safe Mode & Zero-AI receipt), `#59` (Offline Burstiness & Humanity cadence meter), `#60` (Git-committed `.aim-grammar.pack.json` team cartridges).
