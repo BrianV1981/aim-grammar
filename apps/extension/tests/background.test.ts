@@ -1088,7 +1088,17 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       },
       PAGE_SENDER,
     )) as {
-      result: { originalText: string; fixedText: string; applied: Array<{ replacementText: string }> };
+      result: {
+        originalText: string;
+        fixedText: string;
+        summary: string;
+        skipped: unknown[];
+        applied: Array<{
+          originalSpan: { start: number; end: number };
+          problemText: string;
+          replacementText: string;
+        }>;
+      };
       usedAI: boolean;
     };
 
@@ -1101,11 +1111,26 @@ describe('background router security, Offline-Only, capabilities, and storage mu
     expect(capturedOffscreenTexts[0]).not.toContain('com,parisons');
     expect(capturedOffscreenTexts[0]).not.toContain('trned');
 
-    // Unified single-step Undo receipt preserves originalText and final fixedText
+    // GRAM-023: Complete BulkFixResult with non-undefined summary, skipped array, and originalText-coordinate spans
+    expect(res.result.summary).toBe('Fixed 4 issues');
+    expect(Array.isArray(res.result.skipped)).toBe(true);
     expect(res.result.originalText).toBe(messy);
     expect(res.result.fixedText).toBe(
       'Did you run legitimate tests and comparisons before it turned out well?',
     );
     expect(res.result.applied.length).toBe(4);
+
+    // Verify descending DOM splicing on original `messy` produces exact `fixedText`
+    let domText = messy;
+    for (const fix of [...res.result.applied].sort(
+      (a, b) => b.originalSpan.start - a.originalSpan.start,
+    )) {
+      expect(domText.slice(fix.originalSpan.start, fix.originalSpan.end)).toBe(fix.problemText);
+      domText =
+        domText.slice(0, fix.originalSpan.start) +
+        fix.replacementText +
+        domText.slice(fix.originalSpan.end);
+    }
+    expect(domText).toBe(res.result.fixedText);
   });
 });

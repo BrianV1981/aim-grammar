@@ -1,8 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { binary } from 'harper.js/binary';
-import { computeBulkFix } from '../src/bulkFix.js';
+import { composeStagedBulkFix, computeBulkFix } from '../src/bulkFix.js';
 import { AimLinter } from '../src/linter.js';
-import { augmentSpellingCandidates, solveSpellingIssuesIteratively } from '../src/reranker.js';
+import {
+  augmentSpellingCandidates,
+  matchLeadingCapitalization,
+  solveSpellingIssuesIteratively,
+} from '../src/reranker.js';
+import { buildGrammarLesson } from '../src/tutor.js';
+import type { GrammarIssue } from '../src/types.js';
 
 describe('#73: Wheel-of-Fortune Multi-Pass Solver (Iterative Anchor Propagation, Augmentation & Structural Healing)', () => {
   let linter: AimLinter;
@@ -81,5 +87,130 @@ describe('#73: Wheel-of-Fortune Multi-Pass Solver (Iterative Anchor Propagation,
     ]);
     expect(weak.suggestions.length).toBe(2);
     expect(weak.safeForBulk).toBe(false);
+  });
+
+  it('GRAM-024: preserves all 10 clean-prose two-word phrases while still healing true accidental-space splits & preserving ALL-CAPS', async () => {
+    const cleanProseCases = [
+      'Please use less memory on startup.',
+      'That old module is worth less now.',
+      'We could care less about vanity metrics.',
+      'They need less boilerplate in configs.',
+      'Budget time less aggressively next sprint.',
+      'Drivers should rest less during pit stops.',
+      'Doctors visit patients in ward four.',
+      'Move supplies out ward two immediately.',
+      'The treaty bound each nation ally closely.',
+      'Wait until the port able crew arrives.',
+    ];
+    for (const sentence of cleanProseCases) {
+      const issues = await linter.lint(sentence);
+      const splitIssues = issues.filter((i) => i.ruleId === 'AccidentalWordSplit');
+      expect(splitIssues, `Unexpected AccidentalWordSplit on: "${sentence}"`).toHaveLength(0);
+    }
+
+    // True accidental-space splits still heal cleanly
+    const broken = 'We are walk ing toward better govern ment and quick ly cancel ling bad hel lo splits.';
+    const brokenIssues = await linter.lint(broken);
+    const brokenFixed = computeBulkFix(broken, brokenIssues, 'safe').fixedText;
+    expect(brokenFixed).toContain('walking');
+    expect(brokenFixed).toContain('government');
+    expect(brokenFixed).toContain('quickly');
+    expect(brokenFixed).toContain('canceling');
+    expect(brokenFixed).toContain('hello');
+
+    // ALL-CAPS preservation polish
+    expect(matchLeadingCapitalization('SHOUDL', 'should')).toBe('SHOULD');
+    expect(matchLeadingCapitalization('IM', "I'm")).toBe("I'm");
+  });
+
+  it('GRAM-023: composeStagedBulkFix rebases non-overlapping & coalesces overlapping Stage-1/Stage-2 spans into originalText coordinates with byte-exact DOM splice & Undo', () => {
+    const original = 'I dnt thing it works.';
+    // Stage 1: "dnt" (2..5, len 3) -> "don't" (len 5, delta +2) => stage1Text = "I don't thing it works."
+    const s1Issue: GrammarIssue = {
+      id: 'SpellCheck:2:5',
+      ruleId: 'SpellCheck',
+      lintKind: 'Spelling',
+      category: 'spelling',
+      severity: 'error',
+      span: { start: 2, end: 5 },
+      problemText: 'dnt',
+      message: 'Fix typo.',
+      suggestions: [{ kind: 'replace', replacementText: "don't", label: "don't" }],
+      safeForSpellingFix: true,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson('SpellCheck', 'Spelling', 'Fix typo.'),
+    };
+    const stage1 = computeBulkFix(original, [s1Issue], 'safe');
+    expect(stage1.fixedText).toBe("I don't thing it works.");
+
+    // Stage 2: "thing" (8..13 in stage1Text) -> "think"
+    const s2Issue: GrammarIssue = {
+      id: 'NeuralGEC:8:13',
+      ruleId: 'NeuralGEC',
+      lintKind: 'Grammar',
+      category: 'grammar',
+      severity: 'warning',
+      span: { start: 8, end: 13 },
+      problemText: 'thing',
+      message: 'Use verb "think".',
+      suggestions: [{ kind: 'replace', replacementText: 'think', label: 'think' }],
+      safeForSpellingFix: false,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson('NeuralGEC', 'Grammar', 'Use verb think.'),
+    };
+    const stage2 = computeBulkFix(stage1.fixedText, [s2Issue], 'safe');
+    const composed = composeStagedBulkFix(stage1, stage2);
+
+    expect(composed.summary).toBe('Fixed 2 issues');
+    expect(Array.isArray(composed.skipped)).toBe(true);
+    expect(composed.fixedText).toBe("I don't think it works.");
+
+    // Simulate applyBulkFixesToEditor descending DOM splice on `original`
+    let spliced = original;
+    for (const fix of [...composed.applied].sort((a, b) => b.originalSpan.start - a.originalSpan.start)) {
+      expect(spliced.slice(fix.originalSpan.start, fix.originalSpan.end)).toBe(fix.problemText);
+      spliced =
+        spliced.slice(0, fix.originalSpan.start) +
+        fix.replacementText +
+        spliced.slice(fix.originalSpan.end);
+    }
+    expect(spliced).toBe("I don't think it works.");
+
+    // Simulate inverse-span Undo back to original byte-for-byte
+    let delta = 0;
+    const inversePatches = composed.applied.map((fix) => {
+      const postStart = fix.originalSpan.start + delta;
+      const postEnd = postStart + fix.replacementText.length;
+      delta += fix.replacementText.length - (fix.originalSpan.end - fix.originalSpan.start);
+      return { start: postStart, end: postEnd, restoreText: fix.problemText };
+    });
+    let undone = spliced;
+    for (const p of [...inversePatches].sort((a, b) => b.start - a.start)) {
+      undone = undone.slice(0, p.start) + p.restoreText + undone.slice(p.end);
+    }
+    expect(undone).toBe(original);
+
+    // Also test overlapping Stage-1 + Stage-2 edits coalesce cleanly into 1 original span
+    const overlapS2Issue: GrammarIssue = {
+      id: 'NeuralGEC:2:13',
+      ruleId: 'NeuralGEC',
+      lintKind: 'Grammar',
+      category: 'grammar',
+      severity: 'warning',
+      span: { start: 2, end: 13 }, // "don't thing" in stage1Text overlaps S1's "don't"
+      problemText: "don't thing",
+      message: 'Clarify verb.',
+      suggestions: [{ kind: 'replace', replacementText: 'do not think', label: 'do not think' }],
+      safeForSpellingFix: false,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson('NeuralGEC', 'Grammar', 'Clarify verb.'),
+    };
+    const overlapStage2 = computeBulkFix(stage1.fixedText, [overlapS2Issue], 'safe');
+    const coalesced = composeStagedBulkFix(stage1, overlapStage2);
+    expect(coalesced.applied).toHaveLength(1);
+    expect(coalesced.applied[0].originalSpan).toEqual({ start: 2, end: 11 });
+    expect(coalesced.applied[0].problemText).toBe('dnt thing');
+    expect(coalesced.applied[0].replacementText).toBe('do not think');
+    expect(coalesced.summary).toBe('Fixed 1 issue');
   });
 });

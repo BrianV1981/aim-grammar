@@ -227,7 +227,7 @@ flowchart LR
 
 | Workspace | Path | Status |
 |---|---|---|
-| Core Engine | `packages/core` | Production (`v1.6.0`, Wheel-of-Fortune iterative multi-pass solver + incremental paragraph-level linting, 79 unit tests) |
+| Core Engine | `packages/core` | Production (`v1.6.0`, Wheel-of-Fortune iterative multi-pass solver + incremental paragraph-level linting, 81 unit tests) |
 | Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.6.0`, `dist/`, `dist-firefox/` w/ AMO `data_collection_permissions`, staged Wheel-of-Fortune Smart Fix, `.zip` & `.xpi` + Store Submission Kit, 56 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
 | VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.6.0`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
 | Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.6.0`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
@@ -238,7 +238,7 @@ flowchart LR
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 135 Vitest unit tests (79 core + 56 extension/desktop)
+npm test                      # Runs all 137 Vitest unit tests (81 core + 56 extension/desktop)
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core + Chromium MV3 extension (apps/extension/dist)
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)

@@ -880,12 +880,15 @@ export async function detectStrayPunctuationWords(
   return issues;
 }
 
-// Suffixes / fragments that frequently appear after an accidental mid-word space
-// (e.g. "cancel ling" -> "cancelling", "method ically" -> "methodically", "work ing" -> "working").
-const ACCIDENTAL_SPLIT_SUFFIX_FRAGMENTS = new Set([
-  'ling', 'ing', 'tion', 'sion', 'ment', 'ness', 'able', 'ible', 'ally', 'ical', 'ically',
-  'ful', 'less', 'ous', 'ive', 'ize', 'ise', 'ity', 'ary', 'ory', 'ance', 'ence', 'ship',
-  'hood', 'ward', 'wards', 'wise', 'ed', 'er', 'est', 'ly', 'ings', 'tions', 'ments',
+// True bound / non-word suffix fragments that frequently appear after an accidental mid-word space
+// (e.g. "cancel ling" -> "canceling", "method ically" -> "methodically", "work ing" -> "working").
+// Strictly excludes standalone English words ("less", "able", "ally", "ship", "ward", "wards",
+// "hood", "wise") so clean prose like "use less", "worth less", "care less", "in ward", "port able"
+// is NEVER corrupted into "useless", "worthless", "careless", "inward", or "portable".
+const STRICT_BOUND_SUFFIX_FRAGMENTS = new Set([
+  'ling', 'ing', 'ings', 'tion', 'tions', 'sion', 'ment', 'ments', 'ness', 'ible',
+  'ical', 'ically', 'ful', 'ous', 'ive', 'ize', 'ise', 'ity', 'ary', 'ory',
+  'ance', 'ence', 'ed', 'er', 'est', 'ly',
 ]);
 
 // Common valid 2-word phrases that should NEVER be collapsed into a single word
@@ -896,14 +899,22 @@ const DO_NOT_JOIN_SPLIT_PAIRS = new Set([
   'set up', 'log in', 'sign up', 'break down', 'follow up', 'check out', 'turn out',
 ]);
 
+// Short prepositions / particles that should not merge with short suffixes ("in er", "on est")
+const SHORT_FUNCTION_LEFT_WORDS = new Set([
+  'in', 'on', 'at', 'by', 'to', 'of', 'or', 'as', 'an', 'up', 'if', 'is', 'it', 'be', 'do', 'go', 'no', 'so', 'we', 'he', 'me', 'my',
+]);
+
 /**
  * Detects accidental mid-word spaces where a single English word was split into two fragments
- * (e.g. "cancel ling" -> "cancelling", "method ically" -> "methodically", "prob ably" -> "probably").
+ * (e.g. "cancel ling" -> "canceling", "method ically" -> "methodically", "hel lo" -> "hello").
  *
- * Strict Do-No-Harm guardrails:
- * - Never merges two high-frequency standalone English words (e.g. "web store", "work day", "back up").
+ * Strict Do-No-Harm guardrails (GRAM-024):
+ * - When BOTH `left` and `right` are valid standalone dictionary words, NEVER merges them
+ *   unless `right` is in `STRICT_BOUND_SUFFIX_FRAGMENTS` (non-standalone bound suffixes + "ling")
+ *   and `left` is not a short function word.
  * - Never merges common English bigrams or known valid two-word phrases.
- * - Requires the joined word `left + right` to be a verified dictionary word.
+ * - Requires the joined word `left + right` (or boundary-deduped US spelling like "canceling")
+ *   to be a verified dictionary word.
  */
 export async function detectAccidentalSplitWords(
   originalText: string,
@@ -939,11 +950,19 @@ export async function detectAccidentalSplitWords(
     // If BOTH tokens are everyday high-frequency English words, never collapse them
     if (leftTier > 0 && rightTier > 0) continue;
 
-    const isLikelyFragment =
-      ACCIDENTAL_SPLIT_SUFFIX_FRAGMENTS.has(rightLower) ||
-      !(await isValidWord(right)) ||
-      !(await isValidWord(left));
-    if (!isLikelyFragment) continue;
+    const leftValid = await isValidWord(left);
+    const rightValid = await isValidWord(right);
+
+    // GRAM-024 strict invariant: if BOTH words are valid standalone dictionary words,
+    // never merge unless `right` is a strict bound suffix fragment (e.g. "ling", "ing", "ment", "ly")
+    // and `left` is a real stem (not a 2-letter function word).
+    if (leftValid && rightValid) {
+      const isStrictBoundSuffix =
+        STRICT_BOUND_SUFFIX_FRAGMENTS.has(rightLower) &&
+        !SHORT_FUNCTION_LEFT_WORDS.has(leftLower) &&
+        leftLower.length >= 3;
+      if (!isStrictBoundSuffix) continue;
+    }
 
     let joined = left + right;
     if (!(await isValidWord(joined))) {

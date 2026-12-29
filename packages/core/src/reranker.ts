@@ -213,6 +213,14 @@ export function shouldPreferSpellCheckOverSplit(
 
 export function matchLeadingCapitalization(source: string, replacement: string): string {
   if (!source || !replacement) return replacement;
+  if (
+    source.length > 1 &&
+    source === source.toUpperCase() &&
+    source !== source.toLowerCase() &&
+    !/^I'(?:m|ve|ll|d)$/i.test(replacement)
+  ) {
+    return replacement.toUpperCase();
+  }
   const first = source[0];
   if (first >= 'A' && first <= 'Z') {
     return replacement[0].toUpperCase() + replacement.slice(1);

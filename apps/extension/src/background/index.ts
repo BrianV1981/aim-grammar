@@ -3,6 +3,7 @@ import {
   AimLinter,
   SystemOneDecisionClient,
   buildHumanAuthorshipReceipt,
+  composeStagedBulkFix,
   computeBulkFix,
   createEmptyLedger,
   filterIssuesByContext,
@@ -40,7 +41,12 @@ import {
   type SlangLookupResult,
   type UserSettings,
 } from '@aim-grammar/core';
-import type { ExtensionRequest, MessageEnvelope, TabCommandMessage } from '../shared/messages.js';
+import type {
+  ExtensionRequest,
+  ExtensionResponseMap,
+  MessageEnvelope,
+  TabCommandMessage,
+} from '../shared/messages.js';
 import {
   clearPrivacyAudit,
   loadPrivacyAudit,
@@ -853,13 +859,15 @@ export async function handleExtensionRequest(
       const stage2Result =
         aiIssues.length > 0
           ? computeBulkFix(stage1Text, resolveOverlappingIssues(aiIssues), 'safe')
-          : { originalText: stage1Text, fixedText: stage1Text, applied: [] };
+          : {
+              originalText: stage1Text,
+              fixedText: stage1Text,
+              applied: [],
+              skipped: [],
+              summary: 'Nothing to bulk fix.',
+            };
 
-      const result = {
-        originalText: request.text,
-        fixedText: stage2Result.fixedText,
-        applied: [...stage1Result.applied, ...stage2Result.applied],
-      };
+      const result = composeStagedBulkFix(stage1Result, stage2Result);
       const appliedGenerativeFix = usedSystem2 && stage2Result.applied.length > 0;
 
       if (result.applied.length > 0 || appliedGenerativeFix) {
@@ -891,7 +899,13 @@ export async function handleExtensionRequest(
           if (examLog) await saveExamSession(examLog);
         });
       }
-      return { result, usedAI, usedSystemOne, aiError };
+      const response: ExtensionResponseMap['SMART_FIX_CONTEXT'] = {
+        result,
+        usedAI,
+        usedSystemOne,
+        aiError,
+      };
+      return response;
     }
 
     case 'FIX_ADVISORY_ISSUE': {
