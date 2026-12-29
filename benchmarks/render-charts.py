@@ -13,8 +13,19 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 RESULTS_DIR = os.path.join(ROOT, "benchmarks", "results")
 ASSETS_DIR = os.path.join(ROOT, "benchmarks", "assets")
 
-with open(os.path.join(ROOT, "package.json"), "r", encoding="utf-8") as _vf:
-    PKG_VERSION = json.load(_vf).get("version", "1.0.2")
+def _detect_benchmark_version():
+    for fname in ("browser-telemetry.json", "system-one-results.json", "inbrowser-ai-results.json"):
+        fpath = os.path.join(RESULTS_DIR, fname)
+        if os.path.exists(fpath):
+            with open(fpath, "r", encoding="utf-8") as _bf:
+                ver = json.load(_bf).get("version")
+                if ver:
+                    return ver
+    with open(os.path.join(ROOT, "package.json"), "r", encoding="utf-8") as _vf:
+        return json.load(_vf).get("version", "1.5.0")
+
+
+PKG_VERSION = _detect_benchmark_version()
 
 os.makedirs(ASSETS_DIR, exist_ok=True)
 
