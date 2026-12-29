@@ -86,7 +86,7 @@ function buildFirefoxSourceZip(rootDir, version, buildInstructions) {
     'test-results',
   ]);
 
-  const rootFiles = ['package.json', 'package-lock.json', 'LICENSE'];
+  const rootFiles = ['package.json', 'package-lock.json', 'tsconfig.base.json', 'LICENSE'];
   const entries = [];
   for (const rel of rootFiles) {
     const abs = resolve(rootDir, rel);
@@ -285,7 +285,14 @@ Files included in this folder:
 - \`community-plugins-entry.json\`
 
 ## Steps to Submit PR to \`obsidianmd/obsidian-releases\`
-1. **Obsidian Release Tag Note:** Obsidian's plugin installer requires the GitHub Release tag to match \`manifest.json\`'s \`version\` string **exactly with no leading \`v\`** (i.e. tag \`${version}\` attaching \`main.js\`, \`manifest.json\`, \`styles.css\`, and \`versions.json\`). You can either push an alias tag \`git tag ${version} v${version} && git push origin ${version}\` on \`BrianV1981/aim-grammar\` (with \`main.js\`, \`manifest.json\`, \`styles.css\` attached) or mirror these 4 files into a dedicated \`BrianV1981/aim-grammar-obsidian\` repo.
+1. **Create the Bare-Version GitHub Release:** Obsidian's plugin installer requires the GitHub Release tag to match \`manifest.json\`'s \`version\` string **exactly with no leading \`v\`** (and note that \`.github/workflows/release.yml\` triggers only on \`v*\` tags). Publish the bare-version release with the required files attached directly from this folder:
+   \`\`\`bash
+   gh release create ${version} main.js manifest.json styles.css versions.json \\
+     --repo BrianV1981/aim-grammar \\
+     --title "${version}" \\
+     --notes "Obsidian Community Plugin release ${version}"
+   \`\`\`
+   *(Alternatively, mirror these 4 files into a dedicated \`BrianV1981/aim-grammar-obsidian\` repo and cut release \`${version}\` there.)*
 2. Fork https://github.com/obsidianmd/obsidian-releases.
 3. Append the JSON object in \`community-plugins-entry.json\` to the end of \`community-plugins.json\`.
 4. Open a PR titled \`Add AIM Grammar plugin\` and check off Obsidian's submission checklist.

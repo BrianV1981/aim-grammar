@@ -192,6 +192,7 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     const sourceEntries = listZipEntries(sourceZip);
     expect(sourceEntries).toContain('package.json');
     expect(sourceEntries).toContain('package-lock.json');
+    expect(sourceEntries).toContain('tsconfig.base.json');
     expect(sourceEntries).toContain('BUILD_INSTRUCTIONS.txt');
     expect(sourceEntries).toContain('packages/core/src/linter.ts');
     expect(sourceEntries).toContain('apps/extension/public/manifest.json');
@@ -204,6 +205,12 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(existsSync(resolve(kitDir, 'vscode-openvsx/PUBLISH_COMMANDS.txt'))).toBe(true);
     expect(existsSync(resolve(kitDir, 'obsidian/versions.json'))).toBe(true);
     expect(existsSync(resolve(kitDir, 'obsidian/community-plugins-entry.json'))).toBe(true);
+    const communityEntry = JSON.parse(
+      readFileSync(resolve(kitDir, 'obsidian/community-plugins-entry.json'), 'utf8'),
+    ) as { description: string };
+    expect(communityEntry.description).not.toMatch(/\bobsidian\b/i);
+    const obsPrGuide = readFileSync(resolve(kitDir, 'obsidian/OBSIDIAN_PR_GUIDE.md'), 'utf8');
+    expect(obsPrGuide).toContain(`gh release create ${version} main.js manifest.json styles.css versions.json`);
 
     const sumLines = readFileSync(resolve(kitDir, 'STORE_KIT_SHA256SUMS.txt'), 'utf8')
       .trim()

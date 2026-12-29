@@ -47,16 +47,21 @@ describe('#71: Store Submission Kit Visual Assets & Obsidian Metadata', () => {
     expect(marqueePromo.colorType).toBe(2);
   });
 
-  it('keeps apps/obsidian/versions.json synchronized with package.json and apps/obsidian/manifest.json', () => {
+  it('keeps apps/obsidian/versions.json synchronized and passes obsidian-plugin-bot manifest rules (GRAM-022)', () => {
     const version = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')).version as string;
     const obsManifest = JSON.parse(
       readFileSync(resolve(repoRoot, 'apps/obsidian/manifest.json'), 'utf8'),
-    ) as { version: string; minAppVersion: string };
+    ) as { id: string; name: string; description: string; version: string; minAppVersion: string };
     const versions = JSON.parse(
       readFileSync(resolve(repoRoot, 'apps/obsidian/versions.json'), 'utf8'),
     ) as Record<string, string>;
 
     expect(obsManifest.version).toBe(version);
     expect(versions[version]).toBe(obsManifest.minAppVersion);
+    // obsidian-plugin-bot rejects IDs, names, or descriptions containing "Obsidian" and requires trailing period
+    expect(obsManifest.id).not.toMatch(/\bobsidian\b/i);
+    expect(obsManifest.name).not.toMatch(/\bobsidian\b/i);
+    expect(obsManifest.description).not.toMatch(/\bobsidian\b/i);
+    expect(obsManifest.description.endsWith('.')).toBe(true);
   });
 });
