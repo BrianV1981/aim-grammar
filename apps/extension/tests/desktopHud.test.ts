@@ -10,7 +10,10 @@ import {
   applyDesktopBulkFix,
   computeDesktopDiffPreview,
   DesktopUndoStack,
+  getDesktopLinterWarmupMs,
+  isDesktopLinterReady,
   isDesktopEndpointAllowed,
+  prewarmDesktopLinter,
   runDesktopLocalOllamaPolish,
 } from '../../desktop/src/hud.js';
 
@@ -19,6 +22,27 @@ const repoRoot = resolve(__dirname, '../../..');
 const desktopDir = resolve(repoRoot, 'apps/desktop');
 
 describe('Phase G (#50): Compiled System-Wide Desktop Hotkey HUD (Tauri v2)', () => {
+  it('eagerly pre-warms Harper WASM on boot so first capture is <100ms and masks Anti-AI-Slop in code blocks (#70)', async () => {
+    const warmupMs = await prewarmDesktopLinter();
+    expect(isDesktopLinterReady()).toBe(true);
+    expect(getDesktopLinterWarmupMs()).toBe(warmupMs);
+    expect(warmupMs).toBeGreaterThanOrEqual(0);
+
+    // First capture after boot pre-warm should already be hot (<100ms)
+    const draftWithCode = [
+      'We should of shipped teh release faster then yesterday.',
+      '```ts\n// delve into a rich tapestry\nconst teh_var = true;\n```',
+    ].join('\n\n');
+
+    const first = await analyzeDesktopDraftAsync(draftWithCode);
+    expect(first.engine).toBe('harper-wasm');
+    expect(first.elapsedMs).toBeLessThan(100);
+    expect(first.issues.some((i) => i.problemText === 'teh')).toBe(true);
+    // Code block contents must NOT trigger Anti-AI-Slop or spelling issues
+    expect(first.issues.some((i) => i.ruleId.startsWith('AiSlop'))).toBe(false);
+    expect(first.issues.some((i) => i.problemText === 'teh_var')).toBe(false);
+  }, 30_000);
+
   it('analyzes drafts with full offline Harper WASM + context rules + Anti-AI-Slop (<200ms warm)', async () => {
     const draft = 'We should of shipped teh release faster then yesterday and delve into a robust tapestry.';
     const syncAnalysis = analyzeDesktopDraft(draft);

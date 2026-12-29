@@ -1,9 +1,9 @@
-# AIM Grammar (`v1.5.0`)
+# AIM Grammar (`v1.5.1`)
 
 > **Own your stack. Don't rent a seat.**
-> Free, MIT-licensed, **Zero-Daemon-by-default**, 100% local-first replacement for Grammarly — runs completely in-browser out of the box (Tier 0 Harper WASM + Tier 1 Chrome Gemini Nano + Tier 2 `CoEdIT-Small` / `T5-Base` WASM, `0 B` post-cache WAN) with optional **Ollama-free local `llama.cpp` (`llama-server :8080/v1`) & LM Studio (`:1234/v1`)**, **1-Token `logprobs` & `d1:3b` System-One Decision Router** (live pause-checking + Smart Fix, **`65.22` Live Hybrid F₀.₅**, `-55.8%` fewer false positives), **Academic Exam-Safe Lock + SHA-256 Zero-AI Proof Receipt**, **Offline Humanity Cadence Meter**, **Stealth/Minimalist HUD**, **In-App Settings User Guide**, and **compiled 3-OS Desktop Hotkey HUD (`Alt+Shift+G`)**. Zero paywalls, zero upsells, zero cloud keylogging (`0 B` verified external egress via Chrome DevTools Protocol).
+> Free, MIT-licensed, **Zero-Daemon-by-default**, 100% local-first replacement for Grammarly — runs completely in-browser out of the box (Tier 0 Harper WASM with **29× faster incremental paragraph linting** + Tier 1 Chrome Gemini Nano + Tier 2 `CoEdIT-Small` / `T5-Base` WASM, `0 B` post-cache WAN) with optional **Ollama-free local `llama.cpp` (`llama-server :8080/v1`) & LM Studio (`:1234/v1`)**, **1-Token `logprobs` & `d1:3b` System-One Decision Router** (live pause-checking + Smart Fix, **`65.22` Live Hybrid F₀.₅**, `-55.8%` fewer false positives), **Academic Exam-Safe Lock + SHA-256 Zero-AI Proof Receipt**, **Offline Humanity Cadence Meter**, **Stealth/Minimalist HUD**, **In-App Settings User Guide**, and **compiled 3-OS Desktop Hotkey HUD (`Alt+Shift+G`, pre-warmed on boot)**. Zero paywalls, zero upsells, zero cloud keylogging (`0 B` verified external egress via Chrome DevTools Protocol).
 
-![AIM Grammar v1.5.0 Live Interactive Walkthrough](./docs/assets/aim-grammar-demo.gif)
+![AIM Grammar v1.5.1 Live Interactive Walkthrough](./docs/assets/aim-grammar-demo.gif)
 
 > **Try It Live (0 B Offline):** Open **[Interactive Browser Playground (`docs/demo/index.html`)](./docs/demo/index.html)** locally in any browser (zero CDN, zero network calls) — or click **Settings → User Guide & Docs** (or the book icon in the toolbar popup) inside the extension for the built-in Interactive Quick-Try Sandbox!
 >
@@ -194,7 +194,7 @@ flowchart LR
 
 ---
 
-## Empirical Highlights (Measured Live on `v1.5.0` — Reproducible via `npm run benchmark`, `benchmark:inbrowser` & `benchmark:systemone`)
+## Empirical Highlights (Tracks 1–6 Live on `v1.5.0` + Perf Track on `v1.5.1` — Reproducible via `npm run benchmark`, `benchmark:inbrowser`, `benchmark:systemone` & `benchmark:perf`)
 
 ![AIM Grammar — Live End-to-End System-One Pareto Frontier & Full 747 Bootstrap Proof](./benchmarks/assets/chart-07-system-one-pareto.png)
 
@@ -211,6 +211,7 @@ flowchart LR
 | **Anti-AI-Slop & Unconfounded Voice Retention** | `0/27` Slop | `0/27` Slop | **`27/27` (`100%`) Slop** | — | — | **`97.3%` Jaccard** vs `83.2%` polish (`+14.1 pts`) |
 | **External WAN Egress (CDP Audit + 100 calls)** | `0 B` | `10,851 B` (`100/100` upsells) | **`0 B`** (`0` canary leaks) | **`0 B`** *(post-cache CDP)* | **`0 B`** (`127.0.0.1` loopback) | **`0 B`** (`127.0.0.1` loopback) |
 | **Airplane-Mode Survival (`offline=true`)** | Core only | `0.0%` Cloud (Self-host JVM OK) | **`100.0%` (`5/5` core features)** | **`100.0%`** *(cached)* | **`100.0%`** (local) | **`100.0%`** (local) |
+| **5,000-Word Incremental Edit (`v1.5.1`, `#70`)** | `225.52 ms` (full) | Cloud RTT | **`7.68 ms` (`29.4×` faster · `99.0%` hit · `15/15` parity)** | N/A | N/A | N/A |
 
 > *Honest Methodological Notes:* `*` `Xenova/t5-base-grammar-correction` (`64.81` GLEU+ / `77.24` F₀.₅ / `25.5 MB` heap / `0 B` post-cache WAN) is a public Hugging Face checkpoint fine-tuned on JFLEG-domain GEC data; `CoEdIT-Small` (`53.68` GLEU+ / `52.31` F₀.₅ / `173.5 ms` / `0 B` WAN) provides an independent out-of-domain Zero-Daemon baseline that also beats LanguageTool Cloud Free (`50.57`/`51.42`). `†` The 1-Token `logprobs` System-1 row (`80.65%` prec / `55.56` F₀.₅ / `6` FPs) was measured via our `logprobs_decisions` adapter over standard OpenAI-compatible loopback `/v1/chat/completions` (`qwen2.5vl:3b` on `127.0.0.1:11434`; wire-protocol-identical across `llama.cpp` `llama-server :8080/v1`, LM Studio `:1234/v1`, and Ollama — zero `/v1/systemone` dependency). Automated live HTTP tests used LanguageTool's official Free public API (`v6.9-SNAPSHOT`, `$0/yr`); LanguageTool Premium (`$69.90/yr`) adds extra style rules and AI paraphrasing not evaluated via the public endpoint. For `#52` ([`benchmarks/BLIND_HUMAN_STUDY.md`](./benchmarks/BLIND_HUMAN_STUDY.md), currently `on-hold`), all 40 AIM Grammar `v1.5.0` Tier 0 baseline drafts are generated in [`benchmarks/blind-study/captures-template.json`](./benchmarks/blind-study/captures-template.json) with competitor slots strictly `null` (zero scraping, zero fabricated numbers).
 
@@ -222,22 +223,22 @@ flowchart LR
 
 ---
 
-## Workspaces (`v1.5.0`)
+## Workspaces (`v1.5.1`)
 
 | Workspace | Path | Status |
 |---|---|---|
-| Core Engine | `packages/core` | Production (`v1.5.0`, 69 unit tests) |
-| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.5.0`, `dist/`, `dist-firefox/`, `.zip` & `.xpi` store bundles, built-in Settings User Guide & Ollama-Free AI / System-One Router UI, 51 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
-| VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.5.0`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
-| Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.5.0`, `main.js` + `manifest.json` + `styles.css` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
-| Tauri v2 Desktop Hotkey HUD | `apps/desktop` | Compiled native tray app (`v1.5.0`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
+| Core Engine | `packages/core` | Production (`v1.5.1`, incremental paragraph-level linting, 74 unit tests) |
+| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.5.1`, `dist/`, `dist-firefox/`, `.zip` & `.xpi` store bundles, built-in Settings User Guide & Ollama-Free AI / System-One Router UI, 52 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
+| VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.5.1`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
+| Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.5.1`, `main.js` + `manifest.json` + `styles.css` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
+| Tauri v2 Desktop Hotkey HUD | `apps/desktop` | Compiled native tray app (`v1.5.1`, boot-time Harper WASM pre-warm `60.6 ms` first capture / `19.3 ms` warm, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
 
 ## Quick Start
 
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 120 Vitest unit tests (69 core + 51 extension/desktop)
+npm test                      # Runs all 126 Vitest unit tests (74 core + 52 extension/desktop)
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core + Chromium MV3 extension (apps/extension/dist)
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)
@@ -246,6 +247,7 @@ npm run test:e2e              # Live Playwright Chromium MV3 smoke + 5-engine ri
 npm run benchmark             # Reproduces Tracks 1-4 (JFLEG + Hostile Corpus + CDP telemetry + charts)
 npm run benchmark:inbrowser   # Reproduces Track 5 Zero-Ollama In-Browser AI benchmarks + chart-06
 npm run benchmark:systemone   # Reproduces Track 6 Do-No-Harm Precision & System-One (d1:3b) Hybrid S1->S2 benchmarks
+npm run benchmark:perf        # Reproduces Incremental Paragraph Linting (29.4x on 5,000w) & WASM Pre-Warm benchmarks
 ```
 
 ### Load Unpacked / Install
@@ -255,7 +257,7 @@ npm run benchmark:systemone   # Reproduces Track 6 Do-No-Harm Precision & System
 - **Built-In User Guide:** Open the extension toolbar popup and click the **book icon** (or **Settings → User Guide & Docs**), or read [`docs/USER_GUIDE.md`](./docs/USER_GUIDE.md).
 
 ## Honest Limitations (Where Incumbents Still Lead)
-- **Broad non-English grammar coverage:** AIM Grammar (`v1.5.0`) ships English (5 dialects) plus opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs (`#53`) covering accents, contractions, common typos, and core grammar rules with `0 B` network egress; LanguageTool (30+ languages) and Grammarly Pro (20+ languages) still offer deeper morphology and wider language coverage.
+- **Broad non-English grammar coverage:** AIM Grammar (`v1.5.1`) ships English (5 dialects) plus opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs (`#53`) covering accents, contractions, common typos, and core grammar rules with `0 B` network egress; LanguageTool (30+ languages) and Grammarly Pro (20+ languages) still offer deeper morphology and wider language coverage.
 - **Mobile keyboards & native Office add-ins:** Grammarly, LanguageTool, and ProWritingAid offer mature mobile keyboards and deep MS Word/Scrivener plugins; AIM Grammar provides cross-platform browser extensions, VS Code/Obsidian plugins, and our compiled Tauri v2 Desktop Hotkey HUD (`Alt+Shift+G`) for native desktop apps.
 
 ## License

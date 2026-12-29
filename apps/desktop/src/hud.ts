@@ -36,19 +36,59 @@ export interface DesktopOllamaOptions {
 }
 
 let sharedLinterPromise: Promise<AimLinter> | null = null;
+let prewarmPromise: Promise<number> | null = null;
+let desktopLinterReady = false;
+let desktopLinterWarmupMs: number | null = null;
 
 async function getDesktopLinter(): Promise<AimLinter> {
   if (!sharedLinterPromise) {
     sharedLinterPromise = (async () => {
       const linter = new AimLinter({ binary });
       await linter.setup();
+      desktopLinterReady = true;
       return linter;
     })().catch((err) => {
       sharedLinterPromise = null;
+      desktopLinterReady = false;
       throw err;
     });
   }
   return sharedLinterPromise;
+}
+
+export function isDesktopLinterReady(): boolean {
+  return desktopLinterReady;
+}
+
+export function getDesktopLinterWarmupMs(): number | null {
+  return desktopLinterWarmupMs;
+}
+
+/**
+ * Eagerly compiles and JIT-warms Harper WASM on Desktop HUD boot (while the tray window
+ * stays hidden) so the user's very first `Alt+Shift+G` capture completes in ~15–30 ms
+ * instead of paying a ~1,000 ms cold-start penalty.
+ */
+export async function prewarmDesktopLinter(): Promise<number> {
+  if (desktopLinterReady && desktopLinterWarmupMs !== null) {
+    return desktopLinterWarmupMs;
+  }
+  if (!prewarmPromise) {
+    prewarmPromise = (async () => {
+      const t0 = performance.now();
+      const linter = await getDesktopLinter();
+      await linter.lint('Warmup sentence.');
+      linter.clearCache();
+      desktopLinterReady = true;
+      desktopLinterWarmupMs = Math.round((performance.now() - t0) * 10) / 10;
+      return desktopLinterWarmupMs;
+    })().catch((err) => {
+      prewarmPromise = null;
+      desktopLinterReady = false;
+      throw err;
+    });
+  }
+  return prewarmPromise;
 }
 
 /**
@@ -93,12 +133,10 @@ export async function analyzeDesktopDraftAsync(
   }
   try {
     const linter = await getDesktopLinter();
-    const harperIssues = await linter.lint(text, {
+    const issues = await linter.lint(text, {
+      antiAiSlop: true,
       styleCartridges: styleCartridges.length > 0 ? [...styleCartridges] : undefined,
     });
-    const disabled = new Set<string>();
-    const slopIssues = runAiSlopRules(text, text, disabled);
-    const issues = resolveOverlappingIssues([...harperIssues, ...slopIssues]);
     return {
       issues,
       stats: computeReadabilityStats(text),

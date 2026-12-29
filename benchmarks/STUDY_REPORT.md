@@ -193,6 +193,18 @@ Raw outputs: [`results/system-one-results.json`](./results/system-one-results.js
 
 ---
 
+## 5d. Performance Addendum (`v1.5.1`, `#70`) — Incremental Paragraph-Level Linting & Desktop HUD Boot Pre-Warm
+
+Raw outputs: [`results/incremental-perf-results.json`](./results/incremental-perf-results.json) (reproducible via `npm run benchmark:perf` and `python3 apps/desktop/scripts/e2e-hud.py`).
+
+| Workload (`v1.5.1`, Live Measured) | Full-Doc Median (p95) | Incremental Median (p95) | Speedup | Cache Hit Rate | Exact Parity | External WAN |
+|---|---:|---:|---:|---:|---:|---:|
+| **1,533-word technical doc** (`27` paras, `15` single-para edits) | `65.15 ms` (`73.03 ms`) | **`9.04 ms`** (`10.55 ms`) | **`7.2×`** | `96.7%` | **`15/15`** (`100%`) | **`0 B`** |
+| **5,047-word technical doc** (`89` paras, `15` single-para edits) | `225.52 ms` (`242.94 ms`) | **`7.68 ms`** (`10.45 ms`) | **`29.4×`** | `99.0%` | **`15/15`** (`100%`) | **`0 B`** |
+| **Desktop HUD Boot Pre-Warm** (`e2e-hud.py`, hidden tray boot) | `1,015.1 ms` *(cold boot)* | **`60.6 ms`** *(first capture)* / **`19.3 ms`** *(warm)* | **`16.8×`** | — | `100%` | **`0 B`** |
+
+---
+
 ## 6. Verified Economic & Capability Comparison (Verified `2026-12-28`)
 
 ![Economic Reality — Annual TCO Comparison](./assets/chart-04-tco-pricing.png)
@@ -223,4 +235,5 @@ npm run build
 npm run benchmark
 npm run benchmark:inbrowser
 npm run benchmark:systemone
+npm run benchmark:perf
 ```

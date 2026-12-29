@@ -68,17 +68,32 @@ def main() -> int:
 
             page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="networkidle")
 
+            # Verify eager boot-time Harper WASM pre-warm completes while input is still empty
+            page.wait_for_function(
+                "() => document.documentElement.dataset.wasmReady === 'true'",
+                timeout=15000,
+            )
+            boot_warmup_ms = float(
+                page.evaluate("() => document.documentElement.dataset.wasmWarmupMs || '0'")
+            )
+
+            # Measure VERY FIRST draft capture latency (must already be hot, <300ms vs ~1,050ms cold)
             sample = "We should of shipped teh release faster then yesterday."
             textarea = page.locator("#hud-input")
+            t_first = time.perf_counter()
             textarea.fill(sample)
 
-            # Wait for Harper WASM pass to complete
             page.wait_for_function(
                 """() => {
                     const el = document.getElementById('hud-stats');
-                    return el && el.textContent && el.textContent.includes('Harper WASM');
+                    const chips = document.querySelectorAll('#hud-issues .issue-chip');
+                    return el && el.textContent && el.textContent.includes('Harper WASM') && chips.length >= 2;
                 }""",
-                timeout=15000,
+                timeout=5000,
+            )
+            first_capture_ms = (time.perf_counter() - t_first) * 1000.0
+            assert first_capture_ms < 300, (
+                f"First capture after boot pre-warm took too long: {first_capture_ms:.1f}ms"
             )
 
             # Measure warm local analysis latency (<200ms requirement)
@@ -124,7 +139,8 @@ def main() -> int:
         return 1
 
     print(
-        f"[aim-grammar-desktop] E2E PASS — Harper WASM HUD warm={warm_ms:.1f}ms, "
+        f"[aim-grammar-desktop] E2E PASS — boot_prewarm={boot_warmup_ms:.1f}ms, "
+        f"first_capture={first_capture_ms:.1f}ms, warm={warm_ms:.1f}ms, "
         f"diff+Undo verified, 6 themes verified, 0 B external WAN egress."
     )
     return 0

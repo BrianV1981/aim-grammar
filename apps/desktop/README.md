@@ -1,11 +1,11 @@
 # AIM Grammar — System-Wide Desktop Hotkey HUD (`apps/desktop`)
 
-Native **Tauri v2** system-tray binary bringing AIM Grammar's offline Harper WASM + 21 deterministic context rules + Anti-AI-Slop Shield + Tone Radar + optional local loopback Ollama polish to **any native desktop application** (Slack, Discord, Microsoft Word, Outlook, Apple Notes, Terminal, IDEs) with **`0 B` WAN egress**.
+Native **Tauri v2** system-tray binary bringing AIM Grammar's offline Harper WASM + 29 deterministic context rules + Anti-AI-Slop Shield + Tone Radar + optional local loopback Ollama polish to **any native desktop application** (Slack, Discord, Microsoft Word, Outlook, Apple Notes, Terminal, IDEs) with **`0 B` WAN egress**.
 
 ## Key Capabilities
 - **Global Hotkey (`Alt+Shift+G`):** Captures current clipboard text while snapshotting your prior clipboard (`aim-grammar-hud-core::ClipboardSession`), opens the frameless always-on-top HUD, and lets you fix & restore cleanly.
 - **Native System Tray:** Runs unobtrusively in the OS tray with left-click toggle, `Capture & Check Clipboard`, and close-to-tray behavior.
-- **`<55ms` Warm Local Analysis:** Bundles `@aim-grammar/core` + inlined Harper WASM (`dist/app.js`), red/green word-level diff preview, non-destructive `Undo` (`Ctrl+Z`), and all 6 AIM-Connect V4 themes.
+- **Eager Boot Pre-Warm & `<25ms` Warm Local Analysis:** Compiles and JIT-warms Harper WASM (`dist/app.js`) silently while hidden in the tray (`~1.0s` background boot), delivering **`~60 ms` first `Alt+Shift+G` capture** and **`~19 ms` warm** local analysis with incremental paragraph caching, red/green word-level diff preview, non-destructive `Undo` (`Ctrl+Z`), and all 6 AIM-Connect V4 themes.
 - **Strict `0 B` WAN Firewall:** Enforced at three layers — Tauri CSP (`connect-src http://127.0.0.1:* http://localhost:*`), Rust `is_loopback_endpoint()`, and TypeScript `isDesktopEndpointAllowed()`.
 
 ## Local Development & Compilation

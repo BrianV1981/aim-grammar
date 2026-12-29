@@ -4,6 +4,7 @@ import {
   applyDesktopBulkFix,
   computeDesktopDiffPreview,
   DesktopUndoStack,
+  prewarmDesktopLinter,
   runDesktopLocalOllamaPolish,
   type DesktopHudAnalysis,
 } from './hud.js';
@@ -375,6 +376,21 @@ function initHudApp(): void {
 
   updateUndoButton();
   void runAnalysis();
+
+  // Eagerly pre-warm Harper WASM on boot while the tray window sits hidden so the
+  // very first Alt+Shift+G press runs at warm speed (~15-30ms) with 0 B WAN egress.
+  document.documentElement.dataset.wasmReady = 'false';
+  void prewarmDesktopLinter()
+    .then((warmupMs) => {
+      document.documentElement.dataset.wasmReady = 'true';
+      document.documentElement.dataset.wasmWarmupMs = String(warmupMs);
+      if (statusEl && (!input.value.trim() || statusEl.textContent?.startsWith('Ready'))) {
+        statusEl.textContent = `Ready · Harper WASM pre-warmed (${warmupMs}ms) · Alt+Shift+G`;
+      }
+    })
+    .catch(() => {
+      document.documentElement.dataset.wasmReady = 'fallback';
+    });
 }
 
 if (typeof document !== 'undefined') {
