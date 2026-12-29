@@ -729,6 +729,293 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     },
     safeForBulkFix: true,
   },
+  // --- v1.7.0 (#76) Keyboard-Physics & Corpus-Proven Deterministic Rules ---
+  {
+    ruleId: 'ContextShiftHoldFatFinger',
+    lintKind: 'Typo',
+    category: 'spelling',
+    regex: /\b(WEe|TRhe|TRhis|SDo|DSo)\b/g,
+    getReplacement: (m) => {
+      switch (m[1]) {
+        case 'WEe':
+          return 'We';
+        case 'TRhe':
+          return 'The';
+        case 'TRhis':
+          return 'This';
+        case 'SDo':
+          return 'So';
+        case 'DSo':
+          return 'Do';
+        default:
+          return null;
+      }
+    },
+    message: (m, rep) => `Shift-hold double-key typo: did you mean "${rep}" instead of "${m[1]}"?`,
+    lesson: {
+      title: 'Shift-Hold Double-Key Typo',
+      summary: 'Holding Shift while brushing an adjacent key produces tokens like "WEe", "TRhe", "SDo", or "DSo".',
+      whyItMatters: 'Standard spellcheckers mis-correct "WEe" to "Wee" or leave "TRhe" mangled.',
+      tip: 'Release Shift after the first letter.',
+      examples: [{ wrong: 'DSo you think this works?', right: 'Do you think this works?' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextShiftHoldIU',
+    lintKind: 'Typo',
+    category: 'spelling',
+    regex:
+      /\b(IU)\s+(can|could|will|would|have|had|need|want|think|thought|am|was|did|do|don't|dont|didn't|didnt|should|might|may|must|just|also|already|really|only|still|never|always|got|know|see|feel|like|love|hope|plan|tried|try|made|make|built|build|used|use|ran|run|sent|send|found|find|kept|keep|told|tell|asked|ask|put|gave|give|took|take|went|go|came|come)\b/g,
+    getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
+    getReplacement: () => 'I',
+    message: () => 'Adjacent-key typo: did you mean "I" instead of "IU"?',
+    lesson: {
+      title: 'Adjacent-Key "IU" → "I"',
+      summary: 'Pressing "I" and "U" together while holding Shift produces "IU" before a verb.',
+      whyItMatters: 'Standard spellcheckers skip "IU" as an acronym.',
+      tip: 'Replace "IU" with "I" when followed by a verb.',
+      examples: [{ wrong: 'IU would refund them.', right: 'I would refund them.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextSingleCharOToTo',
+    lintKind: 'Typo',
+    category: 'spelling',
+    regex:
+      /\b(trying|want|wants|wanted|wanting|need|needs|needed|needing|going|have|has|had|able|used|ready|supposed|started|hoping|planning|meant|expected|likely|easy|hard|how|way|time|order)\s+(o)\s+([a-z]{2,})\b/gi,
+    getTargetSpan: middleWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'to'),
+    message: () => 'Dropped "t": did you mean "to" instead of "o"?',
+    lesson: {
+      title: 'Dropped "t" in Infinitive "to"',
+      summary: 'Fast typing can drop the "t" in "to", leaving a lone "o" that spellcheckers wrongly turn into "Of".',
+      whyItMatters: 'Restoring "to" keeps the infinitive intact.',
+      tip: 'After verbs like "trying", "want", or "need", use "to".',
+      examples: [{ wrong: 'I am trying o balance the list.', right: 'I am trying to balance the list.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextSingleCharFToOf',
+    lintKind: 'Typo',
+    category: 'spelling',
+    regex:
+      /\b(all|one|out|most|part|kind|sort|lot|lots|none|some|half|rest|both|each|type|piece|bit|end|top|front|back|side|middle)\s+(f)\s+(the|this|that|these|those|them|us|it|my|our|your|his|her|their|a|an)\b/gi,
+    getTargetSpan: middleWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'of'),
+    message: () => 'Dropped "o": did you mean "of" instead of "f"?',
+    lesson: {
+      title: 'Dropped "o" in Preposition "of"',
+      summary: 'Dropping the "o" in "of" leaves a stray "f" that spellcheckers mis-correct to "I".',
+      whyItMatters: 'Phrases like "all of this" and "one of the" require "of".',
+      tip: 'Replace lone "f" with "of" between quantifiers and determiners.',
+      examples: [{ wrong: 'Lock all f this in.', right: 'Lock all of this in.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextAeToAre',
+    lintKind: 'Typo',
+    category: 'spelling',
+    regex:
+      /\b(?:(you|we|they|there|these|those|who|what|where|why|how|people|things|agents|models|tests|files|issues)\s+(ae)|(ae)\s+(we|you|they|there|these|those|going|trying|using|tracking|working|running|seeing|getting|doing|making|building|still|not|all|both|ready|sure|able|here))\b/gi,
+    getTargetSpan: (m) => {
+      if (m[2]) {
+        const start = m.index + m[0].length - m[2].length;
+        return { start, end: start + m[2].length };
+      }
+      return { start: m.index, end: m.index + m[3].length };
+    },
+    getReplacement: (m) => preserveCase(m[2] || m[3], 'are'),
+    message: () => 'Dropped "r": did you mean "are" instead of "ae"?',
+    lesson: {
+      title: 'Dropped "r" in "are" ("ae" → "are")',
+      summary: 'Typing "ae" next to a subject or verb is a dropped-"r" typo for "are".',
+      whyItMatters: 'Basic spellcheckers turn "ae" into "a".',
+      tip: 'Use "are" after plural subjects or before "we/you/they".',
+      examples: [{ wrong: 'Make sure you ae using the latest version.', right: 'Make sure you are using the latest version.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextOuToOut',
+    lintKind: 'Typo',
+    category: 'spelling',
+    regex:
+      /\b(check|work|figure|find|roll|knock|pull|reach|stand|turn|run|get|go|come|put|take|give|let|build|flesh|map|lay|test|swap|print|clear|clean|sort|iron|hash|play|hang|miss|opt|call|try|point|break|leave|lock|cut|pick|carry|pass|bring|send|fill|hand|pay|sell|set|start|stay|keep|hold|look|watch|speak|read|write|talk|think|hear|know|see|help|move|drop|ship|push|split|back|step|zoom|fade|time|log|sign|everything|anything|something|it|them|this|that)\s+(ou)(?=\s*(?:[.,;!?]|$|\b(?:and|or|but|so|to|for|of|in|on|with|from|the|a|an|if|when|before|after|now|here|there|yet|soon|first|next|as|by)\b))/gi,
+    getTargetSpan: secondWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'out'),
+    message: () => 'Dropped "t": did you mean "out" instead of "ou"?',
+    lesson: {
+      title: 'Dropped "t" in "out" ("ou" → "out")',
+      summary: 'After phrasal verbs or pronouns ("check everything ou"), "ou" is a dropped-"t" typo for "out".',
+      whyItMatters: 'Spellcheckers otherwise guess "of" instead of "out".',
+      tip: 'Add the trailing "t": "out".',
+      examples: [{ wrong: 'Can you check everything ou?', right: 'Can you check everything out?' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextNtToNot',
+    lintKind: 'Typo',
+    category: 'spelling',
+    regex:
+      /\b(do|does|did|is|are|was|were|can|could|will|would|should|might|must|have|has|had)\s+(nt)\b/gi,
+    getTargetSpan: secondWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'not'),
+    message: () => 'Dropped "o": did you mean "not" instead of "nt"?',
+    lesson: {
+      title: 'Dropped "o" in "not" ("nt" → "not")',
+      summary: 'After an auxiliary verb ("does nt", "can nt"), "nt" is a typo for "not".',
+      whyItMatters: 'Basic spellcheckers wrongly suggest "NT".',
+      tip: 'Write "not" (or attach the contraction "doesn\'t").',
+      examples: [{ wrong: 'It does nt exist yet.', right: 'It does not exist yet.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextOtToOut',
+    lintKind: 'Typo',
+    category: 'spelling',
+    regex: /\b(ot)\s+(there|of|here|now|yet|loud|side|front|back|west|east)\b/gi,
+    getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
+    getReplacement: (m) => preserveCase(m[1], 'out'),
+    message: () => 'Dropped "u": did you mean "out" instead of "ot"?',
+    lesson: {
+      title: 'Dropped "u" in "out" ("ot there" → "out there")',
+      summary: 'Before directional words like "there", "here", or "of", "ot" is a dropped-"u" typo for "out".',
+      whyItMatters: 'Spellcheckers otherwise turn "ot" into "OT" or "Of".',
+      tip: 'Use "out" before "there" or "of".',
+      examples: [{ wrong: 'Get our brand ot there.', right: 'Get our brand out there.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextEtToEtc',
+    lintKind: 'Typo',
+    category: 'spelling',
+    regex: /,\s+(et)\.(?=\s|$)/g,
+    getTargetSpan: (m) => {
+      const start = m.index + m[0].indexOf(m[1]);
+      return { start, end: start + m[1].length + 1 };
+    },
+    getReplacement: () => 'etc.',
+    message: () => 'Missing "c": did you mean "etc." instead of "et."?',
+    lesson: {
+      title: 'Abbreviation "etc." ("et." → "etc.")',
+      summary: 'At the end of a comma-separated list, "et." is a typo for "etc.".',
+      whyItMatters: 'Standard spellcheckers turn "et" into "ET".',
+      tip: 'Include the "c": "etc.".',
+      examples: [{ wrong: 'Clear out games, apps, et.', right: 'Clear out games, apps, etc.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextWthToWith',
+    lintKind: 'Typo',
+    category: 'spelling',
+    regex:
+      /\b(work|working|worked|deal|dealing|phone|talk|talking|chat|start|starting|go|going|come|coming|help|sync|synced|run|running|build|building|built|use|using|used|play|playing|stick|agree|done|paired|compared|compatible|integrated|ship|shipped|bundled|loaded|filled|packed|happy|fine|okay|ok|good|wrong|problem|issue|trouble)\s+(wth)\b/gi,
+    getTargetSpan: secondWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'with'),
+    message: () => 'Dropped "i": did you mean "with" instead of "wth"?',
+    lesson: {
+      title: 'Preposition "with" ("wth" → "with")',
+      summary: 'After verbs or nouns that take a preposition ("phone wth", "work wth"), "wth" is a dropped-"i" typo for "with".',
+      whyItMatters: 'Preserves casual slang when standalone while fixing clear preposition typos.',
+      tip: 'Add the "i": "with".',
+      examples: [{ wrong: 'A business phone wth that app installed.', right: 'A business phone with that app installed.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextMisrankedCommonTypos',
+    lintKind: 'Typo',
+    category: 'spelling',
+    regex: /\b(calander|leage|wheras|gameplan|tweek|tweeks|tweeking|tweeked|ingame)\b/gi,
+    getReplacement: (m) => {
+      const map: Record<string, string> = {
+        calander: 'calendar',
+        leage: 'league',
+        wheras: 'whereas',
+        gameplan: 'game plan',
+        tweek: 'tweak',
+        tweeks: 'tweaks',
+        tweeking: 'tweaking',
+        tweeked: 'tweaked',
+        ingame: 'in-game',
+      };
+      const target = map[m[1].toLowerCase()];
+      return target ? preserveCase(m[1], target) : null;
+    },
+    message: (m, rep) => `Did you mean "${rep}" instead of "${m[1]}"?`,
+    lesson: {
+      title: 'Commonly Mis-Ranked Spelling Slip',
+      summary: 'Resolves high-frequency vowel-drop and compound typos that generic dictionaries mis-rank (e.g. "calander" → "calendar", not "colander").',
+      whyItMatters: 'Generic edit distance picks rarer dictionary lookalikes like "colander" or "leave".',
+      tip: 'Double-check dropped vowels in everyday nouns and conjunctions.',
+      examples: [{ wrong: 'Check the team calander and gameplan.', right: 'Check the team calendar and game plan.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextDoubledWord',
+    lintKind: 'Repetition',
+    category: 'grammar',
+    regex: /\b([a-z]{2,})[ \t]+(\1)\b/gi,
+    guard: (match) => {
+      const w1 = match[1];
+      const w2 = match[2];
+      const lower = w1.toLowerCase();
+      // Allow grammatical doubles ("had had", "that that") and intentional exclamations/names
+      if (
+        lower === 'had' ||
+        lower === 'that' ||
+        lower === 'blah' ||
+        lower === 'ha' ||
+        lower === 'bye' ||
+        lower === 'no' ||
+        lower === 'yes' ||
+        lower === 'too' ||
+        lower === 'very' ||
+        lower === 'really' ||
+        lower === 'so' ||
+        lower === 'etc'
+      ) {
+        return false;
+      }
+      // Skip Title Case repeated proper nouns/headings ("Adam Adam", "Channel Channel", "Mike Mike")
+      const cap1 = w1[0] >= 'A' && w1[0] <= 'Z';
+      const cap2 = w2[0] >= 'A' && w2[0] <= 'Z';
+      if (cap1 && cap2) return false;
+      // Skip ALL-CAPS
+      if (w1 === w1.toUpperCase() || w2 === w2.toUpperCase()) return false;
+      return true;
+    },
+    getReplacement: (m) => m[1],
+    message: (m) => `Accidental repeated word: "${m[1]} ${m[2]}" → "${m[1]}".`,
+    lesson: {
+      title: 'Accidental Repeated Word',
+      summary: 'Remove the accidentally duplicated word.',
+      whyItMatters: 'Fast typing often duplicates short modals, verbs, or pronouns like "can can" or "it it".',
+      tip: 'Delete the extra copy.',
+      examples: [{ wrong: 'Maybe we can can flag those.', right: 'Maybe we can flag those.' }],
+    },
+    safeForBulkFix: true,
+  },
 ];
 
 /**
@@ -784,17 +1071,24 @@ export function runContextGrammarRules(
   return issues;
 }
 
+const KNOWN_FILE_EXTS_OR_TLDS = new Set([
+  'js', 'ts', 'tsx', 'jsx', 'mjs', 'cjs', 'py', 'md', 'json', 'yaml', 'yml', 'toml',
+  'html', 'css', 'scss', 'sh', 'ps1', 'cmd', 'bat', 'rs', 'go', 'sql', 'db', 'sqlite',
+  'txt', 'csv', 'tsv', 'log', 'xml', 'svg', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf',
+  'zip', 'xpi', 'vsix', 'deb', 'exe', 'msi', 'dmg', 'wasm', 'onnx', 'php', 'lock', 'env',
+  'com', 'org', 'net', 'io', 'ai', 'dev', 'app', 'gov', 'edu', 'co', 'uk', 'us', 'me',
+]);
+
 /**
- * Detects stray semicolons or commas embedded inside or directly between words:
- * 1. Merged single word ("comp;laints" -> "complaints", "com,parisons" -> "comparisons")
- * 2. Adjacent-key semicolon contraction slip ("don;t" -> "don't", "it;s" -> "it's")
- * 3. Missing space around stray semicolon between two valid words ("the;morning" -> "the morning")
- *
- * Guardrails:
- * - Skips HTML entities ("&amp;foo").
- * - For commas ("left,right"), ONLY merges into "leftright" when "leftright" is a valid word AND
- *   NOT both halves are valid standalone words (so real comma lists like "red,blue" or "yes,no"
- *   are never falsely merged).
+ * Detects stray semicolons/commas embedded inside words, QWERTY `;`->`p`/`l`/`o` substitutions,
+ * right-hand trailing `,m` rolls, and missing spaces after commas or sentence-ending periods:
+ * 1. Merged single word ("comp;laints" -> "complaints", "l;ike" -> "like", "possibl;e" -> "possible",
+ *    "com,parisons" -> "comparisons", "m,y" -> "my", "m,ove" -> "move")
+ * 2. QWERTY semicolon-for-letter substitution ("com;letely" -> "completely")
+ * 3. Adjacent-key semicolon contraction slip ("don;t" -> "don't", "it;s" -> "it's")
+ * 4. Right-hand trailing `,m` key roll ("now,m " -> "now, ", "but,m " -> "but, ")
+ * 5. Missing space around stray semicolon between two valid words ("the;morning" -> "the morning")
+ * 6. Missing space after comma ("rules,proceduers" -> "rules, proceduers") or period ("out.Depending" -> "out. Depending")
  */
 export async function detectStrayPunctuationWords(
   originalText: string,
@@ -804,54 +1098,110 @@ export async function detectStrayPunctuationWords(
 ): Promise<GrammarIssue[]> {
   if (disabledRules.has('StrayInWordPunctuation')) return [];
   const issues: GrammarIssue[] = [];
-  const regex = /\b([A-Za-z]{2,})([;,])([A-Za-z]{1,})\b/g;
+  const regex = /\b([A-Za-z]{1,})([;,])([A-Za-z]{1,})\b/g;
   let match: RegExpExecArray | null;
 
   while ((match = regex.exec(maskedText)) !== null) {
     const start = match.index;
     const end = match.index + match[0].length;
-    // Skip HTML entities like "&nbsp;word" or "&amp;foo"
-    if (start > 0 && maskedText[start - 1] === '&') continue;
+    // Skip HTML entities ("&nbsp;word"), brace globs ("{ts,test}"), or parenthesized arg lists ("(h,c)")
+    const prevChar = start > 0 ? maskedText[start - 1] : '';
+    const nextChar = end < maskedText.length ? maskedText[end] : '';
+    if (prevChar === '&' || prevChar === '{' || nextChar === '}' || prevChar === '(' || nextChar === ')') {
+      continue;
+    }
 
     const left = match[1];
     const punct = match[2];
     const right = match[3];
     const problemText = originalText.slice(start, end);
     const healed = left + right;
+    const healedLower = healed.toLowerCase();
 
     let replacement: string | null = null;
     let message = '';
     let lessonTitle = '';
 
     if (punct === ',') {
-      // Mid-word stray comma (e.g. "com,parisons" -> "comparisons", "som,ething" -> "something").
-      // Never merge if both halves are already valid standalone words (e.g. "red,blue", "yes,no").
-      if (right.length >= 2 && (await isValidWord(healed))) {
-        const leftValid = await isValidWord(left);
-        const rightValid = await isValidWord(right);
+      // 1. Trailing ",m" right-hand fat-finger roll ("now,m " -> "now, ", "but,m " -> "but, ")
+      if (
+        right === 'm' &&
+        left.length >= 2 &&
+        (nextChar === '' || /[\s.!?;:)]/.test(nextChar)) &&
+        (await isValidWord(left.toLowerCase())) &&
+        !(await isValidWord(healedLower))
+      ) {
+        replacement = `${left},`;
+        message = `Accidental "m" after comma in "${problemText}": did you mean "${replacement}"?`;
+        lessonTitle = `Remove the stray "m" after the comma: "${problemText}" → "${replacement}".`;
+      } else if (left.length >= 2 && right.length >= 2 && (await isValidWord(healedLower))) {
+        // 2. Mid-word stray comma ("com,parisons" -> "comparisons", "sam,e" -> "same")
+        const leftValid = await isValidWord(left.toLowerCase());
+        const rightValid = await isValidWord(right.toLowerCase());
         if (!leftValid || !rightValid) {
           replacement = healed;
           message = `Stray comma inside "${problemText}": did you mean "${healed}"?`;
           lessonTitle = `Remove the accidental comma inside "${healed}".`;
         }
+      } else if (
+        (left.length === 1 || right.length === 1) &&
+        healed.length >= 2 &&
+        getWordFrequencyTier(healedLower) > 0 &&
+        (await isValidWord(healedLower))
+      ) {
+        // 3. 1-char tail/head stray comma ("m,y" -> "my", "m,e" -> "me", "m,ove" -> "move", "sam,e" -> "same")
+        const leftValid = left.length >= 2 && (await isValidWord(left.toLowerCase()));
+        const rightValid = right.length >= 2 && (await isValidWord(right.toLowerCase()));
+        if (!leftValid || !rightValid) {
+          replacement = healed;
+          message = `Stray comma inside "${problemText}": did you mean "${healed}"?`;
+          lessonTitle = `Remove the accidental comma inside "${healed}".`;
+        }
+      } else if (
+        left.length >= 3 &&
+        right.length >= 3 &&
+        prevChar !== '/' &&
+        nextChar !== '/' &&
+        nextChar !== '.' &&
+        !(await isValidWord(healedLower))
+      ) {
+        // 4. Missing space after comma ("rules,proceduers" -> "rules, proceduers", "emails,calendar" -> "emails, calendar")
+        replacement = `${left}, ${right}`;
+        message = `Missing space after comma in "${problemText}": did you mean "${replacement}"?`;
+        lessonTitle = `Insert a space after the comma: "${problemText}" → "${replacement}".`;
       }
-    } else if (right.length >= 2 && (await isValidWord(healed))) {
-      replacement = healed;
-      message = `Stray semicolon inside "${problemText}": did you mean "${healed}"?`;
-      lessonTitle = `Remove the accidental semicolon inside "${healed}".`;
-    } else if (right.length <= 2 && (await isValidWord(`${left}'${right}`))) {
-      replacement = `${left}'${right}`;
-      message = `Stray semicolon instead of apostrophe in "${problemText}": did you mean "${replacement}"?`;
-      lessonTitle = `Replace the accidental semicolon with an apostrophe: "${replacement}".`;
-    } else if (
-      left.length >= 2 &&
-      right.length >= 2 &&
-      (await isValidWord(left)) &&
-      (await isValidWord(right))
-    ) {
-      replacement = `${left} ${right}`;
-      message = `Stray semicolon between "${left}" and "${right}": did you mean "${replacement}"?`;
-      lessonTitle = `Replace the stray semicolon with a space: "${problemText}" → "${replacement}".`;
+    } else {
+      // Semicolon branch:
+      // 1. Contraction slip first ("don;t" -> "don't", "it;s" -> "it's") so "don;t" never flattens to "dont"
+      if (left.length >= 2 && right.length <= 2 && (await isValidWord(`${left}'${right}`.toLowerCase()))) {
+        replacement = `${left}'${right}`;
+        message = `Stray semicolon instead of apostrophe in "${problemText}": did you mean "${replacement}"?`;
+        lessonTitle = `Replace the accidental semicolon with an apostrophe: "${replacement}".`;
+      } else if (healed.length >= 3 && (await isValidWord(healedLower))) {
+        // 2. Stray semicolon adjacent to "l" or inside word ("l;ike"->"like", "al;l"->"all",
+        //    "possibl;e"->"possible", "whol;e"->"whole", "wil;l"->"will", "comp;laints"->"complaints")
+        replacement = healed;
+        message = `Stray semicolon inside "${problemText}": did you mean "${healed}"?`;
+        lessonTitle = `Remove the accidental semicolon inside "${healed}".`;
+      } else if (left.length >= 2 && right.length >= 2) {
+        // 3. QWERTY ";" substituted for adjacent key ("p", "l", "o") e.g. "com;letely" -> "completely"
+        for (const sub of ['p', 'l', 'o']) {
+          const cand = left + sub + right;
+          const candLower = cand.toLowerCase();
+          if ((await isValidWord(candLower)) && (cand.length >= 5 || getWordFrequencyTier(candLower) > 0)) {
+            replacement = cand;
+            message = `Semicolon typed instead of "${sub}" in "${problemText}": did you mean "${cand}"?`;
+            lessonTitle = `Replace ";" with "${sub}": "${problemText}" → "${cand}".`;
+            break;
+          }
+        }
+        // 4. Missing space around stray semicolon between two valid words ("the;morning" -> "the morning")
+        if (!replacement && (await isValidWord(left.toLowerCase())) && (await isValidWord(right.toLowerCase()))) {
+          replacement = `${left} ${right}`;
+          message = `Stray semicolon between "${left}" and "${right}": did you mean "${replacement}"?`;
+          lessonTitle = `Replace the stray semicolon with a space: "${problemText}" → "${replacement}".`;
+        }
+      }
     }
 
     if (replacement) {
@@ -871,7 +1221,47 @@ export async function detectStrayPunctuationWords(
           'StrayInWordPunctuation',
           'Typo',
           lessonTitle,
-          'Semicolons and commas sit directly adjacent to "l", "k", "m", and "\'" on QWERTY keyboards and often sneak into words during fast typing.',
+          'Semicolons and commas sit directly adjacent to "l", "p", "k", "m", and "\'" on QWERTY keyboards and often sneak into words during fast typing.',
+        ),
+      });
+    }
+  }
+
+  // Missing space after sentence-ending period before capitalized next sentence ("out.Depending", "know.That")
+  const dotRegex = /\b([A-Za-z]{2,})\.([A-Z][a-z]{1,})\b/g;
+  while ((match = dotRegex.exec(maskedText)) !== null) {
+    const start = match.index;
+    const end = match.index + match[0].length;
+    const prevChar = start > 0 ? maskedText[start - 1] : '';
+    const nextChar = end < maskedText.length ? maskedText[end] : '';
+    if (prevChar === '.' || prevChar === '/' || nextChar === '.' || nextChar === '/') continue;
+    const left = match[1];
+    const right = match[2];
+    const leftLower = left.toLowerCase();
+    const rightLower = right.toLowerCase();
+    if (KNOWN_FILE_EXTS_OR_TLDS.has(leftLower) || KNOWN_FILE_EXTS_OR_TLDS.has(rightLower)) continue;
+    // Skip ALL-CAPS abbreviations or technical dotted identifiers
+    if (left === left.toUpperCase()) continue;
+    if ((await isValidWord(leftLower)) && (await isValidWord(rightLower))) {
+      const problemText = originalText.slice(start, end);
+      const replacement = `${left}. ${right}`;
+      issues.push({
+        id: `StrayInWordPunctuation:${start}:${end}`,
+        ruleId: 'StrayInWordPunctuation',
+        lintKind: 'Typo',
+        category: 'punctuation',
+        severity: 'warning',
+        span: { start, end },
+        problemText,
+        message: `Missing space after period in "${problemText}": did you mean "${replacement}"?`,
+        suggestions: [{ kind: 'replace', replacementText: replacement, label: replacement }],
+        safeForSpellingFix: true,
+        safeForBulkFix: true,
+        lesson: buildGrammarLesson(
+          'StrayInWordPunctuation',
+          'Typo',
+          `Add the missing space after the period: "${problemText}" → "${replacement}".`,
+          'Missing the spacebar after a period joins two sentences together.',
         ),
       });
     }
@@ -904,6 +1294,209 @@ const SHORT_FUNCTION_LEFT_WORDS = new Set([
   'in', 'on', 'at', 'by', 'to', 'of', 'or', 'as', 'an', 'up', 'if', 'is', 'it', 'be', 'do', 'go', 'no', 'so', 'we', 'he', 'me', 'my',
 ]);
 
+// Dropped-apostrophe contractions that must NEVER be glued to the following word
+// (fixes v1.6.0 bug where capitalized "Im assuming" -> "Imassuming" passed Harper's proper-noun check)
+const DROPPED_APOSTROPHE_LEFT_WORDS = new Set([
+  'im', 'dont', 'cant', 'wont', 'didnt', 'doesnt', 'thats', 'its', 'lets',
+  'youre', 'theyre', 'weve', 'ive', 'isnt', 'arent', 'wasnt', 'werent',
+  'hasnt', 'havent', 'hadnt', 'wouldnt', 'couldnt', 'shouldnt',
+]);
+
+// High-frequency function words eligible as the right half of a fuzzy Space-Shift ("weaite dfor" -> "waited for")
+const SPACE_SHIFT_FUNCTION_RIGHT = new Set([
+  'to', 'for', 'the', 'and', 'of', 'in', 'on', 'at', 'with', 'you', 'that', 'this',
+  'it', 'is', 'be', 'not', 'are', 'was', 'will', 'all', 'out', 'up', 'from', 'by',
+]);
+
+// Top Tier-1 words eligible for 1-char + fragment accidental split healing ("a nd" -> "and", "t he" -> "the")
+const SINGLE_CHAR_SPLIT_MERGE_TARGETS = new Set([
+  'and', 'the', 'for', 'was', 'you', 'can', 'not', 'but', 'has', 'had', 'his', 'her',
+  'she', 'out', 'one', 'all', 'are', 'our', 'who', 'how', 'now', 'new', 'way', 'day',
+  'may', 'use', 'two', 'see', 'get', 'say', 'own', 'too', 'off', 'are', 'this', 'that',
+  'with', 'from', 'have', 'they', 'will', 'what', 'when', 'make', 'like', 'time', 'just',
+]);
+
+// Common single-word typos that should be fixed in-place by SpellCheck rather than stealing a letter from neighbors
+const SPACE_SHIFT_SINGLE_WORD_SKIP = new Set([
+  'teh', 'ahve', 'im', 'taht', 'thsi', 'wnat', 'amke', 'woudl', 'shoudl', 'craete',
+]);
+
+/**
+ * Wave 0 Space-Shift Healer (±1 char boundary slide, #76):
+ * Recovers fast-typing spacebar timing drift where the thumb hits Space one character too early
+ * or too late:
+ *   - R→L slide: "nee dto" -> "need to", "suppose dto" -> "supposed to", "need sto" -> "needs to",
+ *     "wa sto" -> "was to", "use dto" -> "used to", "ide aof" -> "idea of", "becaus eof" -> "because of",
+ *     "nee dyou" -> "need you", "nee dthe" -> "need the", "weaite dfor" -> "waited for"
+ *   - L→R slide: "upa nd" -> "up and", "wikia nd" -> "wiki and", "shorta nd" -> "short and",
+ *     "theyw ill" -> "they will", "needt o" -> "need to", "witht he" -> "with the"
+ *   - 1-char split merge: "a nd" -> "and", "t he" -> "the"
+ *
+ * Strict Do-No-Harm guardrails:
+ * - Zero WASM calls on clean pairs via O(1) `isSpanValidInDoc`: skips immediately when both sides
+ *   are already valid English words.
+ * - Requires shifted words to be verified lowercase English words with strong frequency/bigram
+ *   coherence so garbage splits ("oft eh", "int eh", "undersleeve sand") are never accepted.
+ */
+export async function detectSpaceShiftWords(
+  originalText: string,
+  maskedText: string,
+  suggestWord: (word: string) => Promise<{ valid: boolean; topSuggestion?: string }>,
+  disabledRules: Set<string>,
+  isSpanValidInDoc?: (start: number, end: number) => boolean,
+): Promise<GrammarIssue[]> {
+  if (disabledRules.has('SpaceShiftBoundary')) return [];
+  const issues: GrammarIssue[] = [];
+  const regex = /\b([A-Za-z]{1,}) ([A-Za-z]{1,})\b/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(maskedText)) !== null) {
+    const start = match.index;
+    const end = match.index + match[0].length;
+    const left = match[1];
+    const right = match[2];
+    regex.lastIndex = start + left.length + 1;
+
+    const leftLower = left.toLowerCase();
+    const rightLower = right.toLowerCase();
+
+    if (leftLower.length + rightLower.length < 3 || leftLower.length + rightLower.length > 22) {
+      continue;
+    }
+    // Skip capitalized proper-noun second word
+    if (right[0] >= 'A' && right[0] <= 'Z') continue;
+    // Skip known single-word typos & dropped contractions so SpellCheck/ContextRules handle them cleanly
+    if (
+      SPACE_SHIFT_SINGLE_WORD_SKIP.has(leftLower) ||
+      SPACE_SHIFT_SINGLE_WORD_SKIP.has(rightLower) ||
+      DROPPED_APOSTROPHE_LEFT_WORDS.has(leftLower) ||
+      DROPPED_APOSTROPHE_LEFT_WORDS.has(rightLower)
+    ) {
+      continue;
+    }
+
+    // Fast O(1) in-doc validity check: at least one side MUST be misspelled in-doc
+    let leftValid = true;
+    let rightValid = true;
+    if (isSpanValidInDoc) {
+      leftValid = isSpanValidInDoc(start, start + left.length);
+      rightValid = isSpanValidInDoc(end - right.length, end);
+      if (leftValid && rightValid) continue;
+    } else {
+      leftValid = (await suggestWord(leftLower)).valid;
+      rightValid = (await suggestWord(rightLower)).valid;
+      if (leftValid && rightValid) continue;
+    }
+
+    // Never steal from a single-word typo that is already a close 1-edit valid word unless
+    // the shifted pair forms a common English bigram or high-frequency pair.
+    type ShiftCandidate = { fixed: string; score: number };
+    const candidates: ShiftCandidate[] = [];
+
+    const evaluatePair = async (aLower: string, bLower: string, allowFuzzyLeft: boolean) => {
+      if (aLower.length === 0 || bLower.length === 0) return;
+      if (aLower.length === 1 && aLower !== 'a' && aLower !== 'i') return;
+      if (bLower.length === 1 && bLower !== 'a' && bLower !== 'i') return;
+
+      const bRes = await suggestWord(bLower);
+      if (!bRes.valid) return;
+
+      let finalA = aLower;
+      let fuzzyPenalty = 0;
+      const aRes = await suggestWord(aLower);
+      if (!aRes.valid) {
+        if (
+          allowFuzzyLeft &&
+          aLower.length >= 4 &&
+          SPACE_SHIFT_FUNCTION_RIGHT.has(bLower) &&
+          aRes.topSuggestion &&
+          !aRes.topSuggestion.includes(' ') &&
+          !aRes.topSuggestion.includes("'") &&
+          keyboardWeightedDistance(aLower, aRes.topSuggestion.toLowerCase()) <= 0.9
+        ) {
+          finalA = aRes.topSuggestion.toLowerCase();
+          fuzzyPenalty = 0.6;
+        } else {
+          return;
+        }
+      }
+
+      const tierA = getWordFrequencyTier(finalA);
+      const tierB = getWordFrequencyTier(bLower);
+      const bigram = isCommonEnglishBigram(`${finalA} ${bLower}`);
+      const isFuncB = SPACE_SHIFT_FUNCTION_RIGHT.has(bLower);
+
+      // Coherence gate: require strong frequency/bigram evidence (blocks "oft eh", "thee gm", "undersleeve sand")
+      if (!bigram && tierA + tierB < 2 && !(isFuncB && finalA.length >= 3 && (tierA >= 1 || aRes.valid))) {
+        return;
+      }
+      // Reject rare 2-char right words unless they are genuine Tier-1 function words (blocks "eh", "gm", "rm")
+      if (bLower.length <= 2 && !isFuncB && bLower !== 'a' && bLower !== 'i' && bLower !== 'me' && bLower !== 'us' && bLower !== 'we' && bLower !== 'he' && bLower !== 'do' && bLower !== 'go' && bLower !== 'so' && bLower !== 'no' && bLower !== 'my' && bLower !== 'if' && bLower !== 'or' && bLower !== 'as' && bLower !== 'an') {
+        return;
+      }
+      // Reject rare 2-char left words unless Tier-1 (blocks "cm", "an" false steals)
+      if (finalA.length <= 2 && tierA === 0) return;
+
+      const score = tierA * 1.5 + tierB * 1.5 + (bigram ? 3.5 : 0) + (isFuncB ? 1.0 : 0) - fuzzyPenalty;
+      const casedA = finalA === 'i' ? 'I' : preserveCase(left, finalA);
+      const casedB = bLower === 'i' ? 'I' : bLower;
+      candidates.push({ fixed: `${casedA} ${casedB}`, score });
+    };
+
+    // 1. Right-to-left boundary slide: "nee dto" -> ("need", "to"), "weaite dfor" -> ("waited", "for")
+    if (rightLower.length >= 2) {
+      await evaluatePair(leftLower + rightLower[0], rightLower.slice(1), true);
+    }
+
+    // 2. Left-to-right boundary slide: "upa nd" -> ("up", "and"), "witht he" -> ("with", "the"), "needt o" -> ("need", "to")
+    if (leftLower.length >= 2) {
+      await evaluatePair(leftLower.slice(0, -1), leftLower.slice(-1) + rightLower, false);
+    }
+
+    // 3. Single-char left + broken fragment merge ("a nd" -> "and", "t he" -> "the")
+    if (
+      leftLower.length === 1 &&
+      !rightValid &&
+      SINGLE_CHAR_SPLIT_MERGE_TARGETS.has(leftLower + rightLower)
+    ) {
+      const merged = preserveCase(left, leftLower + rightLower);
+      candidates.push({ fixed: merged, score: 5.5 });
+    }
+
+    if (candidates.length === 0) continue;
+    candidates.sort((a, b) => b.score - a.score);
+    const best = candidates[0];
+    if (best.score < 2.5) continue;
+
+    const problemText = originalText.slice(start, end);
+    if (best.fixed === problemText) continue;
+
+    issues.push({
+      id: `SpaceShiftBoundary:${start}:${end}`,
+      ruleId: 'SpaceShiftBoundary',
+      lintKind: 'Typo',
+      category: 'spelling',
+      severity: 'error',
+      span: { start, end },
+      problemText,
+      message: `Shifted space between words: did you mean "${best.fixed}" instead of "${problemText}"?`,
+      suggestions: [{ kind: 'replace', replacementText: best.fixed, label: best.fixed }],
+      safeForSpellingFix: true,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson(
+        'SpaceShiftBoundary',
+        'Typo',
+        `Shift the space by one letter: "${problemText}" → "${best.fixed}".`,
+        'Hitting the spacebar one keystroke early or late shifts a letter across the word boundary and fools single-word spellcheckers.',
+      ),
+    });
+
+    regex.lastIndex = end;
+  }
+
+  return issues;
+}
+
 /**
  * Detects accidental mid-word spaces where a single English word was split into two fragments
  * (e.g. "cancel ling" -> "canceling", "method ically" -> "methodically", "hel lo" -> "hello").
@@ -912,9 +1505,8 @@ const SHORT_FUNCTION_LEFT_WORDS = new Set([
  * - When BOTH `left` and `right` are valid standalone dictionary words, NEVER merges them
  *   unless `right` is in `STRICT_BOUND_SUFFIX_FRAGMENTS` (non-standalone bound suffixes + "ling")
  *   and `left` is not a short function word.
- * - Never merges common English bigrams or known valid two-word phrases.
- * - Requires the joined word `left + right` (or boundary-deduped US spelling like "canceling")
- *   to be a verified dictionary word.
+ * - Never merges common English bigrams, known valid two-word phrases, or dropped contractions ("Im assuming").
+ * - Always verifies the LOWERCASE joined candidate so capitalized prefixes never bypass dictionary checks.
  */
 export async function detectAccidentalSplitWords(
   originalText: string,
@@ -941,6 +1533,8 @@ export async function detectAccidentalSplitWords(
 
     // Skip capitalized proper nouns / Title Case (e.g. "New York", "Mac Book")
     if (right[0] >= 'A' && right[0] <= 'Z') continue;
+    // Never glue dropped-apostrophe contractions onto the next word ("Im assuming" -> "I'm assuming", NOT "Imassuming")
+    if (DROPPED_APOSTROPHE_LEFT_WORDS.has(leftLower)) continue;
 
     const pair = `${leftLower} ${rightLower}`;
     if (DO_NOT_JOIN_SPLIT_PAIRS.has(pair) || isCommonEnglishBigram(pair)) continue;
@@ -965,14 +1559,14 @@ export async function detectAccidentalSplitWords(
       if (leftValid && rightValid && !isStrictBoundSuffix) continue;
     }
 
-    // Verify synthetic joined candidate (only reached when at least one side is misspelled,
-    // right is a strict bound suffix, or no in-document predicate was supplied).
+    // Verify synthetic joined candidate in LOWERCASE so Harper's proper-noun heuristic never
+    // blindly accepts capitalized non-words like "Imassuming" or "Imjust".
     let joined = left + right;
-    if (!(await isValidWord(joined))) {
+    if (!(await isValidWord(joined.toLowerCase()))) {
       // Handle American/British doubled boundary consonant (e.g. "cancel ling" -> "canceling" in US English)
       if (leftLower[leftLower.length - 1] === rightLower[0] && right.length >= 3) {
         const deduped = left + right.slice(1);
-        if (await isValidWord(deduped)) {
+        if (await isValidWord(deduped.toLowerCase())) {
           joined = deduped;
         } else {
           continue;
@@ -984,8 +1578,8 @@ export async function detectAccidentalSplitWords(
 
     // Standalone fallback guard when called without in-document validity predicate
     if (!isSpanValidInDoc) {
-      const leftValid = await isValidWord(left);
-      const rightValid = await isValidWord(right);
+      const leftValid = await isValidWord(leftLower);
+      const rightValid = await isValidWord(rightLower);
       if (leftValid && rightValid && !isStrictBoundSuffix) continue;
     }
 

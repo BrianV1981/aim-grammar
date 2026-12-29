@@ -246,6 +246,24 @@ export interface TutorExplanationResult {
 
 export type SiteFilterMode = 'blocklist' | 'allowlist';
 
+export interface PersonalMissEntry {
+  problemText: string;
+  suggestedTop: string;
+  userFix: string;
+  action: 'custom_fix' | 'keep_word' | 'pick_alt';
+  contextSnippet: string;
+  timestamp: number;
+}
+
+export interface PersonalTypoProfile {
+  version: 1;
+  exportedAt: string;
+  personalDictionary: string[];
+  personalReplacements: Record<string, string>;
+  suggestionBoosts: Record<string, Record<string, number>>;
+  missLog?: PersonalMissEntry[];
+}
+
 export interface UserSettings {
   enabled: boolean;
   mode: CheckMode;
@@ -280,6 +298,9 @@ export interface UserSettings {
   blockedDomains: string[];
   allowedDomains: string[];
   personalDictionary: string[];
+  personalReplacements: Record<string, string>;
+  suggestionBoosts: Record<string, Record<string, number>>;
+  missLog: PersonalMissEntry[];
   disabledRules: string[];
   ai: AIProviderConfig;
   systemOne: SystemOneConfig;

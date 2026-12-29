@@ -19,15 +19,21 @@ const MASK_PATTERNS: RegExp[] = [
   /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
   // @handles and #hashtags (common on X, Slack, GitHub, Discord)
   /(?<=^|[\s([{"'])[@#][A-Za-z0-9_.-]{2,}/g,
-  // Absolute Unix paths (/usr/local/bin) and relative paths with extension (src/utils/file.ts)
+  // Absolute Unix paths (/usr/local/bin) and relative paths with extension or brace glob (src/utils/file.ts, src/index.{ts,test.ts})
   /(?<=^|[\s([{"'])(?:\/[A-Za-z0-9._-]+){2,}/g,
-  /(?<=^|[\s([{"'])[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+\.[A-Za-z0-9]{1,8}\b/g,
+  /(?<=^|[\s([{"'])[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+\.(?:[A-Za-z0-9]{1,8}|\{[A-Za-z0-9.,_-]+\})/g,
   // snake_case, camelCase, or PascalCase code identifiers (e.g., getElementById, user_profile_id, ShadowRoot)
   /\b[a-z]+[A-Z][A-Za-z0-9]*\b/g,
   /\b[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*\b/g,
   /\b[A-Za-z0-9]+_[A-Za-z0-9_]+\b/g,
-  // Semantic version strings (e.g., v1.3, v1.4.0, v2.0.1-beta)
-  /\bv\d+(?:\.\d+)+(?:-[A-Za-z0-9.]+)?\b/gi,
+  // Semantic & single-number version strings (e.g., v1, v2, v1.3, v1.4.0, v2.0.1-beta)
+  /\bv\d+(?:\.\d+)*(?:-[A-Za-z0-9.]+)?\b/gi,
+  // Decade plurals (e.g., '80s, '90s) so apostrophe-number spans never leave a naked "s"
+  /(?<=^|[\s([{"'])'\d{2}s\b/g,
+  // Numeric values with compact technical units (e.g., 0.4s, 44px, 500gb, 120ms)
+  /\b\d+(?:\.\d+)?(?:ms|us|ns|s|kb|mb|gb|tb|px|rem|em|vh|vw|hz|khz|mhz|ghz|fps)\b/gi,
+  // Standalone filenames with common code/media extensions (e.g., server.py, app.config.json, photo.png)
+  /(?<=^|[\s([{"'])[A-Za-z0-9_*?-]+(?:\.[A-Za-z0-9_*?-]+)*\.(?:js|ts|tsx|jsx|mjs|cjs|py|md|json|yaml|yml|toml|html|css|scss|sh|ps1|cmd|bat|rs|go|sql|db|sqlite|txt|csv|log|xml|svg|png|jpg|jpeg|webp|gif|pdf|zip|xpi|vsix|deb|exe|msi|dmg|wasm|onnx|php)\b/g,
   // Keyboard hotkey chords (e.g., Ctrl+Z, Alt+Shift+H, Cmd+K)
   /\b(?:Ctrl|Cmd|Command|Alt|Opt|Option|Shift|Meta|Super)(?:\+[A-Za-z0-9]+)+\b/g,
 ];
@@ -47,22 +53,27 @@ const COMMON_UPPERCASE_ENGLISH_WORDS = new Set([
   'WANT', 'WELL', 'WERE', 'WHAT', 'WHEN', 'WILL', 'WITH', 'WORK', 'YOUR',
 ]);
 
+// 2-letter uppercase fat-finger typos that should NOT be shielded as acronyms (e.g. "IU would" -> "I would")
+const EXCLUDED_TYPO_CAPS = new Set(['IU']);
+
 function collectProtectedAcronymRanges(text: string): TextSpan[] {
   const ranges: TextSpan[] = [];
-  // Detect isolated 2-6 character ALL-CAPS technical/work acronyms (e.g. SSO, LGTM, BYOK, SOW, SLA)
+  // Detect isolated 2-6 character ALL-CAPS technical/work acronyms (including possessives/plurals
+  // like CRM's, APIs, FM's so masking never strands a bare "s" that Harper corrects to "so")
   // while skipping shouted ALL-CAPS prose runs (3+ consecutive uppercase words) and common English words.
-  const re = /\b[A-Z]{2,6}\b/g;
+  const re = /\b([A-Z]{2,6})(?:'s|s)?\b/g;
   let match: RegExpExecArray | null;
   while ((match = re.exec(text)) !== null) {
-    const token = match[0];
-    if (COMMON_UPPERCASE_ENGLISH_WORDS.has(token)) continue;
+    const baseToken = match[1];
+    const fullToken = match[0];
+    if (COMMON_UPPERCASE_ENGLISH_WORDS.has(baseToken) || EXCLUDED_TYPO_CAPS.has(baseToken)) continue;
     const before = text.slice(Math.max(0, match.index - 24), match.index);
-    const after = text.slice(match.index + token.length, match.index + token.length + 24);
+    const after = text.slice(match.index + fullToken.length, match.index + fullToken.length + 24);
     const prevCaps = /\b[A-Z]{2,}\s+[A-Z]{2,}\s+$/.test(before);
     const nextCaps = /^\s+[A-Z]{2,}\s+[A-Z]{2,}\b/.test(after);
     const flankedCaps = /\b[A-Z]{2,}\s+$/.test(before) && /^\s+[A-Z]{2,}\b/.test(after);
     if (prevCaps || nextCaps || flankedCaps) continue;
-    ranges.push({ start: match.index, end: match.index + token.length });
+    ranges.push({ start: match.index, end: match.index + fullToken.length });
   }
   return ranges;
 }

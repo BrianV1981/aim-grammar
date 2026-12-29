@@ -1728,6 +1728,32 @@
               </div>
             </div>
 
+            <div class="settings-group-card" data-setting-card="personalTypoMemory">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>PERSONAL TYPO MEMORY &amp; PROFILE (LOCAL ONLY)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Custom typo → fix rules you teach via 'Wrong / Type my own fix', adaptive suggestion boosts when you pick #2/#3, and your 1-click local Personal Typo Profile JSON import/export. Never uploaded or synced over WAN.">?</span>
+                  </div>
+                  <div class="muted" id="personal-profile-stats" style="margin-top: 3px;">
+                    0 custom fixes · 0 boosted pairs · 0 logged misses
+                  </div>
+                </div>
+                <div class="row" style="gap: 6px;">
+                  <button type="button" class="secondary-btn" id="btn-import-profile">IMPORT PROFILE JSON</button>
+                  <button type="button" class="secondary-btn" id="btn-export-profile">EXPORT PROFILE / MISS LOG</button>
+                  <input type="file" id="input-import-profile" accept=".json,application/json" style="display: none;" />
+                </div>
+              </div>
+              <div class="row" style="margin-top: 8px; gap: 6px;">
+                <input type="text" id="input-typo-from" placeholder="Typo (e.g. florb)" style="max-width: 190px;" />
+                <span class="muted">→</span>
+                <input type="text" id="input-typo-to" placeholder="Always fix to…" />
+                <button type="button" class="neon-cta-btn" id="btn-add-typo-fix">TEACH</button>
+              </div>
+              <div class="chip-list" id="personal-fixes-list"></div>
+            </div>
+
             <div class="settings-group-card" data-setting-card="ignoredRules">
               <div class="settings-group-title">
                 <span>IGNORED RULES</span>

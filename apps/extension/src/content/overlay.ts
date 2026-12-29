@@ -20,12 +20,17 @@ import { clampPopoverCoords, computeFloatingBarCoords } from './overlayPosition.
 import { SHADOW_STYLES } from './overlayStyles.js';
 
 export interface OverlayCallbacks {
-  onApplySuggestion: (issue: GrammarIssue, suggestion: IssueSuggestion) => void;
+  onApplySuggestion: (
+    issue: GrammarIssue,
+    suggestion: IssueSuggestion,
+    suggestionIndex?: number,
+  ) => void;
+  onSavePersonalFix?: (issue: GrammarIssue, customFix: string) => void;
   onBulkFix: (scope: BulkFixScope) => void;
   onSmartFix: () => Promise<void>;
   onFixAdvisoryIssue: (issue: GrammarIssue) => Promise<{ replacementText: string; engineLabel: string }>;
   onUndoLastBulk: () => void;
-  onAddToDictionary: (word: string) => void;
+  onAddToDictionary: (word: string, issue?: GrammarIssue) => void;
   onDisableRule: (ruleId: string) => void;
   onToggleMode: (mode: CheckMode) => void;
   onToggleHidden: () => void;
@@ -64,6 +69,8 @@ export class ShadowOverlay {
   private advisoryFixResult: { replacementText: string; engineLabel: string } | null = null;
   private advisoryFixLoading = false;
   private advisoryFixError = '';
+  private customFixOpen = false;
+  private customFixDraft = '';
   private aiMenuOpen = false;
   private aiRewriteBusy = false;
   private toastTimer: number | null = null;
@@ -410,6 +417,8 @@ export class ShadowOverlay {
     this.advisoryFixResult = null;
     this.advisoryFixLoading = false;
     this.advisoryFixError = '';
+    this.customFixOpen = false;
+    this.customFixDraft = '';
     this.popoverEl.style.display = 'none';
   }
 
@@ -508,7 +517,7 @@ export class ShadowOverlay {
     }
     this.restorePipEl.style.display = 'none';
 
-    // 1. Batched single-reflow measurement + thin 6px bottom hit rail (preserves native caret & drag-selection)
+    // 1. Batched single-reflow measurement + bottom hit rail (thicker 7-10px click target on spelling errors)
     const allRects = getAllSpanClientRects(
       editor,
       issues.map((i) => i.span),
@@ -516,10 +525,13 @@ export class ShadowOverlay {
     issues.forEach((issue, idx) => {
       const rects = allRects[idx] ?? [];
       for (const rect of rects) {
-        const railHeight = Math.min(6, Math.max(4, rect.height));
+        const railHeight =
+          issue.category === 'spelling'
+            ? Math.min(10, Math.max(7, rect.height))
+            : Math.min(7, Math.max(5, rect.height));
         const mark = document.createElement('div');
         mark.className = `ag-underline ${issue.category}`;
-        mark.style.top = `${rect.top + rect.height - railHeight + 1}px`;
+        mark.style.top = `${rect.top + rect.height - railHeight + 2}px`;
         mark.style.left = `${rect.left}px`;
         mark.style.width = `${rect.width}px`;
         mark.style.height = `${railHeight}px`;
@@ -890,6 +902,8 @@ export class ShadowOverlay {
     this.advisoryFixResult = null;
     this.advisoryFixLoading = false;
     this.advisoryFixError = '';
+    this.customFixOpen = false;
+    this.customFixDraft = '';
     this.renderPopoverContent(issue, anchor, settings);
   }
 
@@ -924,7 +938,7 @@ export class ShadowOverlay {
     if (issue.suggestions.length > 0) {
       const chips = document.createElement('div');
       chips.className = 'ag-chips';
-      for (const sug of issue.suggestions) {
+      issue.suggestions.forEach((sug, sugIdx) => {
         const chip = document.createElement('button');
         chip.className = 'ag-chip';
         chip.textContent = sug.label || '(remove)';
@@ -932,10 +946,10 @@ export class ShadowOverlay {
           e.preventDefault();
           e.stopPropagation();
           this.closePopover();
-          this.callbacks.onApplySuggestion(issue, sug);
+          this.callbacks.onApplySuggestion(issue, sug, sugIdx);
         });
         chips.appendChild(chip);
-      }
+      });
       this.popoverEl.appendChild(chips);
     } else {
       const advisoryBox = document.createElement('div');
@@ -1023,6 +1037,97 @@ export class ShadowOverlay {
       }
 
       this.popoverEl.appendChild(advisoryBox);
+    }
+
+    // Active-Learning Controls (#76): inline "Wrong / Type my own fix" + "Keep my word"
+    const cleanProblem = issue.problemText.trim();
+    if (
+      issue.category === 'spelling' &&
+      cleanProblem.length > 0 &&
+      cleanProblem.length <= 48 &&
+      !cleanProblem.includes('\n')
+    ) {
+      const learnRow = document.createElement('div');
+      learnRow.className = 'ag-active-learn-row';
+
+      const wrongBtn = document.createElement('button');
+      wrongBtn.className = 'ag-learn-btn';
+      wrongBtn.textContent = this.customFixOpen ? 'Cancel custom fix' : '✎ Wrong / Type my own fix';
+      wrongBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.popoverPinned = true;
+        this.customFixOpen = !this.customFixOpen;
+        this.renderPopoverContent(issue, anchor, settings);
+      });
+      learnRow.appendChild(wrongBtn);
+
+      const keepBtn = document.createElement('button');
+      keepBtn.className = 'ag-learn-btn';
+      keepBtn.textContent = '✓ Keep my word';
+      keepBtn.title = 'Save this word to your local Personal Dictionary so it is never flagged again';
+      keepBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closePopover();
+        this.callbacks.onAddToDictionary(cleanProblem, issue);
+      });
+      learnRow.appendChild(keepBtn);
+      this.popoverEl.appendChild(learnRow);
+
+      if (this.customFixOpen) {
+        const box = document.createElement('div');
+        box.className = 'ag-custom-fix-box';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'ag-custom-fix-input';
+        input.placeholder = `Replace "${cleanProblem}" with…`;
+        input.value = this.customFixDraft;
+        input.addEventListener('input', () => {
+          this.customFixDraft = input.value;
+        });
+
+        const submitFix = () => {
+          const val = input.value.trim();
+          if (!val) return;
+          this.closePopover();
+          if (this.callbacks.onSavePersonalFix) {
+            this.callbacks.onSavePersonalFix(issue, val);
+          } else {
+            this.callbacks.onApplySuggestion(issue, {
+              kind: 'replace',
+              replacementText: val,
+              label: val,
+            });
+          }
+        };
+
+        input.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitFix();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            this.customFixOpen = false;
+            this.renderPopoverContent(issue, anchor, settings);
+          }
+        });
+
+        const saveBtn = document.createElement('button');
+        saveBtn.className = 'ag-chip';
+        saveBtn.textContent = 'Save';
+        saveBtn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          submitFix();
+        });
+
+        box.append(input, saveBtn);
+        this.popoverEl.appendChild(box);
+        window.setTimeout(() => input.focus(), 0);
+      }
     }
 
     if (this.showLessonInFastMode) {
@@ -1134,7 +1239,7 @@ export class ShadowOverlay {
       dictBtn.textContent = '+ Dictionary';
       dictBtn.addEventListener('click', () => {
         this.closePopover();
-        this.callbacks.onAddToDictionary(issue.problemText.trim());
+        this.callbacks.onAddToDictionary(issue.problemText.trim(), issue);
       });
       rightActions.appendChild(dictBtn);
     }

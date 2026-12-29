@@ -6,11 +6,13 @@ import {
   composeStagedBulkFix,
   computeBulkFix,
   createEmptyLedger,
+  exportPersonalTypoProfile,
   filterIssuesByContext,
   formatHumanAuthorshipReceiptMarkdown,
   generatePracticeDrills,
   getEngineCapabilities,
   getLocalBrowserModelSpec,
+  importPersonalTypoProfile,
   importUserData,
   isLocalOnlyAIProvider,
   isLocalOnlySystemOneProvider,
@@ -150,6 +152,9 @@ export const ADMIN_ONLY_REQUEST_TYPES = new Set<ExtensionRequest['type']>([
   'TOGGLE_SITE',
   'SET_SITE_REGISTER',
   'REMOVE_FROM_DICTIONARY',
+  'REMOVE_PERSONAL_REPLACEMENT',
+  'IMPORT_PERSONAL_PROFILE',
+  'EXPORT_PERSONAL_PROFILE',
   'PRELOAD_LOCAL_MODEL',
   'GET_LOCAL_MODEL_STATUS',
   'GET_DRILLS',
@@ -235,6 +240,8 @@ async function runOfflineLint(
   return linter.lint(text, {
     syntaxMasking: settings.syntaxMasking,
     personalDictionary: settings.personalDictionary,
+    personalReplacements: settings.personalReplacements,
+    suggestionBoosts: settings.suggestionBoosts,
     enabledLexiconPacks: settings.enabledLexiconPacks,
     styleCartridges: settings.styleCartridges,
     siteRegister: register,
@@ -990,8 +997,11 @@ export async function handleExtensionRequest(
     }
 
     case 'RECORD_SINGLE_FIX': {
+      let updatedSettingsForBroadcast: UserSettings | null = null;
       await withStorageLock(async () => {
         const current = await loadSettings();
+        let nextSettings = current;
+        let settingsChanged = false;
         let ledger = await loadLedger();
         ledger = recordIssueFixInLedger(
           ledger,
@@ -1016,14 +1026,129 @@ export async function handleExtensionRequest(
           }
           await saveExamSession(examLog);
         }
-        if (request.sourceText.length >= 40) {
-          const nextDna = updateVoiceDna(current.voiceDna, request.sourceText);
-          if (nextDna.samplesAnalyzed !== current.voiceDna.samplesAnalyzed) {
-            await saveSettings({ ...current, voiceDna: nextDna });
+        // Adaptive personal learning: auto-boost suggestion weight when user picks suggestion #2/#3+
+        if (
+          typeof request.suggestionIndex === 'number' &&
+          request.suggestionIndex > 0 &&
+          request.issue.category === 'spelling' &&
+          request.issue.problemText.trim() &&
+          request.replacementText.trim()
+        ) {
+          const probKey = request.issue.problemText.trim().toLowerCase();
+          const repKey = request.replacementText.trim().toLowerCase();
+          if (probKey !== repKey) {
+            const nextBoosts = Object.fromEntries(
+              Object.entries(nextSettings.suggestionBoosts).map(([k, v]) => [k, { ...v }]),
+            );
+            if (!nextBoosts[probKey]) nextBoosts[probKey] = {};
+            nextBoosts[probKey][repKey] = Math.min(20, (nextBoosts[probKey][repKey] ?? 0) + 1);
+            const start = Math.max(0, request.issue.span.start - 24);
+            const end = Math.min(request.sourceText.length, request.issue.span.end + 24);
+            const snippet = request.sourceText.slice(start, end).replace(/\s+/g, ' ').trim();
+            nextSettings = {
+              ...nextSettings,
+              suggestionBoosts: nextBoosts,
+              missLog: [
+                ...nextSettings.missLog,
+                {
+                  problemText: request.issue.problemText.trim().slice(0, 64),
+                  suggestedTop: request.issue.suggestions[0]?.replacementText ?? '',
+                  userFix: request.replacementText.trim().slice(0, 96),
+                  action: 'pick_alt' as const,
+                  contextSnippet: snippet.slice(0, 140),
+                  timestamp: Date.now(),
+                },
+              ].slice(-200),
+            };
+            settingsChanged = true;
           }
         }
+        if (request.sourceText.length >= 40) {
+          const nextDna = updateVoiceDna(nextSettings.voiceDna, request.sourceText);
+          if (nextDna.samplesAnalyzed !== nextSettings.voiceDna.samplesAnalyzed) {
+            nextSettings = { ...nextSettings, voiceDna: nextDna };
+            settingsChanged = true;
+          }
+        }
+        if (settingsChanged) {
+          updatedSettingsForBroadcast = await saveSettings(nextSettings);
+        }
       });
+      if (updatedSettingsForBroadcast) {
+        await broadcastSettings(updatedSettingsForBroadcast);
+      }
       return { recorded: true };
+    }
+
+    case 'SAVE_PERSONAL_FIX': {
+      const problemKey = request.problemText.trim().toLowerCase();
+      const replacement = request.replacementText.trim();
+      if (!problemKey || !replacement || problemKey === replacement.toLowerCase()) {
+        const current = await loadSettings();
+        const localStatus = await getHydratedLocalStatus(current.ai.model);
+        return { settings: toContentScriptSettings(current), localStatus };
+      }
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        const nextReplacements = {
+          ...current.personalReplacements,
+          [problemKey]: replacement.slice(0, 96),
+        };
+        const nextMissLog = [
+          ...current.missLog,
+          {
+            problemText: request.problemText.trim().slice(0, 64),
+            suggestedTop: (request.suggestedTop ?? '').trim().slice(0, 96),
+            userFix: replacement.slice(0, 96),
+            action: 'custom_fix' as const,
+            contextSnippet: (request.contextSnippet ?? '').trim().slice(0, 140),
+            timestamp: Date.now(),
+          },
+        ].slice(-200);
+        return saveSettings(
+          mergeSettings({
+            ...current,
+            personalReplacements: nextReplacements,
+            missLog: nextMissLog,
+          }),
+        );
+      });
+      await broadcastSettings(next);
+      const localStatus = await getHydratedLocalStatus(next.ai.model);
+      return { settings: toContentScriptSettings(next), localStatus };
+    }
+
+    case 'REMOVE_PERSONAL_REPLACEMENT': {
+      const target = request.problemText.trim().toLowerCase();
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        const nextReplacements = { ...current.personalReplacements };
+        delete nextReplacements[target];
+        return saveSettings({ ...current, personalReplacements: nextReplacements });
+      });
+      await broadcastSettings(next);
+      return { settings: next, ledger: await loadLedger() };
+    }
+
+    case 'IMPORT_PERSONAL_PROFILE': {
+      const imported = await withStorageLock(async () => {
+        const current = await loadSettings();
+        const res = importPersonalTypoProfile(request.json, current);
+        const saved = await saveSettings(res.settings);
+        return {
+          settings: saved,
+          addedWords: res.addedWords,
+          addedReplacements: res.addedReplacements,
+          addedBoosts: res.addedBoosts,
+        };
+      });
+      await broadcastSettings(imported.settings);
+      return imported;
+    }
+
+    case 'EXPORT_PERSONAL_PROFILE': {
+      const settings = await loadSettings();
+      return { profile: exportPersonalTypoProfile(settings) };
     }
 
     case 'RECORD_DRILL_OUTCOME': {
@@ -1040,9 +1165,21 @@ export async function handleExtensionRequest(
       const next = await withStorageLock(async () => {
         const current = await loadSettings();
         if (word && !current.personalDictionary.some((w) => w.toLowerCase() === word.toLowerCase())) {
+          const nextMissLog = [
+            ...current.missLog,
+            {
+              problemText: word.slice(0, 64),
+              suggestedTop: (request.suggestedTop ?? '').trim().slice(0, 96),
+              userFix: word.slice(0, 96),
+              action: 'keep_word' as const,
+              contextSnippet: (request.contextSnippet ?? '').trim().slice(0, 140),
+              timestamp: Date.now(),
+            },
+          ].slice(-200);
           return saveSettings({
             ...current,
             personalDictionary: [...current.personalDictionary, word],
+            missLog: nextMissLog,
           });
         }
         return current;

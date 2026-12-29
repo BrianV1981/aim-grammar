@@ -8,6 +8,7 @@ import type {
   HumanAuthorshipReceipt,
   LocalModelStatus,
   MistakeLedger,
+  PersonalTypoProfile,
   PracticeDrillQuestion,
   RewritePreset,
   RewriteResult,
@@ -62,9 +63,20 @@ export type ExtensionRequest =
       replacementText: string;
       sourceText: string;
       hostname?: string;
+      suggestionIndex?: number;
     }
+  | {
+      type: 'SAVE_PERSONAL_FIX';
+      problemText: string;
+      replacementText: string;
+      suggestedTop?: string;
+      contextSnippet?: string;
+    }
+  | { type: 'REMOVE_PERSONAL_REPLACEMENT'; problemText: string }
+  | { type: 'IMPORT_PERSONAL_PROFILE'; json: string }
+  | { type: 'EXPORT_PERSONAL_PROFILE' }
   | { type: 'RECORD_DRILL_OUTCOME'; ruleId: string; correct: boolean }
-  | { type: 'ADD_TO_DICTIONARY'; word: string }
+  | { type: 'ADD_TO_DICTIONARY'; word: string; suggestedTop?: string; contextSnippet?: string }
   | { type: 'REMOVE_FROM_DICTIONARY'; word: string }
   | { type: 'DISABLE_RULE'; ruleId: string }
   | { type: 'REWRITE_TEXT'; text: string; preset: RewritePreset }
@@ -135,6 +147,15 @@ export interface ExtensionResponseMap {
   };
   APPLY_BULK_FIX: BulkFixResponse;
   RECORD_SINGLE_FIX: { recorded: boolean };
+  SAVE_PERSONAL_FIX: ContentStateResponse;
+  REMOVE_PERSONAL_REPLACEMENT: StateResponse;
+  IMPORT_PERSONAL_PROFILE: {
+    settings: UserSettings;
+    addedWords: number;
+    addedReplacements: number;
+    addedBoosts: number;
+  };
+  EXPORT_PERSONAL_PROFILE: { profile: PersonalTypoProfile };
   RECORD_DRILL_OUTCOME: { ledger: MistakeLedger };
   ADD_TO_DICTIONARY: ContentStateResponse;
   REMOVE_FROM_DICTIONARY: StateResponse;

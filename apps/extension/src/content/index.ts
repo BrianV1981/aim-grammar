@@ -162,7 +162,11 @@ function resolveEventTarget(e: Event): EventTarget | null {
 }
 
 const overlay = new ShadowOverlay({
-  onApplySuggestion: async (issue: GrammarIssue, suggestion: IssueSuggestion) => {
+  onApplySuggestion: async (
+    issue: GrammarIssue,
+    suggestion: IssueSuggestion,
+    suggestionIndex?: number,
+  ) => {
     if (!activeEditor) return;
     const beforeText = getEditorText(activeEditor);
     if (!issueMatchesText(beforeText, issue)) {
@@ -212,9 +216,63 @@ const overlay = new ShadowOverlay({
       replacementText: suggestion.replacementText,
       sourceText: beforeText,
       hostname: window.location.hostname,
+      suggestionIndex,
     }).catch((err) => {
       if (isContextInvalidatedError(err)) overlay.showReloadNotice();
     });
+
+    scheduleLint(60);
+  },
+
+  onSavePersonalFix: async (issue: GrammarIssue, customFix: string) => {
+    if (!activeEditor) return;
+    const beforeText = getEditorText(activeEditor);
+    if (!issueMatchesText(beforeText, issue)) {
+      overlay.showToast('Text changed — re-checking…');
+      scheduleLint(40);
+      return;
+    }
+    const applied = applySpanFixToEditor(activeEditor, issue.span, customFix, 'replace');
+    if (!applied) return;
+
+    lastUndoSnapshot = {
+      editor: activeEditor,
+      text: beforeText,
+      inversePatches: buildInversePatches([
+        {
+          issueId: issue.id,
+          ruleId: 'PersonalTypoMemory',
+          category: 'spelling',
+          problemText: issue.problemText,
+          replacementText: customFix,
+          originalSpan: issue.span,
+          message: `Personal fix: "${issue.problemText}" → "${customFix}"`,
+          lesson: issue.lesson,
+        },
+      ]),
+    };
+
+    activeIssues = [];
+    renderOverlayForActive();
+
+    const start = Math.max(0, issue.span.start - 24);
+    const end = Math.min(beforeText.length, issue.span.end + 24);
+    const contextSnippet = beforeText.slice(start, end).replace(/\s+/g, ' ').trim();
+
+    try {
+      const state = await sendRuntimeMessage({
+        type: 'SAVE_PERSONAL_FIX',
+        problemText: issue.problemText.trim(),
+        replacementText: customFix,
+        suggestedTop: issue.suggestions[0]?.replacementText ?? '',
+        contextSnippet,
+      });
+      settings = state.settings;
+      localStatus = state.localStatus;
+      overlay.showToast(`Learned "${issue.problemText.trim()}" → "${customFix}" (local only).`);
+    } catch (err) {
+      handleRuntimeError(err, 'Applied fix locally, but failed to save typo memory.');
+    }
 
     scheduleLint(60);
   },
@@ -255,12 +313,21 @@ const overlay = new ShadowOverlay({
     scheduleLint(60);
   },
 
-  onAddToDictionary: async (word: string) => {
+  onAddToDictionary: async (word: string, issue?: GrammarIssue) => {
     try {
-      const state = await sendRuntimeMessage({ type: 'ADD_TO_DICTIONARY', word });
+      const text = activeEditor ? getEditorText(activeEditor) : '';
+      const start = issue ? Math.max(0, issue.span.start - 24) : 0;
+      const end = issue ? Math.min(text.length, issue.span.end + 24) : 0;
+      const contextSnippet = issue ? text.slice(start, end).replace(/\s+/g, ' ').trim() : '';
+      const state = await sendRuntimeMessage({
+        type: 'ADD_TO_DICTIONARY',
+        word,
+        suggestedTop: issue?.suggestions[0]?.replacementText ?? '',
+        contextSnippet,
+      });
       settings = state.settings;
       localStatus = state.localStatus;
-      overlay.showToast(`Added "${word}" to your personal dictionary.`);
+      overlay.showToast(`Kept "${word}" in your local personal dictionary.`);
       scheduleLint(40);
     } catch (err) {
       handleRuntimeError(err, 'Failed to add word.');

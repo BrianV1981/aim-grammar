@@ -13,6 +13,7 @@ import { getCartridgeDictionaryWords, runStyleCartridges } from './cartridges.js
 import {
   detectAccidentalSplitWords,
   detectMergedWords,
+  detectSpaceShiftWords,
   detectStrayPunctuationWords,
   runContextGrammarRules,
 } from './contextRules.js';
@@ -86,6 +87,12 @@ export const TECH_ACRONYM_SAFELIST = new Set([
   'env', 'dev', 'prod', 'localhost', 'ollama', 'webgpu', 'ngrok', 'sso', 'lgtm',
   'byok', 'sow', 'sla', 'rewriter', 'rewriters', 'spellchecker', 'spellcheckers',
   'postmortem', 'postmortems', 'autodetection', 'unblinded', 'autosave',
+  // v1.7.0 (#76) universal dev/tech/casual safelist
+  'ok', 'etc', 'lol', 'cel', 'tileable', 'antigravity',
+  'py', 'png', 'jpg', 'jpeg', 'webp', 'php', 'src', 'venv', 'pytest', 'ctrl', 'cmd',
+  'b2b', 'b2c', 'crm', 'crms', 'sms', 'rclone', 'os', 'gh', 'wp', 'gb', 'mb', 'kb',
+  'tb', 'px', 'qa', 'ack', 'mmo', 'mmos', 'qwen', 'deepseek', 'openai', 'anthropic',
+  'github', 'tiktok', 'youtube',
 ]);
 
 function toHarperDialect(dialect: EnglishDialect): Dialect {
@@ -133,7 +140,9 @@ function spansOverlap(a: TextSpan, b: TextSpan): boolean {
 }
 
 function issuePriority(issue: GrammarIssue): number {
+  if (issue.ruleId === 'PersonalTypoMemory') return 110;
   if (issue.ruleId === 'StrayInWordPunctuation') return 105;
+  if (issue.ruleId === 'SpaceShiftBoundary') return 104;
   if (issue.ruleId === 'AccidentalWordSplit') return 102;
   if (issue.ruleId === 'NeuralGEC' || issue.ruleId === 'ContextAI') return 100;
   if (issue.ruleId === 'MergedWordSplit') return 95;
@@ -155,7 +164,9 @@ function issuePriority(issue: GrammarIssue): number {
 export function resolveOverlappingIssues(rawIssues: GrammarIssue[]): GrammarIssue[] {
   const capSpans = new Set<string>();
   for (const issue of rawIssues) {
-    if (issue.ruleId === 'SentenceCapitalization' || issue.lintKind === 'Capitalization') {
+    // Only propagate true sentence-start capitalization onto spelling fixes — never generic
+    // mid-sentence Capitalization lints (e.g. Harper flagging "th" as chemical symbol "Th").
+    if (issue.ruleId === 'SentenceCapitalization') {
       capSpans.add(`${issue.span.start}:${issue.span.end}`);
     }
   }
@@ -347,6 +358,19 @@ function buildOptionsFingerprint(
         })),
     );
   }
+  let personalSig = '';
+  if (options.personalReplacements && Object.keys(options.personalReplacements).length > 0) {
+    personalSig += JSON.stringify(
+      Object.entries(options.personalReplacements).sort((a, b) => a[0].localeCompare(b[0])),
+    );
+  }
+  if (options.suggestionBoosts && Object.keys(options.suggestionBoosts).length > 0) {
+    personalSig +=
+      '|' +
+      JSON.stringify(
+        Object.entries(options.suggestionBoosts).sort((a, b) => a[0].localeCompare(b[0])),
+      );
+  }
   return [
     dialectVersion,
     dictionaryVersion,
@@ -359,6 +383,7 @@ function buildOptionsFingerprint(
     disabled,
     dict,
     cartridgesSig,
+    personalSig,
   ].join('\x1f');
 }
 
@@ -374,6 +399,8 @@ export interface AimLinterOptions {
 export interface LintRequestOptions {
   syntaxMasking?: boolean;
   personalDictionary?: string[];
+  personalReplacements?: Record<string, string>;
+  suggestionBoosts?: Record<string, Record<string, number>>;
   enabledLexiconPacks?: LexiconPackId[];
   styleCartridges?: AimStyleCartridge[];
   siteRegister?: WritingRegister;
@@ -617,8 +644,20 @@ export class AimLinter {
 
           if (ruleDisabled) continue;
 
+          // Allow grammatical repeated words ("had had", "that that") that Harper's RepeatedWords flags
+          if (
+            ruleId === 'RepeatedWords' &&
+            (trimmedLower === 'had had' || trimmedLower === 'that that')
+          ) {
+            continue;
+          }
+
           // Respect user-opted dictionary/lexicon/cartridge casing (e.g. "wasm", "nerf", "dps")
-          if (ruleId === 'OrthographicConsistency' && dictionaryLower.has(trimmedLower)) {
+          // and never auto-rewrite casual "Ok" / "ok" via OrthographicConsistency.
+          if (
+            ruleId === 'OrthographicConsistency' &&
+            (dictionaryLower.has(trimmedLower) || trimmedLower === 'ok')
+          ) {
             continue;
           }
 
@@ -652,12 +691,15 @@ export class AimLinter {
             (ruleId === 'CompoundNouns' &&
               problemText.replace(/\s+/g, '').toLowerCase() ===
                 topReplacement.replace(/\s+/g, '').toLowerCase());
+          // Never silently auto-rewrite casual "ok" -> "Okay" or demonstrative "that that" during bulk fix
+          const isCasualStyleHold = ruleId === 'OkToOkay' || ruleId === 'RedundantThat';
           const isSafeGrammar =
             !isOptionalHyphenOrCompoundChurn &&
+            !isCasualStyleHold &&
             (SAFE_BULK_FIX_RULES.has(ruleId) || SAFE_BULK_FIX_KINDS.has(lintKind));
 
           const severity: GrammarIssue['severity'] =
-            category === 'spelling'
+            category === 'spelling' && !isCasualStyleHold
               ? 'error'
               : category === 'grammar' || category === 'punctuation'
                 ? 'warning'
@@ -675,22 +717,26 @@ export class AimLinter {
             id: `${ruleId}:${span.start}:${span.end}`,
             ruleId,
             lintKind,
-            category,
+            category: isCasualStyleHold ? 'style' : category,
             severity,
             span,
             problemText,
             message,
             suggestions: suggestions.slice(0, 5),
             safeForSpellingFix:
-              isSpelling && !isOptionalHyphenOrCompoundChurn && suggestions.length > 0,
+              isSpelling &&
+              !isOptionalHyphenOrCompoundChurn &&
+              !isCasualStyleHold &&
+              suggestions.length > 0,
             safeForBulkFix:
               (isSpelling || isSafeGrammar) &&
               !isOptionalHyphenOrCompoundChurn &&
+              !isCasualStyleHold &&
               suggestions.length > 0,
             lesson,
           });
 
-          if (isSpelling) {
+          if (isSpelling && !isCasualStyleHold) {
             pendingSpellingIssueIndices.push(issueIdx);
           }
         }
@@ -712,13 +758,20 @@ export class AimLinter {
       return true;
     };
 
-    // Wave 0: Heal structural punctuation/space splits using zero-WASM in-document validity
-    // checks so they act as clean anchors for the Wheel-of-Fortune iterative spelling solver.
+    // Wave 0: Heal structural punctuation, ±1 space-shift boundaries, and accidental space splits
+    // using zero-WASM in-document validity checks so they act as clean anchors for the solver.
     const strayIssues = await detectStrayPunctuationWords(
       text,
       maskedText,
       async (word) => (await this.inspectWordLocked(word)).valid,
       disabledRules,
+    );
+    const spaceShiftIssues = await detectSpaceShiftWords(
+      text,
+      maskedText,
+      (word) => this.inspectWordLocked(word),
+      disabledRules,
+      isSpanValidInDoc,
     );
     const accidentalSplitIssues = await detectAccidentalSplitWords(
       text,
@@ -727,18 +780,61 @@ export class AimLinter {
       disabledRules,
       isSpanValidInDoc,
     );
-    const wave0Anchors = [...strayIssues, ...accidentalSplitIssues];
+    const wave0Anchors = [...strayIssues, ...spaceShiftIssues, ...accidentalSplitIssues];
+
+    // Personal Typo Memory rules taught explicitly via Active-Learning popup or Personal Profile import
+    if (options.personalReplacements && Object.keys(options.personalReplacements).length > 0) {
+      const personalMap = options.personalReplacements;
+      const wordRe = /\b[A-Za-z][A-Za-z0-9';,-]{0,48}\b/g;
+      let m: RegExpExecArray | null;
+      while ((m = wordRe.exec(maskedText)) !== null) {
+        const rawTok = m[0];
+        const target = personalMap[rawTok.toLowerCase()];
+        if (!target || target.toLowerCase() === rawTok.toLowerCase()) continue;
+        const span = { start: m.index, end: m.index + rawTok.length };
+        if (useMasking && overlapsMaskedRange(span, maskedRanges)) continue;
+        const cased =
+          rawTok[0] >= 'A' && rawTok[0] <= 'Z' && target[0] >= 'a' && target[0] <= 'z'
+            ? target[0].toUpperCase() + target.slice(1)
+            : target;
+        issues.push({
+          id: `PersonalTypoMemory:${span.start}:${span.end}`,
+          ruleId: 'PersonalTypoMemory',
+          lintKind: 'Typo',
+          category: 'spelling',
+          severity: 'error',
+          span,
+          problemText: text.slice(span.start, span.end),
+          message: `Personal typo memory: "${rawTok}" → "${cased}".`,
+          suggestions: [{ kind: 'replace', replacementText: cased, label: cased }],
+          safeForSpellingFix: true,
+          safeForBulkFix: true,
+          lesson: buildGrammarLesson(
+            'PersonalTypoMemory',
+            'Typo',
+            `Personal fix: "${rawTok}" → "${cased}".`,
+            'Learned locally from your own custom fixes or imported Personal Typo Profile.',
+          ),
+        });
+      }
+    }
 
     // Waves 1–3: Wheel-of-Fortune iterative solver — augments missing 1-edit candidates
-    // (e.g. "trned" -> "turned"), locks slam-dunk anchors first, and re-scores ambiguous words
-    // against solved neighbor context.
+    // (e.g. "trned" -> "turned", "nd" -> "and"), locks slam-dunk anchors first, and re-scores
+    // ambiguous words against solved neighbor context + personal adaptive suggestion boosts.
     if (pendingSpellingIssueIndices.length > 0) {
       const spellingItems = pendingSpellingIssueIndices.map((idx) => ({
         span: issues[idx].span,
         problemText: issues[idx].problemText,
         suggestions: issues[idx].suggestions,
       }));
-      const solved = solveSpellingIssuesIteratively(text, spellingItems, wave0Anchors);
+      const solved = solveSpellingIssuesIteratively(
+        text,
+        spellingItems,
+        wave0Anchors,
+        3,
+        options.suggestionBoosts,
+      );
       for (let k = 0; k < pendingSpellingIssueIndices.length; k++) {
         const idx = pendingSpellingIssueIndices[k];
         const iss = issues[idx];
@@ -827,6 +923,23 @@ export class AimLinter {
       }
     }
     const filteredIssues = issues.filter((iss) => {
+      // Drop Harper context-dependent grammar lints (ModalBeAdjective, PronounVerbAgreement,
+      // AnA, InflectedVerbAfterTo) immediately flanking a Wave 0 structural anchor (e.g. "may nee dto"
+      // -> "may need to", "would l;ike" -> "would like", "witht he plan" -> "with the plan"),
+      // because Harper parsed the raw unhealed fragment rather than the healed word.
+      if (
+        (iss.ruleId === 'ModalBeAdjective' ||
+          iss.ruleId === 'PronounVerbAgreement' ||
+          iss.ruleId === 'AnA' ||
+          iss.ruleId === 'InflectedVerbAfterTo') &&
+        wave0Anchors.some(
+          (a) =>
+            (a.span.start >= iss.span.end && a.span.start - iss.span.end <= 2) ||
+            (iss.span.start >= a.span.end && iss.span.start - a.span.end <= 2),
+        )
+      ) {
+        return false;
+      }
       if (iss.ruleId !== 'SplitWords') return true;
       const key = `${iss.span.start}:${iss.span.end}`;
       const spellMatch = spellBySpan.get(key);

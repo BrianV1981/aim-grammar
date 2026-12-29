@@ -1133,4 +1133,102 @@ describe('background router security, Offline-Only, capabilities, and storage mu
     }
     expect(domText).toBe(res.result.fixedText);
   });
+
+  it('#76: SAVE_PERSONAL_FIX, suggestion #2 boost, and admin-only IMPORT/EXPORT_PERSONAL_PROFILE work end-to-end', async () => {
+    // 1. Save a custom personal typo fix from a page tab
+    const saved = (await handleExtensionRequest(
+      {
+        type: 'SAVE_PERSONAL_FIX',
+        problemText: 'florb',
+        replacementText: 'quarterly',
+        suggestedTop: 'floor',
+        contextSnippet: 'review the florb report',
+      },
+      PAGE_SENDER,
+    )) as { settings: { personalReplacements: Record<string, string>; missLog: unknown[] } };
+    expect(saved.settings.personalReplacements.florb).toBe('quarterly');
+    expect(saved.settings.missLog.length).toBe(1);
+
+    // 2. Picking suggestion #2 automatically boosts its personal weight
+    await handleExtensionRequest(
+      {
+        type: 'RECORD_SINGLE_FIX',
+        issue: {
+          id: 'SpellCheck:10:13',
+          ruleId: 'SpellCheck',
+          lintKind: 'Spelling',
+          category: 'spelling',
+          severity: 'error',
+          span: { start: 10, end: 13 },
+          problemText: 'wrd',
+          message: 'Possible spelling mistake.',
+          suggestions: [
+            { kind: 'replace', replacementText: 'ward', label: 'ward' },
+            { kind: 'replace', replacementText: 'word', label: 'word' },
+          ],
+          safeForSpellingFix: true,
+          safeForBulkFix: true,
+          lesson: buildGrammarLesson('SpellCheck', 'Spelling', 'Spelling'),
+        },
+        replacementText: 'word',
+        sourceText: 'Check the wrd count now.',
+        hostname: 'example.com',
+        suggestionIndex: 1,
+      },
+      PAGE_SENDER,
+    );
+
+    // 3. Untrusted webpage sender MUST be blocked from IMPORT/EXPORT_PERSONAL_PROFILE
+    await expect(
+      handleExtensionRequest({ type: 'EXPORT_PERSONAL_PROFILE' }, PAGE_SENDER),
+    ).rejects.toThrow(/Unauthorized sender/i);
+    await expect(
+      handleExtensionRequest(
+        { type: 'IMPORT_PERSONAL_PROFILE', json: '{"version":1}' },
+        PAGE_SENDER,
+      ),
+    ).rejects.toThrow(/Unauthorized sender/i);
+
+    // 4. Privileged dashboard sender can export & import safely
+    const exported = (await handleExtensionRequest(
+      { type: 'EXPORT_PERSONAL_PROFILE' },
+      DASHBOARD_SENDER,
+    )) as {
+      profile: {
+        version: number;
+        personalReplacements: Record<string, string>;
+        suggestionBoosts: Record<string, Record<string, number>>;
+      };
+    };
+    expect(exported.profile.version).toBe(1);
+    expect(exported.profile.personalReplacements.florb).toBe('quarterly');
+    expect(exported.profile.suggestionBoosts.wrd?.word).toBe(1);
+
+    const imported = (await handleExtensionRequest(
+      {
+        type: 'IMPORT_PERSONAL_PROFILE',
+        json: JSON.stringify({
+          version: 1,
+          personalDictionary: ['mycustomterm'],
+          personalReplacements: { zzzfix: 'resolved' },
+        }),
+      },
+      DASHBOARD_SENDER,
+    )) as { addedWords: number; addedReplacements: number };
+    expect(imported.addedWords).toBe(1);
+    expect(imported.addedReplacements).toBe(1);
+
+    // 5. LINT_TEXT immediately applies saved personal typo memory
+    const linted = (await handleExtensionRequest(
+      { type: 'LINT_TEXT', text: 'Check the florb and zzzfix items with mycustomterm.' },
+      PAGE_SENDER,
+    )) as { issues: GrammarIssue[] };
+    expect(
+      linted.issues.find((i) => i.problemText === 'florb')?.suggestions[0]?.replacementText,
+    ).toBe('quarterly');
+    expect(
+      linted.issues.find((i) => i.problemText === 'zzzfix')?.suggestions[0]?.replacementText,
+    ).toBe('resolved');
+    expect(linted.issues.some((i) => i.problemText === 'mycustomterm')).toBe(false);
+  }, 15_000);
 });

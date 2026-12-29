@@ -1049,6 +1049,51 @@ function renderSettings(settings: UserSettings): void {
     }
   }
 
+  // Personal Typo Memory & Adaptive Profile stats + chips
+  const profileStatsEl = document.getElementById('personal-profile-stats');
+  if (profileStatsEl) {
+    const fixCount = Object.keys(settings.personalReplacements || {}).length;
+    const boostCount = Object.keys(settings.suggestionBoosts || {}).length;
+    const missCount = (settings.missLog || []).length;
+    profileStatsEl.textContent = `${settings.personalDictionary.length} dictionary words · ${fixCount} custom fixes · ${boostCount} boosted pairs · ${missCount} logged misses`;
+  }
+
+  const personalFixesList = document.getElementById('personal-fixes-list');
+  if (personalFixesList) {
+    personalFixesList.innerHTML = '';
+    const entries = Object.entries(settings.personalReplacements || {});
+    if (entries.length === 0) {
+      const empty = document.createElement('span');
+      empty.className = 'muted';
+      empty.textContent =
+        'No custom typo fixes taught yet. Click "Wrong / Type my own fix" on any red underline or import a local Profile JSON.';
+      personalFixesList.appendChild(empty);
+    } else {
+      for (const [from, to] of entries.sort((a, b) => a[0].localeCompare(b[0]))) {
+        const chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.textContent = `${from} → ${to}`;
+        const rm = document.createElement('button');
+        rm.textContent = '×';
+        rm.addEventListener('click', async () => {
+          try {
+            const res = await sendRuntimeMessage({
+              type: 'REMOVE_PERSONAL_REPLACEMENT',
+              problemText: from,
+            });
+            stateSettings = res.settings;
+            renderSettings(stateSettings);
+            showStickyToast('CUSTOM FIX REMOVED ✓');
+          } catch {
+            // ignore
+          }
+        });
+        chip.appendChild(rm);
+        personalFixesList.appendChild(chip);
+      }
+    }
+  }
+
   // Domain list chips (textContent only — zero innerHTML interpolation)
   const domains =
     settings.siteFilterMode === 'allowlist' ? settings.allowedDomains : settings.blockedDomains;
@@ -2249,6 +2294,77 @@ async function init(): Promise<void> {
       // ignore
     }
   });
+
+  // Personal Typo Memory: manual teach + 1-click local Profile JSON import/export
+  const btnAddTypo = document.getElementById('btn-add-typo-fix');
+  if (btnAddTypo) {
+    btnAddTypo.addEventListener('click', async () => {
+      const fromInput = el<HTMLInputElement>('input-typo-from');
+      const toInput = el<HTMLInputElement>('input-typo-to');
+      const problemText = fromInput.value.trim();
+      const replacementText = toInput.value.trim();
+      if (!problemText || !replacementText) return;
+      try {
+        await sendRuntimeMessage({
+          type: 'SAVE_PERSONAL_FIX',
+          problemText,
+          replacementText,
+        });
+        const fresh = await sendRuntimeMessage({ type: 'GET_STATE' });
+        stateSettings = fresh.settings;
+        fromInput.value = '';
+        toInput.value = '';
+        renderSettings(stateSettings);
+        showStickyToast('TYPO MEMORY SAVED ✓');
+      } catch {
+        // ignore
+      }
+    });
+  }
+
+  const btnImportProfile = document.getElementById('btn-import-profile');
+  const inputImportProfile = document.getElementById('input-import-profile') as HTMLInputElement | null;
+  if (btnImportProfile && inputImportProfile) {
+    btnImportProfile.addEventListener('click', () => inputImportProfile.click());
+    inputImportProfile.addEventListener('change', async () => {
+      const file = inputImportProfile.files?.[0];
+      if (!file) return;
+      try {
+        const json = await file.text();
+        const res = await sendRuntimeMessage({ type: 'IMPORT_PERSONAL_PROFILE', json });
+        stateSettings = res.settings;
+        renderSettings(stateSettings);
+        showStickyToast(
+          `IMPORTED +${res.addedWords}W / +${res.addedReplacements}F ✓`,
+        );
+      } catch (err) {
+        showStickyToast(err instanceof Error ? err.message.slice(0, 32) : 'PROFILE IMPORT ERROR');
+      } finally {
+        inputImportProfile.value = '';
+      }
+    });
+  }
+
+  const btnExportProfile = document.getElementById('btn-export-profile');
+  if (btnExportProfile) {
+    btnExportProfile.addEventListener('click', async () => {
+      try {
+        const { profile } = await sendRuntimeMessage({ type: 'EXPORT_PERSONAL_PROFILE' });
+        const blob = new Blob([JSON.stringify(profile, null, 2)], {
+          type: 'application/json',
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `aim-grammar-personal-profile-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showStickyToast('PROFILE EXPORTED ✓');
+      } catch {
+        showStickyToast('EXPORT FAILED');
+      }
+    });
+  }
 
   el<HTMLButtonElement>('btn-add-domain').addEventListener('click', async () => {
     const input = el<HTMLInputElement>('input-domain');

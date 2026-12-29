@@ -169,7 +169,11 @@ export const SHADOW_STYLES = `
   background: rgba(var(--ag-accent-rgb), 0.16);
 }
 .ag-underline.spelling {
-  border-bottom: 2px solid var(--ag-danger);
+  border-bottom: 3px solid var(--ag-danger);
+  border-radius: 2px;
+}
+.ag-underline.spelling:hover {
+  background: var(--ag-danger-soft);
 }
 .ag-underline.grammar,
 .ag-underline.punctuation {
@@ -503,6 +507,50 @@ export const SHADOW_STYLES = `
   background: var(--ag-accent);
   color: var(--ag-accent-fg);
   box-shadow: 0 0 14px rgba(var(--ag-accent-rgb), 0.3);
+}
+.ag-active-learn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.ag-learn-btn {
+  border: 1px solid var(--ag-border);
+  background: var(--ag-subtle);
+  color: var(--ag-text-secondary);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-family: var(--ag-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.ag-learn-btn:hover {
+  border-color: var(--ag-border-accent);
+  color: var(--ag-text);
+  background: var(--ag-subtle-hover);
+}
+.ag-custom-fix-box {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.ag-custom-fix-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--ag-input);
+  color: var(--ag-text);
+  border: 1px solid var(--ag-border-accent);
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-family: var(--ag-font-mono);
+  font-size: 12px;
+  outline: none;
+}
+.ag-custom-fix-input:focus {
+  box-shadow: 0 0 0 2px rgba(var(--ag-accent-rgb), 0.22);
 }
 
 .ag-lesson {

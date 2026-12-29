@@ -248,9 +248,29 @@ function sharesStartingCharacterOrTransposition(a: string, b: string): boolean {
   return false;
 }
 
+// Curated 2-character dropped-letter recovery map (Wave 1): recovers top-frequency 3-char English
+// targets that Harper otherwise ranks behind acronyms or unrelated words (e.g. "nd" -> "and" not "no",
+// "th" -> "the", "fr" -> "for", "yu" -> "you", "cn" -> "can", "bt" -> "but", "ws" -> "was").
+const TWO_CHAR_DROP_TARGETS: Readonly<Record<string, readonly string[]>> = {
+  nd: ['and'],
+  th: ['the'],
+  fr: ['for'],
+  yu: ['you'],
+  cn: ['can'],
+  bt: ['but'],
+  ws: ['was'],
+  hs: ['has'],
+  hd: ['had'],
+  nt: ['not'],
+  wi: ['with'],
+  wh: ['who', 'why'],
+  sh: ['she'],
+};
+
 /**
  * Augments Harper's spelling suggestions with close high-frequency English words
  * (e.g. dropped-vowel words like "trned" -> "turned", "thnk" -> "think", "shld" -> "should")
+ * and top 2-char dropped-letter targets ("nd" -> "and", "th" -> "the", "fr" -> "for")
  * that Harper's bounded candidate generator occasionally omits.
  */
 export function augmentSpellingCandidates(
@@ -259,10 +279,32 @@ export function augmentSpellingCandidates(
   maxAdded = 4,
 ): IssueSuggestion[] {
   const clean = problemText.trim();
-  if (!/^[A-Za-z']{3,18}$/.test(clean)) return existingSuggestions;
+  if (!/^[A-Za-z']{2,18}$/.test(clean)) return existingSuggestions;
 
   const lower = clean.toLowerCase();
   const seen = new Set(existingSuggestions.map((s) => s.replacementText.toLowerCase()));
+
+  if (lower.length === 2) {
+    const curated = TWO_CHAR_DROP_TARGETS[lower];
+    if (!curated) return existingSuggestions;
+    const curatedSet = new Set(curated);
+    // Normalize casing of any existing matching suggestion (e.g. Harper's "The" for lowercase "th" -> "the")
+    const augmented = existingSuggestions.map((s) => {
+      if (s.kind === 'replace' && curatedSet.has(s.replacementText.toLowerCase())) {
+        const cased = matchLeadingCapitalization(clean, s.replacementText.toLowerCase());
+        return { ...s, replacementText: cased, label: cased };
+      }
+      return s;
+    });
+    for (const target of curated) {
+      if (seen.has(target)) continue;
+      const cased = matchLeadingCapitalization(clean, target);
+      augmented.unshift({ kind: 'replace', replacementText: cased, label: cased });
+      seen.add(target);
+    }
+    return augmented;
+  }
+
   const extras: Array<{ word: string; dist: number }> = [];
 
   for (let len = Math.max(3, lower.length - 1); len <= lower.length + 2; len++) {
@@ -374,6 +416,7 @@ export function solveSpellingIssuesIteratively(
   items: IterativeSpellingItem[],
   structuralAnchors: readonly GrammarIssue[] = [],
   maxWaves = 3,
+  personalBoosts?: Readonly<Record<string, Readonly<Record<string, number>>>>,
 ): IterativeSpellingSolution[] {
   if (items.length === 0) return [];
 
@@ -422,7 +465,18 @@ export function solveSpellingIssuesIteratively(
             : sug.replacementText;
         const normalizedSug: IssueSuggestion =
           sug.kind === 'replace' ? { ...sug, replacementText: rep, label: rep } : sug;
-        const score = scoreSpellingCandidate(item.problemText, rep, ctx, origIdx);
+        let score = scoreSpellingCandidate(item.problemText, rep, ctx, origIdx);
+        // Apply user's local adaptive suggestion boost when they previously chose suggestion #2/#3
+        const boostCount =
+          personalBoosts?.[item.problemText.toLowerCase()]?.[rep.toLowerCase()] ?? 0;
+        if (boostCount > 0) {
+          score -= Math.min(1.35, 0.55 + (boostCount - 1) * 0.25);
+        }
+        // Favor top-frequency 3-char targets for curated 2-char drops ("nd"->"and", "th"->"the", "fr"->"for")
+        const twoCharTargets = TWO_CHAR_DROP_TARGETS[item.problemText.toLowerCase()];
+        if (twoCharTargets && twoCharTargets.includes(rep.toLowerCase())) {
+          score -= 0.72;
+        }
         const contextDelta = scoreContextualCandidate(
           rep.toLowerCase(),
           ctx,

@@ -13,6 +13,8 @@ import type {
   LexiconPackId,
   MistakeLedger,
   MultilingualOptInId,
+  PersonalMissEntry,
+  PersonalTypoProfile,
   SiteFilterMode,
   SiteLanguagePreference,
   SnippetEntry,
@@ -173,6 +175,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   blockedDomains: [],
   allowedDomains: [],
   personalDictionary: [],
+  personalReplacements: {},
+  suggestionBoosts: {},
+  missLog: [],
   disabledRules: [],
   ai: getDefaultProviderConfig('local_browser'),
   systemOne: getDefaultSystemOneConfig('none'),
@@ -348,6 +353,73 @@ function sanitizeSiteLanguages(val: unknown): Record<string, SiteLanguagePrefere
   return out;
 }
 
+function sanitizePersonalReplacements(val: unknown): Record<string, string> {
+  if (!val || typeof val !== 'object') return {};
+  const out: Record<string, string> = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+    if (count >= 1000) break;
+    if (typeof v !== 'string') continue;
+    const key = k.trim().toLowerCase();
+    const fix = v.trim();
+    if (key.length < 1 || key.length > 64 || fix.length < 1 || fix.length > 96) continue;
+    if (key === fix.toLowerCase()) continue;
+    out[key] = fix;
+    count++;
+  }
+  return out;
+}
+
+function sanitizeSuggestionBoosts(val: unknown): Record<string, Record<string, number>> {
+  if (!val || typeof val !== 'object') return {};
+  const out: Record<string, Record<string, number>> = {};
+  let keys = 0;
+  for (const [k, inner] of Object.entries(val as Record<string, unknown>)) {
+    if (keys >= 1000) break;
+    const key = k.trim().toLowerCase();
+    if (!key || key.length > 64 || !inner || typeof inner !== 'object') continue;
+    const map: Record<string, number> = {};
+    let entries = 0;
+    for (const [cand, weight] of Object.entries(inner as Record<string, unknown>)) {
+      if (entries >= 10) break;
+      const cKey = cand.trim().toLowerCase();
+      if (!cKey || cKey.length > 96) continue;
+      if (typeof weight === 'number' && Number.isFinite(weight) && weight > 0) {
+        map[cKey] = Math.min(20, Math.round(weight));
+        entries++;
+      }
+    }
+    if (entries > 0) {
+      out[key] = map;
+      keys++;
+    }
+  }
+  return out;
+}
+
+function sanitizeMissLog(val: unknown): PersonalMissEntry[] {
+  if (!Array.isArray(val)) return [];
+  const validActions = new Set(['custom_fix', 'keep_word', 'pick_alt']);
+  const out: PersonalMissEntry[] = [];
+  for (const item of val) {
+    if (!item || typeof item !== 'object') continue;
+    const e = item as Partial<PersonalMissEntry>;
+    if (typeof e.problemText !== 'string' || !e.problemText.trim()) continue;
+    if (typeof e.action !== 'string' || !validActions.has(e.action)) continue;
+    out.push({
+      problemText: e.problemText.trim().slice(0, 64),
+      suggestedTop: typeof e.suggestedTop === 'string' ? e.suggestedTop.trim().slice(0, 96) : '',
+      userFix: typeof e.userFix === 'string' ? e.userFix.trim().slice(0, 96) : '',
+      action: e.action as PersonalMissEntry['action'],
+      contextSnippet:
+        typeof e.contextSnippet === 'string' ? e.contextSnippet.trim().slice(0, 140) : '',
+      timestamp:
+        typeof e.timestamp === 'number' && Number.isFinite(e.timestamp) ? e.timestamp : Date.now(),
+    });
+  }
+  return out.slice(-200);
+}
+
 export function mergeSettings(partial?: Partial<UserSettings> | null): UserSettings {
   if (!partial || typeof partial !== 'object') {
     return { ...DEFAULT_SETTINGS, ai: { ...DEFAULT_SETTINGS.ai } };
@@ -456,6 +528,9 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
       partial.personalDictionary,
       DEFAULT_SETTINGS.personalDictionary,
     ),
+    personalReplacements: sanitizePersonalReplacements(partial.personalReplacements),
+    suggestionBoosts: sanitizeSuggestionBoosts(partial.suggestionBoosts),
+    missLog: sanitizeMissLog(partial.missLog),
     disabledRules: sanitizeStringArray(partial.disabledRules, DEFAULT_SETTINGS.disabledRules),
     ai: {
       provider,
@@ -544,6 +619,11 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
     blockedDomains: [...settings.blockedDomains],
     allowedDomains: [...settings.allowedDomains],
     personalDictionary: [...settings.personalDictionary],
+    personalReplacements: { ...settings.personalReplacements },
+    suggestionBoosts: Object.fromEntries(
+      Object.entries(settings.suggestionBoosts).map(([k, v]) => [k, { ...v }]),
+    ),
+    missLog: settings.missLog.slice(-200).map((m) => ({ ...m })),
     disabledRules: [...settings.disabledRules],
     ai: {
       provider: settings.ai.provider,
@@ -641,4 +721,105 @@ export function importUserData(
       : createEmptyLedger();
 
   return { settings: mergedSettings, ledger };
+}
+
+/**
+ * Exports only the local Personal Typo Profile (personal dictionary, custom typo->fix rules,
+ * adaptive suggestion boosts, and recent miss log) — zero API keys or site URLs.
+ */
+export function exportPersonalTypoProfile(settings: UserSettings): PersonalTypoProfile {
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    personalDictionary: [...settings.personalDictionary],
+    personalReplacements: { ...settings.personalReplacements },
+    suggestionBoosts: Object.fromEntries(
+      Object.entries(settings.suggestionBoosts).map(([k, v]) => [k, { ...v }]),
+    ),
+    missLog: settings.missLog.slice(-200).map((m) => ({ ...m })),
+  };
+}
+
+/**
+ * Merges a locally imported PersonalTypoProfile JSON string into existing settings without
+ * overwriting unrelated preferences or API keys.
+ */
+export function importPersonalTypoProfile(
+  rawJson: string,
+  currentSettings: UserSettings,
+): {
+  settings: UserSettings;
+  addedWords: number;
+  addedReplacements: number;
+  addedBoosts: number;
+} {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new Error('Invalid Personal Typo Profile JSON.');
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Personal Typo Profile must be a JSON object.');
+  }
+  const obj = parsed as Partial<PersonalTypoProfile>;
+  if (obj.version !== undefined && obj.version !== 1) {
+    throw new Error('Unsupported Personal Typo Profile version (expected version 1).');
+  }
+
+  const incomingWords = sanitizeStringArray(obj.personalDictionary, []);
+  const incomingReplacements = sanitizePersonalReplacements(obj.personalReplacements);
+  const incomingBoosts = sanitizeSuggestionBoosts(obj.suggestionBoosts);
+  const incomingMisses = sanitizeMissLog(obj.missLog);
+
+  const existingDictLower = new Set(currentSettings.personalDictionary.map((w) => w.toLowerCase()));
+  const mergedDict = [...currentSettings.personalDictionary];
+  let addedWords = 0;
+  for (const w of incomingWords) {
+    if (!existingDictLower.has(w.toLowerCase())) {
+      existingDictLower.add(w.toLowerCase());
+      mergedDict.push(w);
+      addedWords++;
+    }
+  }
+
+  const mergedReplacements = { ...currentSettings.personalReplacements };
+  let addedReplacements = 0;
+  for (const [k, v] of Object.entries(incomingReplacements)) {
+    if (mergedReplacements[k] !== v) {
+      mergedReplacements[k] = v;
+      addedReplacements++;
+    }
+  }
+
+  const mergedBoosts: Record<string, Record<string, number>> = Object.fromEntries(
+    Object.entries(currentSettings.suggestionBoosts).map(([k, v]) => [k, { ...v }]),
+  );
+  let addedBoosts = 0;
+  for (const [k, map] of Object.entries(incomingBoosts)) {
+    if (!mergedBoosts[k]) mergedBoosts[k] = {};
+    for (const [cand, weight] of Object.entries(map)) {
+      const prev = mergedBoosts[k][cand] ?? 0;
+      const next = Math.min(20, Math.max(prev, weight));
+      if (next > prev) {
+        mergedBoosts[k][cand] = next;
+        addedBoosts++;
+      }
+    }
+  }
+
+  const mergedMisses = [...currentSettings.missLog, ...incomingMisses].slice(-200);
+
+  return {
+    settings: mergeSettings({
+      ...currentSettings,
+      personalDictionary: mergedDict,
+      personalReplacements: mergedReplacements,
+      suggestionBoosts: mergedBoosts,
+      missLog: mergedMisses,
+    }),
+    addedWords,
+    addedReplacements,
+    addedBoosts,
+  };
 }
