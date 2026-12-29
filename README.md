@@ -228,7 +228,7 @@ flowchart LR
 | Workspace | Path | Status |
 |---|---|---|
 | Core Engine | `packages/core` | Production (`v1.7.0`, Wheel-of-Fortune multi-pass solver + Keyboard-Physics `±1` Space-Shift & Stray Punctuation Healer + incremental paragraph-level linting + local Personal Typo Memory, 88 unit tests) |
-| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.7.0`, `dist/`, `dist-firefox/` w/ AMO `data_collection_permissions`, inline Active-Learning popup + thicker 3px red underlines + local Personal Typo Profile JSON import/export, `.zip` & `.xpi` + Store Submission Kit, 59 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
+| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.7.0`, `dist/`, `dist-firefox/` w/ AMO `data_collection_permissions`, inline Active-Learning popup + thicker 3px red underlines + local Personal Typo Profile JSON import/export, `.zip` & `.xpi` + Store Submission Kit, 60 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
 | VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.7.0`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
 | Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.7.0`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
 | Tauri v2 Desktop Hotkey HUD | `apps/desktop` | Compiled native tray app (`v1.7.0`, boot-time Harper WASM pre-warm `47–60 ms` first capture / `~19 ms` warm, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
@@ -238,7 +238,7 @@ flowchart LR
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 137 Vitest unit tests (81 core + 56 extension/desktop)
+npm test                      # Runs all 148 Vitest unit tests (88 core + 60 extension/desktop)
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core + Chromium MV3 extension (apps/extension/dist)
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)
@@ -260,6 +260,40 @@ npm run benchmark:perf        # Reproduces Incremental Paragraph Linting (29.4x 
 ## Honest Limitations (Where Incumbents Still Lead)
 - **Broad non-English grammar coverage:** AIM Grammar (`v1.7.0`) ships English (5 dialects) plus opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs (`#53`) covering accents, contractions, common typos, and core grammar rules with `0 B` network egress; LanguageTool (30+ languages) and Grammarly Pro (20+ languages) still offer deeper morphology and wider language coverage.
 - **Mobile keyboards & native Office add-ins:** Grammarly, LanguageTool, and ProWritingAid offer mature mobile keyboards and deep MS Word/Scrivener plugins; AIM Grammar provides cross-platform browser extensions, VS Code/Obsidian plugins, and our compiled Tauri v2 Desktop Hotkey HUD (`Alt+Shift+G`) for native desktop apps.
+
+<!-- AIM_COFFEE_START -->
+## ☕ Built by One Person — Not a SaaS
+
+> **Own your stack. Don’t rent a seat.**
+
+I’m a solo developer — no corporate budget, no VC runway, no product team. I build and ship the **A.I.M. Ecosystem** in the open so more of us can own our stack instead of renting every layer until the terms change.
+
+| Principle | What It Means Here |
+| :--- | :--- |
+| **Own your stack. Don’t rent a seat.** | Local, open-source infrastructure beats another meter, seat fee, or feature gate. |
+| **Ask, don’t thrash.** | Agents should consult the Operator, their tools, and shared memory instead of blindly thrashing a repo until something sticks. |
+
+**Why this stays open source:**
+
+- **Paywall fatigue & rug-pulls are real.** Too many of us have built a daily workflow only to watch the good parts get metered, gated, or deprecated because someone else’s roadmap shifted. When a tool you rely on stops being *yours*, you rebuild — locally and portably.
+- **“Just $X/seat/month” adds up fast.** Multiply that across every CLI, model host, browser, and dashboard, and independence dies by a thousand subscriptions.
+- **Hope, not hype.** Share the wrenches. Keep the soul of the stack on your own machine.
+
+**Apache-2.0** means you can self-host, audit, fork, and walk away with the code — with clear patent and brand boundaries (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). If these tools save you time or seat fees, a coffee is optional gratitude — never required access:
+
+<p align="center">
+  <a href="https://buymeacoffee.com/brianv1981" target="_blank" rel="noopener noreferrer">
+    <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="44" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://github.com/BrianV1981/aim-connect" target="_blank" rel="noopener noreferrer">
+    <img src="https://img.shields.io/badge/FLAGSHIP_COCKPIT-AIM--Connect-00FFA3?style=for-the-badge&logo=github&logoColor=050505&labelColor=050505" alt="AIM-Connect on GitHub" height="44" />
+  </a>
+</p>
+<p align="center">
+  <sub>Explore the flagship browser/mobile AI fleet cockpit: <a href="https://github.com/BrianV1981/aim-connect"><strong>AIM-Connect</strong></a> · <a href="https://brianv1981.github.io/aim-connect/"><strong>Live Interactive Demo</strong></a> · <a href="https://github.com/BrianV1981/aim-ecosystem"><strong>Full A.I.M. Ecosystem</strong></a></sub>
+</p>
+<!-- AIM_COFFEE_END -->
 
 ## License
 [Apache-2.0](./LICENSE) — see [NOTICE](./NOTICE) for A.I.M. Ecosystem attribution and Section 6 trademark terms.
