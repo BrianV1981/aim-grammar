@@ -1,8 +1,8 @@
 # aim-grammar — Engineering Handoff
 
-> **Updated:** 2026-12-29 00:08 EST
+> **Updated:** 2026-12-29 00:26 EST
 > **Updated by:** Antigravity (`40ab77c4-20cf-4e69-97c2-b7a47e95a43c`)
-> **Priority Mission:** **`v1.6.0` WHEEL-OF-FORTUNE MULTI-PASS SOLVER SHIPPED & `A+` CERTIFIED (Pass 19, `25/25` closed, `0` open — CLEARED FOR ALL 5 STORES & LAUNCH ARTICLE)** — await Operator's next directive (`#52` remains **on-hold** per Operator)
+> **Priority Mission:** **PRIVATE LOCAL LOG SELF-TRAINING MINE (ACTIVE-LEARNING 2-BUCKET REVIEW) → `#76` (`v1.7.0`) KEYBOARD-PHYSICS + ADAPTIVE LEARNING POPUP + THICKER RED UNDERLINES** (`v1.6.0` is `A+` certified & tagged; `#52` remains **on-hold**)
 > **Operator:** Brian Vasquez (`@BrianV1981`)
 
 ---
@@ -64,27 +64,47 @@
 
 ---
 
-## 2. YOUR MISSION: `v1.6.0` WHEEL-OF-FORTUNE SOLVER SHIPPED (`A+` CERTIFIED) — READY FOR 5-STORE UPLOADS & NEXT LOGICAL-GRAMMAR PHASE
-`v1.6.0` (`e753409`, `#73`–`#75`) is **`A+` certified** by `aim-auditor` Pass 19 (`25/25` findings closed, `0` open findings, `20/20` bit-identical Firefox AMO source parity), **`138/138` Vitest (`82` core + `56` ext) + `6/6` Rust + live E2E + green `CI` `52451414353` + 3/3 OS Desktop HUD `52449501464`**, Windows/Firefox/Store Kit mirrors synced, and **`v1.6.0` GitHub Release tagged/pushed**.
+## 2. YOUR MISSION: PRIVATE LOCAL LOG SELF-TRAINING MINE → `#76` (`v1.7.0`) KEYBOARD-PHYSICS & ADAPTIVE LEARNING
+`v1.6.0` (`e753409`, `#73`–`#75`) is **`A+` certified** by `aim-auditor` Pass 19 (`25/25` closed, `0` open, `138/138` Vitest, `6/6` Rust, green `CI` `52451414353`, tagged `v1.6.0`, synced to Windows & Store Kit).
 
-### Execution Queue
-#### 1️⃣ Next Logical-Grammar Wave (When Operator Directs)
-- **POS-Tag Logical Constraint Engine + Compact 30k-Word / 50k-Bigram Offline Table + Missing-Space-After-Comma Solver (`rules,proceduers` → `rules, procedures`):** Brian explicitly asked about building out textbook/logical deductive grammar rules (POS-tag slot constraints + higher-coverage offline frequency/bigram tables) on top of the `v1.6.0` Wheel-of-Fortune solver. Wait for explicit Operator go-ahead before opening `#76`.
-- **Published Academic Literature Reference Table:** Optionally add peer-reviewed arXiv baseline citations (`Wu et al. 2023`, `Omelianchuk et al. 2020 GECToR`, `Fang et al. 2023`, `Raheja et al. 2023 CoEdIT`, `writewithharper.com`) into `benchmarks/STUDY_REPORT.md` & `docs/BENCHMARK_ARTICLE.md` when requested.
+Immediately after shipping `v1.6.0`, live Operator dogfooding surfaced concrete fast-typing misses (`nee dto → need to`, `weaite dfor → waited for`, `com;letely → completely`, `m,y → my`, `nd → and`, `DSo → Do`, `can can`, `rules,proceduers`) and revealed **~23,950 local agent log/JSON files** on this machine (`~/.gemini/antigravity-cli/brain` `17,455`, `/mnt/c/Users/<user>/.gemini/antigravity/brain` `5,884`, `~/.openclaw` `426`, `~/.local/share/opencode` + `~/.config/opencode` `121`, `~/.grok` `65`).
 
-#### 2️⃣ Upload `v1.6.0` to the 5 Plugin & Extension Stores (Operator Portal Logins)
-- Open `C:\Users\<user>\aim-grammar-store-kit` (or `release/store-kit/START_HERE.md`) and submit in order:
-  1. `vscode-openvsx/` → VS Code Marketplace & Open VSX ($0, minutes)
-  2. `chrome-edge/` → Chrome Web Store ($5) & Microsoft Edge Add-ons ($0)
-  3. `firefox-amo/` → Firefox Add-ons ($0, includes clean-room verified source `.zip`)
-  4. `obsidian/` → `gh release create 1.6.0 main.js manifest.json styles.css versions.json` + PR to `obsidianmd/obsidian-releases` ($0)
+**CRITICAL OPERATOR TRUST RULE:** Brian is **explicitly hesitant to accept blind auto-corrections unless he sees the corrections first**. Your Step 1 MUST be a **100% read-only local mine** (saving zero personal data into Git and modifying zero repo code) that presents two clean tables for his eyeball approval BEFORE opening `#76` or saving any Personal Typo Profile!
 
-#### 3️⃣ `#52` — On Hold (Do Not Push)
-**Status:** Explicitly labeled `on-hold` per Operator directive. The reproducible 40-draft protocol (`benchmarks/BLIND_HUMAN_STUDY.md`) and zero-corruption baseline (`benchmarks/blind-study/captures-template.json`) remain ready in-repo if Brian or contributors ever choose to run it later.
+### Execution Queue (in order)
+#### 1️⃣ Run Read-Only Local Log Miner & Present 2 Active-Learning Tables (FIRST!)
+**Goal:** Extract **only Operator user-typed conversational prompts** from the ~23,950 local logs (strictly skipping code blocks, pasted terminal logs, `[AIM-MAIL]`/`<SYSTEM_MESSAGE>` envelopes, file paths, and agent replies) into a private non-repo scratch folder (e.g. `/tmp/aim-grammar-selftrain/` or `<appDataDir>/brain/<conv-id>/scratch/`).
+**Process:**
+- Run current `v1.6.0` `AimLinter` + `computeBulkFix` over the extracted user sentences locally.
+- Use repetition + consensus (`≥3×` seen, `≥90%` agreement, `≤2` keyboard edits, dictionary-verified target) alongside an uncertainty detector to split findings into **two clean review tables** for Brian:
+  1. **Bucket 1 — Auto-Consensus Patterns (Top 25–40):** High-confidence repeated misses grouped by keyboard-physics root cause with counts, 1–2 real context snippets, and proposed fixes (so Brian can veto any systematic bias on custom tools/project names like `agy`, `amail`, `bwrap`, `openclaw`).
+  2. **Bucket 2 — Flagged "Needs Your Call" (Top 25–40 Active Learning Queue):** Short, ambiguous, hesitant, or tool-specific tokens where the solver/LLM is unsure — formatted for fast **Keep (Personal Dictionary)** vs. **Always Fix to X** vs. **Skip** decisions.
+- **STOP and present both tables to Brian for approval before changing any repo code.**
 
-#### 4️⃣ Future Moat Candidates (Post-`v1.6.0`, When Operator Directs)
-- **Tier 2 In-Browser ONNX System-1 (`convaiinnovations/laya` & `laya-multilingual`):** Quantize Apache-2.0 ModernBERT/mmBERT Laya (`322M–421M`, `~33 ms`, 512–1,024 tok, 100+ languages) to ONNX (requires choosing HF hosting repo) for Zero-Daemon single-pass in-browser System-1 decisions + 100-language coverage.
-- **Desktop HUD First-Class `llama.cpp` / LM Studio & System-One Support:** Extend `apps/desktop/src/hud.ts` optional loopback AI button to expose `llama.cpp` (`:8080/v1`) and LM Studio (`:1234/v1`) presets alongside Ollama (`:11434`).
+#### 2️⃣ Open `#76` (`v1.7.0`) & Ship Approved Upgrades (AFTER Brian Approves Step 1)
+1. **Keyboard-Physics Core Upgrades (`packages/core/src/contextRules.ts`, `reranker.ts`, `linter.ts`):**
+   - **Wave 0 Space-Shift Healer (`±1` char boundary slide):** Test `(left + right[0], right.slice(1))` (`nee dto → need to`, `weaite dfor → waited for`) and `(left.slice(0, -1), left.slice(-1) + right)` (`needt o → need to`, `witht he → with the`) whenever either side is misspelled OR a rare/archaic word (like `nee`) sits beside a typo; accept only when phrase coherence (`I need to know`) decisively beats the isolated single-word guess (`I nee dot know`).
+   - **Wave 0 QWERTY Punctuation-for-Letter Substitution & 1-Char Comma Tail:** Try substituting mid-word `;` with QWERTY neighbors (`p`, `l`, `o`) so `com;letely → completely`, and allow 1-char right tails on stray commas (`m,y → my`) when `left + right` is a high-frequency word.
+   - **Wave 1 2-Char Dropped-Letter Recovery:** Allow top high-frequency 3-letter targets (`and`, `the`, `for`, `you`, `not`, `but`, `can`, `was`, `has`, `had`) when `lower.length === 2` so `nd → and`, `th → the`, `fr → for` appear #1.
+   - **Additional Log-Proven Patterns:** Missing space after comma (`rules,proceduers → rules, procedures`), doubled words (`can can → can`), Shift-hold double-cap (`DSo → Do`), and zero-coherence bulk veto (never auto-apply `dto → dot` when `nee dot know` has zero grammatical coherence), plus whatever top universal patterns emerge from Step 1.
+2. **Personal Adaptive Learning Loop & Active-Learning Popup (`packages/core` + `apps/extension`):**
+   - Auto-boost personal weights in local storage whenever Operator picks suggestion #2 or #3.
+   - Add inline **"Wrong / Type my own fix"** + **"Keep my word"** controls right inside the floating suggestion card (immediately fixes the editor text, saves to local Personal Typo Memory / Dictionary, and logs the miss with 1-click JSON export in Settings).
+   - Support 1-click import of Brian's private self-trained **Personal Typo Profile JSON** (strictly local in browser storage — never committed to Git).
+3. **Thicker, Easier-to-Click Red Underlines (`apps/extension/src/content/overlayStyles.ts`):**
+   - Increase red spelling underline stroke thickness and vertical hover/click hit target slightly per Brian's explicit request.
+4. **Before/After Proof Gate:** Show Brian a 20-sentence `Before → After` diff preview on real samples (privately in chat), lock all universal rules with **synthetic public unit tests** (zero private logs in Git!), run full `typecheck` + Vitest + Rust + live Playwright E2E + Windows/Store Kit sync + green public CI + `aim-auditor` Pass 20 `A+` + `/aim-handoff`.
+
+#### 3️⃣ Store Uploads & Flagship Launch Article (Whenever Brian Directs)
+- `C:\Users\<user>\aim-grammar-store-kit` (`24/24` SHA-256 verified files) is ready for VS Code/Open VSX, Chrome Web Store, Edge Add-ons, Firefox AMO, and Obsidian Community Plugins.
+
+#### 4️⃣ `#52` — On Hold (Do Not Push)
+**Status:** Explicitly labeled `on-hold` per Operator directive.
+
+#### 5️⃣ Future Moat Candidates (Post-`v1.7.0`, When Operator Directs)
+- **POS-Tag Logical Constraint Engine + Compact 30k-Word / 50k-Bigram Offline Table** (textbook/logical grammar constraints on top of Wheel-of-Fortune).
+- **Optional Local GEC Fine-Tuning (Phase 2):** Use Brian's approved `(raw → clean)` private log pairs to fine-tune a small local model (`CoEdIT-Small` or LoRA) on his GPU if desired later.
+- **Tier 2 In-Browser ONNX System-1 (`convaiinnovations/laya`)** & **Desktop HUD `llama.cpp`/LM Studio presets**.
 
 ---
 
@@ -122,7 +142,7 @@
 - **Testing Harper `binaryInlined` in Extension Vitest:** `apps/extension` defaults to `jsdom`; add `// @vitest-environment node` to any test invoking `AimLinter({ binary: binaryInlined })`.
 - **Playwright Extension E2E on Linux/WSL2:** Use Playwright's bundled Chromium with `headless=False` + `args=["--headless=new", "--load-extension=..."]`. Scope floating-bar clicks strictly to `.ag-bar .ag-btn.primary` so hidden toast `Undo` buttons (`.ag-btn.primary`) are never matched.
 - **JFLEG PTB Tokenization Pitfall:** Always detokenize `test.src` and `test.ref0..3` into natural English before inference (raw PTB spacing `"society ."` unfairly penalizes real punctuation-fixing engines).
-- **Public Repo Redaction Discipline:** `BrianV1981/aim-grammar` is **`PUBLIC`**. Never introduce workstation paths (`/home/<user>`, `C:\Users\<realuser>`, `.gemini`) into `HANDOFF.md`, `memory-wiki/`, or benchmark JSONs, and prune `archive-fix/*` branches after `aim promote`.
+- **Public Repo Privacy & Redaction Discipline:** `BrianV1981/aim-grammar` is **`PUBLIC`**. NEVER commit raw personal transcripts, private chat prompts, personal typo profile JSONs, or workstation paths (`/home/<user>`, `C:\Users\<realuser>`, `.gemini`) into tracked repo files (`HANDOFF.md`, `memory-wiki/`, tests, or benchmarks). Keep all log-mining scratch files in `/tmp/` or outside Git, and write clean **synthetic** unit tests for all universal rules in `#76`. Prune `archive-fix/*` branches after `aim promote`.
 - **Shadow DOM Lifecycle (`isConnected`):** Never use `document.contains(el)` in `apps/extension/src/content/` — it returns `false` inside ShadowRoots; always use `el.isConnected`.
 - **Eager Harper Warmup & ORT Threading:** Keep `typeof process === 'undefined'` around eager `getLinter()` in `background/index.ts`, keep `assets/harper.wasm`, and keep `env.backends.onnx.wasm.numThreads = 1`.
 
@@ -173,6 +193,6 @@
 ---
 
 ## 9. IMMEDIATE NEXT STEPS
-1. Run `git status -sb && gh release view v1.6.0 --json assets --jq '.assets | length' && amail check aim-grammar` to confirm `v1.6.0` GitHub Release assets attached (all `13` incl. `versions.json` & `.dmg`).
-2. Await Operator go-ahead on either (a) the **POS-Tag Logical Constraint Engine + 30k-Word/50k-Bigram Offline Table + Missing-Space-After-Comma Solver** (`#76`), (b) adding the Published Academic Literature Reference table to `benchmarks/STUDY_REPORT.md` / `docs/BENCHMARK_ARTICLE.md`, or (c) uploading `C:\Users\<user>\aim-grammar-store-kit` (`v1.6.0`, Pass 19 `A+`) to the 5 stores.
-3. Leave `#52` on hold unless Brian explicitly asks to resume interactive captures.
+1. Run `git status -sb && gh release view v1.6.0 --json assets --jq '.assets | length' && amail check aim-grammar` to verify clean `main` and `v1.6.0` Release asset attachment (`13` assets incl. `.dmg` & `versions.json`).
+2. Write a **strictly read-only, non-repo local miner script** (in `/tmp/` or session `scratch/`, NEVER inside the Git repo) that extracts **only Operator user-typed prompts** from AGY CLI (`~/.gemini/antigravity-cli/brain`), Windows AGY Desktop (`/mnt/c/Users/<user>/.gemini/antigravity/brain`), OpenClaw (`~/.openclaw`), OpenCode (`~/.local/share/opencode`), and Grok CLI (`~/.grok`), skips code blocks/logs/system envelopes, runs `v1.6.0` `AimLinter` locally over them, and outputs **Bucket 1 (Auto-Consensus Top 25–40)** + **Bucket 2 (Flagged "Needs Your Call" Top 25–40)**.
+3. Present both tables to Brian for eyeball approval FIRST (zero repo changes until approved), then open **`#76` (`v1.7.0`)** in a `./aim fix 76` worktree to ship the approved keyboard-physics upgrades (Space-Shift `±1`, `;`→`p` & `m,y`, 2-char drops `nd→and`, log-proven rules), the inline **"Wrong / Type my own fix"** Active-Learning popup + private Personal Typo Profile JSON import, and **thicker, easier-to-click red underlines** (`overlayStyles.ts`).
