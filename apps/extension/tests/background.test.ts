@@ -998,4 +998,114 @@ describe('background router security, Offline-Only, capabilities, and storage mu
     expect(popupSrc).toContain("enginePill.textContent = 'LLAMA.CPP'");
     expect(popupSrc).toContain('const canUseAi = aiAllowed || s1Allowed;');
   });
+
+  it('#73: SMART_FIX_CONTEXT runs staged Wheel-of-Fortune Stage 1 deterministic fixes BEFORE sending clean text to System-2 AI', async () => {
+    const modelId = 'vikasghodke/quietchip-grammar-coedit-small-onnx';
+    localStore['aim_grammar_cached_models_v1'] = [modelId];
+
+    await handleExtensionRequest(
+      {
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          offlineOnly: true,
+          examSafeMode: false,
+          systemOne: {
+            provider: 'none',
+            baseUrl: '',
+            apiKey: '',
+            model: '',
+            confidenceThreshold: 0.65,
+            escalateToSystem2: true,
+            escalationThreshold: 0.3,
+          },
+          ai: {
+            provider: 'local_browser',
+            baseUrl: '',
+            apiKey: '',
+            model: modelId,
+          },
+        },
+      },
+      DASHBOARD_SENDER,
+    );
+
+    const capturedOffscreenTexts: string[] = [];
+    mockSendMessage.mockImplementation((async (msg?: { type?: string; text?: string }) => {
+      if (msg?.type === 'OFFSCREEN_CORRECT_TEXT') {
+        const received = String(msg.text ?? '');
+        capturedOffscreenTexts.push(received);
+        const target = 'legitimate test';
+        const idx = received.indexOf(target);
+        const aiIssue: GrammarIssue[] =
+          idx >= 0
+            ? [
+                {
+                  id: `NeuralGEC:${idx}:${idx + target.length}`,
+                  ruleId: 'NeuralGEC',
+                  lintKind: 'Grammar',
+                  category: 'grammar',
+                  severity: 'warning',
+                  span: { start: idx, end: idx + target.length },
+                  problemText: target,
+                  message: 'Pluralize "test" to match "comparisons".',
+                  suggestions: [
+                    {
+                      kind: 'replace',
+                      replacementText: 'legitimate tests',
+                      label: 'legitimate tests',
+                    },
+                  ],
+                  safeForSpellingFix: false,
+                  safeForBulkFix: true,
+                  lesson: buildGrammarLesson('NeuralGEC', 'Grammar', 'Plural agreement.'),
+                },
+              ]
+            : [];
+        return {
+          ok: true,
+          data: {
+            correctedText: received.replace('legitimate test', 'legitimate tests'),
+            issues: aiIssue,
+            status: {
+              state: 'ready',
+              modelId,
+              device: 'wasm',
+              progress: 100,
+              message: 'Ready',
+            },
+          },
+        };
+      }
+      return { ok: true, data: {} };
+    }) as typeof mockSendMessage);
+
+    const messy = 'Did you run legitimate test and com,parisons before it trned out wel?';
+    const res = (await handleExtensionRequest(
+      {
+        type: 'SMART_FIX_CONTEXT',
+        text: messy,
+        hostname: 'mail.google.com',
+      },
+      PAGE_SENDER,
+    )) as {
+      result: { originalText: string; fixedText: string; applied: Array<{ replacementText: string }> };
+      usedAI: boolean;
+    };
+
+    expect(res.usedAI).toBe(true);
+    expect(capturedOffscreenTexts.length).toBe(1);
+    // Critical #73 invariant: System-2 AI received CLEAN Stage-1 text (NOT raw "com,parisons" / "trned" / "wel"!)
+    expect(capturedOffscreenTexts[0]).toBe(
+      'Did you run legitimate test and comparisons before it turned out well?',
+    );
+    expect(capturedOffscreenTexts[0]).not.toContain('com,parisons');
+    expect(capturedOffscreenTexts[0]).not.toContain('trned');
+
+    // Unified single-step Undo receipt preserves originalText and final fixedText
+    expect(res.result.originalText).toBe(messy);
+    expect(res.result.fixedText).toBe(
+      'Did you run legitimate tests and comparisons before it turned out well?',
+    );
+    expect(res.result.applied.length).toBe(4);
+  });
 });

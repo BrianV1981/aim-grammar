@@ -1,11 +1,12 @@
 import {
   STANDARD_CONTRACTIONS,
   extractContextWindow,
+  getHighFrequencyLexiconWords,
   getUnigramBonus,
   scoreContextualCandidate,
   type ContextWindow,
 } from './contextualLm.js';
-import type { IssueSuggestion } from './types.js';
+import type { GrammarIssue, IssueSuggestion, TextSpan } from './types.js';
 
 export { extractContextWindow };
 
@@ -49,6 +50,7 @@ export function keyboardWeightedDistance(source: string, target: string): number
   for (let j = 0; j <= n; j++) dp[0][j] = j;
 
   const isExactDroppedApostrophe = !a.includes("'") && b.includes("'") && b.replace(/'/g, '') === a;
+  const isStandardContraction = !a.includes("'") && STANDARD_CONTRACTIONS.has(b);
 
   for (let i = 1; i <= m; i++) {
     for (let j = 1; j <= n; j++) {
@@ -82,7 +84,7 @@ export function keyboardWeightedDistance(source: string, target: string): number
       let insCost = 0.95;
       const prevB = j > 1 ? b[j - 2] : '';
       const nextB = j < n ? b[j] : '';
-      if (charB === "'" && isExactDroppedApostrophe) {
+      if (charB === "'" && (isExactDroppedApostrophe || isStandardContraction)) {
         insCost = 0.25;
       } else if ((prevB && prevB === charB) || (nextB && nextB === charB)) {
         // Dropped double letter (e->ee, t->tt, s->ss, c->cc, l->ll, p->pp, r->rr, o->oo)
@@ -216,4 +218,245 @@ export function matchLeadingCapitalization(source: string, replacement: string):
     return replacement[0].toUpperCase() + replacement.slice(1);
   }
   return replacement;
+}
+
+// Length-indexed high-frequency English lexicon for O(1)-bucket candidate augmentation
+// (recovers dropped-vowel / 1-edit words like "trned" -> "turned" that Harper omits).
+const LEXICON_BY_LENGTH = new Map<number, string[]>();
+for (const word of getHighFrequencyLexiconWords()) {
+  if (word.length < 3 || word.includes(' ')) continue;
+  const bucket = LEXICON_BY_LENGTH.get(word.length);
+  if (bucket) bucket.push(word);
+  else LEXICON_BY_LENGTH.set(word.length, [word]);
+}
+
+function sharesStartingCharacterOrTransposition(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a[0] === b[0]) return true;
+  // Adjacent first-two transposition (e.g. "htat" -> "that", "ot" -> "to")
+  if (a.length >= 2 && b.length >= 2 && a[0] === b[1] && a[1] === b[0]) return true;
+  // Dropped initial vowel / extra fat-finger prefix key
+  if (a.length >= 3 && b.length >= 3 && (a.slice(1) === b || b.slice(1) === a)) return true;
+  return false;
+}
+
+/**
+ * Augments Harper's spelling suggestions with close high-frequency English words
+ * (e.g. dropped-vowel words like "trned" -> "turned", "thnk" -> "think", "shld" -> "should")
+ * that Harper's bounded candidate generator occasionally omits.
+ */
+export function augmentSpellingCandidates(
+  problemText: string,
+  existingSuggestions: IssueSuggestion[],
+  maxAdded = 4,
+): IssueSuggestion[] {
+  const clean = problemText.trim();
+  if (!/^[A-Za-z']{3,18}$/.test(clean)) return existingSuggestions;
+
+  const lower = clean.toLowerCase();
+  const seen = new Set(existingSuggestions.map((s) => s.replacementText.toLowerCase()));
+  const extras: Array<{ word: string; dist: number }> = [];
+
+  for (let len = Math.max(3, lower.length - 1); len <= lower.length + 2; len++) {
+    const bucket = LEXICON_BY_LENGTH.get(len);
+    if (!bucket) continue;
+    for (const candidate of bucket) {
+      if (candidate === lower || seen.has(candidate)) continue;
+      if (!sharesStartingCharacterOrTransposition(lower, candidate)) continue;
+      const compareTarget = STANDARD_CONTRACTIONS.has(candidate)
+        ? candidate.replace(/'/g, '')
+        : candidate;
+      const dist = keyboardWeightedDistance(lower, compareTarget);
+      if (dist <= 1.12) {
+        extras.push({ word: candidate, dist });
+      }
+    }
+  }
+
+  if (extras.length === 0) return existingSuggestions;
+  extras.sort((a, b) => a.dist - b.dist || getUnigramBonus(a.word) - getUnigramBonus(b.word));
+
+  const augmented = [...existingSuggestions];
+  for (const item of extras.slice(0, maxAdded)) {
+    const cased = matchLeadingCapitalization(clean, item.word);
+    augmented.push({ kind: 'replace', replacementText: cased, label: cased });
+  }
+  return augmented;
+}
+
+export interface IterativeSpellingItem {
+  span: TextSpan;
+  problemText: string;
+  suggestions: IssueSuggestion[];
+}
+
+export interface IterativeSpellingSolution {
+  suggestions: IssueSuggestion[];
+  topScore: number;
+  scoreGap: number;
+  contextDelta: number;
+  highConfidence: boolean;
+  safeForBulk: boolean;
+}
+
+interface AnchorEdit {
+  start: number;
+  end: number;
+  replacement: string;
+}
+
+function buildWorkingTextWithProjection(
+  originalText: string,
+  anchors: AnchorEdit[],
+): { workingText: string; projectSpan: (span: TextSpan) => TextSpan } {
+  if (anchors.length === 0) {
+    return { workingText: originalText, projectSpan: (s) => s };
+  }
+  const sorted = [...anchors].sort((a, b) => a.start - b.start);
+  const nonOverlapping: AnchorEdit[] = [];
+  for (const a of sorted) {
+    const prev = nonOverlapping[nonOverlapping.length - 1];
+    if (prev && a.start < prev.end) continue;
+    nonOverlapping.push(a);
+  }
+
+  let workingText = '';
+  let cursor = 0;
+  for (const a of nonOverlapping) {
+    workingText += originalText.slice(cursor, a.start) + a.replacement;
+    cursor = a.end;
+  }
+  workingText += originalText.slice(cursor);
+
+  const projectPos = (pos: number): number => {
+    let shift = 0;
+    for (const a of nonOverlapping) {
+      if (pos >= a.end) {
+        shift += a.replacement.length - (a.end - a.start);
+      } else if (pos > a.start) {
+        return a.start + shift;
+      } else {
+        break;
+      }
+    }
+    return pos + shift;
+  };
+
+  return {
+    workingText,
+    projectSpan: (span: TextSpan) => ({
+      start: projectPos(span.start),
+      end: projectPos(span.end),
+    }),
+  };
+}
+
+/**
+ * Wheel-of-Fortune Multi-Pass Iterative Constraint-Propagation Solver (#73):
+ * Instead of extracting neighbor context from raw broken words in one pass, this solver:
+ *   1. Projects Wave 0 structural heals (stray commas/semicolons, accidental mid-word spaces).
+ *   2. Augments each spelling issue with missing 1-edit high-frequency candidates (e.g. "trned" -> "turned").
+ *   3. Iteratively locks slam-dunk high-confidence words into a virtual `workingText` and re-scores
+ *      remaining ambiguous words against the CLEAN solved anchors until convergence (max 3 waves).
+ *   4. Gates 1-click bulk autocorrect on real confidence so weak coin-flip guesses stay underlined
+ *      for hover multi-select instead of blindly corrupting the user's sentence.
+ */
+export function solveSpellingIssuesIteratively(
+  text: string,
+  items: IterativeSpellingItem[],
+  structuralAnchors: readonly GrammarIssue[] = [],
+  maxWaves = 3,
+): IterativeSpellingSolution[] {
+  if (items.length === 0) return [];
+
+  const baseAnchors: AnchorEdit[] = [];
+  for (const issue of structuralAnchors) {
+    const rep = issue.suggestions[0]?.replacementText;
+    if (rep && issue.safeForBulkFix) {
+      baseAnchors.push({ start: issue.span.start, end: issue.span.end, replacement: rep });
+    }
+  }
+
+  const augmentedPools = items.map((item) =>
+    augmentSpellingCandidates(item.problemText, item.suggestions),
+  );
+  const locked = new Map<number, AnchorEdit>();
+  const solutions: IterativeSpellingSolution[] = items.map((_, i) => ({
+    suggestions: augmentedPools[i],
+    topScore: 99,
+    scoreGap: 0,
+    contextDelta: 0,
+    highConfidence: false,
+    safeForBulk: augmentedPools[i].length > 0,
+  }));
+
+  for (let wave = 0; wave < maxWaves; wave++) {
+    const { workingText, projectSpan } = buildWorkingTextWithProjection(text, [
+      ...baseAnchors,
+      ...locked.values(),
+    ]);
+
+    let newlyLocked = 0;
+
+    for (let i = 0; i < items.length; i++) {
+      if (locked.has(i)) continue;
+      const item = items[i];
+      const pool = augmentedPools[i];
+      if (pool.length === 0) continue;
+
+      const proj = projectSpan(item.span);
+      const ctx = extractContextWindow(workingText, proj.start, proj.end);
+
+      const scored = pool.map((sug, origIdx) => {
+        const rep =
+          sug.kind === 'replace'
+            ? matchLeadingCapitalization(item.problemText, sug.replacementText)
+            : sug.replacementText;
+        const normalizedSug: IssueSuggestion =
+          sug.kind === 'replace' ? { ...sug, replacementText: rep, label: rep } : sug;
+        const score = scoreSpellingCandidate(item.problemText, rep, ctx, origIdx);
+        const contextDelta = scoreContextualCandidate(
+          rep.toLowerCase(),
+          ctx,
+          item.problemText.toLowerCase(),
+        );
+        return { sug: normalizedSug, score, contextDelta };
+      });
+
+      scored.sort((a, b) => a.score - b.score);
+
+      const best = scored[0];
+      const second = scored[1];
+      const scoreGap = second ? second.score - best.score : 2.0;
+      const isAnchor =
+        best.score <= 0.95 && (scored.length === 1 || scoreGap >= 0.3 || best.contextDelta <= -0.45);
+      // Confidence gate for 1-click bulk fix: do not blindly apply weak uncontextualized coin flips
+      const isWeakCoinFlip =
+        best.score > 1.45 && scored.length > 1 && scoreGap < 0.15 && best.contextDelta >= 0;
+
+      solutions[i] = {
+        suggestions: scored.map((s) => s.sug),
+        topScore: best.score,
+        scoreGap,
+        contextDelta: best.contextDelta,
+        highConfidence: isAnchor,
+        safeForBulk: !isWeakCoinFlip,
+      };
+
+      if (isAnchor && best.sug.kind === 'replace' && best.sug.replacementText) {
+        locked.set(i, {
+          start: item.span.start,
+          end: item.span.end,
+          replacement: best.sug.replacementText,
+        });
+        newlyLocked++;
+      }
+    }
+
+    if (newlyLocked === 0 || locked.size === items.length) {
+      break;
+    }
+  }
+
+  return solutions;
 }

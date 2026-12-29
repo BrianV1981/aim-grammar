@@ -47,16 +47,19 @@ const TIER1_WORDS =
 // Tier 2: ~520 high-frequency everyday verbs, nouns, adjectives, adverbs & contractions (Zipf ~5.0)
 const TIER2_WORDS =
   'need needs needed feel feels felt seem seems seemed keep keeps kept let lets leave left ' +
-  'put mean means meant call called try tries tried trying ask asked turn turned start started ' +
-  'starting show shows showed shown hear heard play played run runs running ran move moved live ' +
-  'believe believed hold held bring brought happen happened write writes writing written provide ' +
-  'sit sat stand stood lose lost pay paid meet met include included continue set sets setting ' +
-  'settings learn learns learning learned change changes changed lead led understand understood ' +
-  'watch watched follow followed stop stopped create created speak spoke read allow allowed add ' +
-  'added spend spent grow grew open opened walk walked win won offer offered remember remembered ' +
-  'love loved consider appear appeared buy bought wait waited serve served die died send sent ' +
-  'expect expected build built building stay stayed fall fell cut reach reached kill remain ' +
-  'suggest suggested raise passed sell sold require reported decide decided pull pulled ' +
+  'put mean means meant call called try tries tried trying ask asked turn turned turns turning ' +
+  'start started starting show shows showed shown hear heard play played run runs running ran ' +
+  'move moved live believe believed hold held bring brought happen happens happened write writes ' +
+  'writing written provide sit sat stand stood lose lost pay paid meet met include included ' +
+  'continue set sets setting settings learn learns learning learned change changes changed lead led ' +
+  'understand understood watch watched follow followed stop stopped create created speak spoke read ' +
+  'allow allowed add added spend spent grow grew open opened walk walked win won offer offered ' +
+  'remember remembered love loved consider appear appeared buy bought wait waited serve served ' +
+  'die died send sent expect expected build built building stay stayed fall fell cut reach reached ' +
+  'kill remain suggest suggested raise passed sell sold require reported decide decided pull pulls ' +
+  'pulled pulling solve solves solved solving cancel cancels cancelled canceled cancelling canceling ' +
+  'guess guesses guessed guessing mess messes messed messing check checked test tested ship shipped ' +
+  'merge merged push pushed drop dropped miss missed work worked figure figured end ended ' +
   'seeing seen looking making taking getting going coming thinking working using giving finding ' +
   'telling asking helping checking fixing typing spelling writing reading saying having knowing ' +
   'account accounts address addresses message messages issue issues problem problems project ' +
@@ -119,12 +122,26 @@ const TIER3_WORDS =
   'policy guide manual help tip tips advice trick tricks chance opportunity choice decision ' +
   'agreement contract deal offer order product products market customer customers client ' +
   'clients partner partners member members manager leader owner author writer reader speaker ' +
-  'teacher student doctor engineer developer designer analyst researcher operator';
+  'teacher student doctor engineer developer designer analyst researcher operator ' +
+  'comparison comparisons methodically methodical broken logical deduction bunch fortune wheel ' +
+  'selection selections multi easily legitimate package packages store stores above below';
 
 const WORD_TIER_MAP = new Map<string, number>();
 for (const w of TIER3_WORDS.split(/\s+/)) if (w) WORD_TIER_MAP.set(w, 3);
 for (const w of TIER2_WORDS.split(/\s+/)) if (w) WORD_TIER_MAP.set(w, 2);
 for (const w of TIER1_WORDS.split(/\s+/)) if (w) WORD_TIER_MAP.set(w, 1);
+
+const HIGH_FREQUENCY_LEXICON_WORDS: readonly string[] = Array.from(
+  new Set([...WORD_TIER_MAP.keys(), ...STANDARD_CONTRACTIONS]),
+);
+
+export function getHighFrequencyLexiconWords(): readonly string[] {
+  return HIGH_FREQUENCY_LEXICON_WORDS;
+}
+
+export function isCommonEnglishBigram(bigram: string): boolean {
+  return COMMON_BIGRAMS.has(bigram.toLowerCase());
+}
 
 export function getWordFrequencyTier(word: string): number {
   return WORD_TIER_MAP.get(word.toLowerCase()) ?? 0;
@@ -235,13 +252,24 @@ const COMMON_BIGRAMS = new Set<string>([
   'talking about', 'thinking about', 'worried about', 'care about', 'know about',
   'agree with', 'deal with', 'start with', 'end with', 'help with', 'work with',
   'come back', 'go back', 'get back', 'bring back', 'find out', 'figure out',
-  'work out', 'check out', 'turn out', 'point out', 'set up', 'pick up', 'show up',
+  'work out', 'check out', 'turn out', 'turned out', 'turns out', 'turning out', 'it turned',
+  'it turns', 'worked out', 'figured out', 'came out', 'messes up', 'messed up', 'cancel out',
+  'cancelling out', 'canceling out', 'look how', 'how bad', 'bad it', 'good on', 'first guess',
+  'easy fixes', 'better context', 'broken words', 'just like', 'put together', 'dig up',
+  'right above', 'logical deduction', "don't think", 'think that', 'think it', 'sort out',
+  'clear out', 'cross out', 'point out', 'set up', 'pick up', 'show up',
   'end up', 'give up', 'clean up', 'sign up', 'log in', 'follow up', 'run out',
   'break down', 'shut down', 'slow down', 'write down', 'take over', 'go through',
 ]);
 
 // High-signal English trigrams
 const COMMON_TRIGRAMS = new Set<string>([
+  'it turned out', 'it turns out', 'bad it turned', 'turned out well', 'turned out bad',
+  'turned out to', 'how it turned', 'cancelling out the', 'canceling out the',
+  'cancel out the', 'on the first', 'the first guess', 'it messes up', 'usually messes up',
+  'a bunch of', 'bunch of broken', 'of broken words', 'the easy fixes', 'build better context',
+  'like wheel of', 'wheel of fortune', 'see what you', 'what you can', 'you can dig',
+  'can dig up', "i don't think", "don't think that", "don't think it", "i didn't think",
   'account of the', 'context of the', 'into the account', 'taking into account',
   'take into account', 'into account of', 'of the sentence', 'in the sentence',
   'what i seeing', 'i am seeing', "i'm seeing right", 'seeing right now',

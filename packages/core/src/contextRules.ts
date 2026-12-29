@@ -1,3 +1,4 @@
+import { getWordFrequencyTier, isCommonEnglishBigram } from './contextualLm.js';
 import { keyboardWeightedDistance } from './reranker.js';
 import { buildGrammarLesson } from './tutor.js';
 import type { GrammarIssue, GrammarLesson, IssueCategory, TextSpan } from './types.js';
@@ -784,11 +785,16 @@ export function runContextGrammarRules(
 }
 
 /**
- * Detects stray semicolons embedded inside or directly between words:
- * 1. Merged single word ("comp;laints" -> "complaints")
- * 2. Adjacent-key contraction slip ("don;t" -> "don't", "it;s" -> "it's", "you;re" -> "you're")
- * 3. Missing space between two valid words ("the;morning" -> "the morning")
- * Uses a validator callback backed by Harper and skips HTML entities (e.g. "&amp;").
+ * Detects stray semicolons or commas embedded inside or directly between words:
+ * 1. Merged single word ("comp;laints" -> "complaints", "com,parisons" -> "comparisons")
+ * 2. Adjacent-key semicolon contraction slip ("don;t" -> "don't", "it;s" -> "it's")
+ * 3. Missing space around stray semicolon between two valid words ("the;morning" -> "the morning")
+ *
+ * Guardrails:
+ * - Skips HTML entities ("&amp;foo").
+ * - For commas ("left,right"), ONLY merges into "leftright" when "leftright" is a valid word AND
+ *   NOT both halves are valid standalone words (so real comma lists like "red,blue" or "yes,no"
+ *   are never falsely merged).
  */
 export async function detectStrayPunctuationWords(
   originalText: string,
@@ -798,7 +804,7 @@ export async function detectStrayPunctuationWords(
 ): Promise<GrammarIssue[]> {
   if (disabledRules.has('StrayInWordPunctuation')) return [];
   const issues: GrammarIssue[] = [];
-  const regex = /\b([A-Za-z]{2,});([A-Za-z]{1,})\b/g;
+  const regex = /\b([A-Za-z]{2,})([;,])([A-Za-z]{1,})\b/g;
   let match: RegExpExecArray | null;
 
   while ((match = regex.exec(maskedText)) !== null) {
@@ -808,7 +814,8 @@ export async function detectStrayPunctuationWords(
     if (start > 0 && maskedText[start - 1] === '&') continue;
 
     const left = match[1];
-    const right = match[2];
+    const punct = match[2];
+    const right = match[3];
     const problemText = originalText.slice(start, end);
     const healed = left + right;
 
@@ -816,7 +823,19 @@ export async function detectStrayPunctuationWords(
     let message = '';
     let lessonTitle = '';
 
-    if (right.length >= 2 && (await isValidWord(healed))) {
+    if (punct === ',') {
+      // Mid-word stray comma (e.g. "com,parisons" -> "comparisons", "som,ething" -> "something").
+      // Never merge if both halves are already valid standalone words (e.g. "red,blue", "yes,no").
+      if (right.length >= 2 && (await isValidWord(healed))) {
+        const leftValid = await isValidWord(left);
+        const rightValid = await isValidWord(right);
+        if (!leftValid || !rightValid) {
+          replacement = healed;
+          message = `Stray comma inside "${problemText}": did you mean "${healed}"?`;
+          lessonTitle = `Remove the accidental comma inside "${healed}".`;
+        }
+      }
+    } else if (right.length >= 2 && (await isValidWord(healed))) {
       replacement = healed;
       message = `Stray semicolon inside "${problemText}": did you mean "${healed}"?`;
       lessonTitle = `Remove the accidental semicolon inside "${healed}".`;
@@ -852,10 +871,118 @@ export async function detectStrayPunctuationWords(
           'StrayInWordPunctuation',
           'Typo',
           lessonTitle,
-          'Semicolons sit right next to "l", "p", and "\'" on QWERTY keyboards and often sneak into words during fast typing.',
+          'Semicolons and commas sit directly adjacent to "l", "k", "m", and "\'" on QWERTY keyboards and often sneak into words during fast typing.',
         ),
       });
     }
+  }
+
+  return issues;
+}
+
+// Suffixes / fragments that frequently appear after an accidental mid-word space
+// (e.g. "cancel ling" -> "cancelling", "method ically" -> "methodically", "work ing" -> "working").
+const ACCIDENTAL_SPLIT_SUFFIX_FRAGMENTS = new Set([
+  'ling', 'ing', 'tion', 'sion', 'ment', 'ness', 'able', 'ible', 'ally', 'ical', 'ically',
+  'ful', 'less', 'ous', 'ive', 'ize', 'ise', 'ity', 'ary', 'ory', 'ance', 'ence', 'ship',
+  'hood', 'ward', 'wards', 'wise', 'ed', 'er', 'est', 'ly', 'ings', 'tions', 'ments',
+]);
+
+// Common valid 2-word phrases that should NEVER be collapsed into a single word
+const DO_NOT_JOIN_SPLIT_PAIRS = new Set([
+  'a lot', 'at all', 'be able', 'no one', 'every day', 'some day', 'some time', 'any time',
+  'may be', 'in to', 'on to', 'for ever', 'all ready', 'all right', 'any way', 'any one',
+  'every one', 'some one', 'can not', 'well being', 'web store', 'work flow', 'back up',
+  'set up', 'log in', 'sign up', 'break down', 'follow up', 'check out', 'turn out',
+]);
+
+/**
+ * Detects accidental mid-word spaces where a single English word was split into two fragments
+ * (e.g. "cancel ling" -> "cancelling", "method ically" -> "methodically", "prob ably" -> "probably").
+ *
+ * Strict Do-No-Harm guardrails:
+ * - Never merges two high-frequency standalone English words (e.g. "web store", "work day", "back up").
+ * - Never merges common English bigrams or known valid two-word phrases.
+ * - Requires the joined word `left + right` to be a verified dictionary word.
+ */
+export async function detectAccidentalSplitWords(
+  originalText: string,
+  maskedText: string,
+  isValidWord: (candidate: string) => Promise<boolean>,
+  disabledRules: Set<string>,
+): Promise<GrammarIssue[]> {
+  if (disabledRules.has('AccidentalWordSplit')) return [];
+  const issues: GrammarIssue[] = [];
+  const regex = /\b([A-Za-z]{2,}) ([A-Za-z]{2,})\b/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(maskedText)) !== null) {
+    const start = match.index;
+    const end = match.index + match[0].length;
+    const left = match[1];
+    const right = match[2];
+    // Advance to the start of `right` so EVERY adjacent word pair (w0,w1), (w1,w2), (w2,w3)... is inspected
+    regex.lastIndex = start + left.length + 1;
+
+    const leftLower = left.toLowerCase();
+    const rightLower = right.toLowerCase();
+
+    // Skip capitalized proper nouns / Title Case (e.g. "New York", "Mac Book")
+    if (right[0] >= 'A' && right[0] <= 'Z') continue;
+
+    const pair = `${leftLower} ${rightLower}`;
+    if (DO_NOT_JOIN_SPLIT_PAIRS.has(pair) || isCommonEnglishBigram(pair)) continue;
+
+    const leftTier = getWordFrequencyTier(leftLower);
+    const rightTier = getWordFrequencyTier(rightLower);
+
+    // If BOTH tokens are everyday high-frequency English words, never collapse them
+    if (leftTier > 0 && rightTier > 0) continue;
+
+    const isLikelyFragment =
+      ACCIDENTAL_SPLIT_SUFFIX_FRAGMENTS.has(rightLower) ||
+      !(await isValidWord(right)) ||
+      !(await isValidWord(left));
+    if (!isLikelyFragment) continue;
+
+    let joined = left + right;
+    if (!(await isValidWord(joined))) {
+      // Handle American/British doubled boundary consonant (e.g. "cancel ling" -> "canceling" in US English)
+      if (leftLower[leftLower.length - 1] === rightLower[0] && right.length >= 3) {
+        const deduped = left + right.slice(1);
+        if (await isValidWord(deduped)) {
+          joined = deduped;
+        } else {
+          continue;
+        }
+      } else {
+        continue;
+      }
+    }
+
+    const problemText = originalText.slice(start, end);
+    issues.push({
+      id: `AccidentalWordSplit:${start}:${end}`,
+      ruleId: 'AccidentalWordSplit',
+      lintKind: 'Typo',
+      category: 'spelling',
+      severity: 'error',
+      span: { start, end },
+      problemText,
+      message: `Accidental space inside "${problemText}": did you mean "${joined}"?`,
+      suggestions: [{ kind: 'replace', replacementText: joined, label: joined }],
+      safeForSpellingFix: true,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson(
+        'AccidentalWordSplit',
+        'Typo',
+        `Remove the accidental space: "${problemText}" → "${joined}".`,
+        'An accidental thumb tap on the spacebar can split one word into two fragments that confuse standard spellcheckers.',
+      ),
+    });
+
+    // Advance regex past the matched pair so overlapping pairs don't chain weirdly
+    regex.lastIndex = end;
   }
 
   return issues;

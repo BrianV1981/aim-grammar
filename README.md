@@ -1,9 +1,9 @@
-# AIM Grammar (`v1.5.2`)
+# AIM Grammar (`v1.6.0`)
 
 > **Own your stack. Don't rent a seat.**
-> Free, MIT-licensed, **Zero-Daemon-by-default**, 100% local-first replacement for Grammarly — runs completely in-browser out of the box (Tier 0 Harper WASM with **29× faster incremental paragraph linting** + Tier 1 Chrome Gemini Nano + Tier 2 `CoEdIT-Small` / `T5-Base` WASM, `0 B` post-cache WAN) with optional **Ollama-free local `llama.cpp` (`llama-server :8080/v1`) & LM Studio (`:1234/v1`)**, **1-Token `logprobs` & `d1:3b` System-One Decision Router** (live pause-checking + Smart Fix, **`65.22` Live Hybrid F₀.₅**, `-55.8%` fewer false positives), **Academic Exam-Safe Lock + SHA-256 Zero-AI Proof Receipt**, **Offline Humanity Cadence Meter**, **Stealth/Minimalist HUD**, **In-App Settings User Guide**, and **compiled 3-OS Desktop Hotkey HUD (`Alt+Shift+G`, pre-warmed on boot)**. Zero paywalls, zero upsells, zero cloud keylogging (`0 B` verified external egress via Chrome DevTools Protocol).
+> Free, MIT-licensed, **Zero-Daemon-by-default**, 100% local-first replacement for Grammarly — runs completely in-browser out of the box (Tier 0 Harper WASM with **Wheel-of-Fortune multi-pass iterative spelling deduction** + **29× faster incremental paragraph linting** + Tier 1 Chrome Gemini Nano + Tier 2 `CoEdIT-Small` / `T5-Base` WASM, `0 B` post-cache WAN) with optional **Ollama-free local `llama.cpp` (`llama-server :8080/v1`) & LM Studio (`:1234/v1`)**, **1-Token `logprobs` & `d1:3b` System-One Decision Router** (live pause-checking + **staged Wheel-of-Fortune Smart Fix**, **`65.22` Live Hybrid F₀.₅**, `-55.8%` fewer false positives), **Academic Exam-Safe Lock + SHA-256 Zero-AI Proof Receipt**, **Offline Humanity Cadence Meter**, **Stealth/Minimalist HUD**, **In-App Settings User Guide**, and **compiled 3-OS Desktop Hotkey HUD (`Alt+Shift+G`, pre-warmed on boot)**. Zero paywalls, zero upsells, zero cloud keylogging (`0 B` verified external egress via Chrome DevTools Protocol).
 
-![AIM Grammar v1.5.2 Live Interactive Walkthrough](./docs/assets/aim-grammar-demo.gif)
+![AIM Grammar v1.6.0 Live Interactive Walkthrough](./docs/assets/aim-grammar-demo.gif)
 
 > **Try It Live (0 B Offline):** Open **[Interactive Browser Playground (`docs/demo/index.html`)](./docs/demo/index.html)** locally in any browser (zero CDN, zero network calls) — or click **Settings → User Guide & Docs** (or the book icon in the toolbar popup) inside the extension for the built-in Interactive Quick-Try Sandbox!
 >
@@ -223,22 +223,22 @@ flowchart LR
 
 ---
 
-## Workspaces (`v1.5.2`)
+## Workspaces (`v1.6.0`)
 
 | Workspace | Path | Status |
 |---|---|---|
-| Core Engine | `packages/core` | Production (`v1.5.2`, incremental paragraph-level linting, 74 unit tests) |
-| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.5.2`, `dist/`, `dist-firefox/` w/ AMO `data_collection_permissions`, `.zip` & `.xpi` + Store Submission Kit, 55 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
-| VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.5.2`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
-| Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.5.2`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
-| Tauri v2 Desktop Hotkey HUD | `apps/desktop` | Compiled native tray app (`v1.5.2`, boot-time Harper WASM pre-warm `47–60 ms` first capture / `~19 ms` warm, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
+| Core Engine | `packages/core` | Production (`v1.6.0`, Wheel-of-Fortune iterative multi-pass solver + incremental paragraph-level linting, 79 unit tests) |
+| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.6.0`, `dist/`, `dist-firefox/` w/ AMO `data_collection_permissions`, staged Wheel-of-Fortune Smart Fix, `.zip` & `.xpi` + Store Submission Kit, 56 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
+| VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.6.0`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
+| Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.6.0`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
+| Tauri v2 Desktop Hotkey HUD | `apps/desktop` | Compiled native tray app (`v1.6.0`, boot-time Harper WASM pre-warm `47–60 ms` first capture / `~19 ms` warm, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
 
 ## Quick Start
 
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 129 Vitest unit tests (74 core + 55 extension/desktop)
+npm test                      # Runs all 135 Vitest unit tests (79 core + 56 extension/desktop)
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core + Chromium MV3 extension (apps/extension/dist)
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)
@@ -258,7 +258,7 @@ npm run benchmark:perf        # Reproduces Incremental Paragraph Linting (29.4x 
 - **Built-In User Guide:** Open the extension toolbar popup and click the **book icon** (or **Settings → User Guide & Docs**), or read [`docs/USER_GUIDE.md`](./docs/USER_GUIDE.md).
 
 ## Honest Limitations (Where Incumbents Still Lead)
-- **Broad non-English grammar coverage:** AIM Grammar (`v1.5.2`) ships English (5 dialects) plus opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs (`#53`) covering accents, contractions, common typos, and core grammar rules with `0 B` network egress; LanguageTool (30+ languages) and Grammarly Pro (20+ languages) still offer deeper morphology and wider language coverage.
+- **Broad non-English grammar coverage:** AIM Grammar (`v1.6.0`) ships English (5 dialects) plus opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs (`#53`) covering accents, contractions, common typos, and core grammar rules with `0 B` network egress; LanguageTool (30+ languages) and Grammarly Pro (20+ languages) still offer deeper morphology and wider language coverage.
 - **Mobile keyboards & native Office add-ins:** Grammarly, LanguageTool, and ProWritingAid offer mature mobile keyboards and deep MS Word/Scrivener plugins; AIM Grammar provides cross-platform browser extensions, VS Code/Obsidian plugins, and our compiled Tauri v2 Desktop Hotkey HUD (`Alt+Shift+G`) for native desktop apps.
 
 ## License

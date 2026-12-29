@@ -11,6 +11,7 @@ import {
 import { runAiSlopRules } from './aiSlopRules.js';
 import { getCartridgeDictionaryWords, runStyleCartridges } from './cartridges.js';
 import {
+  detectAccidentalSplitWords,
   detectMergedWords,
   detectStrayPunctuationWords,
   runContextGrammarRules,
@@ -20,9 +21,9 @@ import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
 import { runCodeSwitchingShield } from './registerShield.js';
 import {
   extractContextWindow,
-  matchLeadingCapitalization,
   rerankSpellingSuggestions,
   shouldPreferSpellCheckOverSplit,
+  solveSpellingIssuesIteratively,
 } from './reranker.js';
 import { buildGrammarLesson, mapLintKindToCategory } from './tutor.js';
 import type {
@@ -133,6 +134,7 @@ function spansOverlap(a: TextSpan, b: TextSpan): boolean {
 
 function issuePriority(issue: GrammarIssue): number {
   if (issue.ruleId === 'StrayInWordPunctuation') return 105;
+  if (issue.ruleId === 'AccidentalWordSplit') return 102;
   if (issue.ruleId === 'NeuralGEC' || issue.ruleId === 'ContextAI') return 100;
   if (issue.ruleId === 'MergedWordSplit') return 95;
   if (issue.ruleId.startsWith('Context')) return 90;
@@ -576,6 +578,23 @@ export class AimLinter {
 
     const issues: GrammarIssue[] = [];
     const misspelledSpans: Array<{ span: TextSpan; text: string; topSpellSuggestion?: string }> = [];
+    const pendingSpellingIssueIndices: number[] = [];
+
+    // Wave 0: Heal structural punctuation/space splits first so they act as clean anchors
+    // for the Wheel-of-Fortune iterative spelling solver.
+    const strayIssues = await detectStrayPunctuationWords(
+      text,
+      maskedText,
+      async (word) => (await this.inspectWordLocked(word)).valid,
+      disabledRules,
+    );
+    const accidentalSplitIssues = await detectAccidentalSplitWords(
+      text,
+      maskedText,
+      async (word) => (await this.inspectWordLocked(word)).valid,
+      disabledRules,
+    );
+    const wave0Anchors = [...strayIssues, ...accidentalSplitIssues];
 
     try {
       for (const [ruleId, lints] of Object.entries(organized)) {
@@ -624,36 +643,19 @@ export class AimLinter {
             for (const s of rawSuggestions) this.safeFree(s);
           }
 
-          if (category === 'spelling' && suggestions.length > 1) {
-            const neighborContext = extractContextWindow(text, span.start, span.end);
-            suggestions = rerankSpellingSuggestions(problemText, suggestions, neighborContext).map(
-              (s) => {
-                if (s.kind !== 'replace') return s;
-                const matched = matchLeadingCapitalization(problemText, s.replacementText);
-                return { ...s, replacementText: matched, label: matched };
-              },
-            );
-          }
-
-          if (ruleId === 'SpellCheck' || lintKind === 'Spelling') {
-            misspelledSpans.push({
-              span,
-              text: problemText,
-              topSpellSuggestion: suggestions[0]?.replacementText,
-            });
-          }
-
           const message = lint.message();
           const isSpelling = category === 'spelling';
           const topReplacement = suggestions[0]?.replacementText ?? '';
           // Do-No-Harm guard: never auto-mutate optional hyphenation preferences
           // (e.g. "re-running" -> "rerunning", "auto-detection" -> "autodetection")
-          // or valid closed-vs-open compound style swaps during 1-click bulk fix.
+          // or open/closed compound style swaps ("spellcheckers" <-> "spell checkers",
+          // "web store" <-> "webstore") during 1-click bulk fix.
           const isOptionalHyphenOrCompoundChurn =
             (problemText.includes('-') &&
               problemText.replace(/-/g, '').toLowerCase() === topReplacement.toLowerCase()) ||
             (ruleId === 'CompoundNouns' &&
-              problemText.toLowerCase() === topReplacement.replace(/\s+/g, '').toLowerCase());
+              problemText.replace(/\s+/g, '').toLowerCase() ===
+                topReplacement.replace(/\s+/g, '').toLowerCase());
           const isSafeGrammar =
             !isOptionalHyphenOrCompoundChurn &&
             (SAFE_BULK_FIX_RULES.has(ruleId) || SAFE_BULK_FIX_KINDS.has(lintKind));
@@ -672,6 +674,7 @@ export class AimLinter {
             this.ruleDescriptions[ruleId],
           );
 
+          const issueIdx = issues.length;
           issues.push({
             id: `${ruleId}:${span.start}:${span.end}`,
             ruleId,
@@ -690,6 +693,10 @@ export class AimLinter {
               suggestions.length > 0,
             lesson,
           });
+
+          if (isSpelling) {
+            pendingSpellingIssueIndices.push(issueIdx);
+          }
         }
       }
     } finally {
@@ -698,13 +705,40 @@ export class AimLinter {
       }
     }
 
-    const strayIssues = await detectStrayPunctuationWords(
-      text,
-      maskedText,
-      async (word) => (await this.inspectWordLocked(word)).valid,
-      disabledRules,
-    );
-    issues.push(...strayIssues);
+    // Waves 1–3: Wheel-of-Fortune iterative solver — augments missing 1-edit candidates
+    // (e.g. "trned" -> "turned"), locks slam-dunk anchors first, and re-scores ambiguous words
+    // against solved neighbor context.
+    if (pendingSpellingIssueIndices.length > 0) {
+      const spellingItems = pendingSpellingIssueIndices.map((idx) => ({
+        span: issues[idx].span,
+        problemText: issues[idx].problemText,
+        suggestions: issues[idx].suggestions,
+      }));
+      const solved = solveSpellingIssuesIteratively(text, spellingItems, wave0Anchors);
+      for (let k = 0; k < pendingSpellingIssueIndices.length; k++) {
+        const idx = pendingSpellingIssueIndices[k];
+        const iss = issues[idx];
+        const sol = solved[k];
+        iss.suggestions = sol.suggestions.slice(0, 5);
+        const topRep = iss.suggestions[0]?.replacementText ?? '';
+        const isOptionalHyphen =
+          iss.problemText.includes('-') &&
+          iss.problemText.replace(/-/g, '').toLowerCase() === topRep.toLowerCase();
+        const allowBulk = !isOptionalHyphen && iss.suggestions.length > 0 && sol.safeForBulk;
+        iss.safeForSpellingFix = allowBulk;
+        iss.safeForBulkFix = allowBulk;
+
+        if (iss.ruleId === 'SpellCheck' || iss.lintKind === 'Spelling') {
+          misspelledSpans.push({
+            span: iss.span,
+            text: iss.problemText,
+            topSpellSuggestion: topRep || undefined,
+          });
+        }
+      }
+    }
+
+    issues.push(...wave0Anchors);
 
     // Only inspect tokens Harper already flagged as misspelled (O(misspelled) instead of O(words))
     const mergedIssues = await detectMergedWords(

@@ -823,6 +823,12 @@ export async function handleExtensionRequest(
         }
       }
 
+      // Wheel-of-Fortune Stage 1 (#73): Apply high-confidence deterministic anchor fixes FIRST
+      // so System-2 AI (CoEdIT-Small / llama.cpp / Ollama / BYOK) receives clean, anchor-solved
+      // context instead of choking on raw broken-word clusters.
+      const stage1Result = computeBulkFix(request.text, offlineIssues, 'safe');
+      const stage1Text = stage1Result.fixedText;
+
       const canUseOnDevice =
         !settings.examSafeMode &&
         (settings.ai.provider === 'local_browser' || settings.ai.provider === 'chrome_builtin');
@@ -835,7 +841,7 @@ export async function handleExtensionRequest(
 
       if (shouldRunSystem2 && (canUseOnDevice || canUseConfiguredHttp)) {
         try {
-          const aiRes = await runConfiguredContextAI(request.text, settings, 'grammar');
+          const aiRes = await runConfiguredContextAI(stage1Text, settings, 'grammar');
           aiIssues = aiRes.issues;
           usedSystem2 = true;
           usedAI = true;
@@ -844,15 +850,17 @@ export async function handleExtensionRequest(
         }
       }
 
-      const aiIssueIds = new Set(aiIssues.map((i) => i.id));
-      const merged = resolveOverlappingIssues([...aiIssues, ...offlineIssues]);
-      const result = computeBulkFix(request.text, merged, 'safe');
-      const appliedGenerativeFix =
-        usedSystem2 &&
-        (result.applied.some(
-          (a) => aiIssueIds.has(a.issueId) || GENERATIVE_ISSUE_RULE_IDS.has(a.ruleId),
-        ) ||
-          (aiIssues.length > 0 && result.applied.length > 0));
+      const stage2Result =
+        aiIssues.length > 0
+          ? computeBulkFix(stage1Text, resolveOverlappingIssues(aiIssues), 'safe')
+          : { originalText: stage1Text, fixedText: stage1Text, applied: [] };
+
+      const result = {
+        originalText: request.text,
+        fixedText: stage2Result.fixedText,
+        applied: [...stage1Result.applied, ...stage2Result.applied],
+      };
+      const appliedGenerativeFix = usedSystem2 && stage2Result.applied.length > 0;
 
       if (result.applied.length > 0 || appliedGenerativeFix) {
         await withStorageLock(async () => {
