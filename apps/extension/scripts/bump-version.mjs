@@ -60,4 +60,12 @@ const updatedDemo = demoHtml
   .replace(/(AIM<span>GRAMMAR<\/span> <span[^>]*>v)[^<]+(<\/span>)/, `$1${nextVersion}$2`);
 writeFileSync(demoHtmlTarget, updatedDemo, 'utf8');
 
+const obsidianManifest = JSON.parse(
+  readFileSync(resolve(repoRoot, 'apps/obsidian/manifest.json'), 'utf8'),
+);
+const obsidianVersionsTarget = resolve(repoRoot, 'apps/obsidian/versions.json');
+const obsidianVersions = JSON.parse(readFileSync(obsidianVersionsTarget, 'utf8'));
+obsidianVersions[nextVersion] = obsidianManifest.minAppVersion || '1.5.0';
+writeFileSync(obsidianVersionsTarget, `${JSON.stringify(obsidianVersions, null, 2)}\n`, 'utf8');
+
 console.log(`[aim-grammar] Bumped version to ${nextVersion}`);

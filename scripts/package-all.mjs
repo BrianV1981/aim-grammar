@@ -298,6 +298,7 @@ export async function packageAll(options = {}) {
   copyFileSync(resolve(obsidianDistDir, 'main.js'), resolve(obsidianReleaseDir, 'main.js'));
   copyFileSync(resolve(obsidianDir, 'manifest.json'), resolve(obsidianReleaseDir, 'manifest.json'));
   copyFileSync(resolve(obsidianDir, 'styles.css'), resolve(obsidianReleaseDir, 'styles.css'));
+  copyFileSync(resolve(obsidianDir, 'versions.json'), resolve(obsidianReleaseDir, 'versions.json'));
 
   const obsidianZipName = `aim-grammar-obsidian-v${version}.zip`;
   const obsidianZipPath = resolve(releaseDir, obsidianZipName);
@@ -312,6 +313,7 @@ export async function packageAll(options = {}) {
     'obsidian/main.js',
     'obsidian/manifest.json',
     'obsidian/styles.css',
+    'obsidian/versions.json',
   ];
   const checksumLines = checksumTargets.map(
     (rel) => `${sha256File(resolve(releaseDir, rel))}  ${rel}`,

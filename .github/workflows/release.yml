@@ -63,4 +63,5 @@ jobs:
             release/obsidian/main.js
             release/obsidian/manifest.json
             release/obsidian/styles.css
+            release/obsidian/versions.json
             release/SHA256SUMS.txt

@@ -42,14 +42,24 @@ Every entry in `apps/extension/public/manifest.json` (`permissions`, `host_permi
 
 ---
 
-## 3. Store Screenshots & Visual Proof Assets
+## 3. Store Screenshots, Promo Tiles & Submission Kit
 
-All store screenshots are reproducible from live Chromium MV3 runs via `npm run benchmark`:
-- `benchmarks/assets/01-inline-code-masking.png` — Live Syntax Masking & Real-Time Underlines (zero code corruption)
-- `benchmarks/assets/02-bulk-fix-diff-receipt.png` — 1-Click Safe Bulk Fix + Non-Destructive Red/Green Diff Receipt & Undo Toast
-- `benchmarks/assets/03-slang-decoder-lens.png` — Offline Living Language `Alt+Click` Slang Decoder Lens
-- `benchmarks/assets/04-micro-thesaurus-ai-slop.png` — Offline Micro-Thesaurus & Anti-AI-Slop Shield
-- `benchmarks/assets/05-cockpit-privacy-firewall.png` — AIM-Connect V4 Settings Cockpit & Verifiable `0 B` Privacy Firewall
+Generate the complete drag-and-drop Store Submission Kit (`release/store-kit/` covering Chrome Web Store, Microsoft Edge Add-ons, Firefox AMO `.xpi` + reproducible source `.zip`, VS Code/Open VSX `.vsix`, and Obsidian `main.js`/`manifest.json`/`styles.css`/`versions.json`) via:
+```bash
+npm run package:store-kit      # builds release/store-kit/
+npm run package:store-kit:win  # also mirrors to C:\Users\<user>\aim-grammar-store-kit on WSL2
+```
+
+All store graphics are 24-bit RGB PNG (zero alpha) derived from our live Chromium MV3 captures (`scripts/render-store-assets.py`):
+- **Chrome Web Store / Edge / AMO `1280×800` RGB Screenshots (`docs/store-assets/`):**
+  - `docs/store-assets/01-inline-code-masking-1280x800.png` *(from `benchmarks/assets/01-inline-code-masking.png`)* — Live Syntax Masking & Real-Time Underlines
+  - `docs/store-assets/02-bulk-fix-diff-receipt-1280x800.png` *(from `benchmarks/assets/02-bulk-fix-diff-receipt.png`)* — 1-Click Safe Bulk Fix + Non-Destructive Diff Receipt & Undo Toast
+  - `docs/store-assets/03-slang-decoder-lens-1280x800.png` *(from `benchmarks/assets/03-slang-decoder-lens.png`)* — Offline Living Language `Alt+Click` Slang Decoder Lens
+  - `docs/store-assets/04-micro-thesaurus-ai-slop-1280x800.png` *(from `benchmarks/assets/04-micro-thesaurus-ai-slop.png`)* — Offline Micro-Thesaurus & Anti-AI-Slop Shield
+  - `docs/store-assets/05-cockpit-privacy-firewall-1280x800.png` *(from `benchmarks/assets/05-cockpit-privacy-firewall.png`)* — AIM-Connect V4 Settings Cockpit & Verifiable `0 B` Privacy Firewall
+- **Chrome Web Store / Edge Promo Tiles (`docs/store-assets/`):**
+  - `docs/store-assets/small-promo-440x280.png` — Small Promo Tile (`440×280` RGB PNG)
+  - `docs/store-assets/marquee-promo-1400x560.png` — Marquee Promo Tile (`1400×560` RGB PNG)
 
 ---
 

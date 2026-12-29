@@ -92,10 +92,11 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(obsidianEntries).toContain('main.js');
     expect(obsidianEntries).toContain('manifest.json');
     expect(obsidianEntries).toContain('styles.css');
+    expect(obsidianEntries).toContain('versions.json');
 
     // Verify every entry in SHA256SUMS.txt matches its file on disk
     const sumLines = readFileSync(artifacts.checksums, 'utf8').trim().split('\n');
-    expect(sumLines.length).toBe(7);
+    expect(sumLines.length).toBe(8);
     for (const line of sumLines) {
       const [expectedHash, relPath] = line.split(/\s{2,}/);
       const actualHash = createHash('sha256')
@@ -134,6 +135,86 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(typeof vscodeBundle.deactivate).toBe('function');
     expect(typeof vscodeBundle.createVsCodeGrammarController).toBe('function');
   }, 180_000);
+
+  it('#71: builds complete drag-and-drop Store Submission Kit (CWS/Edge, Firefox AMO source + data_collection_permissions, VS Code/Open VSX, Obsidian) with verified SHA-256 sums', async () => {
+    await execFileAsync(
+      'node',
+      [resolve(repoRoot, 'scripts/build-store-kit.mjs'), '--skip-package-all'],
+      {
+        cwd: repoRoot,
+        maxBuffer: 10 * 1024 * 1024,
+      },
+    );
+
+    const version = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')).version as string;
+    const kitDir = resolve(repoRoot, 'release/store-kit');
+    expect(existsSync(resolve(kitDir, 'START_HERE.md'))).toBe(true);
+
+    // Chrome Web Store & Edge Add-ons
+    expect(existsSync(resolve(kitDir, `chrome-edge/aim-grammar-chrome-v${version}.zip`))).toBe(true);
+    expect(existsSync(resolve(kitDir, 'chrome-edge/icon-128x128.png'))).toBe(true);
+    expect(existsSync(resolve(kitDir, 'chrome-edge/promo/small-promo-440x280.png'))).toBe(true);
+    expect(existsSync(resolve(kitDir, 'chrome-edge/promo/marquee-promo-1400x560.png'))).toBe(true);
+
+    const manifest = JSON.parse(
+      readFileSync(resolve(repoRoot, 'apps/extension/public/manifest.json'), 'utf8'),
+    ) as {
+      permissions?: string[];
+      host_permissions?: string[];
+      optional_host_permissions?: string[];
+    };
+    const cwsForm = readFileSync(resolve(kitDir, 'chrome-edge/CWS_SUBMISSION_FORM.md'), 'utf8');
+    for (const perm of [
+      ...(manifest.permissions ?? []),
+      ...(manifest.host_permissions ?? []),
+      ...(manifest.optional_host_permissions ?? []),
+    ]) {
+      expect(cwsForm, `CWS form missing permission ${perm}`).toContain(`\`${perm}\``);
+    }
+
+    // Firefox AMO manifest + clean reproducible source archive
+    const firefoxManifest = JSON.parse(
+      readFileSync(resolve(repoRoot, 'apps/extension/dist-firefox/manifest.json'), 'utf8'),
+    ) as {
+      permissions?: string[];
+      browser_specific_settings?: {
+        gecko?: { id?: string; data_collection_permissions?: { required?: string[] } };
+      };
+    };
+    expect(firefoxManifest.permissions).not.toContain('offscreen');
+    expect(firefoxManifest.browser_specific_settings?.gecko?.id).toBe('aim-grammar@brianv1981.dev');
+    expect(firefoxManifest.browser_specific_settings?.gecko?.data_collection_permissions?.required).toEqual([
+      'none',
+    ]);
+
+    const sourceZip = resolve(kitDir, `firefox-amo/aim-grammar-firefox-source-v${version}.zip`);
+    expect(existsSync(sourceZip)).toBe(true);
+    const sourceEntries = listZipEntries(sourceZip);
+    expect(sourceEntries).toContain('package.json');
+    expect(sourceEntries).toContain('package-lock.json');
+    expect(sourceEntries).toContain('BUILD_INSTRUCTIONS.txt');
+    expect(sourceEntries).toContain('packages/core/src/linter.ts');
+    expect(sourceEntries).toContain('apps/extension/public/manifest.json');
+    expect(sourceEntries.some((e) => e.includes('node_modules/'))).toBe(false);
+    expect(sourceEntries.some((e) => e.startsWith('apps/extension/dist/'))).toBe(false);
+    expect(sourceEntries.some((e) => e.startsWith('apps/extension/dist-firefox/'))).toBe(false);
+
+    // VS Code & Open VSX + Obsidian
+    expect(existsSync(resolve(kitDir, `vscode-openvsx/aim-grammar-vscode-v${version}.vsix`))).toBe(true);
+    expect(existsSync(resolve(kitDir, 'vscode-openvsx/PUBLISH_COMMANDS.txt'))).toBe(true);
+    expect(existsSync(resolve(kitDir, 'obsidian/versions.json'))).toBe(true);
+    expect(existsSync(resolve(kitDir, 'obsidian/community-plugins-entry.json'))).toBe(true);
+
+    const sumLines = readFileSync(resolve(kitDir, 'STORE_KIT_SHA256SUMS.txt'), 'utf8')
+      .trim()
+      .split('\n');
+    expect(sumLines.length).toBeGreaterThanOrEqual(20);
+    for (const line of sumLines) {
+      const [expected, rel] = line.split(/\s{2,}/);
+      const actual = createHash('sha256').update(readFileSync(resolve(kitDir, rel))).digest('hex');
+      expect(actual, `SHA-256 mismatch for ${rel}`).toBe(expected);
+    }
+  }, 60_000);
 
   it('#56 (GRAM-010): docs/STORE_LISTING.md documents every manifest.json permission 1:1 and only references existing screenshot assets', () => {
     const manifest = JSON.parse(

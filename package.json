@@ -1,6 +1,6 @@
 {
   "name": "aim-grammar",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "private": true,
   "description": "Free, local-first grammar checker, voice-preserving AI assistant, and Grammar Tutor.",
   "workspaces": [
@@ -18,6 +18,8 @@
     "build": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/extension run build",
     "build:firefox": "npm run build && node apps/extension/scripts/build-firefox.mjs",
     "package:all": "node scripts/package-all.mjs",
+    "package:store-kit": "node scripts/build-store-kit.mjs",
+    "package:store-kit:win": "node scripts/build-store-kit.mjs --mirror-win",
     "sync:win": "npm run build && node apps/extension/scripts/sync-win.mjs",
     "bump:win": "node apps/extension/scripts/bump-version.mjs && npm run sync:win"
   },

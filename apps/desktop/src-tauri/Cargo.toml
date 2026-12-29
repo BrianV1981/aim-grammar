@@ -3,7 +3,7 @@ members = [".", "hud-core"]
 
 [package]
 name = "aim-grammar-desktop"
-version = "1.5.1"
+version = "1.5.2"
 description = "AIM Grammar System-Wide Desktop Hotkey HUD (Tauri v2)"
 authors = ["BrianV1981"]
 edition = "2021"
