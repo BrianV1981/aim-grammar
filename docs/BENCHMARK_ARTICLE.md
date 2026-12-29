@@ -18,7 +18,7 @@ So we built an open, reproducible 6-track benchmark suite across **all 747 offic
 
 We benchmarked four live engines side by side:
 1. **Vanilla Harper WASM (`harper.js@3.2.0`)** — Raw Rust-to-WASM baseline to measure what AIM Grammar's extra layers add (or cost).
-2. **AIM Grammar Tier 0 (`v1.1.0`)** — Instant offline WASM engine with syntax masking, QWERTY/Damerau typo reranking, 21 deterministic context/agreement/article/irregular-tense rules, 3-branch stray-semicolon healing, edit-distance-guarded merged-word splitting, 5 Living Language packs, Code-Switching Shield, and Anti-AI-Slop rules.
+2. **AIM Grammar Tier 0 (`v1.5.0`)** — Instant offline WASM engine with syntax masking, 4-token contextual LM reranking, 29 deterministic context/agreement/article/irregular-tense/real-word rules + Do-No-Harm Precision Shield, 3-branch stray-semicolon healing, edit-distance-guarded merged-word splitting, 5 Living Language packs, Code-Switching Shield, and Anti-AI-Slop rules.
 3. **LanguageTool Cloud Free API (`6.9-SNAPSHOT`, `$0/yr`)** — Live HTTPS calls to `https://api.languagetool.org/v2/check`, politely paced under public rate limits, recording exact round-trip latency, outbound UTF-8 bytes, and upsell banners. *(Paid LanguageTool Premium at `$69.90/yr` adds extra rules and AI rephrases not tested via the free public endpoint; LanguageTool also offers a free open-source self-hosted Java/Docker server for offline base rules.)*
 4. **AIM Grammar Tier 0+3 (Local Ollama `qwen2.5vl:3b` + Minimal-Edit Guard)** — Tier 0 `AimLinter` followed by production `AimAIClient` running a compact 3.2 GB model strictly on `127.0.0.1` (`0 B` WAN egress) with deterministic post-diff synonym/contraction protection, reporting combined Tier 0 + Tier 3 latency honestly.
 
@@ -56,9 +56,11 @@ On Stride-50 (zero replay, every sentence timed live end-to-end):
 | LanguageTool Cloud (Free API) | `50.57` | `29.59%` | `51.42` | `17` | `206.31 ms` | `5,870 B` |
 | **AIM Tier 0 (`v1.5.0` Zero-Daemon WASM)** | **`51.79`** | `28.43%` | **`54.51`** | `12` | **`4.30 ms`** | **`0 B`** |
 | **AIM System-1 `d1:3b` (`0` output tokens)** | `51.40` | `27.27%` | **`58.44`** | **`6`** | `34.93 ms` | **`0 B`** |
-| **AIM Ollama-Free 1-Token `logprobs` S1** | `50.38` | `24.75%` | **`55.56`** | **`6`** | `140.03 ms` | **`0 B`** |
+| **AIM 1-Token `logprobs` S1 (OpenAI API)†** | `50.38` | `24.75%` | **`55.56`** | **`6`** | `140.03 ms` | **`0 B`** |
 | **AIM Live Hybrid S1→S2 (`esc>=0.30`, `30%` esc)** | `57.69` | `48.00%` | **`65.22`** | **`19`** | **`50.14 ms`** | **`0 B`** |
 | AIM Always-On System-2 (`qwen2.5vl:3b`, `100%`) | `61.83` | `65.45%` | `63.16` | `43` | `927.89 ms` | `0 B` |
+
+> `†` *Endpoint provenance:* The 1-Token `logprobs` S1 row was measured via our `logprobs_decisions` adapter over standard OpenAI-compatible loopback `/v1/chat/completions` (`qwen2.5vl:3b` on `127.0.0.1:11434`; wire-protocol-identical across `llama.cpp` `llama-server :8080/v1`, LM Studio `:1234/v1`, and Ollama — zero `/v1/systemone` dependency).
 
 And across **all `747` official JFLEG sentences** (`1,000` paired bootstrap resamples, seed `20261228`):
 - **AIM Tier 0 `v1.5.0` (`4.16 ms` median):** **`49.68` GLEU+ / `44.18` F₀.₅** (`95% CI [40.96, 47.29]`) — beats Vanilla Harper (`39.13` F₀.₅) by **`+5.05` F₀.₅ (`p < 0.001`)**.
@@ -75,7 +77,7 @@ We ran 20 developer-focused prompts—10 clean technical sentences (**Category A
 
 ![Hostile Real-World Writing Corpus Results](../benchmarks/assets/chart-02-hostile-corpus.png)
 
-- On **Category A (clean technical prose)**, Vanilla Harper fired **17 false positives** (`9/10` corrupted), LanguageTool Cloud Free API fired **11 false positives** (`5/10` corrupted), and **AIM Grammar Tier 0 (`v1.1.0`) had `0` false positives and `0/10` corruptions**.
+- On **Category A (clean technical prose)**, Vanilla Harper fired **17 false positives** (`9/10` corrupted), LanguageTool Cloud Free API fired **11 false positives** (`5/10` corrupted), and **AIM Grammar Tier 0 (`v1.5.0`) had `0` false positives and `0/10` corruptions**.
 - On **Category F (mixed code + real typos)**, **both Vanilla Harper and LanguageTool Cloud Free API scored `0/10` clean passes** (each corrupted **9/10** prompts). **AIM Grammar Tier 0 scored `10/10` clean passes with `0/10` code corruptions.**
 
 Look at what LanguageTool Cloud Free API literally did to real developer messages during our live run:
@@ -107,7 +109,7 @@ During our audit, we threw out our initial Category E voice ablation because com
 | **Real Typos Fixed** | `100%` (`10/10`) | **`100%`** (`10/10`) | Parity |
 | **Token Jaccard Voice Retention** | `83.2%` | **`97.3%`** | **`+14.1 pts`** |
 | **Contraction Retention** | `97.5%` | **`97.5%`** | Parity |
-| **Sentence-Length Drift** | `0.85 words` | **`0.40 words`** | **`-53%` drift** |
+| **Sentence-Length Drift** | `0.85 words` | **`0.25 words`** | **`-71%` drift** |
 | **AI-Slop Clichés Injected** | `0` | **`0`** | Parity |
 
 Even against a completely fair, non-corporate control prompt on the exact same model, Voice-Lock + Voice DNA + the Minimal-Edit Guard delivered **`+14.1` percentage points higher lexical voice retention** (`97.3%` vs. `83.2%`) at equal `100%` typo-fix accuracy.
@@ -121,7 +123,7 @@ Meanwhile, on **Category D (27 telltale AI clichés across 10 drafts)**—phrase
 ## Finding 4: Living Language, Messy Typing & Code-Switching
 
 - On **Category B (10 modern slang/gaming/dev sentences)**, Vanilla Harper threw **7 spelling false positives** and LanguageTool Cloud Free API threw **8**. **AIM Grammar Tier 0 threw `0` spelling false positives** on casual domains (`x.com`, `discord.com`, `reddit.com`)—and when switched to a Professional domain (`mail.google.com`, `linkedin.com`), our **Code-Switching Shield caught `17/17` (`100%`)** casual terms as soft, non-destructive register advisories.
-- On **Category C (10 messy everyday typing slips)**, LanguageTool Cloud Free API scored `6/10`, Vanilla Harper scored `7/10`, and **both AIM Grammar Tier 0 (`v1.1.0`) and AIM Tier 3 (Ollama + Guard) scored `10/10` (`100%`)**.
+- On **Category C (10 messy everyday typing slips)**, LanguageTool Cloud Free API scored `6/10`, Vanilla Harper scored `7/10`, and **both AIM Grammar Tier 0 (`v1.5.0`) and AIM Tier 3 (Ollama + Guard) scored `10/10` (`100%`)**.
 
 ![Live Chromium MV3 Proof #3 — Offline Living Language Slang Decoder](../benchmarks/assets/03-slang-decoder-lens.png)
 
@@ -129,7 +131,7 @@ Meanwhile, on **Category D (27 telltale AI clichés across 10 drafts)**—phrase
 
 ## Finding 5: `0 B` External Traffic (Verified by CDP) and `100%` Airplane-Mode Survival
 
-We loaded the compiled `v1.1.0` MV3 extension into Playwright Chromium, attached Chrome DevTools Protocol (`Network.enable` + `Performance.enable`), injected three synthetic canary secrets (`CANARY_SSN_999-00-1234`, `sk-canary-secret-token-987654`, `project_titan_confidential_merger`), and exercised linting, bulk fix, `/today` slash snippets, and `Alt+Click` decoding.
+We loaded the compiled `v1.5.0` MV3 extension into Playwright Chromium, attached Chrome DevTools Protocol (`Network.enable` + `Performance.enable`), injected three synthetic canary secrets (`CANARY_SSN_999-00-1234`, `sk-canary-secret-token-987654`, `project_titan_confidential_merger`), and exercised linting, bulk fix, `/today` slash snippets, and `Alt+Click` decoding.
 
 ![Latency, Memory Scaling, Zero-Trust Privacy & Offline Survival](../benchmarks/assets/chart-03-latency-privacy.png)
 

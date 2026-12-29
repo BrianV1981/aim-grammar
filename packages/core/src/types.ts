@@ -204,12 +204,14 @@ export interface ContentScriptSystemOneConfig {
   provider: SystemOneProviderType;
   model: string;
   escalateToSystem2: boolean;
+  isLocalLoopback: boolean;
 }
 
 export interface ContentScriptAIConfig {
   provider: AIProviderType;
   model: string;
   capabilities: EngineCapabilities;
+  isLocalLoopback: boolean;
 }
 
 export interface ContentScriptSettings extends Omit<UserSettings, 'ai' | 'systemOne'> {

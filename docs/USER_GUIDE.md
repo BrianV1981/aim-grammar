@@ -34,7 +34,7 @@ AIM Grammar is a free, MIT-licensed, **Zero-Daemon-by-default**, local-first gra
 3. Click **Load Temporary Add-on…** and select `apps/extension/dist-firefox/manifest.json`.
 
 ### Option C: VS Code, Obsidian & Compiled Desktop Hotkey HUD (`Alt+Shift+G`)
-- **VS Code:** Install `aim-grammar-vscode-v1.4.0.vsix` (built via `npm run package:all`). Auto-discovers `.aim-grammar.pack.json` in your repo root.
+- **VS Code:** Install `aim-grammar-vscode-v1.5.0.vsix` (built via `npm run package:all`). Auto-discovers `.aim-grammar.pack.json` in your repo root.
 - **Obsidian:** Copy `release/obsidian/` (`main.js`, `manifest.json`, `styles.css`) into `<vault>/.obsidian/plugins/aim-grammar/`. Auto-discovers `.aim-grammar.pack.json` in your vault root.
 - **System-Wide Desktop Hotkey HUD:** Install the native `.exe`/`.msi` (Windows), `.deb` (Linux), or `.dmg` (macOS) from GitHub Releases, then press **`Alt+Shift+G`** inside any desktop app to proofread the selected text offline (`0 B` WAN). See [apps/desktop/README.md](../apps/desktop/README.md).
 

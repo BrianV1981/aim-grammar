@@ -40,10 +40,10 @@
 - **Runtime:** Node `v22.22.0`, Playwright Chromium (`--headless=new`, `1440×900`, `deviceScaleFactor=2`)
 - **Engines Evaluated Live:**
   1. **Vanilla Harper WASM:** `harper.js@3.2.0` (`LocalLinter`, `Dialect.American`), raw top-suggestion non-overlapping auto-fix.
-  2. **AIM Grammar Tier 0 (`@aim-grammar/core@1.1.0`):** `AimLinter` (Harper WASM + syntax masking + QWERTY/Damerau reranker + 21 deterministic context/agreement/article/irregular-tense rules + guarded merged-word splitter + 3-branch stray-semicolon healer + 5 Living Language packs + Code-Switching Shield + Anti-AI-Slop rules) + `computeBulkFix('safe')`.
+  2. **AIM Grammar Tier 0 (`@aim-grammar/core@1.5.0`):** `AimLinter` (Harper WASM + syntax masking + 4-token contextual LM reranker + 29 deterministic context/agreement/article/irregular-tense/real-word rules + Do-No-Harm Precision Shield + guarded merged-word splitter + 3-branch stray-semicolon healer + 5 Living Language packs + Code-Switching Shield + Anti-AI-Slop rules) + `computeBulkFix('safe')`.
   3. **LanguageTool Cloud API (Free Tier, `$0/yr`):** Live HTTPS `POST https://api.languagetool.org/v2/check` (`LanguageTool 6.9-SNAPSHOT`), paced at `3,350 ms` per request to honor public rate limits (`<20 req/min`), recording exact HTTP latency, outbound UTF-8 payload bytes, and `premiumHint` presence. Paid LanguageTool Premium (`$69.90/yr`) extra style rules and AI paraphrases were not evaluated via the public API.
-  4. **AIM Grammar Tier 0+3 (Local Ollama + Minimal-Edit Guard):** Tier 0 `AimLinter` followed by production `AimAIClient.rewriteText(..., 'minimal_voice_lock')` backed by local `ollama` (`qwen2.5vl:3b` on `http://127.0.0.1:11434`, `0 B` external WAN egress) with deterministic post-diff `applyMinimalEditGuard`, reporting combined Tier 0 + Tier 3 latency (`218.19 ms` median; `209.07 ms` Ollama-only).
-  5. **AIM Grammar Live MV3 Extension (`v1.1.0`):** Compiled `apps/extension/dist` loaded directly in Playwright Chromium with Chrome DevTools Protocol (`Performance` + `Network`) telemetry.
+  4. **AIM Grammar Tier 0+3 (Local `qwen2.5vl:3b` + Minimal-Edit Guard):** Tier 0 `AimLinter` followed by production `AimAIClient.rewriteText(..., 'minimal_voice_lock')` backed by local `127.0.0.1` (`qwen2.5vl:3b`, `0 B` external WAN egress) with deterministic post-diff `applyMinimalEditGuard`, reporting combined Tier 0 + Tier 3 latency (`257.42 ms` median; `253.93 ms` System-2-only in Track 1).
+  5. **AIM Grammar Live MV3 Extension (`v1.5.0`):** Compiled `apps/extension/dist` loaded directly in Playwright Chromium with Chrome DevTools Protocol (`Performance` + `Network`) telemetry.
 
 ### Why Grammarly, QuillBot & ProWritingAid Were Not Scraped Automatically
 Grammarly, QuillBot, and ProWritingAid require authenticated sessions and enforce anti-bot protections and Terms of Service restrictions against automated scraping. Per strict scientific integrity (zero spoofing, zero fabricated numbers, zero bot-gate bypassing), those services are **not** simulated or estimated in automated scripts or charts (`"Not measured"`). Instead:
@@ -82,30 +82,30 @@ Raw outputs: [`results/hostile-corpus-results.json`](./results/hostile-corpus-re
 
 ![Track 2 — Hostile Real-World Writing Corpus](./assets/chart-02-hostile-corpus.png)
 
-### Category-by-Category Breakdown (`v1.1.0`)
+### Category-by-Category Breakdown (`v1.5.0`)
 - **Category A — Clean Code, CLI, Markdown & Tech Prose (10 prompts):**
   - Vanilla Harper: `17` false positives, **`9/10` corrupted** on auto-fix.
   - LanguageTool Cloud Free API: `11` false positives, **`5/10` corrupted**.
-  - **AIM Grammar Tier 0 (`v1.1.0`):** **`0` false positives, `0/10` corrupted (`0%` corruption)**.
+  - **AIM Grammar Tier 0 (`v1.5.0`):** **`0` false positives, `0/10` corrupted (`0%` corruption)**.
 - **Category B — Living Language Slang & Code-Switching (10 prompts):**
   - Casual Spelling False Positives: Vanilla Harper `7`, LanguageTool Cloud Free API `8`, **AIM Tier 0 `0`**.
   - Professional Register Code-Switching Shield: AIM Tier 0 flagged **`17/17` (`100.0%`)** casual slang terms as soft sky-blue register advisories (never calling them typos).
 - **Category C — Messy Real-World Typing (10 prompts):**
   - LanguageTool Cloud Free API: **`6/10` (`60%`)** (`the;morning → themorning`, `Thankyou → Thank-you`, missed `Their going` and `Your welcome`).
   - Vanilla Harper: **`7/10` (`70%`)**.
-  - **AIM Grammar Tier 0 (`v1.1.0`):** **`10/10` (`100.0%`)**.
+  - **AIM Grammar Tier 0 (`v1.5.0`):** **`10/10` (`100.0%`)**.
   - **AIM Grammar Tier 3 (Local Ollama + Minimal-Edit Guard):** **`10/10` (`100.0%`)** (Minimal-Edit Guard eliminated the prior `recieve → get` synonym swap in `messy-01`).
 - **Category D — Anti-AI-Slop Cliché Detection (27 clichés across 10 prompts):**
   - Vanilla Harper: `0/27` (`0.0%`) | LanguageTool Cloud Free API: `0/27` (`0.0%`) | **AIM Grammar Tier 0:** **`27/27` (`100.0%`)**.
 - **Category E — Unconfounded Voice Preservation Ablation (10 human-voiced drafts each containing 1 genuine typo, same `qwen2.5vl:3b` model):**
   - Local Voice DNA extracted: `Crisp & Direct` (`11.6` words/sent, `0.96` contraction ratio, `0.23` formality score).
-  - **Treatment (`AIM Voice-Lock + Voice DNA + Minimal-Edit Guard`, `v1.5.0`):** **`100%`** typos fixed (`10/10`), **`97.3%`** mean token Jaccard retention vs. typo-fixed reference, **`97.5%`** contraction retention, `0` AI-slop clichés injected.
-  - **Unconfounded Control (`Standard Grammar & Clarity Polish`, no forced business/formal instruction, no Voice-Lock/DNA):** **`100%`** typos fixed (`10/10`), **`83.2%`** mean token Jaccard retention (`-14.1 pts`), **`97.5%`** contraction retention, `0` AI-slop clichés injected.
-  - *Takeaway:* Tightening `applyMinimalEditGuard` (`#48` + `#68` 2–3 word zero-overlap paraphrase guard) raised lexical voice retention to **`97.3%`** (`+14.1` percentage points over standard polish) while preserving `100%` typo-fix accuracy.
+  - **Treatment (`AIM Voice-Lock + Voice DNA + Minimal-Edit Guard`, `v1.5.0`):** **`100%`** typos fixed (`10/10`), **`97.3%`** mean token Jaccard retention vs. typo-fixed reference, **`97.5%`** contraction retention, **`0.25`** words sentence-length drift (`-71%` vs. control), `0` AI-slop clichés injected.
+  - **Unconfounded Control (`Standard Grammar & Clarity Polish`, no forced business/formal instruction, no Voice-Lock/DNA):** **`100%`** typos fixed (`10/10`), **`83.2%`** mean token Jaccard retention (`-14.1 pts`), **`97.5%`** contraction retention, `0.85` words sentence-length drift, `0` AI-slop clichés injected.
+  - *Takeaway:* Tightening `applyMinimalEditGuard` (`#48` + `#68` 2–3 word zero-overlap paraphrase guard) raised lexical voice retention to **`97.3%`** (`+14.1` percentage points over standard polish) and cut sentence-length drift by **`71%`** (`0.25` vs. `0.85` words) while preserving `100%` typo-fix accuracy.
 - **Category F — Mixed Code + Real Typos (10 realistic PR/Slack prompts):**
   - Vanilla Harper: **`0/10` clean passes** (`9/10` corrupted protected code/URLs).
   - LanguageTool Cloud Free API: **`0/10` clean passes** (`9/10` corrupted — e.g., `` `npm run teh_build` → `NPM run the_build` ``, `` `user_profle_id` → `user_profile_id` ``, `` `--disable-gpu-vsync` → `--disable-GPU-vsync` ``).
-  - **AIM Grammar Tier 0 (`v1.1.0`):** **`10/10` (`100.0%`) clean passes** and **`0/10` code corruptions**.
+  - **AIM Grammar Tier 0 (`v1.5.0`):** **`10/10` (`100.0%`) clean passes** and **`0/10` code corruptions**.
 
 ---
 
@@ -129,7 +129,7 @@ Raw outputs: [`results/browser-telemetry.json`](./results/browser-telemetry.json
 - **Contrast with LanguageTool Cloud Free API during this study:** `100` API calls sent **`10,851 B`** of draft text to `api.languagetool.org` and returned a `premiumHint` upsell on **`100/100` (`100%`)** responses.
 
 ### Airplane-Mode Survival (`Network.emulateNetworkConditions(offline=true)`)
-- **AIM Grammar MV3 (`v1.1.0`):** **`100.0%` (`5/5`)** — inline linting, 1-click bulk fix, `/today` Slash Snippets, double-click Offline Micro-Thesaurus, and `Alt+Click` Slang Decoder all passed offline.
+- **AIM Grammar MV3 (`v1.5.0`):** **`100.0%` (`5/5`)** — inline linting, 1-click bulk fix, `/today` Slash Snippets, double-click Offline Micro-Thesaurus, and `Alt+Click` Slang Decoder all passed offline.
 - **LanguageTool Cloud API:** **`0.0%`** (`OFFLINE_FAILED`; note LanguageTool also offers a separate free open-source self-hosted Java/Docker server for offline base-rule checking).
 
 ---
@@ -162,7 +162,7 @@ Raw outputs: [`results/system-one-results.json`](./results/system-one-results.js
 |---|---:|---:|---:|---:|---:|---:|
 | **AIM Tier 0 `v1.5.0` (Zero-Daemon)** | **`40/40`** | **`0.0%`** | **`17/17` (`100.0%`)** | `11.81 ms` / `22.29 ms` | `0` | **`0 B`** |
 | **Targeted System-1 (`d1:3b`)** | **`40/40`** | **`0.0%`** | `15/17` (`88.2%`) | `0.08 ms` / `114.03 ms` | **`0`** | **`0 B`** |
-| **Ollama-Free 1-Token `logprobs` S1** | **`40/40`** | **`0.0%`** | `15/17` (`88.2%`) | `0.07 ms` / `347.10 ms` | `21` (`1`/q) | **`0 B`** |
+| **1-Token `logprobs` S1 (OpenAI API)†** | **`40/40`** | **`0.0%`** | `15/17` (`88.2%`) | `0.07 ms` / `347.10 ms` | `21` (`1`/q) | **`0 B`** |
 
 ### B. Live End-to-End Timed Stride-50 Pareto Frontier (Zero Replay)
 
@@ -170,17 +170,19 @@ Raw outputs: [`results/system-one-results.json`](./results/system-one-results.js
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | AIM Tier 0 `v1.5.0` (WASM) | `0%` | `51.79` | `70.73%` | `28.43%` | `54.51` | `12` | `5.83 ms` / `6.90 ms` | `0 B` |
 | Targeted System-1 (`d1:3b`, `0` out tok) | `0%` | `51.40` | **`81.82%`** | `27.27%` | `58.44` | **`6`** | `34.93 ms` / `51.88 ms` | `0 B` |
-| **Ollama-Free 1-Token `logprobs` S1** | `0%` | `50.38` | **`80.65%`** | `24.75%` | `55.56` | **`6`** | `140.03 ms` / `187.39 ms` | `0 B` |
+| **1-Token `logprobs` S1 (OpenAI API)†** | `0%` | `50.38` | **`80.65%`** | `24.75%` | `55.56` | **`6`** | `140.03 ms` / `187.39 ms` | `0 B` |
 | Live Hybrid S1→S2 (`esc>=0.40`) | `22%` | `55.30` | `75.47%` | `40.00%` | `64.10` | `13` | `38.96 ms` / `331.79 ms` | `0 B` |
 | **Live Hybrid S1→S2 (`esc>=0.30`)** | **`30%`** | `57.69` | `71.64%` | `48.00%` | **`65.22`** | **`19`** | **`50.14 ms`** / `417.05 ms` | **`0 B`** |
-| Live `logprobs` Hybrid (`esc>=0.30`) | `68%` | `59.97` | `63.73%` | `59.63%` | `62.86` | `37` | `803.21 ms` / `969.30 ms` | `0 B` |
+| Live `logprobs` Hybrid (`esc>=0.30`)† | `68%` | `59.97` | `63.73%` | `59.63%` | `62.86` | `37` | `803.21 ms` / `969.30 ms` | `0 B` |
 | Live Always-On System-2 (`100%`) | `100%` | `61.83` | `62.61%` | `65.45%` | `63.16` | `43` | `927.89 ms` / `1,087.54 ms` | `0 B` |
+
+> `†` **Endpoint Provenance:** The 1-Token `logprobs` System-1 rows were measured live via `logprobs_decisions` over standard OpenAI-compatible loopback `/v1/chat/completions` (`max_tokens: 1, logprobs: true, top_logprobs: 5`) serving `qwen2.5vl:3b` on `127.0.0.1:11434` — zero `/v1/systemone` calls, using the exact same OpenAI wire schema exposed by `llama.cpp` (`llama-server :8080/v1`) and LM Studio (`:1234/v1`).
 
 ### C. Full `747`-Sentence Live JFLEG + Paired Bootstrap 95% Confidence Intervals (`1,000` Resamples, Seed `20261228`)
 
 | Full 747 System (`n = 747`, Live Timed) | GLEU+ | Precision | Recall | Edit F₀.₅ (95% CI) | FPs | Median / Mean Latency | Paired Bootstrap ΔF₀.₅ (`p`-value) |
 |---|---:|---:|---:|---:|---:|---:|---|
-| Vanilla Harper WASM | `48.81` | `51.99%` | `19.79%` | `39.13` | `289` | `4.16 ms` / `6.20 ms` | Baseline |
+| Vanilla Harper WASM | `48.75` | `52.01%` | `19.66%` | `39.13` | `287` | `3.98 ms` / `6.20 ms` | Baseline |
 | **AIM Tier 0 `v1.5.0` (WASM)** | **`49.68`** | `57.10%` | `23.19%` | **`44.18`** `[40.96, 47.29]` | `272` | **`4.16 ms`** / `4.78 ms` | **`+5.05`** `[+3.10, +7.15]` vs Harper (`p < 0.001`) |
 | Targeted System-1 (`d1:3b`, `0` out tok) | `49.47` | **`58.89%`** | `21.69%` | `43.85` `[40.84, 47.09]` | **`238`** | `45.95 ms` / `53.06 ms` | **`+4.72`** `[+2.30, +7.29]` vs Harper (`p < 0.001`) |
 | **Live Hybrid S1→S2 (`35.9%` esc)** | **`55.28`** | `57.56%` | **`37.99%`** | **`52.18`** `[49.56, 54.83]` | `469` | **`60.62 ms`** / `467.98 ms` | **`+8.00`** `[+4.95, +11.26]` vs T0 (`p < 0.001`) |

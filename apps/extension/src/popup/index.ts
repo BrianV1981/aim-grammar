@@ -1,6 +1,8 @@
 import {
   COLOR_THEMES,
   isDomainEnabled,
+  isLocalOnlyAIProvider,
+  isLocalOnlySystemOneProvider,
   normalizeDomain,
   resolveSiteRegister,
   type ColorTheme,
@@ -68,25 +70,41 @@ function render(settings: UserSettings, ledger: MistakeLedger): void {
   applyTheme(settings.theme);
   renderThemeDots(settings.theme);
 
+  const aiAllowed =
+    !settings.examSafeMode &&
+    settings.ai.provider !== 'none' &&
+    (!settings.offlineOnly || isLocalOnlyAIProvider(settings.ai));
+  const s1Allowed =
+    !settings.examSafeMode &&
+    settings.systemOne.provider !== 'none' &&
+    (!settings.offlineOnly || isLocalOnlySystemOneProvider(settings.systemOne));
+
   const enginePill = el<HTMLSpanElement>('popup-engine-pill');
   if (settings.examSafeMode) {
     enginePill.textContent = 'EXAM-SAFE';
   } else if (settings.ai.provider === 'local_browser') {
-    enginePill.textContent = settings.offlineOnly ? 'OFFLINE' : 'LOCAL AI';
-  } else if (settings.offlineOnly || settings.ai.provider === 'none') {
-    enginePill.textContent = 'HARPER';
-  } else {
+    enginePill.textContent = settings.offlineOnly ? 'OFFLINE AI' : 'LOCAL AI';
+  } else if (settings.ai.provider === 'chrome_builtin') {
+    enginePill.textContent = 'GEMINI NANO';
+  } else if (aiAllowed && settings.ai.provider === 'llama_cpp') {
+    enginePill.textContent = 'LLAMA.CPP';
+  } else if (aiAllowed && settings.ai.provider === 'lm_studio') {
+    enginePill.textContent = 'LM STUDIO';
+  } else if (aiAllowed && settings.ai.provider === 'ollama') {
+    enginePill.textContent = 'OLLAMA';
+  } else if (aiAllowed) {
     enginePill.textContent = settings.ai.provider.replace('_compatible', '').toUpperCase();
+  } else if (s1Allowed) {
+    enginePill.textContent = 'SYSTEM-1';
+  } else {
+    enginePill.textContent = 'HARPER';
   }
 
   el<HTMLInputElement>('toggle-enabled').checked = settings.enabled;
   el<HTMLInputElement>('toggle-offline').checked = settings.offlineOnly;
   el<HTMLInputElement>('toggle-exam-safe').checked = settings.examSafeMode;
   const autoAiEl = el<HTMLInputElement>('toggle-auto-ai');
-  const canUseAi =
-    !settings.examSafeMode &&
-    (settings.ai.provider === 'local_browser' ||
-      (!settings.offlineOnly && settings.ai.provider !== 'none'));
+  const canUseAi = aiAllowed || s1Allowed;
   autoAiEl.checked = settings.autoContextAI && canUseAi;
   autoAiEl.disabled = !canUseAi;
 

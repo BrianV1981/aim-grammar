@@ -198,7 +198,7 @@ flowchart LR
 
 ![AIM Grammar — Live End-to-End System-One Pareto Frontier & Full 747 Bootstrap Proof](./benchmarks/assets/chart-07-system-one-pareto.png)
 
-| Benchmark Track (`v1.5.0`, Live Measured) | Vanilla Harper WASM | LanguageTool Cloud (Free API, `$0/yr`) | AIM Tier 0 (`v1.5.0` Zero-Daemon WASM) | AIM Tier 0+2 (`CoEdIT-Small` / `T5-Base`, **Zero-Daemon**) | AIM System-1 (`d1:3b` / Ollama-Free 1-Tok `logprobs`) | AIM Live Hybrid S1→S2 (`d1:3b` → `qwen2.5vl:3b`, **30% Esc**) |
+| Benchmark Track (`v1.5.0`, Live Measured) | Vanilla Harper WASM | LanguageTool Cloud (Free API, `$0/yr`) | AIM Tier 0 (`v1.5.0` Zero-Daemon WASM) | AIM Tier 0+2 (`CoEdIT-Small` / `T5-Base`, **Zero-Daemon**) | AIM System-1 (`d1:3b` / 1-Tok `logprobs`†) | AIM Live Hybrid S1→S2 (`d1:3b` → `qwen2.5vl:3b`, **30% Esc**) |
 |---|---|---|---|---|---|---|
 | **Official JFLEG GLEU+ (50-sent stride)** | `49.49` | `50.57` | **`51.79`** (+1.22 vs. LT Free) | **`53.68`** / **`64.81`*** | `51.40` / `50.38` | **`57.69`** (`61.83` always-on S2) |
 | **Official JFLEG Edit F₀.₅ (50-sent stride)** | `48.45` | `51.42` | **`54.51`** (+3.09 vs. LT Free!) | **`52.31`** / **`77.24`*** | **`58.44`** (`6` FPs) / **`55.56`** (`6` FPs) | **`65.22`** (beats 100% S2 `63.16` · `-55.8%` FPs!) |
@@ -212,7 +212,7 @@ flowchart LR
 | **External WAN Egress (CDP Audit + 100 calls)** | `0 B` | `10,851 B` (`100/100` upsells) | **`0 B`** (`0` canary leaks) | **`0 B`** *(post-cache CDP)* | **`0 B`** (`127.0.0.1` loopback) | **`0 B`** (`127.0.0.1` loopback) |
 | **Airplane-Mode Survival (`offline=true`)** | Core only | `0.0%` Cloud (Self-host JVM OK) | **`100.0%` (`5/5` core features)** | **`100.0%`** *(cached)* | **`100.0%`** (local) | **`100.0%`** (local) |
 
-> *Honest Methodological Notes:* `*` `Xenova/t5-base-grammar-correction` (`64.81` GLEU+ / `77.24` F₀.₅ / `25.5 MB` heap / `0 B` post-cache WAN) is a public Hugging Face checkpoint fine-tuned on JFLEG-domain GEC data; `CoEdIT-Small` (`53.68` GLEU+ / `52.31` F₀.₅ / `173.5 ms` / `0 B` WAN) provides an independent out-of-domain Zero-Daemon baseline that also beats LanguageTool Cloud Free (`50.57`/`51.42`). Automated live HTTP tests used LanguageTool's official Free public API (`v6.9-SNAPSHOT`, `$0/yr`); LanguageTool Premium (`$69.90/yr`) adds extra style rules and AI paraphrasing not evaluated via the public endpoint. For `#52` ([`benchmarks/BLIND_HUMAN_STUDY.md`](./benchmarks/BLIND_HUMAN_STUDY.md), currently `on-hold`), all 40 AIM Grammar `v1.5.0` Tier 0 baseline drafts are generated in [`benchmarks/blind-study/captures-template.json`](./benchmarks/blind-study/captures-template.json) with competitor slots strictly `null` (zero scraping, zero fabricated numbers).
+> *Honest Methodological Notes:* `*` `Xenova/t5-base-grammar-correction` (`64.81` GLEU+ / `77.24` F₀.₅ / `25.5 MB` heap / `0 B` post-cache WAN) is a public Hugging Face checkpoint fine-tuned on JFLEG-domain GEC data; `CoEdIT-Small` (`53.68` GLEU+ / `52.31` F₀.₅ / `173.5 ms` / `0 B` WAN) provides an independent out-of-domain Zero-Daemon baseline that also beats LanguageTool Cloud Free (`50.57`/`51.42`). `†` The 1-Token `logprobs` System-1 row (`80.65%` prec / `55.56` F₀.₅ / `6` FPs) was measured via our `logprobs_decisions` adapter over standard OpenAI-compatible loopback `/v1/chat/completions` (`qwen2.5vl:3b` on `127.0.0.1:11434`; wire-protocol-identical across `llama.cpp` `llama-server :8080/v1`, LM Studio `:1234/v1`, and Ollama — zero `/v1/systemone` dependency). Automated live HTTP tests used LanguageTool's official Free public API (`v6.9-SNAPSHOT`, `$0/yr`); LanguageTool Premium (`$69.90/yr`) adds extra style rules and AI paraphrasing not evaluated via the public endpoint. For `#52` ([`benchmarks/BLIND_HUMAN_STUDY.md`](./benchmarks/BLIND_HUMAN_STUDY.md), currently `on-hold`), all 40 AIM Grammar `v1.5.0` Tier 0 baseline drafts are generated in [`benchmarks/blind-study/captures-template.json`](./benchmarks/blind-study/captures-template.json) with competitor slots strictly `null` (zero scraping, zero fabricated numbers).
 
 ![Track 5 — Zero-Daemon In-Browser Neural Benchmarks](./benchmarks/assets/chart-06-zero-ollama-tiers.png)
 
@@ -227,7 +227,7 @@ flowchart LR
 | Workspace | Path | Status |
 |---|---|---|
 | Core Engine | `packages/core` | Production (`v1.5.0`, 69 unit tests) |
-| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.5.0`, `dist/`, `dist-firefox/`, `.zip` & `.xpi` store bundles, built-in Settings User Guide & Ollama-Free AI / System-One Router UI, 50 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
+| Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.5.0`, `dist/`, `dist-firefox/`, `.zip` & `.xpi` store bundles, built-in Settings User Guide & Ollama-Free AI / System-One Router UI, 51 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
 | VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.5.0`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
 | Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.5.0`, `main.js` + `manifest.json` + `styles.css` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
 | Tauri v2 Desktop Hotkey HUD | `apps/desktop` | Compiled native tray app (`v1.5.0`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
@@ -237,7 +237,7 @@ flowchart LR
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 119 Vitest unit tests (69 core + 50 extension/desktop)
+npm test                      # Runs all 120 Vitest unit tests (69 core + 51 extension/desktop)
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core + Chromium MV3 extension (apps/extension/dist)
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)

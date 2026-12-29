@@ -1,5 +1,5 @@
-import { getDefaultProviderConfig, getEngineCapabilities } from './ai.js';
-import { getDefaultSystemOneConfig } from './systemOne.js';
+import { getDefaultProviderConfig, getEngineCapabilities, isLocalOnlyAIProvider } from './ai.js';
+import { getDefaultSystemOneConfig, isLocalOnlySystemOneProvider } from './systemOne.js';
 import type {
   AIProviderType,
   AimStyleCartridge,
@@ -549,11 +549,13 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
       provider: settings.ai.provider,
       model: settings.ai.model,
       capabilities: getEngineCapabilities(settings.ai),
+      isLocalLoopback: isLocalOnlyAIProvider(settings.ai),
     },
     systemOne: {
       provider: settings.systemOne.provider,
       model: settings.systemOne.model,
       escalateToSystem2: settings.systemOne.escalateToSystem2,
+      isLocalLoopback: isLocalOnlySystemOneProvider(settings.systemOne),
     },
   };
 }

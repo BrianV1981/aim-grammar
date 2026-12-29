@@ -645,6 +645,25 @@ export class ShadowOverlay {
       this.barEl.appendChild(clarity);
     }
 
+    const localReadyOrOnline =
+      !settings.examSafeMode &&
+      settings.ai.provider === 'local_browser' &&
+      (!settings.offlineOnly || options.localStatus?.state === 'ready');
+    const chromeBuiltinAvailable =
+      !settings.examSafeMode && settings.ai.provider === 'chrome_builtin';
+    const configuredHttpAvailable =
+      !settings.examSafeMode &&
+      settings.ai.provider !== 'none' &&
+      settings.ai.provider !== 'local_browser' &&
+      settings.ai.provider !== 'chrome_builtin' &&
+      (!settings.offlineOnly || Boolean(settings.ai.isLocalLoopback));
+    const systemOneAvailable =
+      !settings.examSafeMode &&
+      Boolean(settings.systemOne?.provider) &&
+      settings.systemOne.provider !== 'none' &&
+      (!settings.offlineOnly || Boolean(settings.systemOne?.isLocalLoopback));
+    const aiAvailable = localReadyOrOnline || chromeBuiltinAvailable || configuredHttpAvailable;
+
     // Honest live active engine badge
     const engineTag = document.createElement('span');
     if (settings.examSafeMode) {
@@ -666,15 +685,32 @@ export class ShadowOverlay {
         engineTag.textContent = 'Local AI';
       }
       engineTag.title = st?.message || `Built-In Browser Neural (${settings.ai.model})`;
-    } else if (!settings.offlineOnly && settings.ai.provider === 'ollama') {
+    } else if (configuredHttpAvailable && settings.ai.isLocalLoopback) {
       engineTag.className = 'ag-engine-tag ollama';
-      engineTag.textContent = 'Ollama';
-      engineTag.title = `Local Ollama (${settings.ai.model})`;
-    } else if (!settings.offlineOnly && settings.ai.provider !== 'none') {
+      engineTag.textContent =
+        settings.ai.provider === 'llama_cpp'
+          ? 'llama.cpp'
+          : settings.ai.provider === 'lm_studio'
+            ? 'LM Studio'
+            : settings.ai.provider === 'ollama'
+              ? 'Ollama'
+              : 'Local API';
+      engineTag.title = `Local Loopback AI (${settings.ai.model}) · 0 B WAN`;
+    } else if (configuredHttpAvailable) {
       engineTag.className = 'ag-engine-tag cloud';
       engineTag.textContent =
-        settings.ai.provider === 'openai_compatible' ? 'API' : settings.ai.provider;
+        settings.ai.provider === 'openai_compatible'
+          ? 'API'
+          : settings.ai.provider === 'gemini'
+            ? 'Gemini'
+            : settings.ai.provider === 'anthropic'
+              ? 'Claude'
+              : settings.ai.provider;
       engineTag.title = `Configured AI (${settings.ai.model})`;
+    } else if (systemOneAvailable) {
+      engineTag.className = 'ag-engine-tag ollama';
+      engineTag.textContent = 'System-1';
+      engineTag.title = `System-1 Decision Router (${settings.systemOne.model})`;
     } else {
       engineTag.className = 'ag-engine-tag';
       engineTag.textContent = 'Harper';
@@ -738,21 +774,7 @@ export class ShadowOverlay {
       this.barEl.appendChild(langBtn);
     }
 
-    const localReadyOrOnline =
-      !settings.examSafeMode &&
-      settings.ai.provider === 'local_browser' &&
-      (!settings.offlineOnly || options.localStatus?.state === 'ready');
-    const chromeBuiltinAvailable =
-      !settings.examSafeMode && settings.ai.provider === 'chrome_builtin';
-    const externalAvailable =
-      !settings.examSafeMode &&
-      !settings.offlineOnly &&
-      settings.ai.provider !== 'none' &&
-      settings.ai.provider !== 'local_browser' &&
-      settings.ai.provider !== 'chrome_builtin';
-    const aiAvailable = localReadyOrOnline || chromeBuiltinAvailable || externalAvailable;
-
-    if (aiAvailable) {
+    if (aiAvailable || systemOneAvailable) {
       const smartBtn = document.createElement('button');
       smartBtn.className = 'ag-btn ai ag-secondary-ctrl';
       smartBtn.disabled = this.aiRewriteBusy;
@@ -951,7 +973,7 @@ export class ShadowOverlay {
           settings.ai.capabilities.simplify &&
           (settings.ai.provider === 'local_browser'
             ? !settings.offlineOnly || this.lastOptions.localStatus?.state === 'ready'
-            : !settings.offlineOnly);
+            : !settings.offlineOnly || Boolean(settings.ai.isLocalLoopback));
 
         const fixBtn = document.createElement('button');
         fixBtn.className = 'ag-chip';
@@ -1059,7 +1081,13 @@ export class ShadowOverlay {
         err.style.color = 'var(--ag-danger-text)';
         err.textContent = this.aiExplainError;
         lessonBox.appendChild(err);
-      } else if (!settings.offlineOnly && settings.ai.capabilities.explain) {
+      } else if (
+        !settings.examSafeMode &&
+        settings.ai.capabilities.explain &&
+        (settings.ai.provider === 'local_browser'
+          ? !settings.offlineOnly || this.lastOptions.localStatus?.state === 'ready'
+          : !settings.offlineOnly || Boolean(settings.ai.isLocalLoopback))
+      ) {
         const askAiBtn = document.createElement('button');
         askAiBtn.className = 'ag-link tutor';
         askAiBtn.style.marginTop = '6px';

@@ -943,4 +943,59 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       fetchSpy.mockRestore();
     }
   });
+
+  it('GRAM-019: exposes isLocalLoopback in GET_CONTENT_STATE and gates overlay & popup UI controls on loopback allowance under offlineOnly', async () => {
+    await handleExtensionRequest(
+      {
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          offlineOnly: true,
+          examSafeMode: false,
+          autoContextAI: true,
+          ai: { provider: 'llama_cpp', baseUrl: 'http://127.0.0.1:8080/v1', apiKey: '', model: 'local-gguf' },
+          systemOne: {
+            provider: 'llama_cpp_decisions',
+            baseUrl: 'http://127.0.0.1:8080/v1/chat/completions',
+            apiKey: '',
+            model: 'local-gguf',
+            confidenceThreshold: 0.65,
+            escalateToSystem2: true,
+            escalationThreshold: 0.3,
+          },
+        },
+      },
+      DASHBOARD_SENDER,
+    );
+
+    const contentState = (await handleExtensionRequest(
+      { type: 'GET_CONTENT_STATE' },
+      PAGE_SENDER,
+    )) as {
+      settings: {
+        ai: { provider: string; isLocalLoopback: boolean };
+        systemOne: { provider: string; isLocalLoopback: boolean };
+      };
+    };
+    expect(contentState.settings.ai.provider).toBe('llama_cpp');
+    expect(contentState.settings.ai.isLocalLoopback).toBe(true);
+    expect(contentState.settings.systemOne.provider).toBe('llama_cpp_decisions');
+    expect(contentState.settings.systemOne.isLocalLoopback).toBe(true);
+    expect('baseUrl' in contentState.settings.ai).toBe(false);
+    expect('apiKey' in contentState.settings.systemOne).toBe(false);
+
+    // Contract guards: overlay.ts & popup/index.ts honor loopback providers + systemOne under offlineOnly
+    const overlaySrc = readFileSync(resolve(process.cwd(), 'src/content/overlay.ts'), 'utf8');
+    expect(overlaySrc).toContain('settings.ai.isLocalLoopback');
+    expect(overlaySrc).toContain('settings.systemOne?.isLocalLoopback');
+    expect(overlaySrc).toContain("settings.ai.provider === 'llama_cpp'");
+    expect(overlaySrc).toContain("'llama.cpp'");
+    expect(overlaySrc).toContain("'LM Studio'");
+    expect(overlaySrc).toContain('if (aiAvailable || systemOneAvailable)');
+
+    const popupSrc = readFileSync(resolve(process.cwd(), 'src/popup/index.ts'), 'utf8');
+    expect(popupSrc).toContain('isLocalOnlyAIProvider');
+    expect(popupSrc).toContain('isLocalOnlySystemOneProvider');
+    expect(popupSrc).toContain("enginePill.textContent = 'LLAMA.CPP'");
+    expect(popupSrc).toContain('const canUseAi = aiAllowed || s1Allowed;');
+  });
 });

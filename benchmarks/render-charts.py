@@ -608,14 +608,14 @@ def build_chart_7(jfleg, s1):
         ("Always-On System-2 (100% esc)", s2.get("editMetrics", {}).get("f05", 0), "#818cf8"),
         (f"Hybrid S1->S2 (esc>=0.20, {e20.get('escalatedPct', 0):.0f}% esc)", e20.get("editMetrics", {}).get("f05", 0), "#2dd4bf"),
         ("System-1 d1:3b (0 output tok)", d1.get("editMetrics", {}).get("f05", 0), "#38bdf8"),
-        ("Ollama-Free 1-Tok Logprobs S1", lp.get("editMetrics", {}).get("f05", 0), "#60a5fa"),
+        ("1-Tok Logprobs S1 (OpenAI API)", lp.get("editMetrics", {}).get("f05", 0), "#60a5fa"),
         ("AIM Tier 0 v1.5 (WASM, 5.8ms)", t0.get("editMetrics", {}).get("f05", 0), "#0ea5e9"),
         ("LanguageTool Cloud (Free API)", lt.get("editMetrics", {}).get("f05", 0), "#f59e0b"),
     ]
 
     fp_items = [
         ("System-1 d1:3b (0 output tok)", d1.get("editMetrics", {}).get("fp", 0), "#10b981"),
-        ("Ollama-Free 1-Tok Logprobs S1", lp.get("editMetrics", {}).get("fp", 0), "#34d399"),
+        ("1-Tok Logprobs S1 (OpenAI API)", lp.get("editMetrics", {}).get("fp", 0), "#34d399"),
         ("AIM Tier 0 v1.5 (WASM)", t0.get("editMetrics", {}).get("fp", 0), "#38bdf8"),
         ("Hybrid S1->S2 (esc>=0.40)", e40.get("editMetrics", {}).get("fp", 0), "#2dd4bf"),
         ("Hybrid S1->S2 (esc>=0.30)", e30.get("editMetrics", {}).get("fp", 0), "#0ea5e9"),
@@ -671,7 +671,7 @@ def build_chart_7(jfleg, s1):
         </div>
       </div>
       <div class="footnote">
-        <span>Source: benchmarks/results/system-one-results.json + jfleg-results.json (v{PKG_VERSION})</span>
+        <span>Source: benchmarks/results/system-one-results.json + jfleg-results.json (v{PKG_VERSION}) · 1-Tok Logprobs S1 tested on loopback /v1/chat/completions (qwen2.5vl:3b; wire-identical on llama.cpp &amp; LM Studio)</span>
         <span>All local runs 0 B WAN · Full 747 paired bootstrap (1,000 resamples, seed 20261228): p &lt; 0.001</span>
       </div>
     </div></body></html>"""

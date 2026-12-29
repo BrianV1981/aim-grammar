@@ -66,6 +66,21 @@ describe('#66: Tier 0 Do-No-Harm Precision Shield & Universal System-One Decisio
     expect('baseUrl' in contentSettings.systemOne).toBe(false);
     expect(contentSettings.systemOne.provider).toBe('openrouter_decisions');
     expect(contentSettings.systemOne.model).toBe('cloudflare/clef-flash');
+    expect(contentSettings.systemOne.isLocalLoopback).toBe(false);
+    expect(contentSettings.ai.isLocalLoopback).toBe(true);
+
+    // GRAM-019: loopback llama.cpp + llama_cpp_decisions expose safe isLocalLoopback=true without leaking URLs/keys
+    const localLoopbackSettings = toContentScriptSettings(
+      mergeSettings({
+        offlineOnly: true,
+        ai: { provider: 'llama_cpp', baseUrl: 'http://127.0.0.1:8080/v1', apiKey: 'secret-local', model: 'qwen2.5' },
+        systemOne: getDefaultSystemOneConfig('llama_cpp_decisions'),
+      }),
+    );
+    expect(localLoopbackSettings.ai.isLocalLoopback).toBe(true);
+    expect(localLoopbackSettings.systemOne.isLocalLoopback).toBe(true);
+    expect('apiKey' in localLoopbackSettings.ai).toBe(false);
+    expect('baseUrl' in localLoopbackSettings.ai).toBe(false);
 
     const backup = exportUserData(withSecret, createEmptyLedger());
     expect('apiKey' in (backup.settings.systemOne ?? {})).toBe(false);
