@@ -1,4 +1,4 @@
-# Empirical Benchmarks & `aim-auditor` History (`v1.4.0`)
+# Empirical Benchmarks & `aim-auditor` History (`v1.5.1`)
 
 ## Automated Benchmark Suite (`npm run benchmark`)
 - **Track 1 — Official JFLEG Academic GEC Test Set (`keisks/jfleg`, Napoles et al. EACL 2017; `benchmarks/run-core-benchmarks.mjs`):**
@@ -29,7 +29,11 @@
     - **Targeted System-1 (`d1:3b`, `34.81 ms`, `0` output tokens):** **`51.17` GLEU+ / `54.11` F₀.₅ / `75.76%` precision (`8` FPs)** — highest precision & fewest false positives ever measured.
     - **Hybrid System-1 (`d1:3b`) → System-2 (`qwen2.5vl:3b`, `esc≥0.30`):** Escalates **only `30%`** of sentences (70% skipped!), hitting **`63.86` F₀.₅ / `70.15%` precision (`20` FPs) at `109.4 ms` avg** — beating Always-On Ollama (`63.06` F₀.₅, `42` FPs, `218.2 ms`) at half the latency and `-52%` fewer FPs!
   - **Empirical Model Sizing Note:** `d1-omni:600m` (`24 ms`) proved too conservative for multi-choice grammar replacement (`7.04` F₀.₅ on JFLEG); `d1:3b` is the recommended local System-1 default.
-- **Artifacts:** `benchmarks/STUDY_REPORT.md`, `docs/BENCHMARK_ARTICLE.md`, `docs/USER_GUIDE.md`, `docs/STORE_LISTING.md`, `docs/demo/index.html`, `docs/assets/*` (5 `@2x` screenshots + `aim-grammar-demo.gif`), `benchmarks/results/system-one-results.json`, 5 live proof screenshots + 6 `@2x` data charts (`chart-01`–`chart-06`, zero unmeasured estimates).
+- **Performance Addendum (`v1.5.1`, `#70`, `npm run benchmark:perf`, `benchmarks/results/incremental-perf-results.json`):**
+  - `1,533`-word technical doc (`27` paras, `15` single-para edits): `65.15 ms` → **`9.04 ms`** (`7.2×` faster, `96.7%` cache hit, `15/15` exact parity, `0 B` WAN).
+  - `5,047`-word technical doc (`89` paras, `15` single-para edits): `225.52 ms` → **`7.68 ms`** (**`29.4×` faster**, `99.0%` cache hit, `15/15` exact parity, `0 B` WAN).
+  - Desktop HUD hidden-tray boot pre-warm (`e2e-hud.py`): `~1.0 s` background warmup → **`47.8–60.6 ms` first `Alt+Shift+G` capture** / **`18.1–19.5 ms` warm** (`0 B` WAN).
+- **Artifacts:** `benchmarks/STUDY_REPORT.md`, `docs/BENCHMARK_ARTICLE.md`, `docs/USER_GUIDE.md`, `docs/STORE_LISTING.md`, `docs/demo/index.html`, `docs/assets/*` (5 `@2x` screenshots + `aim-grammar-demo.gif`), `benchmarks/results/system-one-results.json`, `benchmarks/results/incremental-perf-results.json`, 5 live proof screenshots + 7 `@2x` data charts (`chart-01`–`chart-07`, zero unmeasured estimates).
 
 ## `aim-auditor` Verification History (`#34`, `#46`–`#51`, `#56`, `#62`–`#63`)
 - **Living Audit Path:** `../aim-agents/aim-auditor/artifacts/AUDIT_AIM_GRAMMAR.md` (external auditor workspace)
@@ -46,6 +50,7 @@
 - **Pass 11 (`aa45073`, `#67` closed) — Grade `A+` (`18/18` `GRAM-001`..`018` CLOSED, `0` open findings, CLEARED FOR `v1.4.0`):** Closed `GRAM-017` & `GRAM-018` with TDD tests (`115/115` Vitest, `6/6` Rust, live E2E, `7/7` `SHA256SUMS.txt`, green `CI` `52403278763`); tagged & published **`v1.4.0`** GitHub Release (`52404310175` + `52404309918`).
 - **Pass 12 (`13d7c0a`, `#68` closed) — Grade `A`:** Verified `119/119` Vitest, `6/6` Rust, live E2E, green `CI` `52411196198`, full 747 bootstrap (`p<0.001`), `40/40` Do-No-Harm, `chart-07`; minted `GRAM-019` (`MED` `overlay.ts`/`popup/index.ts` gating loopback `llama_cpp`/`lm_studio`/`ollama`/`systemOne` under `offlineOnly`) and `GRAM-020` (`LOW` `:11434` OpenAI logprobs provenance disclosure & residual `v1.1.0`/`0.40w`/`v1.4.0` doc copy).
 - **Pass 13 (`ddaa947`, `#69` closed) — Grade `A+` (`20/20` `GRAM-001`..`020` CLOSED, `0` open findings, CLEARED FOR `v1.5.0` & FLAGSHIP ARTICLE):** Exposed safe `isLocalLoopback` in `toContentScriptSettings()`, fixed `overlay.ts` & `popup/index.ts` (verified live in 3-case Chromium MV3 E2E), disclosed OpenAI `/v1/chat/completions` provenance across docs & `chart-07`, synced all residual doc versions (`ZERO_STALE_DOC_VERSIONS`), verified **`120/120` Vitest (`69` core + `51` ext)**, `6/6` Rust, live E2E, green `CI` **`52414032766`**, & tagged **`v1.5.0`** (`52416121707` + `52416121611`).
+- **Pass 14 (`b98dba4`, `#70` closed) — Grade `A+` (Zero-Finding First-Try `A+`, `20/20` `GRAM-001`..`020` CLOSED, `0` new findings, CLEARED FOR `v1.5.1`):** Verified incremental paragraph-level linting (independent 7-doc real-Markdown differential parity fuzzer + `29.4×` 5,047w speedup `225.52ms→7.68ms`), Desktop HUD eager boot pre-warm (`47.8ms` first capture / `19.5ms` warm / `0 B` WAN) + masked `antiAiSlop`, `12/12` manifests + demo + docs synced to `v1.5.1`, **`126/126` Vitest (`74` core + `52` ext)**, `6/6` Rust, live smoke/5-engine/HUD E2E, `PUBLIC_REDACTION_CLEAN`, green `CI` **`52417957909`**, & tagged **`v1.5.1`**.
 
 ## Phased Roadmap (`A− → A+ → S-Tier`, Master Tracker `#55`)
 - **Phase F (`A+`, ✅ COMPLETE):** `#46`–`#49`, `#56` (`v1.1.0` GitHub Release published).
