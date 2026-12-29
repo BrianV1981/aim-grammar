@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Compiles a compact (<250 KB gzipped) 30,000-word + 50,000-bigram quantized
- * offline English language model from Peter Norvig's public Google Web Trillion
- * Word Corpus n-gram frequency lists (`count_1w.txt` & `count_2w.txt`, MIT License)
+ * offline English language model from commercial-permissive, Apache-2.0-compatible
+ * open English corpora (AllenAI C4 ODC-BY-1.0 + Grammarly Research CoEdIT Apache-2.0
+ * + GitHub Typo Corpus MIT — zero non-commercial / LDC2006T13 inputs)
  * into `packages/core/src/offlineLmData.ts`.
  *
  * Runtime properties:
@@ -15,7 +16,7 @@
  *     for O(log N) binary-search lookups in <0.001ms.
  *
  * Usage:
- *   node scripts/build-offline-lm.mjs --1w /path/to/norvig_count_1w.txt --2w /path/to/norvig_count_2w.txt
+ *   node scripts/build-offline-lm.mjs --1w <permissive_en_1w.txt> --2w <permissive_en_2w.txt>
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +38,7 @@ const UNIGRAM_LIMIT = Number(getArg('--unigrams', '30000'));
 const BIGRAM_LIMIT = Number(getArg('--bigrams', '50000'));
 
 if (!FILE_1W || !FILE_2W || !fs.existsSync(FILE_1W) || !fs.existsSync(FILE_2W)) {
-  console.error('Usage: node scripts/build-offline-lm.mjs --1w <count_1w.txt> --2w <count_2w.txt>');
+  console.error('Usage: node scripts/build-offline-lm.mjs --1w <permissive_en_1w.txt> --2w <permissive_en_2w.txt>');
   process.exit(1);
 }
 
@@ -87,14 +88,20 @@ for (const line of raw1w) {
   }
 }
 
-// Ensure required everyday words are present (replacing tail slots if missing)
+// Ensure all required everyday words are present using a decrementing tail cursor
+// (GRAM-031: never overwrite the same tail slot twice!)
+let tailIdx = unigrams.length - 1;
 for (const req of REQUIRED_WORDS) {
-  if (!wordToId.has(req)) {
-    const idx = unigrams.length - 1;
-    const evicted = unigrams[idx];
+  if (!wordToId.has(req) && tailIdx >= 0) {
+    while (tailIdx >= 0 && REQUIRED_WORDS.includes(unigrams[tailIdx].word)) {
+      tailIdx--;
+    }
+    if (tailIdx < 0) break;
+    const evicted = unigrams[tailIdx];
     wordToId.delete(evicted.word);
-    unigrams[idx] = { word: req, count: evicted.count };
-    wordToId.set(req, idx);
+    unigrams[tailIdx] = { word: req, count: evicted.count };
+    wordToId.set(req, tailIdx);
+    tailIdx--;
   }
 }
 
@@ -184,16 +191,19 @@ function chunkString(str, width) {
 }
 
 const tsSource = `/**
- * Auto-generated 100% offline quantized English language model (v1.8.0, #81).
- * Source: Peter Norvig's public Google Web Trillion Word Corpus frequency tables
- * (count_1w.txt & count_2w.txt, MIT License).
+ * Auto-generated 100% offline quantized English language model (v1.8.0, #81/#82).
+ * Source: Commercial-permissive, Apache-2.0-compatible open English corpora:
+ *   - AllenAI C4 (English, ODC-BY-1.0)
+ *   - Grammarly Research CoEdIT train/dev targets (Apache-2.0)
+ *   - GitHub Typo Corpus train/dev targets (MIT)
+ * See NOTICE for full third-party attribution. Zero LDC2006T13 inputs.
  *
  * Contents:
  *   - ${unigrams.length.toLocaleString()} lowercase English unigrams sorted by descending frequency
  *   - ${topBigrams.length.toLocaleString()} quantized English bigrams (delta-varint LEB128, 3-bit strength 1..7)
  *
  * Regenerate via:
- *   node scripts/build-offline-lm.mjs --1w <norvig_count_1w.txt> --2w <norvig_count_2w.txt>
+ *   node scripts/build-offline-lm.mjs --1w <permissive_en_1w.txt> --2w <permissive_en_2w.txt>
  */
 
 export const OFFLINE_LM_UNIGRAM_COUNT = ${unigrams.length};

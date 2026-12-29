@@ -30,6 +30,16 @@ describe('#81: 30K/50K Quantized Offline LM, Universal Mobile SMS Fixes & Precis
     expect(getOfflineBigramStrength('of', 'the')).toBeGreaterThanOrEqual(6);
     expect(getOfflineBigramStrength('hands', 'on')).toBeGreaterThanOrEqual(2);
     expect(getOfflineBigramStrength('nonexistentxyz', 'the')).toBe(0);
+
+    // GRAM-031: All 16 REQUIRED_WORDS must survive in the 30k unigram lexicon (no tail-slot eviction)
+    const requiredWords = [
+      'pavers', 'rummage', 'methodically', 'misspelling', 'misspellings', 'autocorrect',
+      'spellchecker', 'spellcheckers', 'infrastructures', 'likeability', 'unforeseen',
+      'mischievous', 'questionnaire', 'perseverance', 'supersede', 'skillful',
+    ];
+    for (const w of requiredWords) {
+      expect(getWordFrequencyRank(w), `Missing REQUIRED_WORD: ${w}`).toBeGreaterThanOrEqual(0);
+    }
   });
 
   it('fixes all 8 universal mobile SMS patterns without mangling casual shorthands or "you guys"', async () => {
@@ -44,6 +54,12 @@ describe('#81: 30K/50K Quantized Offline LM, Universal Mobile SMS Fixes & Precis
         ['I will be there in 15 mins if u guys are ready.', 'I will be there in 15 mins if u guys are ready.'],
         ['This is 2400 sqft and I can venmo u later.', 'This is 2400 sqft and I can venmo u later.'],
         ['Look at tej new update on tej dashboard everyweek.', 'Look at the new update on the dashboard every week.'],
+        // GRAM-031: companion mobile SMS shorthands preserved intact
+        ['Can u check ur messages pls?', 'Can u check ur messages pls?'],
+        ['Plz send me the pic tmrw.', 'Plz send me the pic tmrw.'],
+        ['See u next wk or in 2 wks.', 'See u next wk or in 2 wks.'],
+        ['Happy bday, lmk when ur here!', 'Happy bday, lmk when ur here!'],
+        ["I prolly wont make it tho.", "I prolly won't make it tho."],
       ];
 
       for (const [input, expected] of cases) {
@@ -92,10 +108,13 @@ describe('#81: 30K/50K Quantized Offline LM, Universal Mobile SMS Fixes & Precis
       );
       expect(protectedBulk.fixedText).toBe(protectedProse);
 
-      // Genuine capitalized word typos still auto-fix cleanly
-      const realCapTypos = 'Review Coporate Budgets and Chapionship Articles today.';
+      // Genuine capitalized word typos (including curated writing/safelist words, GRAM-031) still auto-fix cleanly
+      const realCapTypos =
+        'Review Coporate Budgets, Chapionship Articles, Spellcheckr, Autocorret, and Misspeling today.';
       const capBulk = computeBulkFix(realCapTypos, await linter.lint(realCapTypos), 'safe');
-      expect(capBulk.fixedText).toBe('Review Corporate Budgets and Championship Articles today.');
+      expect(capBulk.fixedText).toBe(
+        'Review Corporate Budgets, Championship Articles, Spellchecker, Autocorrect, and Misspelling today.',
+      );
     } finally {
       await linter.dispose();
     }

@@ -21,6 +21,7 @@ import {
   IDIOMATIC_TWO_WORD_SPLITS,
   getOfflineBigramStrength,
   getWordFrequencyRank,
+  getWordFrequencyTier,
 } from './contextualLm.js';
 import { getEnabledLexiconWords } from './lexicons.js';
 import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
@@ -104,14 +105,16 @@ const SAFE_SENTENCE_INITIAL_DISCOURSE_MARKERS = new Set([
   'Overall', 'Similarly', 'Otherwise', 'Thus', 'Indeed', 'Accordingly',
 ]);
 
-// Universal everyday units, real nouns missing from Harper, and casual mobile SMS shorthands (#81)
-// so SpellCheck never mangles "mins"->"miss", "pavers"->"pacers", "u"->"up", "rn"->"ran", etc.
+// Universal everyday units, real nouns missing from Harper, and casual mobile SMS shorthands (#81, #82)
+// so SpellCheck never mangles "mins"->"miss", "pavers"->"pacers", "u"->"up", "ur"->"up", "pls"->"plus", etc.
 export const MOBILE_EVERYDAY_SAFELIST = new Set([
-  'mins', 'min', 'hrs', 'secs', 'sqft', 'pavers', 'infrastructures', 'likeability',
+  'mins', 'min', 'hrs', 'secs', 'wks', 'wk', 'yrs', 'yr', 'sqft',
+  'pavers', 'infrastructures', 'likeability',
   'venmo', 'zelle', 'cashapp', 'paypal',
-  'u', 'rn', 'imma', 'idk', 'btw', 'thx', 'lmk', 'tbh', 'imo', 'imho',
-  'fyi', 'asap', 'brb', 'omg', 'smh', 'nvm', 'np', 'ty', 'yw', 'dm', 'dms',
-  'afaik', 'irl', 'kbd',
+  'u', 'ur', 'rn', 'imma', 'idk', 'btw', 'thx', 'lmk', 'pls', 'plz',
+  'bday', 'tmrw', 'prolly', 'msg', 'msgs', 'pic', 'pics', 'tho', 'cuz',
+  'tbh', 'imo', 'imho', 'fyi', 'asap', 'brb', 'omg', 'smh', 'nvm', 'np',
+  'ty', 'yw', 'dm', 'dms', 'afaik', 'irl', 'kbd', 'convo', 'convos', 'fav', 'fave',
 ]);
 
 function isLikelyMidSentenceProperNoun(text: string, span: TextSpan, problemText: string): boolean {
@@ -967,8 +970,13 @@ export class AimLinter {
             if (isPureTransposition) return false;
             const rank = getWordFrequencyRank(rLower);
             const dist = keyboardWeightedDistance(pLower, rLower);
-            // Hold if replacement is rare/OOV/proper-noun guess (rank > 12000 or not in 30k vocab)
-            if (rank < 0 || rank > 12000) return true;
+            const isCuratedEverydayWord =
+              getWordFrequencyTier(rLower) > 0 ||
+              MOBILE_EVERYDAY_SAFELIST.has(rLower) ||
+              TECH_ACRONYM_SAFELIST.has(rLower);
+            // Hold if replacement is rare/OOV/proper-noun guess (rank > 12000 or not in 30k vocab),
+            // unless it is an explicit curated everyday/safelist word (GRAM-031: Spellcheckr->Spellchecker, Autocorret->Autocorrect, Pavrs->Pavers)
+            if (!isCuratedEverydayWord && (rank < 0 || rank > 12000)) return true;
             // Hold multi-edit guesses on capitalized names
             if (dist > 1.02) return true;
             // Hold short capitalized human names (len <= 5) with no contextual bigram support ("Trish"->"Trash", "Losev"->"Lose")

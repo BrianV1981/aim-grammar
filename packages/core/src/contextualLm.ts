@@ -111,6 +111,7 @@ const TIER3_WORDS =
   'engine speed fast latency memory storage cache network request response header token tokens ' +
   'separate separating separated separation complaint complaints misspellings misspelling ' +
   'mistake mistakes typo typos autocorrect correction corrections recommendation recommend ' +
+  'spellchecker spellcheckers pavers rummage ' +
   'interesting necessary unnecessary occurred occur occurring receive received receiving ' +
   'achieve achieved believe believing calendar committee definitely embarrass environment ' +
   'existence experience foreign government guarantee height immediately independent intelligence ' +
