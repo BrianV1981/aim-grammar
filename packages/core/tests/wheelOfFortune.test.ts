@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { binary } from 'harper.js/binary';
 import { composeStagedBulkFix, computeBulkFix } from '../src/bulkFix.js';
+import { detectAccidentalSplitWords } from '../src/contextRules.js';
 import { AimLinter } from '../src/linter.js';
 import {
   augmentSpellingCandidates,
@@ -212,5 +213,59 @@ describe('#73: Wheel-of-Fortune Multi-Pass Solver (Iterative Anchor Propagation,
     expect(coalesced.applied[0].problemText).toBe('dnt thing');
     expect(coalesced.applied[0].replacementText).toBe('do not think');
     expect(coalesced.summary).toBe('Fixed 1 issue');
+  });
+
+  it('#75 GRAM-025 uses O(1) in-document validity for AccidentalWordSplit (0 WASM calls on clean prose, 1 on fallback)', async () => {
+    const queriedWithDoc: string[] = [];
+    const cleanText = 'We ship telemetry diagnostics cleanly across every desktop browser.';
+    const issuesWithDoc = await detectAccidentalSplitWords(
+      cleanText,
+      cleanText,
+      async (candidate) => {
+        queriedWithDoc.push(candidate);
+        return false;
+      },
+      new Set(),
+      () => true,
+    );
+    expect(issuesWithDoc).toHaveLength(0);
+    // Zero synthetic WASM calls when all words are already valid in-document and none are bound suffixes
+    expect(queriedWithDoc).toHaveLength(0);
+
+    // Standalone fallback without isSpanValidInDoc still short-circuits to 1 lookup per pair (never left+right+joined)
+    const queriedFallback: string[] = [];
+    const shortText = 'We ship telemetry diagnostics cleanly.';
+    const issuesFallback = await detectAccidentalSplitWords(
+      shortText,
+      shortText,
+      async (candidate) => {
+        queriedFallback.push(candidate);
+        return false;
+      },
+      new Set(),
+    );
+    expect(issuesFallback).toHaveLength(0);
+    expect(queriedFallback.length).toBeGreaterThan(0);
+    for (const q of queriedFallback) {
+      expect(['Weship', 'shiptelemetry', 'telemetrydiagnostics', 'diagnosticscleanly']).toContain(q);
+    }
+
+    // End-to-end AimLinter cold-doc check: verify README-scale clean text makes <= 5 inspectWordLocked calls
+    const spyLinter = new AimLinter({ binary, dialect: 'American' });
+    await spyLinter.setup();
+    let inspectCalls = 0;
+    const origInspect = (spyLinter as unknown as { inspectWordLocked: (w: string) => Promise<{ valid: boolean; topSuggestion?: string }> }).inspectWordLocked.bind(spyLinter);
+    (spyLinter as unknown as { inspectWordLocked: (w: string) => Promise<{ valid: boolean; topSuggestion?: string }> }).inspectWordLocked = async (w: string) => {
+      inspectCalls += 1;
+      return origInspect(w);
+    };
+    const multiParaClean = [
+      'AIM Grammar runs deterministic offline spelling and grammar checks inside Chromium, Firefox, VS Code, Obsidian, and a native desktop overlay.',
+      'Telemetry stays strictly zero bytes outside local loopback providers while incremental paragraph caching keeps long manuscripts responsive.',
+      'Writers review every suggestion transparently without cloud subscriptions or surprise rewrites.',
+    ].join('\n\n');
+    await spyLinter.lint(multiParaClean);
+    expect(inspectCalls).toBeLessThanOrEqual(3);
+    spyLinter.dispose();
   });
 });

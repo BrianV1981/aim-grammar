@@ -613,7 +613,9 @@ export function applyInversePatchesToEditor(
     return true;
   }
 
-  const descending = [...patches].sort((a, b) => b.span.start - a.span.start);
+  // buildInversePatches emits patches in strict ascending order; reversing preserves exact
+  // descending application order even for adjacent zero-length deletion Undo patches.
+  const descending = [...patches].reverse();
   let allOk = true;
   let anyManual = false;
   for (const p of descending) {

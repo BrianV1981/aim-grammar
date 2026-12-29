@@ -28,6 +28,18 @@ class TestPageHandler(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def wait_for_eval(page, js_expr, predicate, description, timeout_ms=10000, step_ms=120):
+    elapsed = 0
+    last_val = None
+    while elapsed <= timeout_ms:
+        last_val = page.evaluate(js_expr)
+        if predicate(last_val):
+            return last_val
+        page.wait_for_timeout(step_ms)
+        elapsed += step_ms
+    raise AssertionError(f"{description} (timed out after {timeout_ms}ms, last={last_val!r})")
+
+
 def main():
     srv = http.server.HTTPServer(("127.0.0.1", 0), TestPageHandler)
     port = srv.server_address[1]
@@ -72,10 +84,13 @@ def main():
                 ta = page.locator("#t")
                 ta.click()
                 ta.type("I shoudl fix this big typo.")
-                page.wait_for_timeout(1600)
 
-                bar_text = page.evaluate(
-                    "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-bar').textContent"
+                bar_text = wait_for_eval(
+                    page,
+                    "() => document.getElementById('aim-grammar-root')?.shadowRoot?.querySelector('.ag-bar')?.textContent || ''",
+                    lambda t: "checking" not in t.lower() and "typo" in t.lower(),
+                    "Expected typo badge after Harper WASM lint completed",
+                    timeout_ms=10000,
                 )
                 assert "typo" in bar_text.lower(), f"Expected typo badge, got: {bar_text}"
 
@@ -107,10 +122,13 @@ def main():
                 ta.fill("")
                 ta.click()
                 ta.type("I shoudl verify eyeball hide toggle.")
-                page.wait_for_timeout(1400)
 
-                eye_visible = page.evaluate(
-                    "Boolean(document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-eye-btn'))"
+                eye_visible = wait_for_eval(
+                    page,
+                    "() => { const r = document.getElementById('aim-grammar-root')?.shadowRoot; const bar = r?.querySelector('.ag-bar'); return Boolean(bar && bar.style.display !== 'none' && !(bar.textContent || '').toLowerCase().includes('checking') && r.querySelector('.ag-eye-btn')); }",
+                    bool,
+                    "Expected Eyeball hide button on visible .ag-bar",
+                    timeout_ms=8000,
                 )
                 assert eye_visible, "Expected Eyeball hide button on .ag-bar"
 
@@ -137,8 +155,8 @@ def main():
                 page.evaluate(
                     "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-restore-pip').dispatchEvent(new MouseEvent('mousedown', {bubbles:true}))"
                 )
-                page.wait_for_timeout(600)
-                restored_state = page.evaluate(
+                restored_state = wait_for_eval(
+                    page,
                     """() => {
                       const r = document.getElementById('aim-grammar-root').shadowRoot;
                       return {
@@ -146,7 +164,10 @@ def main():
                         pipDisplay: r.querySelector('.ag-restore-pip').style.display,
                         underlines: r.querySelectorAll('.ag-underline').length,
                       };
-                    }"""
+                    }""",
+                    lambda s: s["barDisplay"] == "flex" and s["pipDisplay"] == "none" and s["underlines"] >= 1,
+                    "Expected bar and underlines to restore from corner pip",
+                    timeout_ms=6000,
                 )
                 assert restored_state["barDisplay"] == "flex", f"Bar did not restore: {restored_state}"
                 assert restored_state["pipDisplay"] == "none", f"Restore pip still shown: {restored_state}"
@@ -202,9 +223,12 @@ def main():
 
                 # Quiet mode auto-hides bar when text is clean
                 ta.fill("This sentence is completely clean.")
-                page.wait_for_timeout(1200)
-                quiet_clean_display = page.evaluate(
-                    "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-bar').style.display"
+                quiet_clean_display = wait_for_eval(
+                    page,
+                    "() => document.getElementById('aim-grammar-root')?.shadowRoot?.querySelector('.ag-bar')?.style.display || ''",
+                    lambda d: d == "none",
+                    "Quiet mode did not hide clean bar",
+                    timeout_ms=6000,
                 )
                 assert quiet_clean_display == "none", f"Quiet mode did not hide clean bar: {quiet_clean_display}"
 
@@ -223,9 +247,12 @@ def main():
                 assert skipped_bar == "none", f"Expected compact ZIP field to stay dormant, got: {skipped_bar}"
                 # Press Alt+Shift+H to explicitly summon AIM Grammar on the compact input
                 page.keyboard.press("Alt+Shift+H")
-                page.wait_for_timeout(900)
-                summoned_bar = page.evaluate(
-                    "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-bar').style.display"
+                summoned_bar = wait_for_eval(
+                    page,
+                    "() => document.getElementById('aim-grammar-root')?.shadowRoot?.querySelector('.ag-bar')?.style.display || ''",
+                    lambda d: d == "flex",
+                    "Alt+Shift+H failed to summon on compact input",
+                    timeout_ms=6000,
                 )
                 assert summoned_bar == "flex", f"Alt+Shift+H failed to summon on compact input: {summoned_bar}"
                 assert not page_errors, f"Page errors: {page_errors}"

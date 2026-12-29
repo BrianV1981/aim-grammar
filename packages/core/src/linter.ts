@@ -577,28 +577,13 @@ export class AimLinter {
     });
 
     const issues: GrammarIssue[] = [];
+    const docSpellingSpans: TextSpan[] = [];
     const misspelledSpans: Array<{ span: TextSpan; text: string; topSpellSuggestion?: string }> = [];
     const pendingSpellingIssueIndices: number[] = [];
 
-    // Wave 0: Heal structural punctuation/space splits first so they act as clean anchors
-    // for the Wheel-of-Fortune iterative spelling solver.
-    const strayIssues = await detectStrayPunctuationWords(
-      text,
-      maskedText,
-      async (word) => (await this.inspectWordLocked(word)).valid,
-      disabledRules,
-    );
-    const accidentalSplitIssues = await detectAccidentalSplitWords(
-      text,
-      maskedText,
-      async (word) => (await this.inspectWordLocked(word)).valid,
-      disabledRules,
-    );
-    const wave0Anchors = [...strayIssues, ...accidentalSplitIssues];
-
     try {
       for (const [ruleId, lints] of Object.entries(organized)) {
-        if (disabledRules.has(ruleId)) continue;
+        const ruleDisabled = disabledRules.has(ruleId);
 
         for (const lint of lints) {
           const spanObj = lint.span();
@@ -620,6 +605,17 @@ export class AimLinter {
           ) {
             continue;
           }
+
+          // Record ONLY single-word spelling spans from Harper's primary pass (0 extra WASM calls)
+          // so multi-word Typo/CompoundNouns lints (e.g. "out ward") never mark valid words misspelled.
+          if (
+            (ruleId === 'SpellCheck' || lintKind === 'Spelling') &&
+            !/\s/.test(problemText.trim())
+          ) {
+            docSpellingSpans.push(span);
+          }
+
+          if (ruleDisabled) continue;
 
           // Respect user-opted dictionary/lexicon/cartridge casing (e.g. "wasm", "nerf", "dps")
           if (ruleId === 'OrthographicConsistency' && dictionaryLower.has(trimmedLower)) {
@@ -704,6 +700,34 @@ export class AimLinter {
         for (const lint of lints) this.safeFree(lint);
       }
     }
+
+    // O(1) in-document token validity predicate backed by Harper's primary organizedLints pass
+    const isSpanValidInDoc = (start: number, end: number): boolean => {
+      const lower = text.slice(start, end).trim().toLowerCase();
+      if (!lower) return true;
+      if (dictionaryLower.has(lower) || TECH_ACRONYM_SAFELIST.has(lower)) return true;
+      for (const sp of docSpellingSpans) {
+        if (sp.start < end && sp.end > start) return false;
+      }
+      return true;
+    };
+
+    // Wave 0: Heal structural punctuation/space splits using zero-WASM in-document validity
+    // checks so they act as clean anchors for the Wheel-of-Fortune iterative spelling solver.
+    const strayIssues = await detectStrayPunctuationWords(
+      text,
+      maskedText,
+      async (word) => (await this.inspectWordLocked(word)).valid,
+      disabledRules,
+    );
+    const accidentalSplitIssues = await detectAccidentalSplitWords(
+      text,
+      maskedText,
+      async (word) => (await this.inspectWordLocked(word)).valid,
+      disabledRules,
+      isSpanValidInDoc,
+    );
+    const wave0Anchors = [...strayIssues, ...accidentalSplitIssues];
 
     // Waves 1–3: Wheel-of-Fortune iterative solver — augments missing 1-edit candidates
     // (e.g. "trned" -> "turned"), locks slam-dunk anchors first, and re-scores ambiguous words

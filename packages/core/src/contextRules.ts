@@ -921,6 +921,7 @@ export async function detectAccidentalSplitWords(
   maskedText: string,
   isValidWord: (candidate: string) => Promise<boolean>,
   disabledRules: Set<string>,
+  isSpanValidInDoc?: (start: number, end: number) => boolean,
 ): Promise<GrammarIssue[]> {
   if (disabledRules.has('AccidentalWordSplit')) return [];
   const issues: GrammarIssue[] = [];
@@ -950,20 +951,22 @@ export async function detectAccidentalSplitWords(
     // If BOTH tokens are everyday high-frequency English words, never collapse them
     if (leftTier > 0 && rightTier > 0) continue;
 
-    const leftValid = await isValidWord(left);
-    const rightValid = await isValidWord(right);
+    const isStrictBoundSuffix =
+      STRICT_BOUND_SUFFIX_FRAGMENTS.has(rightLower) &&
+      !SHORT_FUNCTION_LEFT_WORDS.has(leftLower) &&
+      leftLower.length >= 3;
 
-    // GRAM-024 strict invariant: if BOTH words are valid standalone dictionary words,
-    // never merge unless `right` is a strict bound suffix fragment (e.g. "ling", "ing", "ment", "ly")
-    // and `left` is a real stem (not a 2-letter function word).
-    if (leftValid && rightValid) {
-      const isStrictBoundSuffix =
-        STRICT_BOUND_SUFFIX_FRAGMENTS.has(rightLower) &&
-        !SHORT_FUNCTION_LEFT_WORDS.has(leftLower) &&
-        leftLower.length >= 3;
-      if (!isStrictBoundSuffix) continue;
+    // Fast O(1) zero-WASM path (GRAM-025): when the caller provides in-document spelling validity
+    // from Harper's already-executed organizedLints pass, eliminate 99%+ of valid two-word pairs
+    // with ZERO WASM calls before ever probing a synthetic joined candidate.
+    if (isSpanValidInDoc) {
+      const leftValid = isSpanValidInDoc(start, start + left.length);
+      const rightValid = isSpanValidInDoc(end - right.length, end);
+      if (leftValid && rightValid && !isStrictBoundSuffix) continue;
     }
 
+    // Verify synthetic joined candidate (only reached when at least one side is misspelled,
+    // right is a strict bound suffix, or no in-document predicate was supplied).
     let joined = left + right;
     if (!(await isValidWord(joined))) {
       // Handle American/British doubled boundary consonant (e.g. "cancel ling" -> "canceling" in US English)
@@ -977,6 +980,13 @@ export async function detectAccidentalSplitWords(
       } else {
         continue;
       }
+    }
+
+    // Standalone fallback guard when called without in-document validity predicate
+    if (!isSpanValidInDoc) {
+      const leftValid = await isValidWord(left);
+      const rightValid = await isValidWord(right);
+      if (leftValid && rightValid && !isStrictBoundSuffix) continue;
     }
 
     const problemText = originalText.slice(start, end);
