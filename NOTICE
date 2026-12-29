@@ -6,15 +6,13 @@ the A.I.M. Ecosystem (https://github.com/BrianV1981/aim-ecosystem).
 
 Third-Party Notices:
 - Compact offline English unigram/bigram frequency tables in
-  packages/core/src/offlineLmData.ts are compiled from commercial-permissive,
-  Apache-2.0-compatible open English corpora:
+  packages/core/src/offlineLmData.ts are compiled strictly from
+  commercial-permissive, Apache-2.0-compatible open English corpora:
   1. AllenAI C4 (Colossal Clean Crawled Corpus, English), Open Data Commons
      Attribution License (ODC-BY-1.0, https://opendatacommons.org/licenses/by/1-0/,
      https://huggingface.co/datasets/allenai/c4)
   2. Grammarly Research CoEdIT (train/dev target splits), Apache License 2.0
      (https://huggingface.co/datasets/grammarly/coedit)
-  3. GitHub Typo Corpus (train/dev target splits), MIT License
-     (https://github.com/mhagiwara/github-typo-corpus)
 
 Trademarks: "A.I.M.", "AIM Grammar", "A.I.M. Ecosystem", and associated brand
 icons/artwork are not licensed under the Apache License, Version 2.0 (see

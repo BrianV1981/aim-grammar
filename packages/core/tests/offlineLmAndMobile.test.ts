@@ -40,6 +40,15 @@ describe('#81: 30K/50K Quantized Offline LM, Universal Mobile SMS Fixes & Precis
     for (const w of requiredWords) {
       expect(getWordFrequencyRank(w), `Missing REQUIRED_WORD: ${w}`).toBeGreaterThanOrEqual(0);
     }
+
+    // GRAM-032: Bare contraction stems and web/ordinal noise must NEVER enter the 30k lexicon
+    const excludedStems = [
+      'didn', 'doesn', 'isn', 'aren', 'wasn', 'weren', 'hasn', 'haven', 'hadn',
+      'wouldn', 'couldn', 'shouldn', 've', 'll', 'th', 'com', 'org', 'edu', 'gov', 'net',
+    ];
+    for (const bad of excludedStems) {
+      expect(getWordFrequencyRank(bad), `Unexpected excluded stem in LM: ${bad}`).toBe(-1);
+    }
   });
 
   it('fixes all 8 universal mobile SMS patterns without mangling casual shorthands or "you guys"', async () => {
@@ -89,6 +98,16 @@ describe('#81: 30K/50K Quantized Offline LM, Universal Mobile SMS Fixes & Precis
         const bulk = computeBulkFix(input, issues, 'safe');
         expect(bulk.fixedText, `Failed on: ${input}`).toBe(expected);
       }
+      // GRAM-032: 1-edit typos near contractions must NEVER corrupt into bare non-word stems ("didn"/"doesn")
+      const didmIssues = await linter.lint('I didm know what happened.');
+      const didmBulk = computeBulkFix('I didm know what happened.', didmIssues, 'safe');
+      expect(didmBulk.fixedText).not.toContain('didn ');
+      expect(didmIssues.flatMap((i) => i.suggestions.map((s) => s.replacementText.toLowerCase()))).not.toContain('didn');
+
+      const doesmIssues = await linter.lint('He doesm want to go.');
+      const doesmBulk = computeBulkFix('He doesm want to go.', doesmIssues, 'safe');
+      expect(doesmBulk.fixedText).not.toContain('doesn ');
+      expect(doesmIssues.flatMap((i) => i.suggestions.map((s) => s.replacementText.toLowerCase()))).not.toContain('doesn');
     } finally {
       await linter.dispose();
     }

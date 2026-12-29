@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
  * Compiles a compact (<250 KB gzipped) 30,000-word + 50,000-bigram quantized
- * offline English language model from commercial-permissive, Apache-2.0-compatible
- * open English corpora (AllenAI C4 ODC-BY-1.0 + Grammarly Research CoEdIT Apache-2.0
- * + GitHub Typo Corpus MIT — zero non-commercial / LDC2006T13 inputs)
- * into `packages/core/src/offlineLmData.ts`.
+ * offline English language model strictly from commercial-permissive,
+ * Apache-2.0-compatible open English corpora (AllenAI C4 ODC-BY-1.0 +
+ * Grammarly Research CoEdIT Apache-2.0 — zero non-commercial / LDC2006T13
+ * and zero heterogeneous-license inputs) into `packages/core/src/offlineLmData.ts`.
  *
  * Runtime properties:
  *   - Zero external file/fetch dependencies (works in MV3 Service Workers, Firefox,
@@ -42,11 +42,16 @@ if (!FILE_1W || !FILE_2W || !fs.existsSync(FILE_1W) || !fs.existsSync(FILE_2W)) 
   process.exit(1);
 }
 
-// Pure web-crawl markup/encoding artifacts that should not receive high English word frequency priors
+// Pure web-crawl markup/encoding artifacts, TLDs, ordinal fragments, and bare apostrophe-split
+// contraction stems (GRAM-032) that must NEVER enter the 30k unigram lexicon or candidate pool.
 const WEB_NOISE_EXCLUDE = new Set([
   'http', 'https', 'www', 'html', 'htm', 'href', 'nbsp', 'quot', 'amp',
   'aspx', 'jsp', 'cgi', 'cfm', 'swf', 'flv', 'wmv', 'mpeg', 'mpg', 'avi',
   'jpg', 'jpeg', 'gif', 'png', 'php', 'xml', 'xsl', 'utf', 'css', 'js',
+  'com', 'org', 'edu', 'gov', 'net', 'th', 'st', 'nd', 'rd',
+  'didn', 'doesn', 'isn', 'aren', 'wasn', 'weren', 'hasn', 'haven', 'hadn',
+  'wouldn', 'couldn', 'shouldn', 'mustn', 'mightn', 'needn', 'shan', 'ain',
+  've', 'll', 're',
   'aa', 'bb', 'cc', 'dd', 'ee', 'ff', 'gg', 'hh', 'ii', 'jj', 'kk', 'll',
   'mm', 'nn', 'oo', 'pp', 'qq', 'rr', 'ss', 'tt', 'uu', 'vv', 'ww', 'xx', 'yy', 'zz',
   'aaa', 'bbb', 'ccc', 'xxx', 'yyy', 'zzz',
@@ -191,12 +196,11 @@ function chunkString(str, width) {
 }
 
 const tsSource = `/**
- * Auto-generated 100% offline quantized English language model (v1.8.0, #81/#82).
+ * Auto-generated 100% offline quantized English language model (v1.8.0, #81/#82/#83).
  * Source: Commercial-permissive, Apache-2.0-compatible open English corpora:
  *   - AllenAI C4 (English, ODC-BY-1.0)
  *   - Grammarly Research CoEdIT train/dev targets (Apache-2.0)
- *   - GitHub Typo Corpus train/dev targets (MIT)
- * See NOTICE for full third-party attribution. Zero LDC2006T13 inputs.
+ * See NOTICE for full third-party attribution. Zero LDC2006T13 or heterogeneous-license inputs.
  *
  * Contents:
  *   - ${unigrams.length.toLocaleString()} lowercase English unigrams sorted by descending frequency
