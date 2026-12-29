@@ -27,7 +27,7 @@
 | **Unconfounded Voice Retention (10 flawed drafts)** | N/A | N/A | N/A | N/A | **`97.3%` Jaccard / `97.5%` contr.** (`100%` typos) vs. `83.2%` polish |
 | **External WAN Bytes Sent (Live CDP Audit + 100 calls)** | `0 B` | **`10,851 B`** (`100/100` upsells) | **`0 B`** (`0` canary leaks) | **`0 B`** *(post-cache CDP)* | **`0 B`** (`127.0.0.1` loopback only) |
 | **Airplane-Mode Survival (`offline=true`)** | Core library | **`0.0%`** Cloud (Self-host JVM OK) | **`100.0%` (`5/5` core features)** | **`100.0%`** *(cached)* | **`100.0%`** (local) |
-| **Tested Tier Cost (vs. Paid Tier)** | `$0/yr` (OSS) | `$0/yr` Free API (`$69.90/yr` Paid not tested) | **`$0/yr`** (MIT, 0% paywalled) | **`$0/yr`** (MIT, Zero-Daemon) | **`$0/yr`** (MIT, 0% paywalled) |
+| **Tested Tier Cost (vs. Paid Tier)** | `$0/yr` (OSS) | `$0/yr` Free API (`$69.90/yr` Paid not tested) | **`$0/yr`** (Apache-2.0, 0% paywalled) | **`$0/yr`** (Apache-2.0, Zero-Daemon) | **`$0/yr`** (Apache-2.0, 0% paywalled) |
 
 > `*` `Xenova/t5-base-grammar-correction` is fine-tuned on JFLEG-domain GEC data; `CoEdIT-Small` provides an independent out-of-domain Zero-Daemon baseline.
 
@@ -211,7 +211,7 @@ Raw outputs: [`results/incremental-perf-results.json`](./results/incremental-per
 
 | Vendor / Plan | Annual Rate | Monthly Rate | Notable Tier Details | Official Source URL (Verified `2026-12-28`) |
 |---|---|---|---|---|
-| **AIM Grammar `v1.5.0`** | **`$0.00/yr`** | **`$0.00/mo`** | MIT open source; 0% paywalled; Zero-Daemon WASM/WebGPU + `llama.cpp`/LM Studio/Ollama + Desktop HUD | https://github.com/BrianV1981/aim-grammar |
+| **AIM Grammar `v1.5.0`** | **`$0.00/yr`** | **`$0.00/mo`** | Apache-2.0 open source; 0% paywalled; Zero-Daemon WASM/WebGPU + `llama.cpp`/LM Studio/Ollama + Desktop HUD | https://github.com/BrianV1981/aim-grammar |
 | **Grammarly Pro** | `$144.00/yr` (`$12/mo`) | `$30.00/mo` (`$360/yr`) | 20+ languages, Brand Tones, Snippets, Style Guides, 2,000 AI prompts/mo | https://www.grammarly.com/plans |
 | **LanguageTool Premium** | `$69.90/yr` (`$5.83/mo`) | `$24.90/mo` (`$298.80/yr`) | 30+ languages, unlimited AI rephrases, 150k chars/check; free OSS self-host JVM server | https://languagetool.org/premium |
 | **QuillBot Premium** | `$99.95/yr` (`$8.33/mo`) | `$19.95/mo` (`$239.40/yr`) | Unlimited paraphrasing modes, multi-language, plagiarism quota | https://quillbot.com/upgrade |

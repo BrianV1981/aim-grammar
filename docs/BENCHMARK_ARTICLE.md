@@ -2,7 +2,7 @@
 
 Most grammar tools sell you the same bargain: send every keystroke you write—work emails, proprietary code, private drafts—to someone else's cloud, pay **$70 to $144 a year**, and accept paywalls on snippets, style guides, and tone tools.
 
-We built **[AIM Grammar](https://github.com/BrianV1981/aim-grammar)** (`v1.5.0`, MIT licensed) to break that bargain: a **Zero-Daemon-by-default**, zero-paywall, 100% local-first grammar engine, AI assistant, Grammar Tutor, and compiled 3-OS Desktop Hotkey HUD running directly inside your browser on WebAssembly (`harper.js`), Chrome Built-In AI, and in-browser `CoEdIT-Small` / `T5-Base` WASM—with optional **Ollama-free `llama.cpp` (`llama-server`) & LM Studio** plus a **System-One Calibrated Decision Router** (`1-token logprobs`, `d1:3b`, or BYOK OpenRouter `Clef`/`Jev`) for power users.
+We built **[AIM Grammar](https://github.com/BrianV1981/aim-grammar)** (`v1.5.0`, Apache-2.0 licensed) to break that bargain: a **Zero-Daemon-by-default**, zero-paywall, 100% local-first grammar engine, AI assistant, Grammar Tutor, and compiled 3-OS Desktop Hotkey HUD running directly inside your browser on WebAssembly (`harper.js`), Chrome Built-In AI, and in-browser `CoEdIT-Small` / `T5-Base` WASM—with optional **Ollama-free `llama.cpp` (`llama-server`) & LM Studio** plus a **System-One Calibrated Decision Router** (`1-token logprobs`, `d1:3b`, or BYOK OpenRouter `Clef`/`Jev`) for power users.
 
 Claims are cheap. Statistically tested benchmarks—and independent hostile audits—are not.
 
@@ -148,7 +148,7 @@ We loaded the compiled `v1.5.0` MV3 extension into Playwright Chromium, attached
 
 ![Annual Total Cost of Ownership Comparison](../benchmarks/assets/chart-04-tco-pricing.png)
 
-Published individual annual plans for full-featured cloud grammar tools run **$69.90/yr** (LanguageTool Premium) to **$144.00/yr** (Grammarly Pro—or **$360/yr** month-to-month), with ProWritingAid offering `$120/yr` or `$399` lifetime. AIM Grammar ships every feature at **$0/yr (MIT)** with zero paywalls.
+Published individual annual plans for full-featured cloud grammar tools run **$69.90/yr** (LanguageTool Premium) to **$144.00/yr** (Grammarly Pro—or **$360/yr** month-to-month), with ProWritingAid offering `$120/yr` or `$399` lifetime. AIM Grammar ships every feature at **$0/yr (Apache-2.0)** with zero paywalls.
 
 **Where competitors genuinely still win today:**
 1. **Non-English languages:** AIM Grammar (`v1.5.0`) ships opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs (`#53`, `0 B` English bundle delta); LanguageTool (**30+ languages**) and Grammarly Pro (**20+ languages**) still offer deeper morphology and wider language coverage.

@@ -9,7 +9,7 @@ This document holds the reproducible store listing copy, permission justificatio
 - **Title:** AIM Grammar — Free Local-First Grammar Checker & Writing Tutor
 - **Short Summary (≤132 chars):** Free, 100% local-first grammar checker, 1-click bulk fixer, Anti-AI-Slop Shield, and Grammar Tutor. Zero paywalls, 0 bytes sent.
 - **Category:** Productivity / Writing Assistant
-- **License:** MIT (`https://github.com/BrianV1981/aim-grammar/blob/main/LICENSE`)
+- **License:** Apache-2.0 (`https://github.com/BrianV1981/aim-grammar/blob/main/LICENSE`)
 - **Homepage / Support:** `https://github.com/BrianV1981/aim-grammar`
 
 ### Full Description
@@ -71,4 +71,4 @@ All store graphics are 24-bit RGB PNG (zero alpha) derived from our live Chromiu
 1. **Zero Data Collection by Default:** AIM Grammar operates 100% locally on your device in Offline-Only mode. Zero keystrokes, drafts, URLs, analytics, crash reports, or telemetry bytes are transmitted to any external server (`0 B` verified via Chrome DevTools Protocol network audits).
 2. **Local-Only Storage:** Settings, personal dictionary entries, Slash Snippets, Style Cartridges, Mistake Ledger records, and Privacy Firewall logs are stored exclusively on your device via browser/editor local storage and can be exported or deleted at any time.
 3. **Opt-In Local, Slang & BYOK Cloud Calls:** If you explicitly disable Offline-Only mode and configure a third-party API key (OpenAI, Google Gemini, Anthropic, OpenRouter, or a custom endpoint) or enable Live Slang Lookup (`api.urbandictionary.com`), only the text/term you submit for that action is sent directly from your browser to that provider under their privacy policy and logged with exact UTF-8 byte counts in your local Privacy Firewall. AIM Grammar operates no proxy server and never sees your API keys or text.
-4. **Open-Source Verification:** All source code, build scripts, and release packages (`SHA256SUMS.txt`) are MIT-licensed and publicly auditable at `https://github.com/BrianV1981/aim-grammar`.
+4. **Open-Source Verification:** All source code, build scripts, and release packages (`SHA256SUMS.txt`) are Apache-2.0 licensed and publicly auditable at `https://github.com/BrianV1981/aim-grammar`.

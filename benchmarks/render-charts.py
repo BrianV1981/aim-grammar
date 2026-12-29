@@ -355,14 +355,14 @@ def build_chart_3(jfleg, hostile, browser):
 
 def build_chart_4():
     tco_items = [
-        (f"AIM Grammar v{PKG_VERSION} (MIT)", 0, "#10b981"),
+        (f"AIM Grammar v{PKG_VERSION} (Apache-2.0)", 0, "#10b981"),
         ("LanguageTool Premium (Annual)", 69.90, "#f59e0b"),
         ("QuillBot Premium (Annual)", 99.95, "#a78bfa"),
         ("ProWritingAid Premium (Annual)", 120.00, "#38bdf8"),
         ("Grammarly Pro (Annual)", 144.00, "#f87171"),
     ]
     monthly_items = [
-        (f"AIM Grammar v{PKG_VERSION} (MIT)", 0, "#10b981"),
+        (f"AIM Grammar v{PKG_VERSION} (Apache-2.0)", 0, "#10b981"),
         ("QuillBot Premium (Monthly x12)", 239.40, "#a78bfa"),
         ("LanguageTool Premium (Monthly x12)", 298.80, "#f59e0b"),
         ("ProWritingAid Premium (Monthly x12)", 360.00, "#38bdf8"),
@@ -397,7 +397,7 @@ def build_chart_5(jfleg, hostile, browser):
     off = browser["aimGrammarMV3"]["offlineSurvival"]
 
     rows = [
-        ("Full-Feature Annual Price", "$0 / yr (MIT)", "$144 / yr (Pro)", "$0 Free · $69.90 Paid", "$99.95 / yr", "$120 / yr ($399 life)", "$0 / yr (OSS)"),
+        ("Full-Feature Annual Price", "$0 / yr (Apache-2.0)", "$144 / yr (Pro)", "$0 Free · $69.90 Paid", "$99.95 / yr", "$120 / yr ($399 life)", "$0 / yr (OSS)"),
         ("External WAN Egress (Default)", f"{priv['externalBytesSent']} B (CDP verified)", "Cloud (Published)", "Cloud API (Self-host JVM)", "Cloud (Published)", "Cloud (Published)", "0 B (Library)"),
         ("Airplane-Mode Survival", f"{off['aimGrammarSurvivalPct']}% (5/5)", "0% (Cloud req.)", "0% Cloud · Self-host OK", "0% (Cloud req.)", "0% (Cloud req.)", "100% (Core only)"),
         ("Core Median Latency (Measured)", f"{h['aimTier0']['latencyMs']['median']} ms (T0) / {h['aimTier3Ollama']['latencyMs']['median']} ms (T0+T3)", "Not measured (Cloud)", f"{h['languagetoolCloud']['latencyMs']['median']} ms (Free API)", "Not measured (Cloud)", "Not measured (Cloud)", f"{h['vanillaHarper']['latencyMs']['median']} ms"),

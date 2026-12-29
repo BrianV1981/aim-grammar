@@ -1,13 +1,13 @@
 # AIM Grammar (`v1.7.0`)
 
 > **Own your stack. Don't rent a seat.**
-> Free, MIT-licensed, **Zero-Daemon-by-default**, 100% local-first replacement for Grammarly — runs completely in-browser out of the box (Tier 0 Harper WASM with **Wheel-of-Fortune multi-pass iterative spelling deduction** + **29× faster incremental paragraph linting** + Tier 1 Chrome Gemini Nano + Tier 2 `CoEdIT-Small` / `T5-Base` WASM, `0 B` post-cache WAN) with optional **Ollama-free local `llama.cpp` (`llama-server :8080/v1`) & LM Studio (`:1234/v1`)**, **1-Token `logprobs` & `d1:3b` System-One Decision Router** (live pause-checking + **staged Wheel-of-Fortune Smart Fix**, **`65.22` Live Hybrid F₀.₅**, `-55.8%` fewer false positives), **Academic Exam-Safe Lock + SHA-256 Zero-AI Proof Receipt**, **Offline Humanity Cadence Meter**, **Stealth/Minimalist HUD**, **In-App Settings User Guide**, and **compiled 3-OS Desktop Hotkey HUD (`Alt+Shift+G`, pre-warmed on boot)**. Zero paywalls, zero upsells, zero cloud keylogging (`0 B` verified external egress via Chrome DevTools Protocol).
+> Free, Apache-2.0 licensed, **Zero-Daemon-by-default**, 100% local-first replacement for Grammarly — runs completely in-browser out of the box (Tier 0 Harper WASM with **Wheel-of-Fortune multi-pass iterative spelling deduction** + **29× faster incremental paragraph linting** + Tier 1 Chrome Gemini Nano + Tier 2 `CoEdIT-Small` / `T5-Base` WASM, `0 B` post-cache WAN) with optional **Ollama-free local `llama.cpp` (`llama-server :8080/v1`) & LM Studio (`:1234/v1`)**, **1-Token `logprobs` & `d1:3b` System-One Decision Router** (live pause-checking + **staged Wheel-of-Fortune Smart Fix**, **`65.22` Live Hybrid F₀.₅**, `-55.8%` fewer false positives), **Academic Exam-Safe Lock + SHA-256 Zero-AI Proof Receipt**, **Offline Humanity Cadence Meter**, **Stealth/Minimalist HUD**, **In-App Settings User Guide**, and **compiled 3-OS Desktop Hotkey HUD (`Alt+Shift+G`, pre-warmed on boot)**. Zero paywalls, zero upsells, zero cloud keylogging (`0 B` verified external egress via Chrome DevTools Protocol).
 
 ![AIM Grammar v1.7.0 Live Interactive Walkthrough](./docs/assets/aim-grammar-demo.gif)
 
 > **Try It Live (0 B Offline):** Open **[Interactive Browser Playground (`docs/demo/index.html`)](./docs/demo/index.html)** locally in any browser (zero CDN, zero network calls) — or click **Settings → User Guide & Docs** (or the book icon in the toolbar popup) inside the extension for the built-in Interactive Quick-Try Sandbox!
 >
-> **Documentation:** [Complete User Guide](./docs/USER_GUIDE.md) · [Interactive Playground](./docs/demo/index.html) · [Empirical Benchmark Study](./benchmarks/STUDY_REPORT.md) · [Full Benchmark Article](./docs/BENCHMARK_ARTICLE.md) · [Blind Human A/B Study (`#52`)](./benchmarks/BLIND_HUMAN_STUDY.md) · [Store Listing & Privacy Policy](./docs/STORE_LISTING.md) · [Desktop HUD Guide](./apps/desktop/README.md) · [License (MIT)](./LICENSE)
+> **Documentation:** [Complete User Guide](./docs/USER_GUIDE.md) · [Interactive Playground](./docs/demo/index.html) · [Empirical Benchmark Study](./benchmarks/STUDY_REPORT.md) · [Full Benchmark Article](./docs/BENCHMARK_ARTICLE.md) · [Blind Human A/B Study (`#52`)](./benchmarks/BLIND_HUMAN_STUDY.md) · [Store Listing & Privacy Policy](./docs/STORE_LISTING.md) · [Desktop HUD Guide](./apps/desktop/README.md) · [License (Apache-2.0)](./LICENSE) · [Notice](./NOTICE)
 
 ---
 
@@ -262,4 +262,4 @@ npm run benchmark:perf        # Reproduces Incremental Paragraph Linting (29.4x 
 - **Mobile keyboards & native Office add-ins:** Grammarly, LanguageTool, and ProWritingAid offer mature mobile keyboards and deep MS Word/Scrivener plugins; AIM Grammar provides cross-platform browser extensions, VS Code/Obsidian plugins, and our compiled Tauri v2 Desktop Hotkey HUD (`Alt+Shift+G`) for native desktop apps.
 
 ## License
-[MIT](./LICENSE)
+[Apache-2.0](./LICENSE) — see [NOTICE](./NOTICE) for A.I.M. Ecosystem attribution and Section 6 trademark terms.

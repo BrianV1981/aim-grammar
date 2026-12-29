@@ -85,6 +85,7 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(vsixEntries).toContain('extension/package.json');
     expect(vsixEntries).toContain('extension/dist/extension.js');
     expect(vsixEntries).toContain('extension/LICENSE');
+    expect(vsixEntries).toContain('extension/NOTICE');
     expect(vsixEntries).toContain('extension/icon.png');
 
     // Obsidian production bundle
@@ -193,6 +194,8 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(sourceEntries).toContain('package.json');
     expect(sourceEntries).toContain('package-lock.json');
     expect(sourceEntries).toContain('tsconfig.base.json');
+    expect(sourceEntries).toContain('LICENSE');
+    expect(sourceEntries).toContain('NOTICE');
     expect(sourceEntries).toContain('BUILD_INSTRUCTIONS.txt');
     expect(sourceEntries).toContain('packages/core/src/linter.ts');
     expect(sourceEntries).toContain('apps/extension/public/manifest.json');
@@ -250,6 +253,39 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
       expect(existsSync(resolve(repoRoot, relPath)), `Missing store screenshot asset: ${relPath}`).toBe(
         true,
       );
+    }
+  });
+
+  it('#78: enforces Apache-2.0 LICENSE + A.I.M. Ecosystem NOTICE parity across all workspace & Rust manifests', () => {
+    const licenseText = readFileSync(resolve(repoRoot, 'LICENSE'), 'utf8');
+    expect(licenseText).toContain('Apache License');
+    expect(licenseText).toContain('Version 2.0, January 2004');
+    expect(licenseText).toContain('Copyright 2026 Brian (@BrianV1981)');
+
+    const noticeText = readFileSync(resolve(repoRoot, 'NOTICE'), 'utf8');
+    expect(noticeText).toContain('AIM Grammar (aim-grammar)');
+    expect(noticeText).toContain('A.I.M. Ecosystem');
+    expect(noticeText).toContain('Section 6');
+
+    const pkgManifests = [
+      'package.json',
+      'packages/core/package.json',
+      'apps/extension/package.json',
+      'apps/vscode/package.json',
+      'apps/obsidian/package.json',
+      'apps/desktop/package.json',
+    ];
+    for (const rel of pkgManifests) {
+      const pkg = JSON.parse(readFileSync(resolve(repoRoot, rel), 'utf8')) as { license?: string };
+      expect(pkg.license, `${rel} license`).toBe('Apache-2.0');
+    }
+
+    for (const rel of [
+      'apps/desktop/src-tauri/Cargo.toml',
+      'apps/desktop/src-tauri/hud-core/Cargo.toml',
+    ]) {
+      const cargo = readFileSync(resolve(repoRoot, rel), 'utf8');
+      expect(cargo, `${rel} license`).toContain('license = "Apache-2.0"');
     }
   });
 });

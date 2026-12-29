@@ -1,6 +1,7 @@
 {
   "name": "@aim-grammar/core",
   "version": "1.7.0",
+  "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",

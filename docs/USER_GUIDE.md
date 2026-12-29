@@ -1,6 +1,6 @@
 # AIM Grammar — Complete User Guide (`v1.7.0`)
 
-AIM Grammar is a free, MIT-licensed, **Zero-Daemon-by-default**, local-first grammar checker, 1-click bulk fixer, voice-preserving AI writing assistant, Academic Exam-Safe proofreader, and Grammar Tutor. Everything runs locally on your machine by default (`0 B` external network egress).
+AIM Grammar is a free, Apache-2.0 licensed, **Zero-Daemon-by-default**, local-first grammar checker, 1-click bulk fixer, voice-preserving AI writing assistant, Academic Exam-Safe proofreader, and Grammar Tutor. Everything runs locally on your machine by default (`0 B` external network egress).
 
 > **Built-In In-App Guide & Interactive Playground:** You can read this guide and try live interactive examples directly inside the extension via **Settings → User Guide & Docs** (or click the **book icon** in the toolbar popup), or open the standalone offline **[Interactive Browser Playground](./demo/index.html)** in any browser with `0 B` network egress.
 

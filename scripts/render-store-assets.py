@@ -125,7 +125,7 @@ def small_promo_html(icon_uri: str) -> str:
     <img class="icon" src="{icon_uri}" alt="AIM Grammar" />
     <div>
       <div class="brand">AIM<span>GRAMMAR</span></div>
-      <div class="tag">Local-First · Rust WASM · MIT</div>
+      <div class="tag">Local-First · Rust WASM · Apache-2.0</div>
     </div>
   </div>
   <div class="hero">
@@ -304,7 +304,7 @@ def marquee_promo_html(icon_uri: str) -> str:
     </div>
     <h1>Own your stack.<br/><em>Don't rent a seat.</em></h1>
     <p class="sub">
-      Free, MIT open-source grammar checker running 100% locally in WebAssembly.
+      Free, Apache-2.0 open-source grammar checker running 100% locally in WebAssembly.
       Code-safe syntax masking, 1-click Bulk Fix, Anti-AI-Slop Shield, Living Language packs, and verifiable 0 B privacy.
     </p>
     <div class="stats">
@@ -322,7 +322,7 @@ def marquee_promo_html(icon_uri: str) -> str:
       </div>
       <div class="stat">
         <div class="stat-val">$0 / yr</div>
-        <div class="stat-lbl">MIT · Zero Paywalls</div>
+        <div class="stat-lbl">Apache-2.0 · Zero Paywalls</div>
       </div>
     </div>
   </div>

@@ -86,7 +86,7 @@ function buildFirefoxSourceZip(rootDir, version, buildInstructions) {
     'test-results',
   ]);
 
-  const rootFiles = ['package.json', 'package-lock.json', 'tsconfig.base.json', 'LICENSE'];
+  const rootFiles = ['package.json', 'package-lock.json', 'tsconfig.base.json', 'LICENSE', 'NOTICE'];
   const entries = [];
   for (const rel of rootFiles) {
     const abs = resolve(rootDir, rel);
@@ -163,7 +163,7 @@ Portal URLs:
 - **Privacy Policy URL:** https://github.com/BrianV1981/aim-grammar/blob/main/docs/STORE_LISTING.md#4-privacy-policy
 
 ### Full Description (Copy-Paste)
-AIM Grammar is a free, MIT open-source, zero-paywall, local-first grammar checker, 1-click bulk fixer, voice-preserving AI writing assistant, and Grammar Tutor powered by Rust/WebAssembly (harper.js) directly inside your browser.
+AIM Grammar is a free, Apache-2.0 open-source, zero-paywall, local-first grammar checker, 1-click bulk fixer, voice-preserving AI writing assistant, and Grammar Tutor powered by Rust/WebAssembly (harper.js) directly inside your browser.
 
 Key Features:
 • Instant Offline Grammar & Spelling (Tier 0): Sub-5ms local checking with incremental paragraph caching (29x faster edits on 5,000-word drafts), syntax-aware code/CLI/URL masking (0% code corruption), stray-semicolon healer, merged-word splitter, and 1-click Bulk Fix with non-destructive Ctrl+Z Undo.
@@ -241,7 +241,7 @@ Portal URL: https://addons.mozilla.org/en-US/developers/addon/submit/distributio
 - **Name:** AIM Grammar — Free Local-First Grammar & Tutor
 - **Summary:** Free, 100% local-first grammar checker, 1-click bulk fixer, Anti-AI-Slop Shield, and Grammar Tutor. Zero paywalls, 0 bytes sent.
 - **Categories:** Language Support, Productivity
-- **License:** MIT License
+- **License:** Apache-2.0 License
 - **Homepage:** https://github.com/BrianV1981/aim-grammar
 - **Support Site:** https://github.com/BrianV1981/aim-grammar/issues
 - **Privacy Policy:** https://github.com/BrianV1981/aim-grammar/blob/main/docs/STORE_LISTING.md#4-privacy-policy

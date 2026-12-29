@@ -188,6 +188,7 @@ function buildContentTypesXml() {
   <Default Extension=".vsixmanifest" ContentType="text/xml" />
   <Default Extension=".xml" ContentType="text/xml" />
   <Override PartName="/extension/LICENSE" ContentType="text/plain" />
+  <Override PartName="/extension/NOTICE" ContentType="text/plain" />
 </Types>
 `;
 }
@@ -213,6 +214,7 @@ export async function packageAll(options = {}) {
   const firefoxDist = resolve(rootDir, 'apps/extension/dist-firefox');
   const icon128 = resolve(chromeDist, 'assets/icon-128.png');
   const licensePath = resolve(rootDir, 'LICENSE');
+  const noticePath = resolve(rootDir, 'NOTICE');
 
   if (!existsSync(chromeDist) || !existsSync(firefoxDist)) {
     throw new Error('Extension dist/ or dist-firefox/ missing; run npm run build:firefox first.');
@@ -258,6 +260,7 @@ export async function packageAll(options = {}) {
     { name: 'extension/dist/extension.js', data: readFileSync(resolve(vscodeDistDir, 'extension.js')) },
     { name: 'extension/README.md', data: readFileSync(resolve(vscodeDir, 'README.md')) },
     { name: 'extension/LICENSE', data: readFileSync(licensePath) },
+    ...(existsSync(noticePath) ? [{ name: 'extension/NOTICE', data: readFileSync(noticePath) }] : []),
     { name: 'extension/icon.png', data: readFileSync(icon128) },
   ];
   writeFileSync(vsixPath, buildZipBuffer(vsixEntries));

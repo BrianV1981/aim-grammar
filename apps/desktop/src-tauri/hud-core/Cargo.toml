@@ -3,6 +3,7 @@ name = "aim-grammar-hud-core"
 version = "1.7.0"
 description = "Pure-Rust state machine, clipboard-preserving session guard, and loopback egress firewall for AIM Grammar Desktop HUD"
 authors = ["BrianV1981"]
+license = "Apache-2.0"
 edition = "2021"
 
 [dependencies]
