@@ -17,11 +17,17 @@ import {
   detectStrayPunctuationWords,
   runContextGrammarRules,
 } from './contextRules.js';
+import {
+  IDIOMATIC_TWO_WORD_SPLITS,
+  getOfflineBigramStrength,
+  getWordFrequencyRank,
+} from './contextualLm.js';
 import { getEnabledLexiconWords } from './lexicons.js';
 import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
 import { runCodeSwitchingShield } from './registerShield.js';
 import {
   extractContextWindow,
+  keyboardWeightedDistance,
   rerankSpellingSuggestions,
   shouldPreferSpellCheckOverSplit,
   solveSpellingIssuesIteratively,
@@ -78,6 +84,46 @@ const SAFE_BULK_FIX_RULES = new Set([
   'Lots',
   'DiscourseMarkers',
 ]);
+
+// Stylistic / typographic churn rules that stay visible as hover suggestions but are
+// held out of 1-click bulk autocorrect to preserve user punctuation & formatting intent (#81).
+const STYLISTIC_CHURN_HOLD_RULES = new Set([
+  'OkToOkay',
+  'RedundantThat',
+  'Dashes',
+  'NumericRangeEnDash',
+  'UseEllipsisCharacter',
+  'NoFrenchSpaces',
+]);
+
+// Formal sentence-initial discourse markers allowed for 1-click comma insertion ("However," / "Therefore,"),
+// while casual/mid-sentence markers like "also" stay advisory hover suggestions (#81).
+const SAFE_SENTENCE_INITIAL_DISCOURSE_MARKERS = new Set([
+  'However', 'Therefore', 'Hence', 'Instead', 'Furthermore', 'Moreover',
+  'Meanwhile', 'Nevertheless', 'Consequently', 'Additionally', 'Finally',
+  'Overall', 'Similarly', 'Otherwise', 'Thus', 'Indeed', 'Accordingly',
+]);
+
+// Universal everyday units, real nouns missing from Harper, and casual mobile SMS shorthands (#81)
+// so SpellCheck never mangles "mins"->"miss", "pavers"->"pacers", "u"->"up", "rn"->"ran", etc.
+export const MOBILE_EVERYDAY_SAFELIST = new Set([
+  'mins', 'min', 'hrs', 'secs', 'sqft', 'pavers', 'infrastructures', 'likeability',
+  'venmo', 'zelle', 'cashapp', 'paypal',
+  'u', 'rn', 'imma', 'idk', 'btw', 'thx', 'lmk', 'tbh', 'imo', 'imho',
+  'fyi', 'asap', 'brb', 'omg', 'smh', 'nvm', 'np', 'ty', 'yw', 'dm', 'dms',
+  'afaik', 'irl', 'kbd',
+]);
+
+function isLikelyMidSentenceProperNoun(text: string, span: TextSpan, problemText: string): boolean {
+  if (!/^[A-Z][a-z]{2,}(?:'s)?$/.test(problemText)) return false;
+  const before = text.slice(Math.max(0, span.start - 40), span.start);
+  const trimmedBefore = before.trimEnd();
+  if (!trimmedBefore) return false;
+  // Sentence-initial or bullet/quote-initial words are NOT mid-sentence proper nouns
+  const lastChar = trimmedBefore[trimmedBefore.length - 1];
+  if (/[.!?\n:;(\["'\u201c\u2018\-\u2014]/.test(lastChar)) return false;
+  return true;
+}
 
 export const TECH_ACRONYM_SAFELIST = new Set([
   'md', 'cli', 'ui', 'ux', 'api', 'apis', 'sdk', 'wasm', 'onnx', 'llm', 'llms',
@@ -238,7 +284,9 @@ export function filterIssuesByContext(
     const trimmedLower = issue.problemText.trim().toLowerCase();
     if (
       issue.category === 'spelling' &&
-      (dictLower.has(trimmedLower) || TECH_ACRONYM_SAFELIST.has(trimmedLower))
+      (dictLower.has(trimmedLower) ||
+        TECH_ACRONYM_SAFELIST.has(trimmedLower) ||
+        MOBILE_EVERYDAY_SAFELIST.has(trimmedLower))
     ) {
       return false;
     }
@@ -538,7 +586,7 @@ export class AimLinter {
     word: string,
   ): Promise<{ valid: boolean; topSuggestion?: string }> {
     const key = word.toLowerCase();
-    if (TECH_ACRONYM_SAFELIST.has(key)) {
+    if (TECH_ACRONYM_SAFELIST.has(key) || MOBILE_EVERYDAY_SAFELIST.has(key)) {
       return { valid: true };
     }
     const cached = this.wordCache.get(key);
@@ -628,7 +676,19 @@ export class AimLinter {
 
           if (
             category === 'spelling' &&
-            (dictionaryLower.has(trimmedLower) || TECH_ACRONYM_SAFELIST.has(trimmedLower))
+            (dictionaryLower.has(trimmedLower) ||
+              TECH_ACRONYM_SAFELIST.has(trimmedLower) ||
+              MOBILE_EVERYDAY_SAFELIST.has(trimmedLower))
+          ) {
+            continue;
+          }
+
+          // Guard #81: Harper's PronounVerbAgreement mis-parses "you guys" as verb "to guy"
+          // and rewrites "guys" -> "guy". Preserve everyday English "you guys" / "u guys".
+          if (
+            ruleId === 'PronounVerbAgreement' &&
+            trimmedLower === 'guys' &&
+            /\b(?:you|u)\s+$/i.test(text.slice(Math.max(0, span.start - 10), span.start))
           ) {
             continue;
           }
@@ -668,10 +728,12 @@ export class AimLinter {
           }
 
           // Respect user-opted dictionary/lexicon/cartridge casing (e.g. "wasm", "nerf", "dps")
-          // and never auto-rewrite casual "Ok" / "ok" via OrthographicConsistency.
+          // and never auto-rewrite casual "Ok"/"ok" or mobile shorthands ("u"->"U") via OrthographicConsistency.
           if (
             ruleId === 'OrthographicConsistency' &&
-            (dictionaryLower.has(trimmedLower) || trimmedLower === 'ok')
+            (dictionaryLower.has(trimmedLower) ||
+              trimmedLower === 'ok' ||
+              MOBILE_EVERYDAY_SAFELIST.has(trimmedLower))
           ) {
             continue;
           }
@@ -706,15 +768,32 @@ export class AimLinter {
             (ruleId === 'CompoundNouns' &&
               problemText.replace(/\s+/g, '').toLowerCase() ===
                 topReplacement.replace(/\s+/g, '').toLowerCase());
-          // Never silently auto-rewrite casual "ok" -> "Okay" or demonstrative "that that" during bulk fix
-          const isCasualStyleHold = ruleId === 'OkToOkay' || ruleId === 'RedundantThat';
+          // Hold casual style & typographic churn rules out of 1-click bulk fix (#76, #81)
+          // For DiscourseMarkers, auto-apply only capitalized sentence-initial formal connectors
+          // ("However,", "Therefore,", "Hence,", "Instead,") while holding casual "also" as advisory.
+          const isCasualStyleHold =
+            STYLISTIC_CHURN_HOLD_RULES.has(ruleId) ||
+            (ruleId === 'DiscourseMarkers' &&
+              !SAFE_SENTENCE_INITIAL_DISCOURSE_MARKERS.has(problemText.trim()));
+          // SplitWords precision gate (#81): only allow 1-click bulk split for idiomatic 2-word
+          // phrases or high-strength offline bigrams (prevents splitting technical tokens/names like "glycollate").
+          const isLowConfidenceSplitWords =
+            ruleId === 'SplitWords' &&
+            (() => {
+              const repLower = topReplacement.trim().toLowerCase();
+              if (IDIOMATIC_TWO_WORD_SPLITS.has(repLower)) return false;
+              const parts = repLower.split(/\s+/);
+              if (parts.length !== 2) return true;
+              return getOfflineBigramStrength(parts[0], parts[1]) < 4;
+            })();
           const isSafeGrammar =
             !isOptionalHyphenOrCompoundChurn &&
             !isCasualStyleHold &&
+            !isLowConfidenceSplitWords &&
             (SAFE_BULK_FIX_RULES.has(ruleId) || SAFE_BULK_FIX_KINDS.has(lintKind));
 
           const severity: GrammarIssue['severity'] =
-            category === 'spelling' && !isCasualStyleHold
+            category === 'spelling' && !isCasualStyleHold && !isLowConfidenceSplitWords
               ? 'error'
               : category === 'grammar' || category === 'punctuation'
                 ? 'warning'
@@ -742,16 +821,18 @@ export class AimLinter {
               isSpelling &&
               !isOptionalHyphenOrCompoundChurn &&
               !isCasualStyleHold &&
+              !isLowConfidenceSplitWords &&
               suggestions.length > 0,
             safeForBulkFix:
               (isSpelling || isSafeGrammar) &&
               !isOptionalHyphenOrCompoundChurn &&
               !isCasualStyleHold &&
+              !isLowConfidenceSplitWords &&
               suggestions.length > 0,
             lesson,
           });
 
-          if (isSpelling && !isCasualStyleHold) {
+          if (isSpelling && !isCasualStyleHold && !isLowConfidenceSplitWords) {
             pendingSpellingIssueIndices.push(issueIdx);
           }
         }
@@ -766,7 +847,13 @@ export class AimLinter {
     const isSpanValidInDoc = (start: number, end: number): boolean => {
       const lower = text.slice(start, end).trim().toLowerCase();
       if (!lower) return true;
-      if (dictionaryLower.has(lower) || TECH_ACRONYM_SAFELIST.has(lower)) return true;
+      if (
+        dictionaryLower.has(lower) ||
+        TECH_ACRONYM_SAFELIST.has(lower) ||
+        MOBILE_EVERYDAY_SAFELIST.has(lower)
+      ) {
+        return true;
+      }
       for (const sp of docSpellingSpans) {
         if (sp.start < end && sp.end > start) return false;
       }
@@ -862,7 +949,37 @@ export class AimLinter {
         const isOptionalHyphen =
           iss.problemText.includes('-') &&
           iss.problemText.replace(/-/g, '').toLowerCase() === topRep.toLowerCase();
-        const allowBulk = !isOptionalHyphen && iss.suggestions.length > 0 && sol.safeForBulk;
+        // Proper-Noun Do-No-Harm Shield (#81): hold mid-sentence Title-Case names, cities, and
+        // brands ("Livesey"->"Livery", "Kalamata"->"Kawabata", "Trish"->"Trash", "Knowsley"->"Knowles")
+        // out of 1-click bulk fix while preserving genuine 1-edit capitalized English word typos
+        // ("Budgeths"->"Budgets", "Coporate"->"Corporate", "Chapionship"->"Championship", "Renderes"->"Renders").
+        const isProperNounHold =
+          iss.ruleId === 'SpellCheck' &&
+          Boolean(topRep) &&
+          isLikelyMidSentenceProperNoun(text, iss.span, iss.problemText) &&
+          (() => {
+            const pLower = iss.problemText.toLowerCase();
+            const rLower = topRep.toLowerCase();
+            const isPureTransposition =
+              pLower.length === rLower.length &&
+              !rLower.includes(' ') &&
+              pLower.split('').sort().join('') === rLower.split('').sort().join('');
+            if (isPureTransposition) return false;
+            const rank = getWordFrequencyRank(rLower);
+            const dist = keyboardWeightedDistance(pLower, rLower);
+            // Hold if replacement is rare/OOV/proper-noun guess (rank > 12000 or not in 30k vocab)
+            if (rank < 0 || rank > 12000) return true;
+            // Hold multi-edit guesses on capitalized names
+            if (dist > 1.02) return true;
+            // Hold short capitalized human names (len <= 5) with no contextual bigram support ("Trish"->"Trash", "Losev"->"Lose")
+            if (pLower.length <= 5 && dist >= 0.9 && sol.contextDelta >= 0) return true;
+            return false;
+          })();
+        const allowBulk =
+          !isOptionalHyphen &&
+          !isProperNounHold &&
+          iss.suggestions.length > 0 &&
+          sol.safeForBulk;
         iss.safeForSpellingFix = allowBulk;
         iss.safeForBulkFix = allowBulk;
 

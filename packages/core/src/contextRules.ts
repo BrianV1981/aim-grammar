@@ -1,4 +1,8 @@
-import { getWordFrequencyTier, isCommonEnglishBigram } from './contextualLm.js';
+import {
+  getOfflineBigramStrength,
+  getWordFrequencyTier,
+  isCommonEnglishBigram,
+} from './contextualLm.js';
 import { keyboardWeightedDistance } from './reranker.js';
 import { buildGrammarLesson } from './tutor.js';
 import type { GrammarIssue, GrammarLesson, IssueCategory, TextSpan } from './types.js';
@@ -1329,10 +1333,14 @@ const DROPPED_APOSTROPHE_LEFT_WORDS = new Set([
   'hasnt', 'havent', 'hadnt', 'wouldnt', 'couldnt', 'shouldnt',
 ]);
 
-// High-frequency function words eligible as the right half of a fuzzy Space-Shift ("weaite dfor" -> "waited for")
+// High-frequency function & everyday words eligible as the right half of a fuzzy Space-Shift
+// ("weaite dfor" -> "waited for", "hgand son" -> "hands on", "comin gback" -> "coming back")
 const SPACE_SHIFT_FUNCTION_RIGHT = new Set([
   'to', 'for', 'the', 'and', 'of', 'in', 'on', 'at', 'with', 'you', 'that', 'this',
   'it', 'is', 'be', 'not', 'are', 'was', 'will', 'all', 'out', 'up', 'from', 'by',
+  'down', 'back', 'over', 'here', 'there', 'now', 'so', 'just', 'me', 'us', 'my',
+  'your', 'our', 'his', 'her', 'more', 'no', 'do', 'go', 'get', 'see', 'if', 'or',
+  'as', 'an', 'one', 'off', 'about', 'into',
 ]);
 
 // Top Tier-1 words eligible for 1-char + fragment accidental split healing ("a nd" -> "and", "t he" -> "the")
@@ -1429,49 +1437,76 @@ export async function detectSpaceShiftWords(
       if (bLower.length === 1 && bLower !== 'a') return;
 
       const bRes = await suggestWord(bLower);
-      if (!bRes.valid) return;
+      let finalB = bLower;
+      let fuzzyPenalty = 0;
+
+      if (!bRes.valid) {
+        // Optional fuzzy-right recovery on L→R slide when left is valid and the recovered pair
+        // is a high-confidence offline bigram (e.g. "theyd ont" -> "they don't", "workin gon" handled via R→L)
+        if (
+          !allowFuzzyLeft &&
+          bLower.length >= 3 &&
+          bRes.topSuggestion &&
+          !bRes.topSuggestion.includes(' ') &&
+          bRes.topSuggestion.toLowerCase() !== rightLower &&
+          keyboardWeightedDistance(bLower, bRes.topSuggestion.toLowerCase()) <= 0.65 &&
+          isCommonEnglishBigram(`${aLower} ${bRes.topSuggestion.toLowerCase()}`)
+        ) {
+          finalB = bRes.topSuggestion.toLowerCase();
+          fuzzyPenalty += 0.65;
+        } else {
+          return;
+        }
+      }
 
       let finalA = aLower;
-      let fuzzyPenalty = 0;
       const aRes = await suggestWord(aLower);
       if (!aRes.valid) {
         if (
           allowFuzzyLeft &&
           aLower.length >= 4 &&
-          SPACE_SHIFT_FUNCTION_RIGHT.has(bLower) &&
           aRes.topSuggestion &&
           !aRes.topSuggestion.includes(' ') &&
           !aRes.topSuggestion.includes("'") &&
           // GRAM-027: fuzzy-left must NEVER collapse back to original `leftLower` (silently dropping shifted char!)
           aRes.topSuggestion.toLowerCase() !== leftLower &&
-          keyboardWeightedDistance(aLower, aRes.topSuggestion.toLowerCase()) <= 0.9
+          keyboardWeightedDistance(aLower, aRes.topSuggestion.toLowerCase()) <= 0.9 &&
+          (SPACE_SHIFT_FUNCTION_RIGHT.has(finalB) ||
+            getOfflineBigramStrength(aRes.topSuggestion.toLowerCase(), finalB) >= 3)
         ) {
           finalA = aRes.topSuggestion.toLowerCase();
-          fuzzyPenalty = 0.6;
+          fuzzyPenalty += 0.6;
         } else {
           return;
         }
       }
 
       const tierA = getWordFrequencyTier(finalA);
-      const tierB = getWordFrequencyTier(bLower);
-      const bigram = isCommonEnglishBigram(`${finalA} ${bLower}`);
-      const isFuncB = SPACE_SHIFT_FUNCTION_RIGHT.has(bLower);
+      const tierB = getWordFrequencyTier(finalB);
+      const bigramStrength = getOfflineBigramStrength(finalA, finalB);
+      const bigram = isCommonEnglishBigram(`${finalA} ${finalB}`);
+      const isFuncB = SPACE_SHIFT_FUNCTION_RIGHT.has(finalB);
 
       // Coherence gate: require strong frequency/bigram evidence (blocks "oft eh", "thee gm", "undersleeve sand")
       if (!bigram && tierA + tierB < 2 && !(isFuncB && finalA.length >= 3 && (tierA >= 1 || aRes.valid))) {
         return;
       }
       // Reject rare 2-char right words unless they are genuine Tier-1 function words (blocks "eh", "gm", "rm")
-      if (bLower.length <= 2 && !isFuncB && bLower !== 'a' && bLower !== 'i' && bLower !== 'me' && bLower !== 'us' && bLower !== 'we' && bLower !== 'he' && bLower !== 'do' && bLower !== 'go' && bLower !== 'so' && bLower !== 'no' && bLower !== 'my' && bLower !== 'if' && bLower !== 'or' && bLower !== 'as' && bLower !== 'an') {
+      if (finalB.length <= 2 && !isFuncB && finalB !== 'a' && finalB !== 'i' && finalB !== 'me' && finalB !== 'us' && finalB !== 'we' && finalB !== 'he' && finalB !== 'do' && finalB !== 'go' && finalB !== 'so' && finalB !== 'no' && finalB !== 'my' && finalB !== 'if' && finalB !== 'or' && finalB !== 'as' && finalB !== 'an') {
         return;
       }
-      // Reject rare 2-char left words unless Tier-1 (blocks "cm", "an" false steals)
-      if (finalA.length <= 2 && tierA === 0) return;
+      // Reject rare 2-char left words unless Tier-1 (blocks "cm", "ft", "an" false steals)
+      if (finalA.length <= 2 && tierA !== 1) return;
 
-      const score = tierA * 1.5 + tierB * 1.5 + (bigram ? 3.5 : 0) + (isFuncB ? 1.0 : 0) - fuzzyPenalty;
+      const score =
+        tierA * 1.5 +
+        tierB * 1.5 +
+        (bigram ? 3.5 : 0) +
+        bigramStrength * 0.25 +
+        (isFuncB ? 1.0 : 0) -
+        fuzzyPenalty;
       const casedA = finalA === 'i' ? 'I' : preserveCase(left, finalA);
-      const casedB = bLower === 'i' ? 'I' : bLower;
+      const casedB = finalB === 'i' ? 'I' : finalB;
       candidates.push({ fixed: `${casedA} ${casedB}`, score });
     };
 
@@ -1481,7 +1516,8 @@ export async function detectSpaceShiftWords(
     }
 
     // 2. Left-to-right boundary slide: "upa nd" -> ("up", "and"), "witht he" -> ("with", "the"), "needt o" -> ("need", "to")
-    if (leftLower.length >= 2) {
+    // Guard #81: never steal a trailing letter from an already-valid word onto a lone 1-char token ("barrels o" !-> "barrel so")
+    if (leftLower.length >= 2 && (rightLower.length >= 2 || !leftValid)) {
       await evaluatePair(leftLower.slice(0, -1), leftLower.slice(-1) + rightLower, false);
     }
 
@@ -1581,13 +1617,14 @@ export async function detectAccidentalSplitWords(
     const leftTier = getWordFrequencyTier(leftLower);
     const rightTier = getWordFrequencyTier(rightLower);
 
-    // If BOTH tokens are everyday high-frequency English words, never collapse them
-    if (leftTier > 0 && rightTier > 0) continue;
-
     const isStrictBoundSuffix =
       STRICT_BOUND_SUFFIX_FRAGMENTS.has(rightLower) &&
       !SHORT_FUNCTION_LEFT_WORDS.has(leftLower) &&
       leftLower.length >= 3;
+
+    // If BOTH tokens are everyday high-frequency English words, never collapse them
+    // (unless right is a strict bound suffix like "ing" in "work ing")
+    if (!isStrictBoundSuffix && leftTier > 0 && rightTier > 0) continue;
 
     // Fast O(1) zero-WASM path (GRAM-025): when the caller provides in-document spelling validity
     // from Harper's already-executed organizedLints pass, eliminate 99%+ of valid two-word pairs
@@ -1653,8 +1690,12 @@ export async function detectAccidentalSplitWords(
 // Exact-prefix merged suffixes (only fires when prefix is a valid word AND no close single-word typo exists)
 const MERGED_EXACT_SUFFIX_WORDS = [
   'you', 'the', 'and', 'for', 'not', 'now', 'out', 'all', 'way', 'day', 'lot',
+  'week', 'time', 'month', 'year', 'night', 'morning',
   'in', 'to', 'of', 'on', 'at', 'is', 'it', 'by', 'or', 'as', 'an', 'me', 'we', 'us', 'up',
 ];
+
+// Longer time/noun suffixes require strong bigram confirmation (e.g. "everyweek" -> "every week")
+const MERGED_BIGRAM_GATED_SUFFIXES = new Set(['week', 'time', 'month', 'year', 'night', 'morning']);
 
 // Fuzzy-prefix merged suffixes (strictly limited to high-frequency prepositions/articles to avoid splitting single-word typos)
 const MERGED_FUZZY_SUFFIX_WORDS = new Set(['in', 'the', 'to', 'of']);
@@ -1698,6 +1739,12 @@ export async function detectMergedWords(
       const casedSuffix = isAllCaps ? suffix.toUpperCase() : suffix;
 
       if (prefixCheck.valid) {
+        if (
+          MERGED_BIGRAM_GATED_SUFFIXES.has(suffix) &&
+          !isCommonEnglishBigram(`${prefix.toLowerCase()} ${suffix}`)
+        ) {
+          continue;
+        }
         const replacement = `${prefix} ${casedSuffix}`;
         issues.push({
           id: `MergedWordSplit:${span.start}:${span.end}`,

@@ -24,10 +24,15 @@ const MASK_PATTERNS: RegExp[] = [
   // Absolute Unix paths (/usr/local/bin) and relative paths with extension or brace glob (src/utils/file.ts, src/index.{ts,test.ts})
   /(?<=^|[\s([{"'])(?:\/[A-Za-z0-9._-]+){2,}/g,
   /(?<=^|[\s([{"'])[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+\.(?:[A-Za-z0-9]{1,8}|\{[A-Za-z0-9.,_-]+\})/g,
-  // snake_case, camelCase, or PascalCase code identifiers (e.g., getElementById, user_profile_id, ShadowRoot)
+  // snake_case, camelCase, PascalCase, or AcronymPascalCase code identifiers
+  // (e.g., getElementById, user_profile_id, ShadowRoot, CSVEditor, JSONParser, URLSearchParams;
+  // requires >=3 leading capitals before lowercase so 2-cap Shift-hold typos like WEe/TRhe/SDo/DSo still heal)
   /\b[a-z]+[A-Z][A-Za-z0-9]*\b/g,
   /\b[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*\b/g,
+  /\b[A-Z]{2,}[A-Z][a-z][A-Za-z0-9]*\b/g,
   /\b[A-Za-z0-9]+_[A-Za-z0-9_]+\b/g,
+  // CLI double-dash flags (e.g., --save-baseline, --core-dist, --limit)
+  /(?<=^|[\s([{"'])--[a-zA-Z][a-zA-Z0-9-]*/g,
   // Semantic & single-number version strings (e.g., v1, v2, v1.3, v1.4.0, v2.0.1-beta)
   /\bv\d+(?:\.\d+)*(?:-[A-Za-z0-9.]+)?\b/gi,
   // Decade plurals (e.g., '80s, '90s) so apostrophe-number spans never leave a naked "s"

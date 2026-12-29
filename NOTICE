@@ -4,6 +4,12 @@ Copyright 2026 Brian (@BrianV1981) — A.I.M. Ecosystem
 This product includes software developed by Brian (@BrianV1981) as part of
 the A.I.M. Ecosystem (https://github.com/BrianV1981/aim-ecosystem).
 
+Third-Party Notices:
+- Compact offline English unigram/bigram frequency tables in
+  packages/core/src/offlineLmData.ts are derived from Peter Norvig's public
+  Google Web Trillion Word Corpus frequency lists (count_1w.txt, count_2w.txt,
+  MIT License, https://norvig.com/ngrams/).
+
 Trademarks: "A.I.M.", "AIM Grammar", "A.I.M. Ecosystem", and associated brand
 icons/artwork are not licensed under the Apache License, Version 2.0 (see
 Section 6 of the LICENSE file). Derivative works must use distinct branding

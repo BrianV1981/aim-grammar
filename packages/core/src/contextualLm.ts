@@ -1,10 +1,21 @@
+import {
+  OFFLINE_LM_BIGRAMS_B64,
+  OFFLINE_LM_BIGRAM_COUNT,
+  OFFLINE_LM_UNIGRAMS,
+  OFFLINE_LM_UNIGRAM_COUNT,
+  OFFLINE_LM_ZIPF_CUTOFFS,
+  OFFLINE_LM_ZIPF_THRESHOLDS,
+} from './offlineLmData.js';
+
 /**
  * Compact 100% offline Gboard-style English unigram + bigram/trigram contextual
  * language model scorer (< 1ms per token, 0 B WAN).
  *
- * Uses a 3-tier Zipf word-frequency prior, high-frequency English bigrams & trigrams,
- * standard English contractions, ungrammatical split guards, and syntactic/morphological
- * backoff frames across `(prev2, prev1, next1, next2)`.
+ * Backed by a 30,000-word quantized Zipf unigram lexicon + 50,000 delta-varint
+ * quantized English bigrams (~185 KB gzipped, ~250 KB runtime typed-array RAM,
+ * O(log N) binary-search lookups in <0.001ms), layered with curated contractions,
+ * high-signal trigrams, ungrammatical split guards, and syntactic backoff frames
+ * across `(prev2, prev1, next1, next2)`.
  */
 
 export interface ContextWindow {
@@ -131,16 +142,140 @@ for (const w of TIER3_WORDS.split(/\s+/)) if (w) WORD_TIER_MAP.set(w, 3);
 for (const w of TIER2_WORDS.split(/\s+/)) if (w) WORD_TIER_MAP.set(w, 2);
 for (const w of TIER1_WORDS.split(/\s+/)) if (w) WORD_TIER_MAP.set(w, 1);
 
-const HIGH_FREQUENCY_LEXICON_WORDS: readonly string[] = Array.from(
-  new Set([...WORD_TIER_MAP.keys(), ...STANDARD_CONTRACTIONS]),
-);
+// Lazy-decoded 30k unigram + 50k bigram offline LM state (decoded once in ~3ms, 0 external I/O)
+let lmLoaded = false;
+let unigramList: string[] = [];
+let unigramRankMap = new Map<string, number>();
+let bigramKeys = new Uint32Array(0);
+let bigramStrengths = new Uint8Array(0);
+let cachedHighFreqLexicon: readonly string[] | null = null;
 
+function decodeBase64ToBytes(b64: string): Uint8Array {
+  if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+    const buf = Buffer.from(b64, 'base64');
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  }
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
+}
+
+function ensureOfflineLmLoaded(): void {
+  if (lmLoaded) return;
+  lmLoaded = true;
+
+  unigramList = OFFLINE_LM_UNIGRAMS.split(' ');
+  unigramRankMap = new Map<string, number>();
+  for (let i = 0; i < unigramList.length; i++) {
+    unigramRankMap.set(unigramList[i], i);
+  }
+
+  const raw = decodeBase64ToBytes(OFFLINE_LM_BIGRAMS_B64);
+  const keys = new Uint32Array(OFFLINE_LM_BIGRAM_COUNT);
+  const strengths = new Uint8Array(OFFLINE_LM_BIGRAM_COUNT);
+
+  let pos = 0;
+  let outIdx = 0;
+  let prevKey = 0;
+  while (pos < raw.length && outIdx < OFFLINE_LM_BIGRAM_COUNT) {
+    let val = 0;
+    let mult = 1;
+    let byte = 0;
+    do {
+      byte = raw[pos++];
+      val += (byte & 0x7f) * mult;
+      mult *= 128;
+    } while (byte >= 0x80 && pos < raw.length);
+
+    const q = val % 8;
+    const delta = (val - q) / 8;
+    prevKey += delta;
+    keys[outIdx] = prevKey >>> 0;
+    strengths[outIdx] = q;
+    outIdx++;
+  }
+
+  bigramKeys = outIdx === OFFLINE_LM_BIGRAM_COUNT ? keys : keys.subarray(0, outIdx);
+  bigramStrengths = outIdx === OFFLINE_LM_BIGRAM_COUNT ? strengths : strengths.subarray(0, outIdx);
+}
+
+export function getOfflineLmStats(): { unigrams: number; bigrams: number } {
+  ensureOfflineLmLoaded();
+  return { unigrams: unigramList.length, bigrams: bigramKeys.length };
+}
+
+/**
+ * Returns the 0-based frequency rank in the 30,000-word offline lexicon, or -1 if absent.
+ */
+export function getWordFrequencyRank(word: string): number {
+  ensureOfflineLmLoaded();
+  const rank = unigramRankMap.get(word.toLowerCase());
+  return rank === undefined ? -1 : rank;
+}
+
+/**
+ * Returns the quantized Zipf score (3.25..7.25) for a word in the 30,000-word offline LM,
+ * or 0 if outside the vocabulary.
+ */
+export function getWordZipfScore(word: string): number {
+  const rank = getWordFrequencyRank(word);
+  if (rank < 0) return 0;
+  for (let i = 0; i < OFFLINE_LM_ZIPF_CUTOFFS.length; i++) {
+    if (rank <= OFFLINE_LM_ZIPF_CUTOFFS[i]) {
+      return OFFLINE_LM_ZIPF_THRESHOLDS[i];
+    }
+  }
+  return 3.25;
+}
+
+/**
+ * Binary-searches the 50,000-entry quantized bigram table in O(log N) (<0.001ms).
+ * Returns quantized strength 1..7 if present, or 0 if absent.
+ */
+export function getOfflineBigramStrength(w1: string, w2: string): number {
+  ensureOfflineLmLoaded();
+  const id1 = unigramRankMap.get(w1.toLowerCase());
+  if (id1 === undefined) return 0;
+  const id2 = unigramRankMap.get(w2.toLowerCase());
+  if (id2 === undefined) return 0;
+  const target = ((id1 << 15) | id2) >>> 0;
+
+  let lo = 0;
+  let hi = bigramKeys.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const midKey = bigramKeys[mid];
+    if (midKey === target) return bigramStrengths[mid];
+    if (midKey < target) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return 0;
+}
+
+/**
+ * Returns the high-frequency English augmentation lexicon (~3,650 top unigrams + curated
+ * contractions & writing vocabulary) for fast O(1)-bucket candidate augmentation.
+ */
 export function getHighFrequencyLexiconWords(): readonly string[] {
-  return HIGH_FREQUENCY_LEXICON_WORDS;
+  if (!cachedHighFreqLexicon) {
+    ensureOfflineLmLoaded();
+    const topAugment = unigramList.slice(0, 3500);
+    cachedHighFreqLexicon = Array.from(
+      new Set([...WORD_TIER_MAP.keys(), ...STANDARD_CONTRACTIONS, ...topAugment]),
+    );
+  }
+  return cachedHighFreqLexicon;
 }
 
 export function isCommonEnglishBigram(bigram: string): boolean {
-  return COMMON_BIGRAMS.has(bigram.toLowerCase());
+  const lower = bigram.toLowerCase();
+  if (COMMON_BIGRAMS.has(lower)) return true;
+  const space = lower.indexOf(' ');
+  if (space <= 0 || lower.indexOf(' ', space + 1) !== -1) return false;
+  return getOfflineBigramStrength(lower.slice(0, space), lower.slice(space + 1)) >= 2;
 }
 
 export function getWordFrequencyTier(word: string): number {
@@ -148,11 +283,22 @@ export function getWordFrequencyTier(word: string): number {
 }
 
 export function getUnigramBonus(word: string): number {
-  const tier = getWordFrequencyTier(word);
-  if (tier === 1) return -0.56;
-  if (tier === 2) return -0.42;
-  if (tier === 3) return -0.28;
-  return 0;
+  const lower = word.toLowerCase();
+  const curatedTier = WORD_TIER_MAP.get(lower) ?? 0;
+  const curatedBonus =
+    curatedTier === 1 ? -0.56 : curatedTier === 2 ? -0.44 : curatedTier === 3 ? -0.3 : 0;
+
+  const rank = getWordFrequencyRank(lower);
+  let rankBonus = 0;
+  if (rank >= 0) {
+    if (rank <= 166) rankBonus = -0.56;
+    else if (rank <= 1362) rankBonus = -0.52 + ((rank - 166) / (1362 - 166)) * 0.1;
+    else if (rank <= 5925) rankBonus = -0.42 + ((rank - 1362) / (5925 - 1362)) * 0.14;
+    else if (rank <= 15000) rankBonus = -0.26 + ((rank - 5925) / (15000 - 5925)) * 0.12;
+    else rankBonus = -0.13 + ((rank - 15000) / Math.max(1, OFFLINE_LM_UNIGRAM_COUNT - 15000)) * 0.08;
+  }
+
+  return Math.min(curatedBonus, rankBonus);
 }
 
 // High-frequency everyday English bigrams (strongly boosted when adjacent to candidate)
@@ -300,6 +446,7 @@ export const IDIOMATIC_TWO_WORD_SPLITS = new Set<string>([
   'rather than', 'such as', 'for now', 'for sure', 'by now', 'to be', 'to do',
   'to go', 'to see', 'to get', 'in the', 'of the', 'on the', 'at the', 'to the',
   'for the', 'with the', 'from the', 'into the', 'all right', 'every day', 'some time',
+  'every week', 'every time', 'every month', 'every year', 'every morning', 'every night',
 ]);
 
 // Impossible / ungrammatical English bigrams used to catch bogus SplitWords candidates
@@ -447,10 +594,13 @@ export function scoreContextualCandidate(
     }
 
     // Strongly reward genuine high-frequency English 2-word idioms ("a lot", "be able", "thank you")
+    const internalStrength = parts.length === 2 ? getOfflineBigramStrength(parts[0], parts[1]) : 0;
     if (IDIOMATIC_TWO_WORD_SPLITS.has(cand)) {
       delta -= 0.9;
-    } else if (COMMON_BIGRAMS.has(cand)) {
+    } else if (COMMON_BIGRAMS.has(cand) || internalStrength >= 5) {
       delta -= 0.45;
+    } else if (internalStrength >= 3) {
+      delta -= 0.22;
     } else {
       // Non-idiomatic arbitrary split ("a count", "a dress", "me sage", "be for")
       delta += 0.55;
@@ -463,6 +613,9 @@ export function scoreContextualCandidate(
         delta += 1.45;
       } else if (COMMON_BIGRAMS.has(leftBg)) {
         delta -= 0.35;
+      } else {
+        const s = getOfflineBigramStrength(prev1, first);
+        if (s > 0) delta -= 0.1 + s * 0.04;
       }
       if (COMMON_TRIGRAMS.has(`${prev1} ${cand}`)) {
         delta -= 0.75;
@@ -474,6 +627,9 @@ export function scoreContextualCandidate(
         delta += 1.1;
       } else if (COMMON_BIGRAMS.has(rightBg)) {
         delta -= 0.35;
+      } else {
+        const s = getOfflineBigramStrength(last, next1);
+        if (s > 0) delta -= 0.1 + s * 0.04;
       }
       if (COMMON_TRIGRAMS.has(`${cand} ${next1}`)) {
         delta -= 0.75;
@@ -490,13 +646,18 @@ export function scoreContextualCandidate(
   if (next1 && next2 && COMMON_TRIGRAMS.has(`${cand} ${next1} ${next2}`)) trigramHits++;
   delta -= Math.min(2, trigramHits) * 0.72;
 
-  // 2. Exact Bigram scoring (left & right neighbors)
+  // 2. Exact Bigram scoring (left & right neighbors, backed by curated + 50,000 quantized bigrams)
   if (prev1) {
     const leftBg = `${prev1} ${cand}`;
     if (UNGRAMMATICAL_BIGRAMS.has(leftBg)) {
       delta += 0.85;
     } else if (COMMON_BIGRAMS.has(leftBg)) {
       delta -= 0.48;
+    } else {
+      const strength = getOfflineBigramStrength(prev1, cand);
+      if (strength > 0) {
+        delta -= 0.14 + strength * 0.05;
+      }
     }
   }
   if (next1) {
@@ -505,6 +666,11 @@ export function scoreContextualCandidate(
       delta += 0.85;
     } else if (COMMON_BIGRAMS.has(rightBg)) {
       delta -= 0.48;
+    } else {
+      const strength = getOfflineBigramStrength(cand, next1);
+      if (strength > 0) {
+        delta -= 0.14 + strength * 0.05;
+      }
     }
   }
 

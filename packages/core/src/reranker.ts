@@ -39,18 +39,84 @@ export function qwertyDistance(a: string, b: string): number {
  *   is 0.50; diagonal deletion ("seing"->"sing") costs 0.68 so it never beats dropped doubles.
  * - Adjacent letter transpositions ("accuont"->"account", "leraning"->"learning") cost 0.48.
  */
+// Reusable scratch rows for zero-allocation Damerau-Levenshtein DP on words up to 63 chars
+const DP_MAX_FAST = 64;
+const dpRow0 = new Float64Array(DP_MAX_FAST);
+const dpRow1 = new Float64Array(DP_MAX_FAST);
+const dpRow2 = new Float64Array(DP_MAX_FAST);
+
 export function keyboardWeightedDistance(source: string, target: string): number {
   const a = source.toLowerCase();
   const b = target.toLowerCase();
   const m = a.length;
   const n = b.length;
-  const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
-
-  for (let i = 0; i <= m; i++) dp[i][0] = i;
-  for (let j = 0; j <= n; j++) dp[0][j] = j;
 
   const isExactDroppedApostrophe = !a.includes("'") && b.includes("'") && b.replace(/'/g, '') === a;
   const isStandardContraction = !a.includes("'") && STANDARD_CONTRACTIONS.has(b);
+
+  if (n < DP_MAX_FAST) {
+    let prev2 = dpRow0;
+    let prev1 = dpRow1;
+    let curr = dpRow2;
+    for (let j = 0; j <= n; j++) prev1[j] = j;
+
+    for (let i = 1; i <= m; i++) {
+      curr[0] = i;
+      const charA = a[i - 1];
+      const prevA = i > 1 ? a[i - 2] : '';
+      const nextA = i < m ? a[i] : '';
+
+      let delCost = 1.0;
+      if ((prevA && prevA === charA) || (nextA && nextA === charA)) {
+        delCost = 0.45;
+      } else {
+        const dPrev = prevA ? qwertyDistance(charA, prevA) : 9;
+        const dNext = nextA ? qwertyDistance(charA, nextA) : 9;
+        const minNeighborDist = dPrev < dNext ? dPrev : dNext;
+        if (minNeighborDist <= 1.15) delCost = 0.5;
+        else if (minNeighborDist <= 1.45) delCost = 0.68;
+      }
+
+      for (let j = 1; j <= n; j++) {
+        const charB = b[j - 1];
+        let subCost = 0;
+        if (charA !== charB) {
+          const keyDist = qwertyDistance(charA, charB);
+          subCost = keyDist <= 1.15 ? 0.52 : keyDist <= 1.45 ? 0.62 : 1.0;
+        }
+
+        let insCost = 0.95;
+        const prevB = j > 1 ? b[j - 2] : '';
+        const nextB = j < n ? b[j] : '';
+        if (charB === "'" && (isExactDroppedApostrophe || isStandardContraction)) {
+          insCost = 0.25;
+        } else if ((prevB && prevB === charB) || (nextB && nextB === charB)) {
+          insCost = 0.42;
+        }
+
+        const delVal = prev1[j] + delCost;
+        const insVal = curr[j - 1] + insCost;
+        const subVal = prev1[j - 1] + subCost;
+        let best = delVal < insVal ? delVal : insVal;
+        if (subVal < best) best = subVal;
+
+        if (i > 1 && j > 1 && charA === b[j - 2] && prevA === charB) {
+          const transVal = prev2[j - 2] + 0.48;
+          if (transVal < best) best = transVal;
+        }
+        curr[j] = best;
+      }
+      const tmp = prev2;
+      prev2 = prev1;
+      prev1 = curr;
+      curr = tmp;
+    }
+    return prev1[n];
+  }
+
+  const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
 
   for (let i = 1; i <= m; i++) {
     for (let j = 1; j <= n; j++) {
@@ -63,7 +129,6 @@ export function keyboardWeightedDistance(source: string, target: string): number
         subCost = keyDist <= 1.15 ? 0.52 : keyDist <= 1.45 ? 0.62 : 1.0;
       }
 
-      // Deleting an extra fat-fingered key in source
       let delCost = 1.0;
       const prevA = i > 1 ? a[i - 2] : '';
       const nextA = i < m ? a[i] : '';
@@ -80,14 +145,12 @@ export function keyboardWeightedDistance(source: string, target: string): number
         }
       }
 
-      // Inserting a missing letter into source
       let insCost = 0.95;
       const prevB = j > 1 ? b[j - 2] : '';
       const nextB = j < n ? b[j] : '';
       if (charB === "'" && (isExactDroppedApostrophe || isStandardContraction)) {
         insCost = 0.25;
       } else if ((prevB && prevB === charB) || (nextB && nextB === charB)) {
-        // Dropped double letter (e->ee, t->tt, s->ss, c->cc, l->ll, p->pp, r->rr, o->oo)
         insCost = 0.42;
       }
 
@@ -97,7 +160,6 @@ export function keyboardWeightedDistance(source: string, target: string): number
         dp[i - 1][j - 1] + subCost,
       );
 
-      // Adjacent transposition (Damerau): "accuont" -> "account", "leraning" -> "learning", "shoudl" -> "should"
       if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
         dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 0.48);
       }
@@ -228,14 +290,20 @@ export function matchLeadingCapitalization(source: string, replacement: string):
   return replacement;
 }
 
-// Length-indexed high-frequency English lexicon for O(1)-bucket candidate augmentation
-// (recovers dropped-vowel / 1-edit words like "trned" -> "turned" that Harper omits).
-const LEXICON_BY_LENGTH = new Map<number, string[]>();
-for (const word of getHighFrequencyLexiconWords()) {
-  if (word.length < 3 || word.includes(' ')) continue;
-  const bucket = LEXICON_BY_LENGTH.get(word.length);
-  if (bucket) bucket.push(word);
-  else LEXICON_BY_LENGTH.set(word.length, [word]);
+// Lazy length-indexed high-frequency English lexicon (~3,650 top unigrams + contractions)
+// for O(1)-bucket candidate augmentation (recovers dropped-vowel / 1-edit words like "trned" -> "turned").
+let lexiconByLength: Map<number, string[]> | null = null;
+function getLexiconByLength(): Map<number, string[]> {
+  if (!lexiconByLength) {
+    lexiconByLength = new Map<number, string[]>();
+    for (const word of getHighFrequencyLexiconWords()) {
+      if (word.length < 3 || word.includes(' ')) continue;
+      const bucket = lexiconByLength.get(word.length);
+      if (bucket) bucket.push(word);
+      else lexiconByLength.set(word.length, [word]);
+    }
+  }
+  return lexiconByLength;
 }
 
 function sharesStartingCharacterOrTransposition(a: string, b: string): boolean {
@@ -269,9 +337,40 @@ const TWO_CHAR_DROP_TARGETS: Readonly<Record<string, readonly string[]>> = {
   fo: ['of'],
 };
 
+// High-frequency mobile thumb-typing & transposition slips that Harper omits or ranks behind
+// unrelated dictionary words (e.g. "tej" -> "the" instead of "tea", "maked" -> "made" not "make").
+const CURATED_THUMB_TYPO_TARGETS: Readonly<Record<string, readonly string[]>> = {
+  tej: ['the'],
+  tje: ['the'],
+  tge: ['the'],
+  teh: ['the'],
+  hte: ['the'],
+  yhe: ['the'],
+  taht: ['that'],
+  htat: ['that'],
+  thsi: ['this'],
+  tihs: ['this'],
+  adn: ['and'],
+  nad: ['and'],
+  yuo: ['you'],
+  oyu: ['you'],
+  wiht: ['with'],
+  wtih: ['with'],
+  woudl: ['would'],
+  shoudl: ['should'],
+  coudl: ['could'],
+  gonan: ['gonna'],
+  becuase: ['because'],
+  beacuse: ['because'],
+  recieve: ['receive'],
+  seperate: ['separate'],
+  maked: ['made'],
+};
+
 /**
  * Augments Harper's spelling suggestions with close high-frequency English words
- * (e.g. dropped-vowel words like "trned" -> "turned", "thnk" -> "think", "shld" -> "should")
+ * (e.g. dropped-vowel words like "trned" -> "turned", "thnk" -> "think", "shld" -> "should"),
+ * curated mobile thumb-typos ("tej" -> "the", "gonan" -> "gonna"),
  * and top 2-char dropped-letter targets ("nd" -> "and", "th" -> "the", "fr" -> "for")
  * that Harper's bounded candidate generator occasionally omits.
  */
@@ -287,7 +386,9 @@ export function augmentSpellingCandidates(
   const seen = new Set(existingSuggestions.map((s) => s.replacementText.toLowerCase()));
 
   if (lower.length === 2) {
-    const curated = TWO_CHAR_DROP_TARGETS[lower];
+    const curated = Object.hasOwn(TWO_CHAR_DROP_TARGETS, lower)
+      ? TWO_CHAR_DROP_TARGETS[lower]
+      : undefined;
     if (!curated) return existingSuggestions;
     const curatedSet = new Set(curated);
     // Normalize casing of any existing matching suggestion (e.g. Harper's "The" for lowercase "th" -> "the")
@@ -307,10 +408,26 @@ export function augmentSpellingCandidates(
     return augmented;
   }
 
+  const augmented = [...existingSuggestions];
+
+  // Inject curated thumb-typing targets (e.g. "tej" -> "the", "maked" -> "made")
+  const curatedThumb = Object.hasOwn(CURATED_THUMB_TYPO_TARGETS, lower)
+    ? CURATED_THUMB_TYPO_TARGETS[lower]
+    : undefined;
+  if (curatedThumb) {
+    for (const target of curatedThumb) {
+      if (seen.has(target)) continue;
+      const cased = matchLeadingCapitalization(clean, target);
+      augmented.unshift({ kind: 'replace', replacementText: cased, label: cased });
+      seen.add(target);
+    }
+  }
+
   const extras: Array<{ word: string; dist: number }> = [];
+  const byLen = getLexiconByLength();
 
   for (let len = Math.max(3, lower.length - 1); len <= lower.length + 2; len++) {
-    const bucket = LEXICON_BY_LENGTH.get(len);
+    const bucket = byLen.get(len);
     if (!bucket) continue;
     for (const candidate of bucket) {
       if (candidate === lower || seen.has(candidate)) continue;
@@ -325,10 +442,9 @@ export function augmentSpellingCandidates(
     }
   }
 
-  if (extras.length === 0) return existingSuggestions;
+  if (extras.length === 0) return augmented;
   extras.sort((a, b) => a.dist - b.dist || getUnigramBonus(a.word) - getUnigramBonus(b.word));
 
-  const augmented = [...existingSuggestions];
   for (const item of extras.slice(0, maxAdded)) {
     const cased = matchLeadingCapitalization(clean, item.word);
     augmented.push({ kind: 'replace', replacementText: cased, label: cased });
@@ -484,9 +600,18 @@ export function solveSpellingIssuesIteratively(
           score -= Math.min(1.35, 0.55 + (boostCount - 1) * 0.25);
         }
         // Favor top-frequency 3-char targets for curated 2-char drops ("nd"->"and", "th"->"the", "fr"->"for")
-        const twoCharTargets = TWO_CHAR_DROP_TARGETS[item.problemText.toLowerCase()];
-        if (twoCharTargets && twoCharTargets.includes(rep.toLowerCase())) {
+        const twoCharTargets = Object.hasOwn(TWO_CHAR_DROP_TARGETS, probKey)
+          ? TWO_CHAR_DROP_TARGETS[probKey]
+          : undefined;
+        if (twoCharTargets && twoCharTargets.includes(repKey)) {
           score -= 0.72;
+        }
+        // Favor curated mobile thumb-typing fixes ("tej"->"the", "gonan"->"gonna", "maked"->"made")
+        const thumbTargets = Object.hasOwn(CURATED_THUMB_TYPO_TARGETS, probKey)
+          ? CURATED_THUMB_TYPO_TARGETS[probKey]
+          : undefined;
+        if (thumbTargets && thumbTargets.includes(repKey)) {
+          score -= 1.35;
         }
         const contextDelta = scoreContextualCandidate(
           rep.toLowerCase(),
