@@ -15,6 +15,8 @@ const MASK_PATTERNS: RegExp[] = [
   /(?<=\])\(https?:\/\/[^)\s]+\)/g,
   // Bare URLs
   /\bhttps?:\/\/[^\s<>()]+/g,
+  // Bare domain / host names (e.g. api.openai.com, docs.github.com, example.org)
+  /(?<=^|[\s([{"'])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\.(?:com|org|net|io|ai|dev|app|gov|edu|co|uk|us|me|gg|xyz|cloud)\b/gi,
   // Email addresses
   /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
   // @handles and #hashtags (common on X, Slack, GitHub, Discord)

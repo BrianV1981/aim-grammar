@@ -218,4 +218,56 @@ describe('#76: Keyboard-Physics Healer, v1.6.0 Regressions & Personal Adaptive L
       await linter.dispose();
     }
   }, 15_000);
+
+  it('GRAM-026 & GRAM-027: prevents Object.prototype crashes/pollution and Wave-0/masking bulk-fix corruptions', async () => {
+    const linter = new AimLinter({ binary: binaryInlined, dialect: 'American' });
+    await linter.setup();
+    try {
+      // GRAM-026a: Object.prototype property names in prose never crash PersonalTypoMemory or suggestionBoosts
+      const protoProse =
+        'The class constructor overrides toString, valueOf, and hasOwnProperty on prototype chains.';
+      const protoIssues = await linter.lint(protoProse, {
+        personalReplacements: { florb: 'quarterly' },
+        suggestionBoosts: { wrd: { word: 2 } },
+      });
+      expect(Array.isArray(protoIssues)).toBe(true);
+
+      // GRAM-026b: importPersonalTypoProfile strips __proto__ / constructor / prototype keys without polluting Object.prototype
+      const hostileJson =
+        '{"version":1,"personalReplacements":{"__proto__":"pwn","constructor":"bad","prototype":"bad","okfix":"clean"},' +
+        '"suggestionBoosts":{"__proto__":{"polluted":9},"constructor":{"bad":5},"wrd":{"word":2}}}';
+      const imported = importPersonalTypoProfile(hostileJson, mergeSettings({}));
+      expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+      expect(Object.hasOwn(imported.settings.personalReplacements, '__proto__')).toBe(false);
+      expect(Object.hasOwn(imported.settings.personalReplacements, 'constructor')).toBe(false);
+      expect(imported.settings.personalReplacements.okfix).toBe('clean');
+      expect(Object.hasOwn(imported.settings.suggestionBoosts, '__proto__')).toBe(false);
+      expect(imported.settings.suggestionBoosts.wrd?.word).toBe(2);
+
+      // GRAM-027a: Wave-0 SpaceShift never inverts negations or mangles 1-transposition words
+      const cases: Array<[string, string]> = [
+        ['We can nto wait.', 'We can not wait.'],
+        ['Do nto touch.', 'Do not touch.'],
+        ['It si working well.', 'It is working well.'],
+        ['Part fo the plan.', 'Part of the plan.'],
+      ];
+      for (const [input, expected] of cases) {
+        const bulk = computeBulkFix(input, await linter.lint(input), 'safe');
+        expect(bulk.fixedText, `Failed on: ${input}`).toBe(expected);
+      }
+
+      // GRAM-027b: Sentence-initial masked possessive acronym does NOT capitalize the 2nd word
+      const crmSent = "CRM's pipeline in the '80s ran in 0.4s on v2.";
+      const crmBulk = computeBulkFix(crmSent, await linter.lint(crmSent), 'safe');
+      expect(crmBulk.fixedText).toBe(crmSent);
+
+      // GRAM-027c: Go/C# dotted calls & bare domains stay untouched while real prose missing-space dots still heal
+      const codeProse =
+        'Call time.Now or errors.New or strings.Join or os.Open. Use Task.Run and File.Open and Console.Write. Visit api.openai.com.';
+      const codeBulk = computeBulkFix(codeProse, await linter.lint(codeProse), 'safe');
+      expect(codeBulk.fixedText).toBe(codeProse);
+    } finally {
+      await linter.dispose();
+    }
+  }, 15_000);
 });

@@ -265,6 +265,8 @@ const TWO_CHAR_DROP_TARGETS: Readonly<Record<string, readonly string[]>> = {
   wi: ['with'],
   wh: ['who', 'why'],
   sh: ['she'],
+  si: ['is'],
+  fo: ['of'],
 };
 
 /**
@@ -467,8 +469,17 @@ export function solveSpellingIssuesIteratively(
           sug.kind === 'replace' ? { ...sug, replacementText: rep, label: rep } : sug;
         let score = scoreSpellingCandidate(item.problemText, rep, ctx, origIdx);
         // Apply user's local adaptive suggestion boost when they previously chose suggestion #2/#3
+        // GRAM-026: strictly check Object.hasOwn to prevent Object.prototype property collisions
+        const probKey = item.problemText.toLowerCase();
+        const repKey = rep.toLowerCase();
+        const probBoostMap =
+          personalBoosts && Object.hasOwn(personalBoosts, probKey)
+            ? personalBoosts[probKey]
+            : undefined;
         const boostCount =
-          personalBoosts?.[item.problemText.toLowerCase()]?.[rep.toLowerCase()] ?? 0;
+          probBoostMap && Object.hasOwn(probBoostMap, repKey) && typeof probBoostMap[repKey] === 'number'
+            ? probBoostMap[repKey]
+            : 0;
         if (boostCount > 0) {
           score -= Math.min(1.35, 0.55 + (boostCount - 1) * 0.25);
         }

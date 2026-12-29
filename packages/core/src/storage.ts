@@ -353,6 +353,26 @@ function sanitizeSiteLanguages(val: unknown): Record<string, SiteLanguagePrefere
   return out;
 }
 
+const UNSAFE_PROTOTYPE_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'tostring',
+  'valueof',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  'tolocalestring',
+]);
+
+/**
+ * Guards plain-object dictionary/boost maps against Object.prototype collisions
+ * and prototype-pollution payloads ("__proto__", "constructor", "prototype", "toString").
+ */
+export function isUnsafePrototypeKey(key: string): boolean {
+  return UNSAFE_PROTOTYPE_KEYS.has(key.trim().toLowerCase());
+}
+
 function sanitizePersonalReplacements(val: unknown): Record<string, string> {
   if (!val || typeof val !== 'object') return {};
   const out: Record<string, string> = {};
@@ -363,6 +383,7 @@ function sanitizePersonalReplacements(val: unknown): Record<string, string> {
     const key = k.trim().toLowerCase();
     const fix = v.trim();
     if (key.length < 1 || key.length > 64 || fix.length < 1 || fix.length > 96) continue;
+    if (isUnsafePrototypeKey(key) || isUnsafePrototypeKey(fix)) continue;
     if (key === fix.toLowerCase()) continue;
     out[key] = fix;
     count++;
@@ -377,13 +398,15 @@ function sanitizeSuggestionBoosts(val: unknown): Record<string, Record<string, n
   for (const [k, inner] of Object.entries(val as Record<string, unknown>)) {
     if (keys >= 1000) break;
     const key = k.trim().toLowerCase();
-    if (!key || key.length > 64 || !inner || typeof inner !== 'object') continue;
+    if (!key || key.length > 64 || isUnsafePrototypeKey(key) || !inner || typeof inner !== 'object') {
+      continue;
+    }
     const map: Record<string, number> = {};
     let entries = 0;
     for (const [cand, weight] of Object.entries(inner as Record<string, unknown>)) {
       if (entries >= 10) break;
       const cKey = cand.trim().toLowerCase();
-      if (!cKey || cKey.length > 96) continue;
+      if (!cKey || cKey.length > 96 || isUnsafePrototypeKey(cKey)) continue;
       if (typeof weight === 'number' && Number.isFinite(weight) && weight > 0) {
         map[cKey] = Math.min(20, Math.round(weight));
         entries++;
@@ -783,23 +806,24 @@ export function importPersonalTypoProfile(
     }
   }
 
-  const mergedReplacements = { ...currentSettings.personalReplacements };
+  const mergedReplacements = sanitizePersonalReplacements(currentSettings.personalReplacements);
   let addedReplacements = 0;
   for (const [k, v] of Object.entries(incomingReplacements)) {
-    if (mergedReplacements[k] !== v) {
+    if (isUnsafePrototypeKey(k)) continue;
+    if (!Object.hasOwn(mergedReplacements, k) || mergedReplacements[k] !== v) {
       mergedReplacements[k] = v;
       addedReplacements++;
     }
   }
 
-  const mergedBoosts: Record<string, Record<string, number>> = Object.fromEntries(
-    Object.entries(currentSettings.suggestionBoosts).map(([k, v]) => [k, { ...v }]),
-  );
+  const mergedBoosts = sanitizeSuggestionBoosts(currentSettings.suggestionBoosts);
   let addedBoosts = 0;
   for (const [k, map] of Object.entries(incomingBoosts)) {
-    if (!mergedBoosts[k]) mergedBoosts[k] = {};
+    if (isUnsafePrototypeKey(k)) continue;
+    if (!Object.hasOwn(mergedBoosts, k)) mergedBoosts[k] = {};
     for (const [cand, weight] of Object.entries(map)) {
-      const prev = mergedBoosts[k][cand] ?? 0;
+      if (isUnsafePrototypeKey(cand)) continue;
+      const prev = Object.hasOwn(mergedBoosts[k], cand) ? mergedBoosts[k][cand] : 0;
       const next = Math.min(20, Math.max(prev, weight));
       if (next > prev) {
         mergedBoosts[k][cand] = next;

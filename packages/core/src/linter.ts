@@ -652,6 +652,21 @@ export class AimLinter {
             continue;
           }
 
+          // Do-No-Harm guard (GRAM-027): if a sentence-initial token was masked to spaces
+          // (e.g. "CRM's pipeline...", "SSO tokens...", "v2 builds..."), Harper sees the 2nd word
+          // as sentence-opening and emits a false SentenceCapitalization lint. Suppress it.
+          if (
+            ruleId === 'SentenceCapitalization' &&
+            useMasking &&
+            maskedRanges.some((r) => {
+              if (r.end > span.start) return false;
+              const between = text.slice(r.end, span.start);
+              return !/[\n.!?]/.test(between) && between.trim() === '';
+            })
+          ) {
+            continue;
+          }
+
           // Respect user-opted dictionary/lexicon/cartridge casing (e.g. "wasm", "nerf", "dps")
           // and never auto-rewrite casual "Ok" / "ok" via OrthographicConsistency.
           if (
@@ -789,8 +804,11 @@ export class AimLinter {
       let m: RegExpExecArray | null;
       while ((m = wordRe.exec(maskedText)) !== null) {
         const rawTok = m[0];
-        const target = personalMap[rawTok.toLowerCase()];
-        if (!target || target.toLowerCase() === rawTok.toLowerCase()) continue;
+        const key = rawTok.toLowerCase();
+        // GRAM-026: strictly check own properties so "constructor"/"toString"/"valueOf" never resolve to Function
+        if (!Object.hasOwn(personalMap, key)) continue;
+        const target = personalMap[key];
+        if (typeof target !== 'string' || !target || target.toLowerCase() === key) continue;
         const span = { start: m.index, end: m.index + rawTok.length };
         if (useMasking && overlapsMaskedRange(span, maskedRanges)) continue;
         const cased =

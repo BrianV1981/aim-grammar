@@ -16,6 +16,7 @@ import {
   importUserData,
   isLocalOnlyAIProvider,
   isLocalOnlySystemOneProvider,
+  isUnsafePrototypeKey,
   lintWithMultilingualPack,
   lookupOfflineSlang,
   mergeSettings,
@@ -1036,12 +1037,20 @@ export async function handleExtensionRequest(
         ) {
           const probKey = request.issue.problemText.trim().toLowerCase();
           const repKey = request.replacementText.trim().toLowerCase();
-          if (probKey !== repKey) {
-            const nextBoosts = Object.fromEntries(
-              Object.entries(nextSettings.suggestionBoosts).map(([k, v]) => [k, { ...v }]),
-            );
-            if (!nextBoosts[probKey]) nextBoosts[probKey] = {};
-            nextBoosts[probKey][repKey] = Math.min(20, (nextBoosts[probKey][repKey] ?? 0) + 1);
+          if (
+            probKey !== repKey &&
+            !isUnsafePrototypeKey(probKey) &&
+            !isUnsafePrototypeKey(repKey)
+          ) {
+            const nextBoosts: Record<string, Record<string, number>> = {};
+            for (const [k, v] of Object.entries(nextSettings.suggestionBoosts)) {
+              if (!isUnsafePrototypeKey(k)) nextBoosts[k] = { ...v };
+            }
+            if (!Object.hasOwn(nextBoosts, probKey)) nextBoosts[probKey] = {};
+            const prevWeight = Object.hasOwn(nextBoosts[probKey], repKey)
+              ? nextBoosts[probKey][repKey]
+              : 0;
+            nextBoosts[probKey][repKey] = Math.min(20, prevWeight + 1);
             const start = Math.max(0, request.issue.span.start - 24);
             const end = Math.min(request.sourceText.length, request.issue.span.end + 24);
             const snippet = request.sourceText.slice(start, end).replace(/\s+/g, ' ').trim();
@@ -1083,7 +1092,13 @@ export async function handleExtensionRequest(
     case 'SAVE_PERSONAL_FIX': {
       const problemKey = request.problemText.trim().toLowerCase();
       const replacement = request.replacementText.trim();
-      if (!problemKey || !replacement || problemKey === replacement.toLowerCase()) {
+      if (
+        !problemKey ||
+        !replacement ||
+        problemKey === replacement.toLowerCase() ||
+        isUnsafePrototypeKey(problemKey) ||
+        isUnsafePrototypeKey(replacement)
+      ) {
         const current = await loadSettings();
         const localStatus = await getHydratedLocalStatus(current.ai.model);
         return { settings: toContentScriptSettings(current), localStatus };
@@ -1122,8 +1137,11 @@ export async function handleExtensionRequest(
       const target = request.problemText.trim().toLowerCase();
       const next = await withStorageLock(async () => {
         const current = await loadSettings();
+        if (isUnsafePrototypeKey(target)) return current;
         const nextReplacements = { ...current.personalReplacements };
-        delete nextReplacements[target];
+        if (Object.hasOwn(nextReplacements, target)) {
+          delete nextReplacements[target];
+        }
         return saveSettings({ ...current, personalReplacements: nextReplacements });
       });
       await broadcastSettings(next);

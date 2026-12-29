@@ -1079,6 +1079,23 @@ const KNOWN_FILE_EXTS_OR_TLDS = new Set([
   'com', 'org', 'net', 'io', 'ai', 'dev', 'app', 'gov', 'edu', 'co', 'uk', 'us', 'me',
 ]);
 
+// Genuine English sentence-opening words allowed after a missing-space period ("out.Depending",
+// "know.That", "done.However") while strictly excluding Go/C#/JS member calls ("time.Now",
+// "errors.New", "strings.Join", "os.Open", "Task.Run", "File.Open", "Console.Write").
+const SENTENCE_STARTER_AFTER_DOT = new Set([
+  'The', 'This', 'That', 'These', 'Those', 'There', 'They', 'Their', 'Then',
+  'When', 'Where', 'While', 'What', 'Why', 'Who', 'Which',
+  'However', 'Depending', 'Otherwise', 'Meanwhile', 'Instead', 'Therefore',
+  'Finally', 'First', 'Second', 'Next', 'After', 'Before', 'Once', 'Since',
+  'Because', 'Although', 'Unless', 'Until', 'Also', 'Still', 'Even', 'Just',
+  'Only', 'Most', 'Many', 'Some', 'Each', 'Every', 'Both', 'Neither', 'Either',
+  'Please', 'Here', 'Today', 'Tomorrow', 'Yesterday', 'Never', 'Always',
+  'Maybe', 'Perhaps', 'Actually', 'Basically', 'Overall', 'Generally', 'Usually',
+  'Normally', 'Currently', 'Recently', 'Unfortunately', 'Thankfully', 'Hopefully',
+  'Obviously', 'Clearly', 'Honestly', 'Personally', 'Ideally', 'Yes', 'Not',
+  'But', 'And', 'For', 'Our', 'Your', 'His', 'Her', 'Its', 'She', 'You',
+]);
+
 /**
  * Detects stray semicolons/commas embedded inside words, QWERTY `;`->`p`/`l`/`o` substitutions,
  * right-hand trailing `,m` rolls, and missing spaces after commas or sentence-ending periods:
@@ -1228,15 +1245,25 @@ export async function detectStrayPunctuationWords(
   }
 
   // Missing space after sentence-ending period before capitalized next sentence ("out.Depending", "know.That")
-  const dotRegex = /\b([A-Za-z]{2,})\.([A-Z][a-z]{1,})\b/g;
+  const dotRegex = /\b([A-Za-z]{3,})\.([A-Z][a-z]{2,})\b/g;
   while ((match = dotRegex.exec(maskedText)) !== null) {
     const start = match.index;
     const end = match.index + match[0].length;
     const prevChar = start > 0 ? maskedText[start - 1] : '';
     const nextChar = end < maskedText.length ? maskedText[end] : '';
-    if (prevChar === '.' || prevChar === '/' || nextChar === '.' || nextChar === '/') continue;
+    if (
+      prevChar === '.' ||
+      prevChar === '/' ||
+      nextChar === '.' ||
+      nextChar === '/' ||
+      nextChar === '('
+    ) {
+      continue;
+    }
     const left = match[1];
     const right = match[2];
+    // GRAM-027: only fire when `right` is a genuine English sentence opener (blocks time.Now, Task.Run, errors.New)
+    if (!SENTENCE_STARTER_AFTER_DOT.has(right)) continue;
     const leftLower = left.toLowerCase();
     const rightLower = right.toLowerCase();
     if (KNOWN_FILE_EXTS_OR_TLDS.has(leftLower) || KNOWN_FILE_EXTS_OR_TLDS.has(rightLower)) continue;
@@ -1316,9 +1343,11 @@ const SINGLE_CHAR_SPLIT_MERGE_TARGETS = new Set([
   'with', 'from', 'have', 'they', 'will', 'what', 'when', 'make', 'like', 'time', 'just',
 ]);
 
-// Common single-word typos that should be fixed in-place by SpellCheck rather than stealing a letter from neighbors
+// Common single-word typos & 1-transposition words that MUST be fixed in-place by SpellCheck
+// rather than stealing/shifting letters across word boundaries (GRAM-027: "can nto", "Do nto", "It si")
 const SPACE_SHIFT_SINGLE_WORD_SKIP = new Set([
   'teh', 'ahve', 'im', 'taht', 'thsi', 'wnat', 'amke', 'woudl', 'shoudl', 'craete',
+  'nto', 'adn', 'hte', 'yuo', 'cna', 'si', 'fo', 'ot', 'waht', 'fro', 'jsut', 'tihs', 'wiht',
 ]);
 
 /**
@@ -1396,7 +1425,8 @@ export async function detectSpaceShiftWords(
     const evaluatePair = async (aLower: string, bLower: string, allowFuzzyLeft: boolean) => {
       if (aLower.length === 0 || bLower.length === 0) return;
       if (aLower.length === 1 && aLower !== 'a' && aLower !== 'i') return;
-      if (bLower.length === 1 && bLower !== 'a' && bLower !== 'i') return;
+      // GRAM-027: never accept a 1-char lowercase 'i' tail as pronoun "I" (stops "It si" -> "Its I")
+      if (bLower.length === 1 && bLower !== 'a') return;
 
       const bRes = await suggestWord(bLower);
       if (!bRes.valid) return;
@@ -1412,6 +1442,8 @@ export async function detectSpaceShiftWords(
           aRes.topSuggestion &&
           !aRes.topSuggestion.includes(' ') &&
           !aRes.topSuggestion.includes("'") &&
+          // GRAM-027: fuzzy-left must NEVER collapse back to original `leftLower` (silently dropping shifted char!)
+          aRes.topSuggestion.toLowerCase() !== leftLower &&
           keyboardWeightedDistance(aLower, aRes.topSuggestion.toLowerCase()) <= 0.9
         ) {
           finalA = aRes.topSuggestion.toLowerCase();
@@ -1534,7 +1566,14 @@ export async function detectAccidentalSplitWords(
     // Skip capitalized proper nouns / Title Case (e.g. "New York", "Mac Book")
     if (right[0] >= 'A' && right[0] <= 'Z') continue;
     // Never glue dropped-apostrophe contractions onto the next word ("Im assuming" -> "I'm assuming", NOT "Imassuming")
-    if (DROPPED_APOSTROPHE_LEFT_WORDS.has(leftLower)) continue;
+    // and never glue common 1-transposition words onto neighbors ("can nto" -> "can not", NOT "canto")
+    if (
+      DROPPED_APOSTROPHE_LEFT_WORDS.has(leftLower) ||
+      SPACE_SHIFT_SINGLE_WORD_SKIP.has(leftLower) ||
+      SPACE_SHIFT_SINGLE_WORD_SKIP.has(rightLower)
+    ) {
+      continue;
+    }
 
     const pair = `${leftLower} ${rightLower}`;
     if (DO_NOT_JOIN_SPLIT_PAIRS.has(pair) || isCommonEnglishBigram(pair)) continue;

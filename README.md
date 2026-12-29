@@ -227,7 +227,7 @@ flowchart LR
 
 | Workspace | Path | Status |
 |---|---|---|
-| Core Engine | `packages/core` | Production (`v1.7.0`, Wheel-of-Fortune multi-pass solver + Keyboard-Physics `±1` Space-Shift & Stray Punctuation Healer + incremental paragraph-level linting + local Personal Typo Memory, 87 unit tests) |
+| Core Engine | `packages/core` | Production (`v1.7.0`, Wheel-of-Fortune multi-pass solver + Keyboard-Physics `±1` Space-Shift & Stray Punctuation Healer + incremental paragraph-level linting + local Personal Typo Memory, 88 unit tests) |
 | Chromium & Firefox MV3 Extension | `apps/extension` | Production (`v1.7.0`, `dist/`, `dist-firefox/` w/ AMO `data_collection_permissions`, inline Active-Learning popup + thicker 3px red underlines + local Personal Typo Profile JSON import/export, `.zip` & `.xpi` + Store Submission Kit, 59 unit tests + live Playwright smoke & 5-engine editor matrix E2E) |
 | VS Code Extension | `apps/vscode` | Packagable `.vsix` (`v1.7.0`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
 | Obsidian Plugin | `apps/obsidian` | Packagable production bundle (`v1.7.0`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |

@@ -1230,5 +1230,48 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       linted.issues.find((i) => i.problemText === 'zzzfix')?.suggestions[0]?.replacementText,
     ).toBe('resolved');
     expect(linted.issues.some((i) => i.problemText === 'mycustomterm')).toBe(false);
+
+    // GRAM-026: Unprivileged RECORD_SINGLE_FIX / SAVE_PERSONAL_FIX with __proto__/constructor must NOT pollute Object.prototype
+    await handleExtensionRequest(
+      {
+        type: 'RECORD_SINGLE_FIX',
+        issue: {
+          id: 'SpellCheck:0:9',
+          ruleId: 'SpellCheck',
+          lintKind: 'Spelling',
+          category: 'spelling',
+          severity: 'error',
+          span: { start: 0, end: 9 },
+          problemText: '__proto__',
+          message: 'Hostile payload',
+          suggestions: [
+            { kind: 'replace', replacementText: 'a', label: 'a' },
+            { kind: 'replace', replacementText: 'pollutedSwKey', label: 'pollutedSwKey' },
+          ],
+          safeForSpellingFix: true,
+          safeForBulkFix: true,
+          lesson: buildGrammarLesson('SpellCheck', 'Spelling', 'Spelling'),
+        },
+        replacementText: 'pollutedSwKey',
+        sourceText: '__proto__ test',
+        hostname: 'evil.example',
+        suggestionIndex: 1,
+      },
+      PAGE_SENDER,
+    );
+    await handleExtensionRequest(
+      {
+        type: 'SAVE_PERSONAL_FIX',
+        problemText: 'constructor',
+        replacementText: 'hacked',
+      },
+      PAGE_SENDER,
+    );
+    expect(({} as Record<string, unknown>).pollutedSwKey).toBeUndefined();
+    const afterProto = (await handleExtensionRequest(
+      { type: 'LINT_TEXT', text: 'The class constructor and toString method work cleanly.' },
+      PAGE_SENDER,
+    )) as { issues: GrammarIssue[] };
+    expect(Array.isArray(afterProto.issues)).toBe(true);
   }, 15_000);
 });
