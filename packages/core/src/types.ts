@@ -1,6 +1,7 @@
 export type CheckMode = 'fast' | 'tutor';
 
 export type FloatingBarPosition =
+  | 'inside_br'
   | 'auto'
   | 'bottom'
   | 'bottom_left'

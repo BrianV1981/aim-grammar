@@ -37,6 +37,7 @@ export interface SnapTargetSpec {
 }
 
 export const BAR_POSITION_LABELS: Record<FloatingBarPosition, string> = {
+  inside_br: 'Inside Bottom-Right (Grammarly Smart-Shrink)',
   auto: 'Smart Auto (Bottom-Right · Flips Above Toolbars)',
   bottom: 'Anchored Bottom-Right (Outer Composer)',
   bottom_left: 'Anchored Bottom-Left (Outer Composer)',
@@ -45,6 +46,22 @@ export const BAR_POSITION_LABELS: Record<FloatingBarPosition, string> = {
   corner_br: 'Fixed Screen Corner (Bottom-Right · Docked)',
   corner_bl: 'Fixed Screen Corner (Bottom-Left · Docked)',
 };
+
+/**
+ * Returns true when the last visible line of text extends into the bottom-right capsule zone
+ * inside `editorRect` (e.g., typing all the way to the right margin), signaling that the
+ * inside-bottom-right HUD should automatically shrink to a tiny unobtrusive status dot.
+ */
+export function isBottomRightTextCrowded(
+  editorRect: BoxRect,
+  lastCharRect: BoxRect | null | undefined,
+  capsuleWidth = 96,
+): boolean {
+  if (!lastCharRect) return false;
+  const inBottomBand = lastCharRect.bottom >= editorRect.bottom - 42;
+  const reachesRightZone = lastCharRect.right >= editorRect.right - capsuleWidth - 14;
+  return inBottomBand && reachesRightZone;
+}
 
 function toBoxRect(r: DOMRect | BoxRect): BoxRect {
   return {
@@ -181,12 +198,22 @@ export function computeFloatingBarCoords(
   editorRect: BoxRect,
   barSize: { width: number; height: number },
   viewport: ViewportSize,
-  positionMode: FloatingBarPosition = 'auto',
+  positionMode: FloatingBarPosition = 'inside_br',
   options?: FloatingBarLayoutOptions,
 ): { top: number; left: number; resolvedPlacement: Exclude<FloatingBarPosition, 'auto'> } {
   const anchorRect = options?.composerRect ?? editorRect;
   const maxLeft = Math.max(8, viewport.width - barSize.width - 8);
   const maxTop = Math.max(8, viewport.height - barSize.height - 8);
+
+  if (positionMode === 'inside_br') {
+    const insideTop = Math.max(editorRect.top + 2, editorRect.bottom - barSize.height - 4);
+    const insideLeft = Math.max(editorRect.left + 4, editorRect.right - barSize.width - 6);
+    return {
+      top: Math.max(8, Math.min(maxTop, insideTop)),
+      left: Math.max(8, Math.min(maxLeft, insideLeft)),
+      resolvedPlacement: 'inside_br',
+    };
+  }
 
   if (positionMode === 'corner_br') {
     return {
@@ -280,12 +307,13 @@ export function computeSnapTargets(
   composerRect?: BoxRect,
 ): SnapTargetSpec[] {
   const candidates: Array<{ position: Exclude<FloatingBarPosition, 'auto'>; label: string }> = [
+    { position: 'inside_br', label: 'Inside Box' },
     { position: 'above_left', label: 'Above Left' },
     { position: 'above', label: 'Above Right' },
     { position: 'bottom_left', label: 'Bottom Left' },
     { position: 'bottom', label: 'Bottom Right' },
-    { position: 'corner_bl', label: 'Screen Left' },
-    { position: 'corner_br', label: 'Screen Right' },
+    { position: 'corner_bl', label: 'Dock Left' },
+    { position: 'corner_br', label: 'Dock Right' },
   ];
 
   return candidates.map(({ position, label }) => {

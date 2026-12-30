@@ -649,6 +649,25 @@ export async function handleExtensionRequest(
       return { settings: next, ledger: await loadLedger() };
     }
 
+    case 'DISABLE_CURRENT_SITE': {
+      const senderUrl = sender.tab?.url ?? sender.url ?? '';
+      const host = normalizeDomain(senderUrl);
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        if (!host || isUnsafePrototypeKey(host)) return current;
+        if (current.siteFilterMode === 'allowlist') {
+          const allowedDomains = current.allowedDomains.filter((d) => normalizeDomain(d) !== host);
+          return saveSettings({ ...current, allowedDomains });
+        }
+        const exists = current.blockedDomains.some((d) => normalizeDomain(d) === host);
+        const blockedDomains = exists ? current.blockedDomains : [...current.blockedDomains, host];
+        return saveSettings({ ...current, blockedDomains });
+      });
+      await broadcastSettings(next);
+      const localStatus = await getHydratedLocalStatus(next.ai.model);
+      return { settings: toContentScriptSettings(next), localStatus };
+    }
+
     case 'SET_SITE_REGISTER': {
       const host = normalizeDomain(request.hostname);
       const next = await withStorageLock(async () => {

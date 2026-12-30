@@ -420,6 +420,20 @@ const overlay = new ShadowOverlay({
     toggleOverlayHidden();
   },
 
+  onDisableSite: async () => {
+    try {
+      const state = await sendRuntimeMessage({ type: 'DISABLE_CURRENT_SITE' });
+      settings = state.settings;
+      localStatus = state.localStatus;
+      activeIssues = [];
+      overlay.hideAll();
+      const host = normalizeDomain(window.location.hostname) || 'this site';
+      overlay.showToast(`AIM Grammar disabled on ${host} (re-enable anytime in Settings).`);
+    } catch (err) {
+      handleRuntimeError(err, 'Failed to disable site.');
+    }
+  },
+
   onChangeLanguage: async (language: SiteLanguagePreference) => {
     try {
       const state = await sendRuntimeMessage({
@@ -845,6 +859,7 @@ document.addEventListener('keydown', (e) => {
     overlay.closePopover();
     overlay.closeLookup();
     overlay.closeAiMenu();
+    overlay.closePowerMenu();
     return;
   }
 

@@ -219,10 +219,10 @@ describe('EGM Audit Regressions (@aim-grammar/core)', () => {
       ),
     ).toBe(false);
 
-    expect(DEFAULT_SETTINGS.floatingBarPosition).toBe('auto');
+    expect(DEFAULT_SETTINGS.floatingBarPosition).toBe('inside_br');
     expect(
-      mergeSettings({ floatingBarPosition: 'bogus' as unknown as 'auto' }).floatingBarPosition,
-    ).toBe('auto');
+      mergeSettings({ floatingBarPosition: 'bogus' as unknown as 'inside_br' }).floatingBarPosition,
+    ).toBe('inside_br');
     const above = mergeSettings({ floatingBarPosition: 'above' });
     expect(above.floatingBarPosition).toBe('above');
     expect(toContentScriptSettings(above).floatingBarPosition).toBe('above');

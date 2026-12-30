@@ -1,6 +1,6 @@
 {
   "name": "@aim-grammar/core",
-  "version": "1.8.2",
+  "version": "1.9.0",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,

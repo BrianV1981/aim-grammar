@@ -676,13 +676,14 @@ function updateLiveHudPreview(
   const bar = el<HTMLDivElement>('live-preview-bar');
   const counts = el<HTMLSpanElement>('live-preview-counts');
   const topSlot = document.getElementById('live-preview-top-slot');
+  const insideSlot = document.getElementById('live-preview-inside-slot');
   const bottomSlot = document.getElementById('live-preview-bottom-slot');
   const cornerSlot = document.getElementById('live-preview-corner-slot');
   const caption = document.getElementById('live-preview-caption');
   const modeBadge = document.getElementById('live-preview-mode');
   if (!bar || !counts) return;
 
-  const pos = settings.floatingBarPosition || 'auto';
+  const pos = settings.floatingBarPosition || 'inside_br';
   const showBadge = settings.showFloatingBadge !== false;
   const density = settings.hudDensity || 'badge';
   const transparentBg = Boolean(settings.hudTransparentBg || density === 'stealth');
@@ -702,13 +703,20 @@ function updateLiveHudPreview(
     modeBadge.textContent = settings.mode === 'tutor' ? 'Tutor' : 'Fast';
   }
 
-  if (topSlot && bottomSlot && cornerSlot) {
+  if (topSlot && insideSlot && bottomSlot && cornerSlot) {
+    const useInside = pos === 'inside_br';
     const useTop = pos === 'above' || pos === 'above_left' || pos === 'auto';
     const useCorner = pos === 'corner_br' || pos === 'corner_bl';
-    const targetSlot = useCorner ? cornerSlot : useTop ? topSlot : bottomSlot;
+    const targetSlot = useInside
+      ? insideSlot
+      : useCorner
+        ? cornerSlot
+        : useTop
+          ? topSlot
+          : bottomSlot;
 
     cornerSlot.style.display = useCorner ? 'flex' : 'none';
-    for (const slot of [topSlot, bottomSlot, cornerSlot]) {
+    for (const slot of [topSlot, insideSlot, bottomSlot, cornerSlot]) {
       slot.classList.remove('align-left', 'align-right');
       slot.classList.add(isLeft ? 'align-left' : 'align-right');
     }
@@ -720,6 +728,9 @@ function updateLiveHudPreview(
   if (caption) {
     if (!showBadge) {
       caption.textContent = 'Floating Action Pill is hidden — underlines & hover popovers remain active';
+    } else if (pos === 'inside_br') {
+      caption.textContent =
+        'Inside Bottom-Right (Default): sits inside the text box above toolbars · auto-shrinks to a tiny dot when text crowds the corner (hover to reveal ⏻ & 👁)';
     } else if (pos === 'auto') {
       caption.textContent =
         'Smart Auto: bottom-right on clean boxes · detects this emoji/send toolbar & flips Above Top-Right';

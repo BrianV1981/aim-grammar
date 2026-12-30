@@ -477,55 +477,58 @@
       border-color: rgba(var(--accent-rgb), 0.42) !important;
       box-shadow: var(--shadow-float) !important;
     }
-    .preview-badge-orb {
+    .preview-capsule-only,
+    .preview-hover-ctrl {
       display: none;
+    }
+    .preview-icon-circle {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 28px;
-      height: 28px;
+      font-size: 11px;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-hairline);
+    }
+    .preview-icon-circle.spark {
+      background: rgba(var(--accent-rgb), 0.16);
+      border-color: rgba(var(--accent-rgb), 0.36);
+      color: var(--accent);
+    }
+    .preview-count-badge {
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
       border-radius: 999px;
       background: var(--danger);
       color: #ffffff;
       font-family: var(--font-mono);
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 800;
-      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.45);
-    }
-    .preview-bar[data-density="badge"] {
-      width: 28px;
-      height: 28px;
-      padding: 0;
-      gap: 0;
+      display: inline-flex;
+      align-items: center;
       justify-content: center;
-      border-color: transparent;
-      background: transparent;
-      box-shadow: none;
+      box-shadow: 0 3px 10px rgba(239, 68, 68, 0.4);
     }
-    .preview-bar[data-density="badge"] > *:not(.preview-badge-orb) {
-      display: none;
-    }
-    .preview-bar[data-density="badge"] .preview-badge-orb {
-      display: inline-flex;
-    }
-    .preview-bar[data-density="badge"]:hover {
-      width: auto;
-      height: auto;
-      padding: 6px 10px;
-      gap: 6px;
-    }
-    .preview-bar[data-density="badge"]:hover > *:not(.preview-badge-orb) {
-      display: inline-flex;
-    }
-    .preview-bar[data-density="badge"]:hover .preview-badge-orb {
-      display: none;
-    }
+    .preview-bar[data-density="badge"],
     .preview-bar[data-density="compact"] {
-      padding: 4px 8px;
+      padding: 3px 6px;
       gap: 4px;
-      font-size: 10px;
     }
-    .preview-bar[data-density="compact"] .preview-tag {
+    .preview-bar[data-density="badge"] .preview-std-ctrl,
+    .preview-bar[data-density="compact"] .preview-std-ctrl {
       display: none;
+    }
+    .preview-bar[data-density="badge"] .preview-capsule-only,
+    .preview-bar[data-density="compact"] .preview-capsule-only {
+      display: inline-flex;
+    }
+    .preview-bar[data-density="badge"]:hover .preview-hover-ctrl,
+    .preview-bar[data-density="compact"]:hover .preview-hover-ctrl {
+      display: inline-flex;
     }
     .preview-bar[data-transparent-bg="true"] {
       background: transparent;
@@ -1107,28 +1110,32 @@
                   <div class="preview-sentence">
                     We <span class="preview-typo">shoudl</span> ship this update <span class="preview-grammar">sooner then</span> expected so everyone gets local-first grammar checks.
                   </div>
+                  <div class="preview-slot align-right" id="live-preview-inside-slot">
+                    <div class="preview-bar" id="live-preview-bar" data-density="badge" data-transparent-bg="false" data-quiet-dot="false">
+                      <span style="opacity: 0.6; font-size: 10px; cursor: grab;" title="Always-available Drag-to-Dock handle">⋮⋮</span>
+                      <span class="preview-icon-circle preview-hover-ctrl" title="Power menu: Pause or disable on site">⏻</span>
+                      <span class="preview-icon-circle preview-hover-ctrl" title="Quick-Hide overlay (Alt+Shift+H)">👁</span>
+                      <span class="preview-icon-circle spark preview-capsule-only" title="Smart Fix &amp; AI">✨</span>
+                      <span class="preview-count-badge preview-capsule-only" title="2 issues — click to fix">2</span>
+                      <span class="pulse-led preview-std-ctrl"></span>
+                      <span class="preview-std-ctrl" id="live-preview-counts" style="color: var(--text-secondary);">1 typo · 1 grammar</span>
+                      <span class="preview-tag preview-std-ctrl">WebGPU</span>
+                      <span class="preview-btn-pill preview-std-ctrl">Fix Safe (2)</span>
+                      <span class="preview-btn-ghost preview-secondary preview-std-ctrl" id="live-preview-mode">Fast</span>
+                      <span class="preview-btn-ghost preview-secondary preview-std-ctrl">✨ Smart Fix</span>
+                      <span class="preview-btn-ghost preview-std-ctrl" title="Eyeball Quick-Hide (Alt+Shift+H)">👁</span>
+                    </div>
+                  </div>
                   <div class="preview-composer-toolbar" aria-hidden="true">
                     <span class="preview-toolbar-icons"><span>😊</span><span>📎</span><span>GIF</span></span>
                     <span class="preview-send-chip">Send ➤</span>
                   </div>
                 </div>
-                <div class="preview-slot align-right" id="live-preview-bottom-slot">
-                  <div class="preview-bar" id="live-preview-bar" data-density="badge" data-transparent-bg="false" data-quiet-dot="false">
-                    <span class="preview-badge-orb" id="live-preview-orb" title="Hover to expand Grammarly-style circular badge">2</span>
-                    <span style="opacity: 0.45; font-size: 10px;" title="Drag-to-snap handle">⋮⋮</span>
-                    <span class="pulse-led"></span>
-                    <span id="live-preview-counts" style="color: var(--text-secondary);">1 typo · 1 grammar</span>
-                    <span class="preview-tag">WebGPU</span>
-                    <span class="preview-btn-pill">Fix Safe (2)</span>
-                    <span class="preview-btn-ghost preview-secondary" id="live-preview-mode">Fast</span>
-                    <span class="preview-btn-ghost preview-secondary">✨ Smart Fix</span>
-                    <span class="preview-btn-ghost" title="Eyeball Quick-Hide (Alt+Shift+H)">👁</span>
-                  </div>
-                </div>
+                <div class="preview-slot align-right" id="live-preview-bottom-slot"></div>
                 <div class="preview-slot align-right corner-dock" id="live-preview-corner-slot" style="display: none;"></div>
                 <div class="preview-caption">
-                  <span id="live-preview-caption">Smart Auto: prefers outer bottom-right · auto-flips above emoji/send toolbars</span>
-                  <span>Tip: drag ⋮⋮ on any site to snap &amp; save per domain</span>
+                  <span id="live-preview-caption">Inside Bottom-Right (Default): sits inside the text box above toolbars · auto-shrinks to a tiny dot if text crowds the corner</span>
+                  <span>Tip: grab ⋮⋮ anytime to dock to a fixed corner</span>
                 </div>
               </div>
             </div>
@@ -1159,8 +1166,9 @@
                   </span>
                   <div class="muted">Choose default HUD anchor (or drag ⋮⋮ on any site to override per domain)</div>
                 </div>
-                <select id="appearance-bar-position" style="width: 280px;">
-                  <option value="auto">Smart Auto (Default · Flips Above Toolbars)</option>
+                <select id="appearance-bar-position" style="width: 300px;">
+                  <option value="inside_br">Inside Bottom-Right (Default · Grammarly Smart-Shrink)</option>
+                  <option value="auto">Smart Auto (Outer Bottom-Right · Flips Above Toolbars)</option>
                   <option value="bottom">Anchored Bottom-Right (Outer Composer)</option>
                   <option value="bottom_left">Anchored Bottom-Left (Outer Composer)</option>
                   <option value="above">Above Editor (Top-Right)</option>
@@ -1184,10 +1192,10 @@
                   </span>
                   <div class="muted">Pick Circular Badge (Grammarly style), Standard, Compact, or Stealth</div>
                 </div>
-                <select id="appearance-hud-density" style="width: 280px;">
-                  <option value="badge">Circular Badge (Default · Grammarly Style)</option>
-                  <option value="standard">Standard (Full Pill)</option>
-                  <option value="compact">Compact (Slim)</option>
+                <select id="appearance-hud-density" style="width: 300px;">
+                  <option value="badge">Compact Capsule (Default · Grammarly Smart-Shrink)</option>
+                  <option value="compact">Compact Capsule (Always Expanded · Minimal)</option>
+                  <option value="standard">Standard (Full Action Bar)</option>
                   <option value="stealth">Stealth (Ghost Micro-Pill)</option>
                 </select>
               </div>

@@ -12,6 +12,7 @@ import {
   computeFloatingBarCoords,
   computeSnapTargets,
   findNearestSnapTarget,
+  isBottomRightTextCrowded,
   resolveAnchorContext,
 } from '../src/content/overlayPosition.js';
 import { ADMIN_ONLY_REQUEST_TYPES } from '../src/background/index.js';
@@ -160,6 +161,32 @@ describe('#84 v1.8.1 extension UX: Shadow DOM focus guard, inline Report Issue, 
     const barSize = { width: 220, height: 32 };
     const viewport = { width: 1280, height: 800 };
 
+    // 0. Inside Bottom-Right (Grammarly default): sits strictly inside editorRect above external toolbars
+    const insideBr = computeFloatingBarCoords(editorRect, barSize, viewport, 'inside_br', {
+      composerRect,
+    });
+    expect(insideBr).toEqual({
+      top: 380 - 32 - 4,
+      left: 700 - 220 - 6,
+      resolvedPlacement: 'inside_br',
+    });
+
+    // Smart-Shrink collision detection: short line is unobstructed, full-width bottom line crowds the corner
+    expect(
+      isBottomRightTextCrowded(
+        editorRect,
+        { top: 356, left: 200, right: 360, bottom: 374, width: 160, height: 18 },
+        96,
+      ),
+    ).toBe(false);
+    expect(
+      isBottomRightTextCrowded(
+        editorRect,
+        { top: 356, left: 660, right: 688, bottom: 374, width: 28, height: 18 },
+        96,
+      ),
+    ).toBe(true);
+
     // 1. Smart Auto on clear composer → bottom-right of outer composer (Grammarly muscle memory)
     const autoClear = computeFloatingBarCoords(editorRect, barSize, viewport, 'auto', {
       composerRect,
@@ -204,12 +231,13 @@ describe('#84 v1.8.1 extension UX: Shadow DOM focus guard, inline Report Issue, 
       resolvedPlacement: 'corner_bl',
     });
 
-    // 5. Drag-to-Snap generates 6 concrete targets and snaps to closest
+    // 5. Drag-to-Snap generates 7 concrete targets (including Inside Box) and snaps to closest
     const targets = computeSnapTargets(editorRect, barSize, viewport, composerRect);
-    expect(targets).toHaveLength(6);
+    expect(targets).toHaveLength(7);
     expect(findNearestSnapTarget({ x: 1200, y: 780 }, targets)?.position).toBe('corner_br');
     expect(findNearestSnapTarget({ x: 40, y: 780 }, targets)?.position).toBe('corner_bl');
     expect(findNearestSnapTarget({ x: 220, y: 250 }, targets)?.position).toBe('above_left');
+    expect(findNearestSnapTarget({ x: 590, y: 360 }, targets)?.position).toBe('inside_br');
   });
 
   it('resolveAnchorContext detects outer chat composer and bottom-docked emoji/send toolbar obstruction', () => {

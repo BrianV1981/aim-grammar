@@ -224,9 +224,10 @@ export const SHADOW_STYLES = `
   padding: 3px 7px;
   font-size: 10px;
 }
-.ag-bar[data-density="compact"] .ag-clarity-tag,
-.ag-bar[data-density="compact"] .ag-engine-tag {
-  display: none;
+.ag-bar[data-density="compact"] {
+  padding: 3px 5px;
+  gap: 4px;
+  font-size: 10px;
 }
 
 .ag-bar[data-transparent-bg="true"] {
@@ -246,91 +247,211 @@ export const SHADOW_STYLES = `
   -webkit-backdrop-filter: blur(16px);
 }
 
-.ag-bar[data-density="badge"] {
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
-  gap: 0;
-  justify-content: center;
+/* Ultra-Compact Grammarly-Style Capsule (badge default & compact mode) */
+.ag-crowded-dot,
+.ag-capsule-only {
+  display: none;
+}
+
+.ag-bar[data-density="badge"],
+.ag-bar[data-density="compact"] {
+  padding: 3px 5px;
+  gap: 4px;
   border-radius: 999px;
 }
+
+/* Hide full-bar standard controls in badge & compact modes so capsule stays Grammarly-compact */
+.ag-bar[data-density="badge"] .ag-std-ctrl,
+.ag-bar[data-density="compact"] .ag-std-ctrl {
+  display: none;
+}
+
+/* Always show drag handle, AIM icon, and count/check pill in unobstructed capsule */
 .ag-bar[data-density="badge"] .ag-drag-handle,
-.ag-bar[data-density="badge"] .ag-dot,
-.ag-bar[data-density="badge"] .ag-counts,
-.ag-bar[data-density="badge"] .ag-btn,
-.ag-bar[data-density="badge"] .ag-clarity-tag,
-.ag-bar[data-density="badge"] .ag-engine-tag {
-  display: none;
-}
-.ag-badge-orb {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  font-family: var(--ag-font-mono);
-  font-size: 11.5px;
-  font-weight: 800;
-  line-height: 1;
-  cursor: pointer;
-  user-select: none;
-  color: var(--ag-accent);
-  background: var(--ag-panel);
-  border: 1.5px solid var(--ag-border-accent);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 10px rgba(var(--ag-accent-rgb), 0.16);
-}
-.ag-badge-orb.has-errors {
-  background: var(--ag-danger);
-  border-color: var(--ag-danger);
-  color: #ffffff;
-  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.48);
-}
-.ag-badge-orb.has-warnings {
-  background: var(--ag-warn);
-  border-color: var(--ag-warn);
-  color: #09090b;
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.45);
-}
-.ag-bar[data-density="badge"] .ag-badge-orb {
+.ag-bar[data-density="compact"] .ag-drag-handle,
+.ag-bar[data-density="badge"] .ag-capsule-only,
+.ag-bar[data-density="compact"] .ag-capsule-only {
   display: inline-flex;
 }
-.ag-bar[data-density="badge"]:hover,
-.ag-bar[data-density="badge"]:focus-within,
-.ag-bar[data-density="badge"][data-menu-open="true"] {
-  width: auto;
-  min-width: 0;
-  height: auto;
-  padding: 4px 7px;
-  gap: 6px;
+
+/* Power (⏻) & Hide (👁) stay tucked until hover so unobstructed capsule is tiny (~78px) */
+.ag-bar[data-density="badge"] .ag-hover-ctrl,
+.ag-bar[data-density="compact"] .ag-hover-ctrl {
+  display: none;
+}
+.ag-bar[data-density="badge"]:hover .ag-hover-ctrl,
+.ag-bar[data-density="badge"]:focus-within .ag-hover-ctrl,
+.ag-bar[data-density="badge"][data-menu-open="true"] .ag-hover-ctrl,
+.ag-bar[data-density="compact"]:hover .ag-hover-ctrl,
+.ag-bar[data-density="compact"]:focus-within .ag-hover-ctrl,
+.ag-bar[data-density="compact"][data-menu-open="true"] .ag-hover-ctrl {
+  display: inline-flex;
+}
+
+/* Smart-Shrink: when text crowds the bottom-right corner (or while typing), collapse to a tiny 13px dot */
+.ag-crowded-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ag-accent);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 10px rgba(var(--ag-accent-rgb), 0.7);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ag-crowded-dot.has-errors {
+  background: var(--ag-danger);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+}
+.ag-crowded-dot.has-warnings {
+  background: var(--ag-warn);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.8);
+}
+
+.ag-bar[data-density="badge"][data-text-crowded="true"],
+.ag-bar[data-density="compact"][data-text-crowded="true"] {
+  padding: 2px;
+  gap: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ag-bar[data-density="badge"][data-text-crowded="true"] > *:not(.ag-crowded-dot),
+.ag-bar[data-density="compact"][data-text-crowded="true"] > *:not(.ag-crowded-dot) {
+  display: none;
+}
+.ag-bar[data-density="badge"][data-text-crowded="true"] .ag-crowded-dot,
+.ag-bar[data-density="compact"][data-text-crowded="true"] .ag-crowded-dot {
+  display: inline-flex;
+}
+
+/* Hovering the tiny crowded dot smoothly expands left into the compact capsule (including drag handle!) */
+.ag-bar[data-density="badge"][data-text-crowded="true"]:hover,
+.ag-bar[data-density="badge"][data-text-crowded="true"]:focus-within,
+.ag-bar[data-density="badge"][data-text-crowded="true"][data-menu-open="true"],
+.ag-bar[data-density="compact"][data-text-crowded="true"]:hover,
+.ag-bar[data-density="compact"][data-text-crowded="true"]:focus-within,
+.ag-bar[data-density="compact"][data-text-crowded="true"][data-menu-open="true"] {
+  padding: 3px 5px;
+  gap: 4px;
   background: var(--ag-panel);
   border-color: var(--ag-border-accent);
   box-shadow: var(--ag-shadow);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
-.ag-bar[data-density="badge"]:hover .ag-badge-orb,
-.ag-bar[data-density="badge"]:focus-within .ag-badge-orb,
-.ag-bar[data-density="badge"][data-menu-open="true"] .ag-badge-orb {
+.ag-bar[data-density="badge"][data-text-crowded="true"]:hover .ag-crowded-dot,
+.ag-bar[data-density="badge"][data-text-crowded="true"]:focus-within .ag-crowded-dot,
+.ag-bar[data-density="badge"][data-text-crowded="true"][data-menu-open="true"] .ag-crowded-dot,
+.ag-bar[data-density="compact"][data-text-crowded="true"]:hover .ag-crowded-dot,
+.ag-bar[data-density="compact"][data-text-crowded="true"]:focus-within .ag-crowded-dot,
+.ag-bar[data-density="compact"][data-text-crowded="true"][data-menu-open="true"] .ag-crowded-dot {
   display: none;
 }
-.ag-bar[data-density="badge"]:hover .ag-drag-handle,
-.ag-bar[data-density="badge"]:hover .ag-dot,
-.ag-bar[data-density="badge"]:hover .ag-counts,
-.ag-bar[data-density="badge"]:hover .ag-btn,
-.ag-bar[data-density="badge"]:hover .ag-clarity-tag,
-.ag-bar[data-density="badge"]:hover .ag-engine-tag,
-.ag-bar[data-density="badge"]:focus-within .ag-drag-handle,
-.ag-bar[data-density="badge"]:focus-within .ag-dot,
-.ag-bar[data-density="badge"]:focus-within .ag-counts,
-.ag-bar[data-density="badge"]:focus-within .ag-btn,
-.ag-bar[data-density="badge"]:focus-within .ag-clarity-tag,
-.ag-bar[data-density="badge"]:focus-within .ag-engine-tag,
-.ag-bar[data-density="badge"][data-menu-open="true"] .ag-drag-handle,
-.ag-bar[data-density="badge"][data-menu-open="true"] .ag-dot,
-.ag-bar[data-density="badge"][data-menu-open="true"] .ag-counts,
-.ag-bar[data-density="badge"][data-menu-open="true"] .ag-btn {
+.ag-bar[data-density="badge"][data-text-crowded="true"]:hover .ag-drag-handle,
+.ag-bar[data-density="badge"][data-text-crowded="true"]:hover .ag-capsule-only,
+.ag-bar[data-density="badge"][data-text-crowded="true"]:hover .ag-hover-ctrl,
+.ag-bar[data-density="badge"][data-text-crowded="true"]:focus-within .ag-drag-handle,
+.ag-bar[data-density="badge"][data-text-crowded="true"]:focus-within .ag-capsule-only,
+.ag-bar[data-density="badge"][data-text-crowded="true"]:focus-within .ag-hover-ctrl,
+.ag-bar[data-density="badge"][data-text-crowded="true"][data-menu-open="true"] .ag-drag-handle,
+.ag-bar[data-density="badge"][data-text-crowded="true"][data-menu-open="true"] .ag-capsule-only,
+.ag-bar[data-density="badge"][data-text-crowded="true"][data-menu-open="true"] .ag-hover-ctrl,
+.ag-bar[data-density="compact"][data-text-crowded="true"]:hover .ag-drag-handle,
+.ag-bar[data-density="compact"][data-text-crowded="true"]:hover .ag-capsule-only,
+.ag-bar[data-density="compact"][data-text-crowded="true"]:hover .ag-hover-ctrl,
+.ag-bar[data-density="compact"][data-text-crowded="true"]:focus-within .ag-drag-handle,
+.ag-bar[data-density="compact"][data-text-crowded="true"]:focus-within .ag-capsule-only,
+.ag-bar[data-density="compact"][data-text-crowded="true"]:focus-within .ag-hover-ctrl,
+.ag-bar[data-density="compact"][data-text-crowded="true"][data-menu-open="true"] .ag-drag-handle,
+.ag-bar[data-density="compact"][data-text-crowded="true"][data-menu-open="true"] .ag-capsule-only,
+.ag-bar[data-density="compact"][data-text-crowded="true"][data-menu-open="true"] .ag-hover-ctrl {
   display: inline-flex;
+}
+
+.ag-icon-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ag-text-secondary);
+  cursor: pointer;
+  align-items: center;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+.ag-icon-btn:hover {
+  background: var(--ag-subtle-hover);
+  color: var(--ag-text);
+  border-color: var(--ag-border);
+}
+.ag-icon-btn.aim-spark {
+  background: rgba(var(--ag-accent-rgb), 0.16);
+  border-color: rgba(var(--ag-accent-rgb), 0.36);
+  color: var(--ag-accent);
+}
+.ag-icon-btn.aim-spark:hover {
+  background: var(--ag-accent);
+  color: var(--ag-accent-fg);
+}
+
+.ag-count-pill {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  justify-content: center;
+  align-items: center;
+  font-family: var(--ag-font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+.ag-count-pill.clean {
+  background: rgba(var(--ag-accent-rgb), 0.14);
+  border: 1px solid var(--ag-border-accent);
+  color: var(--ag-accent);
+  padding: 0;
+  width: 24px;
+}
+.ag-count-pill.has-warnings {
+  background: var(--ag-warn);
+  border-color: var(--ag-warn);
+  color: #09090b;
+}
+
+.ag-power-menu {
+  position: fixed;
+  pointer-events: auto;
+  width: 238px;
+  background: var(--ag-surface);
+  color: var(--ag-text);
+  border: 1px solid var(--ag-border-accent);
+  border-radius: 12px;
+  box-shadow: var(--ag-shadow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 10px;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+}
+.ag-power-title {
+  font-family: var(--ag-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ag-text);
+  margin-bottom: 2px;
+}
+.ag-power-btn-primary {
+  width: 100%;
+  justify-content: center;
+  padding: 6px 10px;
+  border-radius: 8px;
 }
 
 .ag-bar[data-density="stealth"] {

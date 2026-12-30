@@ -88,6 +88,7 @@ export const COLOR_THEMES: readonly ColorThemeSpec[] = [
 
 const VALID_MODES = new Set<CheckMode>(['fast', 'tutor']);
 const VALID_BAR_POSITIONS = new Set<FloatingBarPosition>([
+  'inside_br',
   'auto',
   'bottom',
   'bottom_left',
@@ -170,7 +171,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autoContextAI: false,
   syntaxMasking: true,
   showFloatingBadge: true,
-  floatingBarPosition: 'auto',
+  floatingBarPosition: 'inside_br',
   siteBarPositions: {},
   hudDensity: 'badge',
   hudScale: 100,

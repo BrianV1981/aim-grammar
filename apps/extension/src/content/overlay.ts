@@ -22,6 +22,7 @@ import {
   computeFloatingBarCoords,
   computeSnapTargets,
   findNearestSnapTarget,
+  isBottomRightTextCrowded,
   resolveAnchorContext,
   type ResolvedAnchorContext,
   type SnapTargetSpec,
@@ -45,6 +46,7 @@ export interface OverlayCallbacks {
   onDisableRule: (ruleId: string) => void;
   onToggleMode: (mode: CheckMode) => void;
   onToggleHidden: () => void;
+  onDisableSite?: () => Promise<void>;
   onChangeLanguage?: (lang: SiteLanguagePreference) => void;
   onOpenSettings: (tab?: 'appearance' | 'tutor' | 'ai' | 'prefs') => void;
   onRequestRewrite: (preset: RewritePreset) => Promise<void>;
@@ -72,6 +74,7 @@ export class ShadowOverlay {
   private popoverEl: HTMLDivElement;
   private lookupEl: HTMLDivElement;
   private aiMenuEl: HTMLDivElement;
+  private powerMenuEl: HTMLDivElement;
   private toastEl: HTMLDivElement;
 
   private activeIssue: GrammarIssue | null = null;
@@ -89,6 +92,7 @@ export class ShadowOverlay {
   private reportNoteDraft = '';
   private reportSubmitting = false;
   private aiMenuOpen = false;
+  private powerMenuOpen = false;
   private aiRewriteBusy = false;
   private draggingBar = false;
   private lastAnchorContext: ResolvedAnchorContext | null = null;
@@ -160,6 +164,10 @@ export class ShadowOverlay {
     this.aiMenuEl.className = 'ag-ai-menu';
     this.aiMenuEl.style.display = 'none';
 
+    this.powerMenuEl = document.createElement('div');
+    this.powerMenuEl.className = 'ag-power-menu';
+    this.powerMenuEl.style.display = 'none';
+
     this.lookupEl = document.createElement('div');
     this.lookupEl.className = 'ag-popover';
     this.lookupEl.style.display = 'none';
@@ -177,6 +185,7 @@ export class ShadowOverlay {
       this.popoverEl,
       this.lookupEl,
       this.aiMenuEl,
+      this.powerMenuEl,
       this.toastEl,
     );
     document.documentElement.appendChild(this.host);
@@ -204,6 +213,7 @@ export class ShadowOverlay {
     this.closePopover();
     this.closeLookup();
     this.closeAiMenu();
+    this.closePowerMenu();
   }
 
   closeLookup(): void {
@@ -499,6 +509,7 @@ export class ShadowOverlay {
     this.draggingBar = true;
     this.closePopover();
     this.closeAiMenu();
+    this.closePowerMenu();
     this.snapLayer.innerHTML = '';
     this.snapLayer.style.display = 'block';
 
@@ -602,7 +613,92 @@ export class ShadowOverlay {
   closeAiMenu(): void {
     this.aiMenuOpen = false;
     this.aiMenuEl.style.display = 'none';
-    this.barEl.setAttribute('data-menu-open', 'false');
+    this.barEl.setAttribute('data-menu-open', this.powerMenuOpen ? 'true' : 'false');
+  }
+
+  closePowerMenu(): void {
+    this.powerMenuOpen = false;
+    this.powerMenuEl.style.display = 'none';
+    this.barEl.setAttribute('data-menu-open', this.aiMenuOpen ? 'true' : 'false');
+  }
+
+  private openPowerMenu(): void {
+    this.closePopover();
+    this.closeAiMenu();
+    this.powerMenuOpen = true;
+    this.barEl.setAttribute('data-menu-open', 'true');
+    this.powerMenuEl.innerHTML = '';
+
+    const host = (typeof window !== 'undefined' && window.location?.hostname) || 'this site';
+    const title = document.createElement('div');
+    title.className = 'ag-power-title';
+    title.textContent = `Pause AIM Grammar on ${host}?`;
+    this.powerMenuEl.appendChild(title);
+
+    const hideTabBtn = document.createElement('button');
+    hideTabBtn.type = 'button';
+    hideTabBtn.className = 'ag-btn primary ag-power-btn-primary';
+    hideTabBtn.textContent = 'Hide for this session';
+    hideTabBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.closePowerMenu();
+      this.callbacks.onToggleHidden();
+    });
+    this.powerMenuEl.appendChild(hideTabBtn);
+
+    if (this.callbacks.onDisableSite) {
+      const disableSiteBtn = document.createElement('button');
+      disableSiteBtn.type = 'button';
+      disableSiteBtn.className = 'ag-btn ag-power-btn-primary';
+      disableSiteBtn.textContent = `Disable on ${host}`;
+      disableSiteBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closePowerMenu();
+        void this.callbacks.onDisableSite?.();
+      });
+      this.powerMenuEl.appendChild(disableSiteBtn);
+    }
+
+    const settingsBtn = document.createElement('button');
+    settingsBtn.type = 'button';
+    settingsBtn.className = 'ag-btn ag-power-btn-primary';
+    settingsBtn.textContent = 'Open HUD & AI Settings';
+    settingsBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.closePowerMenu();
+      this.callbacks.onOpenSettings('appearance');
+    });
+    this.powerMenuEl.appendChild(settingsBtn);
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'ag-link';
+    cancelBtn.style.alignSelf = 'center';
+    cancelBtn.textContent = "No, don't turn off";
+    cancelBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.closePowerMenu();
+    });
+    this.powerMenuEl.appendChild(cancelBtn);
+
+    const barRect = this.barEl.getBoundingClientRect();
+    this.powerMenuEl.style.display = 'flex';
+    const menuRect = this.powerMenuEl.getBoundingClientRect();
+    const spaceAbove = barRect.top - 12;
+    const top =
+      spaceAbove >= menuRect.height + 6
+        ? barRect.top - menuRect.height - 6
+        : Math.min(window.innerHeight - menuRect.height - 12, barRect.bottom + 6);
+    const left = Math.max(
+      12,
+      Math.min(window.innerWidth - menuRect.width - 12, barRect.right - menuRect.width),
+    );
+    this.powerMenuEl.style.top = `${Math.max(12, top)}px`;
+    this.powerMenuEl.style.left = `${left}px`;
   }
 
   render(
@@ -716,22 +812,56 @@ export class ShadowOverlay {
       Boolean(settings.quietMode) &&
       issues.length === 0 &&
       !this.aiRewriteBusy &&
-      !this.aiMenuOpen;
+      !this.aiMenuOpen &&
+      !this.powerMenuOpen;
     const quietDot =
       Boolean(settings.quietMode) &&
       issues.length > 0 &&
       !this.aiRewriteBusy &&
-      !this.aiMenuOpen;
+      !this.aiMenuOpen &&
+      !this.powerMenuOpen;
 
     if (quietCleanHide) {
       this.barEl.style.display = 'none';
       return;
     }
 
+    const activeMode = options.activeBarPosition || settings.floatingBarPosition || 'inside_br';
+    const editorText = getEditorText(editor);
+
+    // Smart-Shrink (Grammarly inside-bottom-right logic):
+    // When anchored inside the text box and the last typed line reaches the bottom-right capsule zone,
+    // automatically shrink to a tiny 12px status dot so we don't cover the user's text until hovered.
+    let textCrowded = false;
+    if (activeMode === 'inside_br' && (density === 'badge' || density === 'compact')) {
+      if (options.checking && issues.length === 0 && editorText.trim().length > 0) {
+        textCrowded = true;
+      } else {
+        const trimmedEnd = editorText.replace(/[ \t\r\n]+$/, '');
+        if (trimmedEnd.length > 0) {
+          const lastIdx = trimmedEnd.length - 1;
+          const [lastRects] = getAllSpanClientRects(editor, [{ start: lastIdx, end: lastIdx + 1 }]);
+          const lastRect = lastRects?.[lastRects.length - 1] ?? null;
+          const lastBox = lastRect
+            ? {
+                top: lastRect.top,
+                left: lastRect.left,
+                width: lastRect.width,
+                height: lastRect.height,
+                right: lastRect.left + lastRect.width,
+                bottom: lastRect.top + lastRect.height,
+              }
+            : null;
+          textCrowded = isBottomRightTextCrowded(editorRect, lastBox, 96);
+        }
+      }
+    }
+
     this.barEl.setAttribute('data-density', density);
     this.barEl.setAttribute('data-transparent-bg', transparentBg ? 'true' : 'false');
     this.barEl.setAttribute('data-quiet-dot', quietDot ? 'true' : 'false');
-    this.barEl.setAttribute('data-menu-open', this.aiMenuOpen ? 'true' : 'false');
+    this.barEl.setAttribute('data-text-crowded', textCrowded ? 'true' : 'false');
+    this.barEl.setAttribute('data-menu-open', this.aiMenuOpen || this.powerMenuOpen ? 'true' : 'false');
     this.barEl.style.setProperty('--ag-bar-scale', String(scalePct / 100));
     this.barEl.style.setProperty('--ag-bar-idle-opacity', String(idleOpacityPct / 100));
 
@@ -739,28 +869,43 @@ export class ShadowOverlay {
     const safeCount = issues.filter((i) => i.safeForBulkFix).length;
     const grammarCount = issues.length - spellingCount;
 
+    const localReadyOrOnline =
+      !settings.examSafeMode &&
+      settings.ai.provider === 'local_browser' &&
+      (!settings.offlineOnly || options.localStatus?.state === 'ready');
+    const chromeBuiltinAvailable =
+      !settings.examSafeMode && settings.ai.provider === 'chrome_builtin';
+    const configuredHttpAvailable =
+      !settings.examSafeMode &&
+      settings.ai.provider !== 'none' &&
+      settings.ai.provider !== 'local_browser' &&
+      settings.ai.provider !== 'chrome_builtin' &&
+      (!settings.offlineOnly || Boolean(settings.ai.isLocalLoopback));
+    const systemOneAvailable =
+      !settings.examSafeMode &&
+      Boolean(settings.systemOne?.provider) &&
+      settings.systemOne.provider !== 'none' &&
+      (!settings.offlineOnly || Boolean(settings.systemOne?.isLocalLoopback));
+    const aiAvailable = localReadyOrOnline || chromeBuiltinAvailable || configuredHttpAvailable;
+
     this.barEl.innerHTML = '';
 
-    // Grammarly-style circular badge orb (shown at rest when hudDensity === 'badge', expands on hover)
-    const badgeOrb = document.createElement('span');
-    badgeOrb.className = `ag-badge-orb ${spellingCount > 0 ? 'has-errors' : issues.length > 0 ? 'has-warnings' : ''}`;
-    if (issues.length > 0) {
-      badgeOrb.textContent = issues.length > 99 ? '99+' : String(issues.length);
-      badgeOrb.title = `${issues.length} issue${issues.length === 1 ? '' : 's'} — hover to fix`;
-    } else if (options.checking) {
-      badgeOrb.textContent = '·';
-      badgeOrb.title = 'Checking…';
-    } else {
-      badgeOrb.innerHTML =
-        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-      badgeOrb.title = 'AIM Grammar · Clean — hover for controls';
-    }
-    this.barEl.appendChild(badgeOrb);
+    // 1. Crowded-text / typing smart-shrink status dot (12px red/amber/green dot)
+    const crowdedDot = document.createElement('span');
+    crowdedDot.className = `ag-crowded-dot ${spellingCount > 0 ? 'has-errors' : issues.length > 0 ? 'has-warnings' : ''}`;
+    crowdedDot.title =
+      issues.length > 0
+        ? `${issues.length} issue${issues.length === 1 ? '' : 's'} — hover to expand or drag ⋮⋮ to dock`
+        : options.checking
+          ? 'Checking…'
+          : 'AIM Grammar · Clean — hover to expand or drag ⋮⋮ to dock';
+    this.barEl.appendChild(crowdedDot);
 
+    // 2. Always-present seamless Drag-to-Dock handle (⋮⋮)
     const dragHandle = document.createElement('button');
     dragHandle.type = 'button';
     dragHandle.className = 'ag-drag-handle';
-    dragHandle.title = 'Drag to snap HUD to another corner or edge (saved per site)';
+    dragHandle.title = 'Drag to dock HUD to any corner or edge (saved per site)';
     dragHandle.setAttribute('aria-label', 'Drag to reposition AIM Grammar HUD');
     dragHandle.innerHTML =
       '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.15"/><circle cx="7" cy="3" r="1.15"/><circle cx="3" cy="7" r="1.15"/><circle cx="7" cy="7" r="1.15"/><circle cx="3" cy="11" r="1.15"/><circle cx="7" cy="11" r="1.15"/></svg>';
@@ -769,11 +914,123 @@ export class ShadowOverlay {
     });
     this.barEl.appendChild(dragHandle);
 
+    // 3. Compact Power button (⏻) — hover-revealed in badge/compact (Grammarly parity: Pause/Disable/Settings)
+    const powerBtn = document.createElement('button');
+    powerBtn.type = 'button';
+    powerBtn.className = 'ag-icon-btn ag-power-btn ag-hover-ctrl';
+    powerBtn.title = 'Pause or disable AIM Grammar on this site';
+    powerBtn.setAttribute('aria-label', 'Pause or disable AIM Grammar');
+    powerBtn.innerHTML =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>';
+    powerBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.powerMenuOpen) {
+        this.closePowerMenu();
+      } else {
+        this.openPowerMenu();
+      }
+    });
+    this.barEl.appendChild(powerBtn);
+
+    // 4. Compact Hide button (👁) — hover-revealed in badge/compact, always shown in standard/stealth
+    const eyeBtn = document.createElement('button');
+    eyeBtn.type = 'button';
+    eyeBtn.className = 'ag-btn ag-eye-btn ag-hover-ctrl';
+    eyeBtn.innerHTML =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    eyeBtn.title = 'Hide overlay on this page (Alt+Shift+H)';
+    eyeBtn.setAttribute('aria-label', 'Hide AIM Grammar overlay');
+    eyeBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.closePowerMenu();
+      this.callbacks.onToggleHidden();
+    });
+    this.barEl.appendChild(eyeBtn);
+
+    // 5. Compact AIM Spark / G-equivalent Action Button (shown in unobstructed badge & compact capsule)
+    const capsuleAiBtn = document.createElement('button');
+    capsuleAiBtn.type = 'button';
+    capsuleAiBtn.className = 'ag-icon-btn aim-spark ag-capsule-only';
+    capsuleAiBtn.disabled = this.aiRewriteBusy;
+    capsuleAiBtn.title =
+      aiAvailable || systemOneAvailable
+        ? 'Smart Fix & AI Rewrites (Alt+Shift+A)'
+        : 'AIM Grammar Settings & Local AI';
+    capsuleAiBtn.setAttribute('aria-label', 'AIM Grammar Smart Fix and AI');
+    capsuleAiBtn.innerHTML =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>';
+    capsuleAiBtn.addEventListener('mousedown', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.aiRewriteBusy) return;
+      this.closePowerMenu();
+      if (aiAvailable && !settings.examSafeMode) {
+        if (this.aiMenuOpen) this.closeAiMenu();
+        else this.openAiMenu(settings);
+      } else if (systemOneAvailable) {
+        this.setBusy(true);
+        try {
+          await this.callbacks.onSmartFix();
+        } finally {
+          this.setBusy(false);
+        }
+      } else {
+        this.callbacks.onOpenSettings('appearance');
+      }
+    });
+    this.barEl.appendChild(capsuleAiBtn);
+
+    // 6. Compact Issue Count / Clean Checkmark Pill (badge & compact capsule — clicking fixes issues!)
+    const countPill = document.createElement('button');
+    countPill.type = 'button';
+    if (spellingCount > 0) {
+      countPill.className = 'ag-btn spelling ag-count-pill ag-capsule-only';
+      countPill.textContent = issues.length > 99 ? '99+' : String(issues.length);
+      countPill.title = `Fix ${spellingCount} typo${spellingCount === 1 ? '' : 's'} in 1 click (Alt+Shift+S)`;
+      countPill.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closePopover();
+        this.closePowerMenu();
+        this.callbacks.onBulkFix('spelling');
+      });
+    } else if (issues.length > 0) {
+      countPill.className = 'ag-btn ag-count-pill has-warnings ag-capsule-only';
+      countPill.textContent = issues.length > 99 ? '99+' : String(issues.length);
+      countPill.title =
+        safeCount > 0
+          ? `Fix ${safeCount} grammar/style issue${safeCount === 1 ? '' : 's'} in 1 click (Alt+Shift+F)`
+          : `${issues.length} suggestion${issues.length === 1 ? '' : 's'} — hover underlines to inspect`;
+      countPill.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closePopover();
+        this.closePowerMenu();
+        if (safeCount > 0) {
+          this.callbacks.onBulkFix('safe');
+        }
+      });
+    } else {
+      countPill.className = 'ag-count-pill clean ag-capsule-only';
+      countPill.title = 'AIM Grammar · Clean';
+      countPill.innerHTML =
+        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+      countPill.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.callbacks.onOpenSettings('appearance');
+      });
+    }
+    this.barEl.appendChild(countPill);
+
+    // 7. Standard / Stealth / Quiet full-bar elements (.ag-std-ctrl)
     const dot = document.createElement('span');
-    dot.className = `ag-dot ${spellingCount > 0 ? 'has-errors' : issues.length > 0 ? 'has-warnings' : ''}`;
+    dot.className = `ag-dot ag-std-ctrl ${spellingCount > 0 ? 'has-errors' : issues.length > 0 ? 'has-warnings' : ''}`;
 
     const counts = document.createElement('span');
-    counts.className = 'ag-counts';
+    counts.className = 'ag-counts ag-std-ctrl';
     if (quietDot) {
       counts.textContent = String(issues.length);
       counts.title = `${issues.length} issue${issues.length === 1 ? '' : 's'} — hover to fix`;
@@ -795,11 +1052,10 @@ export class ShadowOverlay {
     }
     this.barEl.append(dot, counts);
 
-    const editorText = getEditorText(editor);
     const stats = computeReadabilityStats(editorText);
     if (stats.words >= 8) {
       const clarity = document.createElement('span');
-      clarity.className = 'ag-clarity-tag';
+      clarity.className = 'ag-clarity-tag ag-std-ctrl';
       const tonePart =
         settings.showToneRadar && stats.tone !== 'Neutral' ? ` · ${stats.tone}` : '';
       const cadencePart =
@@ -819,38 +1075,19 @@ export class ShadowOverlay {
       this.barEl.appendChild(clarity);
     }
 
-    const localReadyOrOnline =
-      !settings.examSafeMode &&
-      settings.ai.provider === 'local_browser' &&
-      (!settings.offlineOnly || options.localStatus?.state === 'ready');
-    const chromeBuiltinAvailable =
-      !settings.examSafeMode && settings.ai.provider === 'chrome_builtin';
-    const configuredHttpAvailable =
-      !settings.examSafeMode &&
-      settings.ai.provider !== 'none' &&
-      settings.ai.provider !== 'local_browser' &&
-      settings.ai.provider !== 'chrome_builtin' &&
-      (!settings.offlineOnly || Boolean(settings.ai.isLocalLoopback));
-    const systemOneAvailable =
-      !settings.examSafeMode &&
-      Boolean(settings.systemOne?.provider) &&
-      settings.systemOne.provider !== 'none' &&
-      (!settings.offlineOnly || Boolean(settings.systemOne?.isLocalLoopback));
-    const aiAvailable = localReadyOrOnline || chromeBuiltinAvailable || configuredHttpAvailable;
-
     // Honest live active engine badge
     const engineTag = document.createElement('span');
     if (settings.examSafeMode) {
-      engineTag.className = 'ag-engine-tag ollama';
+      engineTag.className = 'ag-engine-tag ollama ag-std-ctrl';
       engineTag.textContent = 'Exam-Safe';
       engineTag.title = 'Academic Exam-Safe Lock: Tier 0 deterministic rules only · 0 generative AI · 0 B WAN';
     } else if (settings.ai.provider === 'chrome_builtin') {
-      engineTag.className = 'ag-engine-tag neural';
+      engineTag.className = 'ag-engine-tag neural ag-std-ctrl';
       engineTag.textContent = 'Gemini Nano';
       engineTag.title = 'Chrome Built-In On-Device AI (Gemini Nano)';
     } else if (settings.ai.provider === 'local_browser') {
       const st = options.localStatus;
-      engineTag.className = 'ag-engine-tag neural';
+      engineTag.className = 'ag-engine-tag neural ag-std-ctrl';
       if (st?.state === 'ready' && st.device === 'webgpu') {
         engineTag.textContent = 'WebGPU';
       } else if (st?.state === 'ready' && st.device === 'wasm') {
@@ -860,7 +1097,7 @@ export class ShadowOverlay {
       }
       engineTag.title = st?.message || `Built-In Browser Neural (${settings.ai.model})`;
     } else if (configuredHttpAvailable && settings.ai.isLocalLoopback) {
-      engineTag.className = 'ag-engine-tag ollama';
+      engineTag.className = 'ag-engine-tag ollama ag-std-ctrl';
       engineTag.textContent =
         settings.ai.provider === 'llama_cpp'
           ? 'llama.cpp'
@@ -871,7 +1108,7 @@ export class ShadowOverlay {
               : 'Local API';
       engineTag.title = `Local Loopback AI (${settings.ai.model}) · 0 B WAN`;
     } else if (configuredHttpAvailable) {
-      engineTag.className = 'ag-engine-tag cloud';
+      engineTag.className = 'ag-engine-tag cloud ag-std-ctrl';
       engineTag.textContent =
         settings.ai.provider === 'openai_compatible'
           ? 'API'
@@ -882,11 +1119,11 @@ export class ShadowOverlay {
               : settings.ai.provider;
       engineTag.title = `Configured AI (${settings.ai.model})`;
     } else if (systemOneAvailable) {
-      engineTag.className = 'ag-engine-tag ollama';
+      engineTag.className = 'ag-engine-tag ollama ag-std-ctrl';
       engineTag.textContent = 'System-1';
       engineTag.title = `System-1 Decision Router (${settings.systemOne.model})`;
     } else {
-      engineTag.className = 'ag-engine-tag';
+      engineTag.className = 'ag-engine-tag ag-std-ctrl';
       engineTag.textContent = 'Harper';
       engineTag.title = '100% Offline Harper WASM + Context Rules';
     }
@@ -894,7 +1131,7 @@ export class ShadowOverlay {
 
     if (spellingCount > 0) {
       const fixSpellingBtn = document.createElement('button');
-      fixSpellingBtn.className = 'ag-btn spelling';
+      fixSpellingBtn.className = 'ag-btn spelling ag-std-ctrl';
       fixSpellingBtn.textContent = `Fix ${spellingCount} Typo${spellingCount === 1 ? '' : 's'}`;
       fixSpellingBtn.title = 'Fix all misspellings in one click (Alt+Shift+S)';
       fixSpellingBtn.addEventListener('mousedown', (e) => {
@@ -908,7 +1145,7 @@ export class ShadowOverlay {
 
     if (safeCount > spellingCount) {
       const fixSafeBtn = document.createElement('button');
-      fixSafeBtn.className = 'ag-btn primary';
+      fixSafeBtn.className = 'ag-btn primary ag-std-ctrl';
       fixSafeBtn.textContent = `Fix Safe (${safeCount})`;
       fixSafeBtn.title = 'Fix all high-confidence spelling & grammar errors (Alt+Shift+F)';
       fixSafeBtn.addEventListener('mousedown', (e) => {
@@ -921,7 +1158,7 @@ export class ShadowOverlay {
     }
 
     const modeBtn = document.createElement('button');
-    modeBtn.className = `ag-btn ag-secondary-ctrl ${settings.mode === 'tutor' ? 'mode-tutor' : ''}`;
+    modeBtn.className = `ag-btn ag-secondary-ctrl ag-std-ctrl ${settings.mode === 'tutor' ? 'mode-tutor' : ''}`;
     modeBtn.textContent = settings.mode === 'tutor' ? 'Tutor' : 'Fast';
     modeBtn.title = 'Switch between Fast Mode (hover fixes) and Tutor Mode (grammar lessons) (Alt+Shift+M)';
     modeBtn.addEventListener('mousedown', (e) => {
@@ -935,7 +1172,7 @@ export class ShadowOverlay {
       const cycle: SiteLanguagePreference[] = ['auto', 'en', ...settings.enabledLanguages];
       const currentLang: SiteLanguagePreference = options.activeLanguage ?? 'auto';
       const langBtn = document.createElement('button');
-      langBtn.className = 'ag-btn ag-secondary-ctrl';
+      langBtn.className = 'ag-btn ag-secondary-ctrl ag-std-ctrl';
       langBtn.textContent = currentLang.toUpperCase();
       langBtn.title = `Language for this site (${currentLang.toUpperCase()}) — click to switch (${cycle.map((c) => c.toUpperCase()).join(' → ')})`;
       langBtn.addEventListener('mousedown', (e) => {
@@ -950,7 +1187,7 @@ export class ShadowOverlay {
 
     if (aiAvailable || systemOneAvailable) {
       const smartBtn = document.createElement('button');
-      smartBtn.className = 'ag-btn ai ag-secondary-ctrl';
+      smartBtn.className = 'ag-btn ai ag-secondary-ctrl ag-std-ctrl';
       smartBtn.disabled = this.aiRewriteBusy;
       const selSuffix = options.hasSelection ? ' (Selection)' : '';
       smartBtn.textContent = this.aiRewriteBusy ? 'Checking…' : `✨ Smart Fix${selSuffix}`;
@@ -975,7 +1212,7 @@ export class ShadowOverlay {
 
     if (!settings.examSafeMode) {
       const aiBtn = document.createElement('button');
-      aiBtn.className = 'ag-btn ai ag-secondary-ctrl';
+      aiBtn.className = 'ag-btn ai ag-secondary-ctrl ag-std-ctrl';
       aiBtn.disabled = this.aiRewriteBusy;
       if (this.aiRewriteBusy) {
         aiBtn.textContent = 'Working…';
@@ -1006,21 +1243,8 @@ export class ShadowOverlay {
       this.barEl.appendChild(aiBtn);
     }
 
-    const eyeBtn = document.createElement('button');
-    eyeBtn.className = 'ag-btn ag-eye-btn';
-    eyeBtn.innerHTML =
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
-    eyeBtn.title = 'Hide overlay on this page (Alt+Shift+H)';
-    eyeBtn.setAttribute('aria-label', 'Hide AIM Grammar overlay');
-    eyeBtn.addEventListener('mousedown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      this.callbacks.onToggleHidden();
-    });
-    this.barEl.appendChild(eyeBtn);
-
     const gearBtn = document.createElement('button');
-    gearBtn.className = 'ag-btn ag-secondary-ctrl';
+    gearBtn.className = 'ag-btn ag-secondary-ctrl ag-std-ctrl';
     gearBtn.innerHTML =
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
     gearBtn.title = 'Open AIM Grammar Settings, Themes & AI';
@@ -1030,6 +1254,7 @@ export class ShadowOverlay {
       e.stopPropagation();
       this.closePopover();
       this.closeAiMenu();
+      this.closePowerMenu();
       this.callbacks.onOpenSettings('appearance');
     });
     this.barEl.appendChild(gearBtn);
@@ -1040,7 +1265,6 @@ export class ShadowOverlay {
     this.lastAnchorContext = anchorCtx;
     if (!this.draggingBar) {
       const barRect = this.barEl.getBoundingClientRect();
-      const activeMode = options.activeBarPosition || settings.floatingBarPosition || 'auto';
       const { top, left, resolvedPlacement } = computeFloatingBarCoords(
         anchorCtx.editorRect,
         barRect,

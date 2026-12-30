@@ -53,8 +53,9 @@ describe('#84 v1.8.1 core fixes: contraction apostrophe+semicolon healing, HUD a
     }
   });
 
-  it('validates all 7 FloatingBarPosition modes, per-site bar positions, and issueReports sanitization', () => {
+  it('validates all 8 FloatingBarPosition modes, per-site bar positions, and issueReports sanitization', () => {
     const allModes: FloatingBarPosition[] = [
+      'inside_br',
       'auto',
       'bottom',
       'bottom_left',
@@ -63,7 +64,7 @@ describe('#84 v1.8.1 core fixes: contraction apostrophe+semicolon healing, HUD a
       'corner_br',
       'corner_bl',
     ];
-    expect(DEFAULT_SETTINGS.floatingBarPosition).toBe('auto');
+    expect(DEFAULT_SETTINGS.floatingBarPosition).toBe('inside_br');
     for (const mode of allModes) {
       const merged = mergeSettings({ floatingBarPosition: mode });
       expect(merged.floatingBarPosition).toBe(mode);
