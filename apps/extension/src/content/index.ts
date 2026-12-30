@@ -20,16 +20,16 @@ import {
 } from '@aim-grammar/core';
 import { sendRuntimeMessage, type TabCommandMessage } from '../shared/messages.js';
 import {
-  applyBulkFixesToEditor,
-  applyInversePatchesToEditor,
-  applySpanFixToEditor,
+  applyBulkFixesToEditorAsync,
+  applyInversePatchesToEditorAsync,
+  applySpanFixToEditorAsync,
   buildInversePatches,
   findEditableRoot,
   getEditorSelection,
   getEditorText,
   isInsideAimOverlay,
-  replaceEditorSelection,
-  replaceEntireEditorText,
+  replaceEditorSelectionAsync,
+  replaceEntireEditorTextAsync,
   shouldAutoSkipCompactInput,
   type EditableElement,
   type InverseSpanPatch,
@@ -55,8 +55,25 @@ let lastHasSelection = false;
 let lintPending = false;
 let lintSeq = 0;
 let isComposing = false;
+let applyingEditDepth = 0;
 let overlayHidden = false;
 const summonedEditors = new WeakSet<EditableElement>();
+
+async function runProgrammaticEdit<T>(fn: () => Promise<T>): Promise<T> {
+  applyingEditDepth++;
+  try {
+    return await fn();
+  } finally {
+    applyingEditDepth = Math.max(0, applyingEditDepth - 1);
+  }
+}
+
+function showBlockedEditToast(fallbackText: string): void {
+  overlay.showToast(
+    'This editor blocked automatic replacement — fixed text is ready to copy & paste.',
+    { copyText: fallbackText, copyLabel: 'Copy Fixed Text' },
+  );
+}
 
 interface UndoSnapshot {
   editor: EditableElement;
@@ -182,13 +199,18 @@ const overlay = new ShadowOverlay({
       return;
     }
 
-    const applied = applySpanFixToEditor(
-      activeEditor,
-      issue.span,
-      suggestion.replacementText,
-      suggestion.kind,
+    const applied = await runProgrammaticEdit(() =>
+      applySpanFixToEditorAsync(
+        activeEditor!,
+        issue.span,
+        suggestion.replacementText,
+        suggestion.kind,
+      ),
     );
-    if (!applied) return;
+    if (!applied) {
+      showBlockedEditToast(suggestion.replacementText);
+      return;
+    }
 
     const effectiveReplacement =
       suggestion.kind === 'remove'
@@ -239,8 +261,13 @@ const overlay = new ShadowOverlay({
       scheduleLint(40);
       return;
     }
-    const applied = applySpanFixToEditor(activeEditor, issue.span, customFix, 'replace');
-    if (!applied) return;
+    const applied = await runProgrammaticEdit(() =>
+      applySpanFixToEditorAsync(activeEditor!, issue.span, customFix, 'replace'),
+    );
+    if (!applied) {
+      showBlockedEditToast(customFix);
+      return;
+    }
 
     lastUndoSnapshot = {
       editor: activeEditor,
@@ -352,19 +379,18 @@ const overlay = new ShadowOverlay({
 
   onUndoLastBulk: () => {
     if (!lastUndoSnapshot || !lastUndoSnapshot.editor.isConnected) return;
-    if (lastUndoSnapshot.inversePatches && lastUndoSnapshot.inversePatches.length > 0) {
-      applyInversePatchesToEditor(
-        lastUndoSnapshot.editor,
-        lastUndoSnapshot.inversePatches,
-        lastUndoSnapshot.text,
-      );
-    } else {
-      replaceEntireEditorText(lastUndoSnapshot.editor, lastUndoSnapshot.text);
-    }
-    activeEditor = lastUndoSnapshot.editor;
+    const snap = lastUndoSnapshot;
     lastUndoSnapshot = null;
-    activeIssues = [];
-    scheduleLint(60);
+    void runProgrammaticEdit(async () => {
+      if (snap.inversePatches && snap.inversePatches.length > 0) {
+        await applyInversePatchesToEditorAsync(snap.editor, snap.inversePatches, snap.text);
+      } else {
+        await replaceEntireEditorTextAsync(snap.editor, snap.text);
+      }
+      activeEditor = snap.editor;
+      activeIssues = [];
+      scheduleLint(60);
+    });
   },
 
   onAddToDictionary: async (word: string, issue?: GrammarIssue) => {
@@ -487,10 +513,15 @@ const overlay = new ShadowOverlay({
       }
 
       lastUndoSnapshot = { editor: targetEditor, text: beforeFull };
-      if (useSelection) {
-        replaceEditorSelection(targetEditor, sel, result.rewrittenText);
-      } else {
-        replaceEntireEditorText(targetEditor, result.rewrittenText);
+      const ok = await runProgrammaticEdit(() =>
+        useSelection
+          ? replaceEditorSelectionAsync(targetEditor, sel, result.rewrittenText)
+          : replaceEntireEditorTextAsync(targetEditor, result.rewrittenText),
+      );
+      if (!ok) {
+        lastUndoSnapshot = null;
+        showBlockedEditToast(result.rewrittenText);
+        return;
       }
       activeIssues = [];
       const scopeLabel = useSelection ? ' selection' : '';
@@ -589,7 +620,14 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
       text: currentText,
       inversePatches: buildInversePatches(result.applied),
     };
-    applyBulkFixesToEditor(targetEditor, result.applied, result.fixedText);
+    const ok = await runProgrammaticEdit(() =>
+      applyBulkFixesToEditorAsync(targetEditor, result.applied, result.fixedText),
+    );
+    if (!ok) {
+      lastUndoSnapshot = null;
+      showBlockedEditToast(result.fixedText);
+      return;
+    }
     activeIssues = [];
     renderOverlayForActive();
     overlay.showToast(result.summary, { canUndo: true, applied: result.applied });
@@ -652,10 +690,15 @@ async function runSmartFix(): Promise<void> {
       text: fullText,
       inversePatches: useSelection ? undefined : buildInversePatches(result.applied),
     };
-    if (useSelection) {
-      replaceEditorSelection(targetEditor, sel, result.fixedText);
-    } else {
-      applyBulkFixesToEditor(targetEditor, result.applied, result.fixedText);
+    const ok = await runProgrammaticEdit(() =>
+      useSelection
+        ? replaceEditorSelectionAsync(targetEditor, sel, result.fixedText)
+        : applyBulkFixesToEditorAsync(targetEditor, result.applied, result.fixedText),
+    );
+    if (!ok) {
+      lastUndoSnapshot = null;
+      showBlockedEditToast(result.fixedText);
+      return;
     }
     activeIssues = [];
     renderOverlayForActive();
@@ -773,6 +816,7 @@ function handleFocusIn(e: FocusEvent): void {
 }
 
 function handleInput(e: Event): void {
+  if (applyingEditDepth > 0) return;
   const rawTarget = resolveEventTarget(e);
   if (isInsideAimOverlay(rawTarget)) return;
   const editable = findEditableRoot(rawTarget);
@@ -879,9 +923,14 @@ document.addEventListener('keydown', (e) => {
     const trailing = e.key === ' ' ? ' ' : '';
     const replacement = match.expandedText + trailing;
     lastUndoSnapshot = { editor: activeEditor, text: beforeText };
-    applySpanFixToEditor(activeEditor, match.span, replacement, 'replace');
-    overlay.showToast(`Expanded snippet ${match.snippet.trigger}`, { canUndo: true });
-    scheduleLint(100);
+    const snippetEditor = activeEditor;
+    void runProgrammaticEdit(async () => {
+      const ok = await applySpanFixToEditorAsync(snippetEditor, match.span, replacement, 'replace');
+      if (ok) {
+        overlay.showToast(`Expanded snippet ${match.snippet.trigger}`, { canUndo: true });
+        scheduleLint(100);
+      }
+    });
   }
 }, true);
 
@@ -989,9 +1038,13 @@ document.addEventListener(
     overlay.showDictionaryLookup(word, anchor, dictHit, (replacement) => {
       if (!editable.isConnected || getEditorText(editable) !== beforeFull) return;
       lastUndoSnapshot = { editor: editable, text: beforeFull };
-      replaceEditorSelection(editable, sel, replacement);
-      overlay.showToast(`Swapped "${word}" → "${replacement}"`, { canUndo: true });
-      scheduleLint(80);
+      void runProgrammaticEdit(async () => {
+        const ok = await replaceEditorSelectionAsync(editable, sel, replacement);
+        if (ok) {
+          overlay.showToast(`Swapped "${word}" → "${replacement}"`, { canUndo: true });
+          scheduleLint(80);
+        }
+      });
     });
   },
   true,

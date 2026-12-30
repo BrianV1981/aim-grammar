@@ -1,6 +1,6 @@
 {
   "name": "aim-grammar",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "license": "Apache-2.0",
   "private": true,
   "description": "Free, local-first grammar checker, voice-preserving AI assistant, and Grammar Tutor.",
@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "test": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/core run test && npm --workspace @aim-grammar/extension run test",
-    "test:e2e": "npm run build && python3 apps/extension/scripts/e2e-smoke.py && python3 apps/extension/scripts/e2e-editor-matrix.py",
+    "test:e2e": "npm run build && python3 apps/extension/scripts/e2e-smoke.py && python3 apps/extension/scripts/e2e-editor-matrix.py && python3 apps/extension/scripts/e2e-editor-chaos.py",
     "benchmark": "npm run build && node benchmarks/run-core-benchmarks.mjs && python3 benchmarks/run-browser-telemetry.py && python3 benchmarks/render-charts.py",
     "benchmark:inbrowser": "npm run build && python3 benchmarks/run-inbrowser-ai-benchmarks.py && python3 benchmarks/render-charts.py",
     "benchmark:systemone": "npm --workspace @aim-grammar/core run build && node benchmarks/run-system-one-benchmarks.mjs",

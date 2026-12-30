@@ -122,6 +122,58 @@ export function isValueInput(el: EditableElement): el is HTMLTextAreaElement | H
 }
 
 /**
+ * Returns true if `el` is a Draft.js controlled editor (used by X.com/Twitter and legacy Meta surfaces)
+ * whose React-owned `<span data-text="true">` tree crashes or duplicates lines on raw DOM mutation.
+ */
+export function isDraftJsEditor(el: HTMLElement): boolean {
+  if (el.classList.contains('public-DraftEditor-content')) return true;
+  if (el.closest('.DraftEditor-root, .DraftEditor-editorContainer')) return true;
+  return Boolean(
+    el.querySelector('[data-contents="true"], [data-block="true"], [data-offset-key], [data-text="true"]'),
+  );
+}
+
+/**
+ * Returns true if `el` is controlled by a virtual-DOM / model-driven rich editor framework
+ * (Draft.js, Lexical, Slate, ProseMirror/TipTap, Quill, CKEditor, CodeMirror) where raw DOM
+ * mutations (`replaceData`, `deleteContents`, `normalize`, `el.textContent = ...`) desync state.
+ */
+export function isFrameworkManagedEditor(el: HTMLElement): boolean {
+  if (isValueInput(el)) return false;
+  if (isDraftJsEditor(el)) return true;
+  if (
+    el.hasAttribute('data-lexical-editor') ||
+    el.hasAttribute('data-slate-editor') ||
+    el.classList.contains('ProseMirror') ||
+    el.classList.contains('ql-editor') ||
+    el.classList.contains('ck-content') ||
+    el.classList.contains('cm-content')
+  ) {
+    return true;
+  }
+  if (el.closest('.ProseMirror, .ql-container, .ck-editor, .cm-editor')) return true;
+  return Boolean(
+    el.querySelector('[data-lexical-text="true"], [data-slate-node], [data-slate-string]'),
+  );
+}
+
+function hasNativeExecCommand(doc: Document): boolean {
+  return typeof doc.execCommand === 'function';
+}
+
+function yieldForFrameworkReconcile(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => {
+        window.setTimeout(resolve, 0);
+      });
+    } else {
+      setTimeout(resolve, 16);
+    }
+  });
+}
+
+/**
  * Returns true when an editable element is a single-line utility input (short form field
  * < 120px wide, search/combobox/filter, or non-prose inputmode) that should stay dormant
  * unless explicitly summoned by the user (Alt+Shift+H).
@@ -300,17 +352,13 @@ function isElementFocused(root: HTMLElement): boolean {
   return active === root || (active !== null && root.contains(active));
 }
 
-function tryExecCommandInsert(
+function selectDomRangeAndNotify(
   root: HTMLElement,
   range: Range,
-  replacementText: string,
   kind: SuggestionActionKind,
 ): boolean {
-  const doc = root.ownerDocument;
-  if (typeof doc.execCommand !== 'function') return false;
   const sel = getSelectionForElement(root);
   if (!sel) return false;
-
   try {
     if (!isElementFocused(root)) {
       root.focus({ preventScroll: true });
@@ -321,6 +369,56 @@ function tryExecCommandInsert(
     }
     sel.removeAllRanges();
     sel.addRange(targetRange);
+    root.ownerDocument.dispatchEvent(new Event('selectionchange'));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function dispatchSyntheticPaste(
+  root: HTMLElement,
+  replacementText: string,
+  kind: SuggestionActionKind,
+): { attempted: boolean; defaultPrevented: boolean; changedSync: boolean } {
+  if (kind === 'remove' || !replacementText) {
+    return { attempted: false, defaultPrevented: false, changedSync: false };
+  }
+  if (typeof ClipboardEvent === 'undefined' || typeof DataTransfer === 'undefined') {
+    return { attempted: false, defaultPrevented: false, changedSync: false };
+  }
+  try {
+    const beforeText = extractContentEditable(root).text;
+    const dt = new DataTransfer();
+    dt.setData('text/plain', replacementText);
+    const pasteEvent = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: dt,
+    });
+    root.dispatchEvent(pasteEvent);
+    const afterText = extractContentEditable(root).text;
+    return {
+      attempted: true,
+      defaultPrevented: pasteEvent.defaultPrevented,
+      changedSync: afterText !== beforeText,
+    };
+  } catch {
+    return { attempted: false, defaultPrevented: false, changedSync: false };
+  }
+}
+
+function tryExecCommandInsert(
+  root: HTMLElement,
+  range: Range,
+  replacementText: string,
+  kind: SuggestionActionKind,
+): boolean {
+  const doc = root.ownerDocument;
+  if (!hasNativeExecCommand(doc)) return false;
+
+  try {
+    if (!selectDomRangeAndNotify(root, range, kind)) return false;
 
     const beforeText = extractContentEditable(root).text;
     const executed =
@@ -333,7 +431,7 @@ function tryExecCommandInsert(
       return true;
     }
   } catch {
-    // Fall back to direct DOM mutation below
+    // Fall through cleanly
   }
   return false;
 }
@@ -388,8 +486,39 @@ function replaceSpanInContentEditable(
   range.setStart(startPos.node, startPos.nodeOffset);
   range.setEnd(endPos.node, endPos.nodeOffset);
 
+  const isFramework = isFrameworkManagedEditor(root);
+  const nativeBrowser = hasNativeExecCommand(root.ownerDocument);
+
+  // On Draft.js, try synthetic paste first (atomic DraftModifier.replaceText with zero DOM desync)
+  if (isDraftJsEditor(root) && kind !== 'remove' && replacementText) {
+    if (selectDomRangeAndNotify(root, range, kind)) {
+      const pasteRes = dispatchSyntheticPaste(root, replacementText, kind);
+      if (pasteRes.changedSync || pasteRes.defaultPrevented) {
+        return { ok: true, usedExecCommand: true };
+      }
+    }
+  }
+
   if (tryExecCommandInsert(root, range, replacementText, kind)) {
     return { ok: true, usedExecCommand: true };
+  }
+
+  // Fallback synthetic paste for Lexical/Slate/ProseMirror if execCommand didn't apply
+  if (isFramework && !isDraftJsEditor(root) && kind !== 'remove' && replacementText) {
+    if (selectDomRangeAndNotify(root, range, kind)) {
+      const pasteRes = dispatchSyntheticPaste(root, replacementText, kind);
+      if (pasteRes.changedSync || pasteRes.defaultPrevented) {
+        return { ok: true, usedExecCommand: true };
+      }
+    }
+  }
+
+  // CRITICAL DO-NO-HARM GUARD (#87):
+  // In real browsers, NEVER mutate React/Draft.js/Lexical/Slate/ProseMirror DOM nodes directly
+  // via replaceData/deleteContents/normalize — doing so desyncs virtual DOM and causes Backspace
+  // duplication or reconciler crashes.
+  if (isFramework && nativeBrowser) {
+    return { ok: false, usedExecCommand: false };
   }
 
   if (startPos.node === endPos.node) {
@@ -429,6 +558,75 @@ function replaceSpanInContentEditable(
   }
   root.normalize();
   return { ok: true, usedExecCommand: false };
+}
+
+/**
+ * Async framework-aware span replacement that yields a reconciliation tick after `selectionchange`
+ * so Draft.js / React 18 batched editors sync their SelectionState before applying paste/execCommand.
+ */
+async function replaceSpanInContentEditableAsync(
+  root: HTMLElement,
+  span: TextSpan,
+  replacementText: string,
+  kind: SuggestionActionKind,
+): Promise<{ ok: boolean; usedExecCommand: boolean }> {
+  const isFramework = isFrameworkManagedEditor(root);
+  const nativeBrowser = hasNativeExecCommand(root.ownerDocument);
+  if (!isFramework || !nativeBrowser) {
+    return replaceSpanInContentEditable(root, span, replacementText, kind);
+  }
+
+  const { segments, text: beforeText } = extractContentEditable(root);
+  const startPos = locateOffsetInSegments(segments, span.start, 'start');
+  const endPos = locateOffsetInSegments(segments, span.end, 'end');
+  if (!startPos || !endPos) return { ok: false, usedExecCommand: false };
+
+  const range = root.ownerDocument.createRange();
+  range.setStart(startPos.node, startPos.nodeOffset);
+  range.setEnd(endPos.node, endPos.nodeOffset);
+
+  if (!selectDomRangeAndNotify(root, range, kind)) {
+    return { ok: false, usedExecCommand: false };
+  }
+  // Allow Draft.js / React to commit SelectionState from selectionchange before mutating
+  await yieldForFrameworkReconcile();
+
+  // Re-assert range in case framework focus handler nudged it, then apply native event
+  const draft = isDraftJsEditor(root);
+  if (draft && kind !== 'remove' && replacementText) {
+    const pasteRes = dispatchSyntheticPaste(root, replacementText, kind);
+    if (pasteRes.changedSync) {
+      await yieldForFrameworkReconcile();
+      return { ok: true, usedExecCommand: true };
+    }
+    if (pasteRes.defaultPrevented) {
+      await yieldForFrameworkReconcile();
+      if (extractContentEditable(root).text !== beforeText) {
+        return { ok: true, usedExecCommand: true };
+      }
+    }
+  }
+
+  if (tryExecCommandInsert(root, range, replacementText, kind)) {
+    await yieldForFrameworkReconcile();
+    return { ok: true, usedExecCommand: true };
+  }
+
+  if (!draft && kind !== 'remove' && replacementText) {
+    const pasteRes = dispatchSyntheticPaste(root, replacementText, kind);
+    if (pasteRes.changedSync) {
+      await yieldForFrameworkReconcile();
+      return { ok: true, usedExecCommand: true };
+    }
+    if (pasteRes.defaultPrevented) {
+      await yieldForFrameworkReconcile();
+      if (extractContentEditable(root).text !== beforeText) {
+        return { ok: true, usedExecCommand: true };
+      }
+    }
+  }
+
+  return { ok: false, usedExecCommand: false };
 }
 
 function dispatchEditorInputEvents(el: EditableElement, data?: string): void {
@@ -590,6 +788,36 @@ export function applySpanFixToEditor(
   return res.ok;
 }
 
+export async function applySpanFixToEditorAsync(
+  el: EditableElement,
+  span: TextSpan,
+  replacementText: string,
+  kind: SuggestionActionKind,
+): Promise<boolean> {
+  if (isValueInput(el) || !isFrameworkManagedEditor(el) || !hasNativeExecCommand(el.ownerDocument)) {
+    return applySpanFixToEditor(el, span, replacementText, kind);
+  }
+  const res = await replaceSpanInContentEditableAsync(el, span, replacementText, kind);
+  if (res.ok && !res.usedExecCommand) {
+    dispatchEditorInputEvents(el, replacementText);
+  }
+  return res.ok;
+}
+
+export async function replaceEditorSelectionAsync(
+  el: EditableElement,
+  selection: EditorSelection,
+  replacementText: string,
+): Promise<boolean> {
+  if (selection.isCollapsed || selection.start >= selection.end) return false;
+  return applySpanFixToEditorAsync(
+    el,
+    { start: selection.start, end: selection.end },
+    replacementText,
+    'replace',
+  );
+}
+
 export interface InverseSpanPatch {
   span: TextSpan;
   restoreText: string;
@@ -656,6 +884,37 @@ export function applyInversePatchesToEditor(
   return true;
 }
 
+export async function applyInversePatchesToEditorAsync(
+  el: EditableElement,
+  patches: InverseSpanPatch[],
+  fallbackText: string,
+): Promise<boolean> {
+  if (isValueInput(el) || !isFrameworkManagedEditor(el) || !hasNativeExecCommand(el.ownerDocument)) {
+    return applyInversePatchesToEditor(el, patches, fallbackText);
+  }
+
+  const descending = [...patches].reverse();
+  let allOk = true;
+  for (const p of descending) {
+    const res = await replaceSpanInContentEditableAsync(
+      el,
+      p.span,
+      p.restoreText,
+      p.restoreText.length === 0 ? 'remove' : 'replace',
+    );
+    if (!res.ok) {
+      allOk = false;
+      break;
+    }
+  }
+  if (!allOk) {
+    // On framework-managed editors, NEVER fall back to selectAll + replaceEntireEditorText
+    // (which can wipe React/Draft.js/Lexical block wrapper nodes). Abort cleanly instead.
+    return false;
+  }
+  return true;
+}
+
 export function applyBulkFixesToEditor(
   el: EditableElement,
   appliedFixes: AppliedFix[],
@@ -714,35 +973,143 @@ export function applyBulkFixesToEditor(
   return true;
 }
 
+export async function applyBulkFixesToEditorAsync(
+  el: EditableElement,
+  appliedFixes: AppliedFix[],
+  fallbackFixedText: string,
+): Promise<boolean> {
+  if (appliedFixes.length === 0) return false;
+  if (isValueInput(el) || !isFrameworkManagedEditor(el) || !hasNativeExecCommand(el.ownerDocument)) {
+    return applyBulkFixesToEditor(el, appliedFixes, fallbackFixedText);
+  }
+
+  const descending = [...appliedFixes].sort(
+    (a, b) => b.originalSpan.start - a.originalSpan.start,
+  );
+  let allSucceeded = true;
+  for (const fix of descending) {
+    // Abort cleanly if the user mutated/cleared the editor mid-batch between async frames
+    const liveText = extractContentEditable(el).text;
+    if (liveText.slice(fix.originalSpan.start, fix.originalSpan.end) !== fix.problemText) {
+      allSucceeded = false;
+      break;
+    }
+    const res = await replaceSpanInContentEditableAsync(
+      el,
+      fix.originalSpan,
+      fix.replacementText,
+      fix.replacementText.length === 0 ? 'remove' : 'replace',
+    );
+    if (!res.ok) {
+      allSucceeded = false;
+      break;
+    }
+  }
+
+  if (!allSucceeded) {
+    // CRITICAL DO-NO-HARM GUARD (#87): On framework-managed editors (Draft.js, Lexical, Slate,
+    // ProseMirror), NEVER fall back to selectAll + replaceEntireEditorText when a span patch fails;
+    // doing so can wipe framework block/leaf wrappers and crash React's reconciler.
+    return false;
+  }
+  return true;
+}
+
 /**
- * Replaces the entire editor text non-destructively where possible (via selectAll + insertText
+ * Replaces the entire editor text non-destructively where possible (via selectAll + paste/insertText
  * in rich contenteditable editors so React/Lexical/Draft.js state stays synced).
+ * Returns `false` instead of wiping `el.textContent` when a framework-managed editor rejects the edit.
  */
-export function replaceEntireEditorText(el: EditableElement, nextText: string): void {
+export function replaceEntireEditorText(el: EditableElement, nextText: string): boolean {
   if (isValueInput(el)) {
     setEditorValuePreservingCursor(el, nextText, nextText.length);
-    return;
+    return true;
   }
 
   const doc = el.ownerDocument;
+  const isFramework = isFrameworkManagedEditor(el);
+  const nativeBrowser = hasNativeExecCommand(doc);
   const sel = getSelectionForElement(el);
-  if (typeof doc.execCommand === 'function' && sel) {
-    try {
-      el.focus({ preventScroll: true });
-      const range = doc.createRange();
-      range.selectNodeContents(el);
-      sel.removeAllRanges();
-      sel.addRange(range);
-      if (doc.execCommand('insertText', false, nextText)) {
-        return;
+
+  if (sel) {
+    const range = doc.createRange();
+    range.selectNodeContents(el);
+    if (isDraftJsEditor(el) && nextText) {
+      if (selectDomRangeAndNotify(el, range, 'replace')) {
+        const pasteRes = dispatchSyntheticPaste(el, nextText, 'replace');
+        if (pasteRes.changedSync || pasteRes.defaultPrevented) {
+          return true;
+        }
       }
-    } catch {
-      // fall through
     }
+    if (nativeBrowser) {
+      try {
+        if (selectDomRangeAndNotify(el, range, 'replace')) {
+          const beforeText = extractContentEditable(el).text;
+          const executed = doc.execCommand('insertText', false, nextText);
+          if (executed && (extractContentEditable(el).text !== beforeText || beforeText === nextText)) {
+            return true;
+          }
+        }
+      } catch {
+        // fall through
+      }
+    }
+    if (isFramework && !isDraftJsEditor(el) && nextText) {
+      if (selectDomRangeAndNotify(el, range, 'replace')) {
+        const pasteRes = dispatchSyntheticPaste(el, nextText, 'replace');
+        if (pasteRes.changedSync || pasteRes.defaultPrevented) {
+          return true;
+        }
+      }
+    }
+  }
+
+  // CRITICAL DO-NO-HARM GUARD (#87): NEVER nuke React/Draft.js/Lexical/Slate DOM via el.textContent!
+  if (isFramework && nativeBrowser) {
+    return false;
   }
 
   el.textContent = nextText;
   dispatchEditorInputEvents(el, nextText);
+  return true;
+}
+
+export async function replaceEntireEditorTextAsync(
+  el: EditableElement,
+  nextText: string,
+): Promise<boolean> {
+  if (isValueInput(el) || !isFrameworkManagedEditor(el) || !hasNativeExecCommand(el.ownerDocument)) {
+    return replaceEntireEditorText(el, nextText);
+  }
+
+  const doc = el.ownerDocument;
+  const range = doc.createRange();
+  range.selectNodeContents(el);
+  if (!selectDomRangeAndNotify(el, range, 'replace')) {
+    return false;
+  }
+  await yieldForFrameworkReconcile();
+
+  const beforeText = extractContentEditable(el).text;
+  // On framework-managed editors, full-document replacement MUST go through synthetic `paste`
+  // so Draft.js/Lexical/Slate rebuilds its own block/leaf nodes cleanly. Never run Chromium's
+  // selectAll + execCommand('insertText') across root wrapper elements (which wipes [data-contents]).
+  if (nextText) {
+    const pasteRes = dispatchSyntheticPaste(el, nextText, 'replace');
+    if (pasteRes.changedSync) {
+      await yieldForFrameworkReconcile();
+      return true;
+    }
+    if (pasteRes.defaultPrevented) {
+      await yieldForFrameworkReconcile();
+      if (extractContentEditable(el).text !== beforeText || beforeText === nextText) {
+        return true;
+      }
+    }
+  }
+
+  return false;
 }
 
 const MIRROR_STYLE_PROPS = [
