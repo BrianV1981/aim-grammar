@@ -1,6 +1,6 @@
 {
   "name": "aim-grammar",
-  "version": "1.9.1",
+  "version": "1.9.2",
   "license": "Apache-2.0",
   "private": true,
   "description": "Free, local-first grammar checker, voice-preserving AI assistant, and Grammar Tutor.",

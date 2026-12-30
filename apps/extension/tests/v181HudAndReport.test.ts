@@ -161,7 +161,7 @@ describe('#84 v1.8.1 extension UX: Shadow DOM focus guard, inline Report Issue, 
     const barSize = { width: 220, height: 32 };
     const viewport = { width: 1280, height: 800 };
 
-    // 0. Inside Bottom-Right (Grammarly default): sits strictly inside editorRect above external toolbars
+    // 0. Inside Bottom-Right (default): sits strictly inside editorRect above external toolbars
     const insideBr = computeFloatingBarCoords(editorRect, barSize, viewport, 'inside_br', {
       composerRect,
     });
@@ -187,7 +187,7 @@ describe('#84 v1.8.1 extension UX: Shadow DOM focus guard, inline Report Issue, 
       ),
     ).toBe(true);
 
-    // 1. Smart Auto on clear composer → bottom-right of outer composer (Grammarly muscle memory)
+    // 1. Smart Auto on clear composer → bottom-right of outer composer
     const autoClear = computeFloatingBarCoords(editorRect, barSize, viewport, 'auto', {
       composerRect,
       hasBottomObstruction: false,

@@ -37,7 +37,7 @@ export interface SnapTargetSpec {
 }
 
 export const BAR_POSITION_LABELS: Record<FloatingBarPosition, string> = {
-  inside_br: 'Inside Bottom-Right (Grammarly Smart-Shrink)',
+  inside_br: 'Inside Bottom-Right (Smart-Shrink)',
   auto: 'Smart Auto (Bottom-Right · Flips Above Toolbars)',
   bottom: 'Anchored Bottom-Right (Outer Composer)',
   bottom_left: 'Anchored Bottom-Left (Outer Composer)',
@@ -266,7 +266,7 @@ export function computeFloatingBarCoords(
     };
   }
 
-  // 'auto' (Grammarly-familiar Bottom-Right default with toolbar collision avoidance):
+  // 'auto' (Bottom-Right default with toolbar collision avoidance):
   // Prefers cleanly below the outer composer's bottom-right edge when clear; automatically
   // flips to Above Top-Right when bottom buttons (emoji/send) would be obstructed or space runs out.
   const spaceBelow = viewport.height - anchorRect.bottom - 8;
@@ -297,8 +297,7 @@ export function computeFloatingBarCoords(
 }
 
 /**
- * Computes all 6 concrete drag-and-snap targets around the active composer and viewport corners
- * (inspired by Grammarly Desktop's snap anchor points).
+ * Computes all 7 concrete drag-and-snap targets around the active composer and viewport corners.
  */
 export function computeSnapTargets(
   editorRect: BoxRect,

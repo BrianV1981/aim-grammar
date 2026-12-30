@@ -147,7 +147,7 @@ describe('#61: Stealth HUD, Quiet Mode, Eyeball Hide Toggle & Compact-Form Auto-
     expect(bar.getAttribute('data-quiet-dot')).toBe('true');
     expect(shadow?.querySelector('.ag-counts')?.textContent).toBe('1');
 
-    // #85/#86 Grammarly-style Compact Capsule is the default density with always-present drag handle,
+    // #85/#86 Smart-Shrink Compact Capsule is the default density with always-present drag handle,
     // hover Power button, compact AIM spark + red count pill (or clean checkmark)
     const defaultBadgeSettings = toContentScriptSettings(mergeSettings(DEFAULT_SETTINGS));
     expect(defaultBadgeSettings.hudDensity).toBe('badge');

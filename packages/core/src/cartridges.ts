@@ -1,5 +1,10 @@
 import { matchLeadingCapitalization } from './reranker.js';
-import type { AimStyleCartridge, GrammarIssue } from './types.js';
+import type {
+  AimStyleCartridge,
+  CartridgeMacroRule,
+  GrammarIssue,
+  SnippetEntry,
+} from './types.js';
 
 export const REPO_STYLE_CARTRIDGE_FILENAMES = [
   '.aim-grammar.pack.json',
@@ -35,6 +40,76 @@ export function getCartridgeDictionaryWords(cartridges: readonly AimStyleCartrid
     }
   }
   return Array.from(out);
+}
+
+/**
+ * Extracts enabled slash-macro rules from all active `.aim-pack.json` cartridges so users can
+ * share lightweight, zero-JS macro + dictionary plugins cleanly.
+ */
+export function getCartridgeSnippets(cartridges: readonly AimStyleCartridge[] = []): SnippetEntry[] {
+  const out: SnippetEntry[] = [];
+  for (const pack of cartridges) {
+    if (!pack.enabled || !Array.isArray(pack.macros)) continue;
+    pack.macros.forEach((m, idx) => {
+      const trigger = typeof m.trigger === 'string' ? m.trigger.trim() : '';
+      const body = typeof m.body === 'string' ? m.body : '';
+      if (trigger.length < 2 || !body) return;
+      out.push({
+        id: `cartridge:${pack.id}:macro:${idx}`,
+        trigger,
+        body,
+        description: m.description ? `${pack.name}: ${m.description}` : pack.name,
+        enabled: true,
+      });
+    });
+  }
+  return out;
+}
+
+/**
+ * Packages the user's custom slash macros + personal dictionary into a portable, zero-JS
+ * `.aim-pack.json` plugin cartridge ready to share via Git, Discord, or Gist.
+ */
+export function buildUserPluginCartridge(options: {
+  name: string;
+  author?: string;
+  description?: string;
+  snippets: readonly SnippetEntry[];
+  personalDictionary: readonly string[];
+}): AimStyleCartridge {
+  const cleanName = options.name.trim() || 'My Custom Macro & Dictionary Pack';
+  const slug =
+    cleanName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 48) || 'custom-pack';
+  const macros: CartridgeMacroRule[] = options.snippets
+    .filter((s) => s.enabled && s.trigger.trim().length >= 2 && s.body.length > 0)
+    .slice(0, 200)
+    .map((s) => ({
+      trigger: s.trigger.trim(),
+      body: s.body,
+      ...(s.description ? { description: s.description.trim() } : {}),
+    }));
+  const dictionaryWords = Array.from(
+    new Set(options.personalDictionary.map((w) => w.trim()).filter(Boolean)),
+  ).slice(0, 500);
+  return {
+    version: 1,
+    id: slug,
+    name: cleanName.slice(0, 80),
+    author: (options.author?.trim() || 'Local Creator').slice(0, 80),
+    description: (
+      options.description?.trim() ||
+      `Portable macro & custom dictionary plugin (${macros.length} macros, ${dictionaryWords.length} words).`
+    ).slice(0, 280),
+    enabled: true,
+    dictionaryWords,
+    exactCasingTerms: [],
+    termReplacements: [],
+    ...(macros.length > 0 ? { macros } : {}),
+  };
 }
 
 /**
@@ -183,6 +258,26 @@ export function parseStyleCartridgeJson(rawJson: string): AimStyleCartridge {
         .filter((r) => r.from.length >= 2 && r.to.length > 0)
     : [];
 
+  const macros: CartridgeMacroRule[] = Array.isArray(obj.macros)
+    ? obj.macros
+        .filter(
+          (m): m is CartridgeMacroRule =>
+            Boolean(m) &&
+            typeof m === 'object' &&
+            typeof (m as { trigger?: unknown }).trigger === 'string' &&
+            typeof (m as { body?: unknown }).body === 'string',
+        )
+        .map((m) => ({
+          trigger: m.trigger.trim(),
+          body: m.body,
+          ...(typeof m.description === 'string' && m.description.trim()
+            ? { description: m.description.trim() }
+            : {}),
+        }))
+        .filter((m) => m.trigger.length >= 2 && m.body.length > 0)
+        .slice(0, 200)
+    : [];
+
   return {
     version: 1,
     id: rawId || `pack-${Date.now()}`,
@@ -193,6 +288,7 @@ export function parseStyleCartridgeJson(rawJson: string): AimStyleCartridge {
     dictionaryWords: cleanStrArr(obj.dictionaryWords),
     exactCasingTerms: cleanStrArr(obj.exactCasingTerms),
     termReplacements,
+    ...(macros.length > 0 ? { macros } : {}),
   };
 }
 
@@ -224,6 +320,7 @@ export function validateStyleCartridgeObject(input: unknown): {
     'dictionaryWords',
     'exactCasingTerms',
     'termReplacements',
+    'macros',
   ]);
   for (const k of Object.keys(obj)) {
     if (!allowedKeys.has(k)) errors.push(`Unexpected property: "${k}"`);

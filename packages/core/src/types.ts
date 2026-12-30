@@ -46,6 +46,12 @@ export interface CartridgeTermRule {
   reason?: string;
 }
 
+export interface CartridgeMacroRule {
+  trigger: string;
+  body: string;
+  description?: string;
+}
+
 export interface AimStyleCartridge {
   version: 1;
   id: string;
@@ -56,6 +62,20 @@ export interface AimStyleCartridge {
   dictionaryWords: string[];
   exactCasingTerms: string[];
   termReplacements: CartridgeTermRule[];
+  macros?: CartridgeMacroRule[];
+}
+
+export interface AnonymousTypoPair {
+  typo: string;
+  fix: string;
+  count: number;
+}
+
+export interface AnonymousTypoContribution {
+  schema: 'aim-grammar-anonymous-typos-v1';
+  disclaimer: string;
+  pairCount: number;
+  pairs: AnonymousTypoPair[];
 }
 
 export interface VoiceDnaProfile {

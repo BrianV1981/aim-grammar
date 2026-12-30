@@ -829,7 +829,7 @@ export class ShadowOverlay {
     const activeMode = options.activeBarPosition || settings.floatingBarPosition || 'inside_br';
     const editorText = getEditorText(editor);
 
-    // Smart-Shrink (Grammarly inside-bottom-right logic):
+    // Smart-Shrink (inside-bottom-right corner logic):
     // When anchored inside the text box and the last typed line reaches the bottom-right capsule zone,
     // automatically shrink to a tiny 12px status dot so we don't cover the user's text until hovered.
     let textCrowded = false;
@@ -914,7 +914,7 @@ export class ShadowOverlay {
     });
     this.barEl.appendChild(dragHandle);
 
-    // 3. Compact Power button (⏻) — hover-revealed in badge/compact (Grammarly parity: Pause/Disable/Settings)
+    // 3. Compact Power button (⏻) — hover-revealed in badge/compact (Pause/Disable/Settings)
     const powerBtn = document.createElement('button');
     powerBtn.type = 'button';
     powerBtn.className = 'ag-icon-btn ag-power-btn ag-hover-ctrl';

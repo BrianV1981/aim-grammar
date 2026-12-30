@@ -1,4 +1,4 @@
-# AIM Grammar — Complete User Guide (`v1.8.0`)
+# AIM Grammar — Complete User Guide (`v1.9.2`)
 
 AIM Grammar is a free, Apache-2.0 licensed, **Zero-Daemon-by-default**, local-first grammar checker, 1-click bulk fixer, voice-preserving AI writing assistant, Academic Exam-Safe proofreader, and Grammar Tutor. Everything runs locally on your machine by default (`0 B` external network egress).
 
@@ -9,7 +9,7 @@ AIM Grammar is a free, Apache-2.0 licensed, **Zero-Daemon-by-default**, local-fi
 ## 1. Installation
 
 ### Option A: Chrome, Brave, Edge, or Arc (Unpacked Dev Build or `.zip`)
-1. Clone and build from source (or download `aim-grammar-chrome-v1.8.0.zip` from GitHub Releases):
+1. Clone and build from source (or download `aim-grammar-chrome-v1.9.2.zip` from GitHub Releases):
    ```bash
    git clone https://github.com/BrianV1981/aim-grammar.git
    cd aim-grammar
@@ -23,10 +23,10 @@ AIM Grammar is a free, Apache-2.0 licensed, **Zero-Daemon-by-default**, local-fi
 
 > **Windows 11 + WSL2 Users:** Run `npm run sync:win` from WSL2 to mirror the built extension into `C:\Users\<YourWindowsUser>\aim-grammar-ext` (set `AIM_WIN_USER=<user>` if your Windows username differs from WSL), then click **Load unpacked** on that Windows path. After any update, click the reload arrow on the extension card and refresh open tabs.
 
-> **Using alongside Grammarly:** Disable Grammarly at `chrome://extensions/?id=kbfnbcaeplbcioakkpcpgfkobkghlhen` so both overlays do not draw over the same text box.
+> **Using alongside other writing extensions:** Disable any competing browser spellcheck overlay at `chrome://extensions` so two overlays do not draw over the same text box.
 
 ### Option B: Firefox (MV3 / `.xpi`)
-1. Build the Firefox manifest bundle (or download `aim-grammar-firefox-v1.8.0.xpi`):
+1. Build the Firefox manifest bundle (or download `aim-grammar-firefox-v1.9.2.xpi`):
    ```bash
    npm run build:firefox
    ```
@@ -34,7 +34,7 @@ AIM Grammar is a free, Apache-2.0 licensed, **Zero-Daemon-by-default**, local-fi
 3. Click **Load Temporary Add-on…** and select `apps/extension/dist-firefox/manifest.json`.
 
 ### Option C: VS Code, Obsidian & Compiled Desktop Hotkey HUD (`Alt+Shift+G`)
-- **VS Code:** Install `aim-grammar-vscode-v1.8.0.vsix` (built via `npm run package:all`). Auto-discovers `.aim-grammar.pack.json` in your repo root.
+- **VS Code:** Install `aim-grammar-vscode-v1.9.2.vsix` (built via `npm run package:all`). Auto-discovers `.aim-grammar.pack.json` in your repo root.
 - **Obsidian:** Copy `release/obsidian/` (`main.js`, `manifest.json`, `styles.css`) into `<vault>/.obsidian/plugins/aim-grammar/`. Auto-discovers `.aim-grammar.pack.json` in your vault root.
 - **System-Wide Desktop Hotkey HUD:** Install the native `.exe`/`.msi` (Windows), `.deb` (Linux), or `.dmg` (macOS) from GitHub Releases, then press **`Alt+Shift+G`** inside any desktop app to proofread the selected text offline (`0 B` WAN). See [apps/desktop/README.md](../apps/desktop/README.md).
 

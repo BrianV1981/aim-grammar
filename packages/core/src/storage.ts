@@ -300,6 +300,28 @@ function sanitizeCartridges(val: unknown): AimStyleCartridge[] {
               reason: typeof r.reason === 'string' ? r.reason.trim() : undefined,
             }))
         : [],
+      ...(Array.isArray(c.macros)
+        ? {
+            macros: c.macros
+              .filter(
+                (m): m is { trigger: string; body: string; description?: string } =>
+                  Boolean(m) &&
+                  typeof m === 'object' &&
+                  typeof m.trigger === 'string' &&
+                  typeof m.body === 'string' &&
+                  m.trigger.trim().length >= 2 &&
+                  m.body.length > 0,
+              )
+              .slice(0, 200)
+              .map((m) => ({
+                trigger: m.trigger.trim(),
+                body: m.body,
+                ...(typeof m.description === 'string' && m.description.trim()
+                  ? { description: m.description.trim() }
+                  : {}),
+              })),
+          }
+        : {}),
     });
   }
   return out;

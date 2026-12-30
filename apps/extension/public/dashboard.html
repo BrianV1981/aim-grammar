@@ -1112,23 +1112,23 @@
                   </div>
                   <div class="preview-slot align-right" id="live-preview-inside-slot">
                     <div class="preview-bar" id="live-preview-bar" data-density="badge" data-transparent-bg="false" data-quiet-dot="false">
-                      <span style="opacity: 0.6; font-size: 10px; cursor: grab;" title="Always-available Drag-to-Dock handle">⋮⋮</span>
-                      <span class="preview-icon-circle preview-hover-ctrl" title="Power menu: Pause or disable on site">⏻</span>
-                      <span class="preview-icon-circle preview-hover-ctrl" title="Quick-Hide overlay (Alt+Shift+H)">👁</span>
-                      <span class="preview-icon-circle spark preview-capsule-only" title="Smart Fix &amp; AI">✨</span>
+                      <span style="opacity: 0.65; display: inline-flex; align-items: center; cursor: grab;" title="Always-available Drag-to-Dock handle"><svg width="9" height="13" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.15"/><circle cx="7" cy="3" r="1.15"/><circle cx="3" cy="7" r="1.15"/><circle cx="7" cy="7" r="1.15"/><circle cx="3" cy="11" r="1.15"/><circle cx="7" cy="11" r="1.15"/></svg></span>
+                      <span class="preview-icon-circle preview-hover-ctrl" title="Power menu: Pause or disable on site"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></span>
+                      <span class="preview-icon-circle preview-hover-ctrl" title="Quick-Hide overlay (Alt+Shift+H)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+                      <span class="preview-icon-circle spark preview-capsule-only" title="Smart Fix &amp; AI"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg></span>
                       <span class="preview-count-badge preview-capsule-only" title="2 issues — click to fix">2</span>
                       <span class="pulse-led preview-std-ctrl"></span>
                       <span class="preview-std-ctrl" id="live-preview-counts" style="color: var(--text-secondary);">1 typo · 1 grammar</span>
                       <span class="preview-tag preview-std-ctrl">WebGPU</span>
                       <span class="preview-btn-pill preview-std-ctrl">Fix Safe (2)</span>
                       <span class="preview-btn-ghost preview-secondary preview-std-ctrl" id="live-preview-mode">Fast</span>
-                      <span class="preview-btn-ghost preview-secondary preview-std-ctrl">✨ Smart Fix</span>
-                      <span class="preview-btn-ghost preview-std-ctrl" title="Eyeball Quick-Hide (Alt+Shift+H)">👁</span>
+                      <span class="preview-btn-ghost preview-secondary preview-std-ctrl">Smart Fix</span>
+                      <span class="preview-btn-ghost preview-std-ctrl" title="Eyeball Quick-Hide (Alt+Shift+H)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
                     </div>
                   </div>
                   <div class="preview-composer-toolbar" aria-hidden="true">
-                    <span class="preview-toolbar-icons"><span>😊</span><span>📎</span><span>GIF</span></span>
-                    <span class="preview-send-chip">Send ➤</span>
+                    <span class="preview-toolbar-icons"><span>EMOJI</span><span>ATTACH</span><span>GIF</span></span>
+                    <span class="preview-send-chip">Send &gt;</span>
                   </div>
                 </div>
                 <div class="preview-slot align-right" id="live-preview-bottom-slot"></div>
@@ -1162,12 +1162,12 @@
                 <div>
                   <span class="label-with-info">
                     <strong>Floating Pill Position</strong>
-                    <span class="info-bubble align-left" tabindex="0" data-tip="Smart Auto (Default) matches Grammarly's familiar bottom-right placement on clean forms while automatically flipping above chat toolbars (emoji/send buttons). You can also lock to Outer Bottom-Right/Left, Above Top-Right/Left, or Fixed Screen Corners—or drag ⋮⋮ on any webpage to snap and save per site.">?</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Inside Bottom-Right (Default) anchors cleanly inside the bottom-right corner of your text box above chat toolbars and auto-shrinks to a tiny status dot when text reaches the right margin. Smart Auto prefers outer bottom-right and flips above toolbars. You can also lock to Outer Bottom-Right/Left, Above Top-Right/Left, or Fixed Screen Corners—or grab ⋮⋮ on any site to drag-and-dock per domain.">?</span>
                   </span>
                   <div class="muted">Choose default HUD anchor (or drag ⋮⋮ on any site to override per domain)</div>
                 </div>
                 <select id="appearance-bar-position" style="width: 300px;">
-                  <option value="inside_br">Inside Bottom-Right (Default · Grammarly Smart-Shrink)</option>
+                  <option value="inside_br">Inside Bottom-Right (Default · Smart-Shrink)</option>
                   <option value="auto">Smart Auto (Outer Bottom-Right · Flips Above Toolbars)</option>
                   <option value="bottom">Anchored Bottom-Right (Outer Composer)</option>
                   <option value="bottom_left">Anchored Bottom-Left (Outer Composer)</option>
@@ -1188,13 +1188,13 @@
                 <div>
                   <span class="label-with-info">
                     <strong>HUD Density &amp; Stealth Style</strong>
-                    <span class="info-bubble align-left" tabindex="0" data-tip="Circular Badge (Default) matches Grammarly's compact 28px floating circle (issue count or checkmark) that smoothly expands on hover. Standard shows all controls always. Compact trims padding. Stealth renders a frameless ghost micro-pill.">?</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Compact Capsule (Default) renders an ultra-minimal pill with an always-ready drag handle that auto-shrinks to a 12px dot when text reaches the right margin and reveals Power + Hide on hover. Standard shows the full action bar. Stealth renders a frameless ghost micro-pill.">?</span>
                   </span>
-                  <div class="muted">Pick Circular Badge (Grammarly style), Standard, Compact, or Stealth</div>
+                  <div class="muted">Pick Compact Capsule (Smart-Shrink), Compact Minimal, Standard, or Stealth</div>
                 </div>
                 <select id="appearance-hud-density" style="width: 300px;">
-                  <option value="badge">Compact Capsule (Default · Grammarly Smart-Shrink)</option>
-                  <option value="compact">Compact Capsule (Always Expanded · Minimal)</option>
+                  <option value="badge">Compact Capsule (Default · Smart-Shrink)</option>
+                  <option value="compact">Compact Capsule (Minimal · No Dot Shrink)</option>
                   <option value="standard">Standard (Full Action Bar)</option>
                   <option value="stealth">Stealth (Ghost Micro-Pill)</option>
                 </select>
@@ -1808,8 +1808,9 @@
                 <input type="text" id="input-snippet-trigger" placeholder="Trigger (e.g. /zoom or ;sig)" />
                 <input type="text" id="input-snippet-body" placeholder="Expanded text (supports {{iso_date}}, {{domain}})" />
               </div>
-              <div class="row" style="justify-content: flex-start;">
-                <button class="neon-cta-btn" id="btn-add-snippet">ADD SNIPPET</button>
+              <div class="row" style="justify-content: flex-start; gap: 8px; flex-wrap: wrap;">
+                <button class="neon-cta-btn" id="btn-add-snippet">ADD MACRO</button>
+                <button type="button" class="subbar-util-btn" id="btn-export-user-plugin" title="Bundle your active custom macros and personal dictionary into a lightweight zero-JS .aim-pack.json plugin">EXPORT MACROS + DICTIONARY AS .AIM-PACK PLUGIN</button>
               </div>
               <div id="snippets-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
             </div>
@@ -1895,6 +1896,27 @@
                 <button type="button" class="neon-cta-btn" id="btn-add-typo-fix">TEACH</button>
               </div>
               <div class="chip-list" id="personal-fixes-list"></div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="anonymousContrib">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>DATA SOVEREIGNTY &amp; VOLUNTARY ZERO-PII TYPO SHARING</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Zero keylogging, zero accounts, zero forced telemetry. Even the creator never sees your sentences, sites, or identity. Only if you choose to help improve the open-source dictionary, preview the strictly lowercase generic typo pairs below, uncheck anything you want, and export or copy manually.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 4px; line-height: 1.5;">
+                    <strong>Sovereignty Pledge:</strong> Your mind and the words it produces belong solely to you. AIM Grammar will <em>never</em> force sign-in or silently log keystrokes. If you voluntarily want to help improve the open-source typo engine, every item below is deterministically scrubbed to <strong>lowercase generic word pairs only</strong> (zero sentences, zero URLs, zero names, zero timestamps, zero personal dictionary words).
+                  </div>
+                </div>
+                <span class="pill emerald" id="anon-contrib-count">0 SAFE PAIRS</span>
+              </div>
+              <div id="anon-contrib-list" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;"></div>
+              <div class="row" style="justify-content: flex-start; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+                <button type="button" class="neon-cta-btn" id="btn-copy-anon-md" style="height: 28px;">COPY CLEAN PAIRS (MD)</button>
+                <button type="button" class="subbar-util-btn" id="btn-export-anon-json" style="height: 28px;">EXPORT ZERO-PII JSON</button>
+                <button type="button" class="subbar-util-btn" id="btn-github-anon-share" style="height: 28px;">SHARE ON GITHUB (MANUAL)</button>
+              </div>
             </div>
 
             <div class="settings-group-card" data-setting-card="issueReports">

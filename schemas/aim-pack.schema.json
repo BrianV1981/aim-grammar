@@ -100,6 +100,35 @@
         }
       },
       "description": "Preferred terminology and plain-English replacements."
+    },
+    "macros": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["trigger", "body"],
+        "properties": {
+          "trigger": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 40,
+            "description": "Slash or semicolon trigger such as /lgtm or ;sig."
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Expanded template text (supports {{iso_date}}, {{date}}, {{time}}, {{domain}})."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 180,
+            "description": "Optional short description of this macro."
+          }
+        }
+      },
+      "description": "Optional lightweight zero-JS slash macros bundled with this plugin cartridge."
     }
   }
 }

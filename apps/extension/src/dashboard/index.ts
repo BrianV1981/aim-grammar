@@ -3,10 +3,13 @@ import {
   CURATED_STYLE_CARTRIDGES,
   LEXICON_PACKS,
   MULTILINGUAL_PACK_CATALOG,
+  buildAnonymousTypoContribution,
+  buildUserPluginCartridge,
   computeWeeklyWritingWrapped,
   createDefaultVoiceDna,
   exportStyleCartridgeJson,
   exportUserData,
+  formatAnonymousContributionMarkdown,
   formatIssueReportsMarkdown,
   getDefaultProviderConfig,
   getDefaultSystemOneConfig,
@@ -178,6 +181,12 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     keywords: 'report issue bug feedback queue export json markdown copy github wrong span false positive',
   },
   {
+    id: 'anonymousContrib',
+    tab: 'prefs',
+    title: 'Data Sovereignty & Voluntary Zero-PII Typo Sharing',
+    keywords: 'sovereignty privacy zero pii anonymous typo share contribute telemetry keylogging voluntary',
+  },
+  {
     id: 'siteControls',
     tab: 'prefs',
     title: 'Site Controls (Blocklist / Allowlist)',
@@ -235,6 +244,7 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
 
 let stateSettings: UserSettings;
 let stateLedger: MistakeLedger;
+const excludedAnonPairs = new Set<string>();
 let lastLocalStatus: LocalModelStatus | null = null;
 let drills: PracticeDrillQuestion[] = [];
 let drillIdx = 0;
@@ -730,7 +740,7 @@ function updateLiveHudPreview(
       caption.textContent = 'Floating Action Pill is hidden — underlines & hover popovers remain active';
     } else if (pos === 'inside_br') {
       caption.textContent =
-        'Inside Bottom-Right (Default): sits inside the text box above toolbars · auto-shrinks to a tiny dot when text crowds the corner (hover to reveal ⏻ & 👁)';
+        'Inside Bottom-Right (Default): sits inside the text box above toolbars · auto-shrinks to a tiny dot when text crowds the corner (hover to reveal Power & Hide)';
     } else if (pos === 'auto') {
       caption.textContent =
         'Smart Auto: bottom-right on clean boxes · detects this emoji/send toolbar & flips Above Top-Right';
@@ -1077,7 +1087,8 @@ function renderSettings(settings: UserSettings): void {
       nameEl.textContent = pack.name;
       const meta = document.createElement('div');
       meta.className = 'muted';
-      meta.textContent = `${pack.exactCasingTerms.length} casing · ${pack.termReplacements.length} terms · ${pack.dictionaryWords.length} words`;
+      const macroCount = pack.macros?.length ?? 0;
+      meta.textContent = `${pack.exactCasingTerms.length} casing · ${pack.termReplacements.length} terms · ${pack.dictionaryWords.length} words${macroCount > 0 ? ` · ${macroCount} macros` : ''}`;
       left.append(nameEl, meta);
 
       const right = document.createElement('div');
@@ -1244,6 +1255,53 @@ function renderSettings(settings: UserSettings): void {
       });
       chip.appendChild(rm);
       domainList.appendChild(chip);
+    }
+  }
+
+  // Data Sovereignty & Voluntary Zero-PII Anonymous Typo Sharing
+  const anonCountEl = document.getElementById('anon-contrib-count');
+  const anonListEl = document.getElementById('anon-contrib-list');
+  if (anonCountEl && anonListEl) {
+    const contrib = buildAnonymousTypoContribution(settings, stateLedger);
+    const includedCount = contrib.pairs.filter(
+      (p) => !excludedAnonPairs.has(`${p.typo}=>${p.fix}`),
+    ).length;
+    anonCountEl.textContent = `${includedCount} SAFE PAIR${includedCount === 1 ? '' : 'S'}`;
+    anonListEl.innerHTML = '';
+    if (contrib.pairs.length === 0) {
+      const empty = document.createElement('span');
+      empty.className = 'muted';
+      empty.textContent =
+        'No generic lowercase typo pairs logged yet. As you fix typos locally, strictly scrubbed lowercase pairs will appear here for optional review.';
+      anonListEl.appendChild(empty);
+    } else {
+      for (const pair of contrib.pairs.slice(0, 40)) {
+        const key = `${pair.typo}=>${pair.fix}`;
+        const lbl = document.createElement('label');
+        lbl.className = 'chip';
+        lbl.style.cursor = 'pointer';
+        lbl.style.display = 'inline-flex';
+        lbl.style.alignItems = 'center';
+        lbl.style.gap = '6px';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !excludedAnonPairs.has(key);
+        cb.style.width = '13px';
+        cb.style.height = '13px';
+        cb.addEventListener('change', () => {
+          if (cb.checked) excludedAnonPairs.delete(key);
+          else excludedAnonPairs.add(key);
+          const nextCount = buildAnonymousTypoContribution(
+            stateSettings,
+            stateLedger,
+          ).pairs.filter((p) => !excludedAnonPairs.has(`${p.typo}=>${p.fix}`)).length;
+          anonCountEl.textContent = `${nextCount} SAFE PAIR${nextCount === 1 ? '' : 'S'}`;
+        });
+        const txt = document.createElement('span');
+        txt.textContent = `${pair.typo} → ${pair.fix} (${pair.count}×)`;
+        lbl.append(cb, txt);
+        anonListEl.appendChild(lbl);
+      }
     }
   }
 
@@ -2571,6 +2629,82 @@ async function init(): Promise<void> {
       } catch {
         showStickyToast('EXPORT FAILED');
       }
+    });
+  }
+
+  const btnExportUserPlugin = document.getElementById('btn-export-user-plugin');
+  if (btnExportUserPlugin) {
+    btnExportUserPlugin.addEventListener('click', () => {
+      const pack = buildUserPluginCartridge({
+        name: 'My AIM Grammar Macro & Dictionary Pack',
+        snippets: stateSettings?.snippets ?? [],
+        personalDictionary: stateSettings?.personalDictionary ?? [],
+      });
+      const blob = new Blob([exportStyleCartridgeJson(pack)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${pack.id}.aim-pack.json`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showStickyToast('EXPORTED .AIM-PACK PLUGIN ✓');
+    });
+  }
+
+  const getFilteredAnonContribution = () => {
+    const raw = buildAnonymousTypoContribution(stateSettings, stateLedger);
+    const pairs = raw.pairs.filter((p) => !excludedAnonPairs.has(`${p.typo}=>${p.fix}`));
+    return { ...raw, pairCount: pairs.length, pairs };
+  };
+
+  const btnCopyAnonMd = document.getElementById('btn-copy-anon-md');
+  if (btnCopyAnonMd) {
+    btnCopyAnonMd.addEventListener('click', async () => {
+      const contrib = getFilteredAnonContribution();
+      if (contrib.pairs.length === 0) {
+        showStickyToast('NO SAFE PAIRS SELECTED');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(formatAnonymousContributionMarkdown(contrib));
+        showStickyToast(`COPIED ${contrib.pairs.length} ZERO-PII PAIRS ✓`);
+      } catch {
+        showStickyToast('CLIPBOARD BLOCKED — USE EXPORT JSON');
+      }
+    });
+  }
+
+  const btnExportAnonJson = document.getElementById('btn-export-anon-json');
+  if (btnExportAnonJson) {
+    btnExportAnonJson.addEventListener('click', () => {
+      const contrib = getFilteredAnonContribution();
+      if (contrib.pairs.length === 0) {
+        showStickyToast('NO SAFE PAIRS SELECTED');
+        return;
+      }
+      const blob = new Blob([JSON.stringify(contrib, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'aim-grammar-anonymous-typos.json';
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showStickyToast(`EXPORTED ${contrib.pairs.length} ZERO-PII PAIRS ✓`);
+    });
+  }
+
+  const btnGithubAnonShare = document.getElementById('btn-github-anon-share');
+  if (btnGithubAnonShare) {
+    btnGithubAnonShare.addEventListener('click', () => {
+      const contrib = getFilteredAnonContribution();
+      if (contrib.pairs.length === 0) {
+        showStickyToast('NO SAFE PAIRS SELECTED');
+        return;
+      }
+      const title = `[Community Typo Pack] ${contrib.pairs.length} Zero-PII lowercase typo pairs`;
+      const body = formatAnonymousContributionMarkdown(contrib);
+      const url = `https://github.com/BrianV1981/aim-grammar/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
     });
   }
 

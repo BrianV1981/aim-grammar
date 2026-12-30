@@ -208,6 +208,82 @@ def main() -> None:
                         ml_card.scroll_into_view_if_needed()
                         dash.wait_for_timeout(250)
                     dash.screenshot(path=str(OUT_DIR / "04-cockpit-cartridges-i18n.png"))
+
+                    # 6. Appearance & Themes + Live Floating HUD Preview
+                    dash.click('button.settings-rail-btn[data-tab="appearance"]')
+                    dash.wait_for_timeout(900)
+                    dash.screenshot(path=str(OUT_DIR / "07-cockpit-appearance-themes.png"))
+
+                    # 7. Data Sovereignty & Voluntary Zero-PII Typo Sharing + Personal Typo Memory
+                    # Use the real UI Teach form to seed 4 clean lowercase demo typo pairs so both cards render live
+                    dash.click('button.settings-rail-btn[data-tab="prefs"]')
+                    dash.wait_for_timeout(850)
+                    for typo_from, typo_to in [("shoudl", "should"), ("teh", "the"), ("recieve", "receive"), ("alot", "a lot")]:
+                        dash.fill("#input-typo-from", typo_from)
+                        dash.fill("#input-typo-to", typo_to)
+                        dash.click("#btn-add-typo-fix")
+                        dash.wait_for_timeout(180)
+                    sov_card = dash.locator('[data-setting-card="anonymousContrib"]')
+                    if sov_card.count() > 0:
+                        sov_card.scroll_into_view_if_needed()
+                        dash.wait_for_timeout(300)
+                    dash.screenshot(path=str(OUT_DIR / "08-cockpit-sovereignty-macros.png"))
+
+                    # 8. Live Promotional Shot: Serve over 127.0.0.1 HTTP so MV3 content script attaches live!
+                    promo_dir = Path(user_data_dir) / "promo_site"
+                    promo_dir.mkdir(exist_ok=True)
+                    (promo_dir / "promo.html").write_text(
+                        """<!doctype html><html><head><meta charset="utf-8" /><style>
+                        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+                               background: radial-gradient(circle at 20% 20%, #091c15 0%, #050709 65%); font-family: system-ui, -apple-system, sans-serif; color: #f3f4f6; }
+                        .card { width: 720px; background: #0b0f13; border: 1px solid rgba(0,255,163,0.28); border-radius: 16px;
+                                padding: 22px 24px 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
+                        .hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+                        .hdr strong { font-size: 13px; letter-spacing: 0.08em; color: #00ffa3; font-family: ui-monospace, monospace; }
+                        .hdr span { font-size: 11px; color: #94a3b8; font-family: ui-monospace, monospace; }
+                        textarea { width: 100%; box-sizing: border-box; min-height: 158px; background: #06090c; color: #f8fafc;
+                                   border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 16px; font-size: 16px;
+                                   line-height: 1.65; resize: none; outline: none; font-family: system-ui, -apple-system, sans-serif; }
+                        .toolbar { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 10px;
+                                   border-top: 1px solid rgba(255,255,255,0.08); color: #94a3b8; font-size: 11px; font-family: ui-monospace, monospace; }
+                        .icons { display: flex; gap: 14px; }
+                        .send { background: #00ffa3; color: #030705; font-weight: 700; border: none; border-radius: 999px;
+                                padding: 7px 18px; font-size: 13px; }
+                        </style></head><body>
+                        <div class="card">
+                          <div class="hdr"><strong>AIM GRAMMAR · LIVE COMPOSER DEMO</strong><span>0 B EXTERNAL · LOCAL WASM</span></div>
+                          <textarea id="promo-ta"></textarea>
+                          <div class="toolbar"><div class="icons"><span>EMOJI</span><span>ATTACH</span><span>GIF</span><span>CODE</span></div><button class="send">Post</button></div>
+                        </div></body></html>""",
+                        encoding="utf-8",
+                    )
+                    promo_srv, promo_port = start_static_server(promo_dir)
+                    try:
+                        promo_page = ctx.new_page()
+                        promo_page.set_viewport_size({"width": 1160, "height": 700})
+                        promo_page.goto(f"http://127.0.0.1:{promo_port}/promo.html", wait_until="networkidle")
+                        promo_page.wait_for_timeout(400)
+                        promo_ta = promo_page.locator("#promo-ta")
+                        promo_ta.click()
+                        promo_ta.type("He has the data on paper, it';s true.\nWe shoudl ship this update sooner then expected.\nZero keylogging, zero cloud accounts.")
+                        promo_page.wait_for_function(
+                            "() => (document.getElementById('aim-grammar-root')?.shadowRoot?.querySelectorAll('.ag-underline').length || 0) >= 2",
+                            timeout=12000,
+                        )
+                        promo_page.wait_for_timeout(300)
+                        # Open first underline popover ("it';s" -> "it's") alongside the inside-bottom-right capsule
+                        promo_page.evaluate(
+                            """() => {
+                              const r = document.getElementById('aim-grammar-root')?.shadowRoot;
+                              const mark = r?.querySelector('.ag-underline');
+                              if (mark) mark.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                            }"""
+                        )
+                        promo_page.wait_for_timeout(350)
+                        promo_page.screenshot(path=str(OUT_DIR / "06-live-compact-capsule.png"))
+                        promo_page.close()
+                    finally:
+                        promo_srv.shutdown()
                     dash.close()
                 finally:
                     ctx.close()

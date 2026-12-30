@@ -1,7 +1,7 @@
 {
   "id": "aim-grammar",
   "name": "AIM Grammar",
-  "version": "1.9.1",
+  "version": "1.9.2",
   "minAppVersion": "1.5.0",
   "description": "Free local-first Harper WASM grammar checker, 1-click bulk fixer, Living Language packs, and Grammar Tutor.",
   "author": "BrianV1981",

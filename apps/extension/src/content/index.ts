@@ -2,6 +2,7 @@ import {
   DEFAULT_SETTINGS,
   findSnippetExpansion,
   formatIssueReportsMarkdown,
+  getCartridgeSnippets,
   isDomainEnabled,
   issueMatchesText,
   lookupOfflineDictionary,
@@ -907,13 +908,17 @@ document.addEventListener('keydown', (e) => {
     return;
   }
 
-  // Local Slash Snippet Expansion on Space or Tab (never during IME composition)
+  // Local Slash Snippet & Cartridge Macro Expansion on Space or Tab (never during IME composition)
   if ((e.key === ' ' || e.key === 'Tab') && !isComposing && !e.isComposing && activeEditor && isEnabledOnCurrentSite()) {
-    if (!settings.snippets || settings.snippets.length === 0) return;
+    const allSnippets = [
+      ...(settings.snippets ?? []),
+      ...getCartridgeSnippets(settings.styleCartridges),
+    ];
+    if (allSnippets.length === 0) return;
     const sel = getEditorSelection(activeEditor);
     if (!sel.isCollapsed) return;
     const beforeText = getEditorText(activeEditor);
-    const match = findSnippetExpansion(beforeText, sel.end, settings.snippets, {
+    const match = findSnippetExpansion(beforeText, sel.end, allSnippets, {
       syntaxMasking: settings.syntaxMasking,
       domain: window.location.hostname,
     });

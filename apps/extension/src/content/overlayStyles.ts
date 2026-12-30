@@ -247,7 +247,7 @@ export const SHADOW_STYLES = `
   -webkit-backdrop-filter: blur(16px);
 }
 
-/* Ultra-Compact Grammarly-Style Capsule (badge default & compact mode) */
+/* Ultra-Compact Smart-Shrink Capsule (badge default & compact mode) */
 .ag-crowded-dot,
 .ag-capsule-only {
   display: none;
@@ -260,7 +260,7 @@ export const SHADOW_STYLES = `
   border-radius: 999px;
 }
 
-/* Hide full-bar standard controls in badge & compact modes so capsule stays Grammarly-compact */
+/* Hide full-bar standard controls in badge & compact modes so capsule stays ultra-compact */
 .ag-bar[data-density="badge"] .ag-std-ctrl,
 .ag-bar[data-density="compact"] .ag-std-ctrl {
   display: none;

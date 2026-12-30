@@ -53,9 +53,9 @@ describe('Context-Aware Grammar Overhaul (real messy typing samples)', () => {
   });
 
   it('fixes "can yo", "context opf the", "should of", "your going", and "faster then"', async () => {
-    const s1 = 'can yo install it and decativatye grammarly?';
+    const s1 = 'can yo install it and decativatye extensions?';
     const b1 = computeBulkFix(s1, await linter.lint(s1), 'spelling');
-    expect(b1.fixedText).toBe('can you install it and deactivate Grammarly?');
+    expect(b1.fixedText).toBe('can you install it and deactivate extensions?');
 
     const s2 = 'it needs to take the context opf the sentence into account';
     const b2 = computeBulkFix(s2, await linter.lint(s2), 'spelling');
