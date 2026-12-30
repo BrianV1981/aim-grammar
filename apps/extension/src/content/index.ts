@@ -1,6 +1,7 @@
 import {
   DEFAULT_SETTINGS,
   findSnippetExpansion,
+  formatIssueReportsMarkdown,
   isDomainEnabled,
   issueMatchesText,
   lookupOfflineDictionary,
@@ -10,6 +11,7 @@ import {
   type BulkFixScope,
   type CheckMode,
   type ContentScriptSettings,
+  type FloatingBarPosition,
   type GrammarIssue,
   type IssueSuggestion,
   type LocalModelStatus,
@@ -25,12 +27,14 @@ import {
   findEditableRoot,
   getEditorSelection,
   getEditorText,
+  isInsideAimOverlay,
   replaceEditorSelection,
   replaceEntireEditorText,
   shouldAutoSkipCompactInput,
   type EditableElement,
   type InverseSpanPatch,
 } from './editorAdapter.js';
+import { BAR_POSITION_LABELS } from './overlayPosition.js';
 import { ShadowOverlay } from './overlay.js';
 
 let settings: ContentScriptSettings = toContentScriptSettings(DEFAULT_SETTINGS);
@@ -93,12 +97,15 @@ function renderOverlayForActive(): void {
   const host = normalizeDomain(window.location.hostname);
   const activeLanguage: SiteLanguagePreference =
     (host ? settings.siteLanguages?.[host] : undefined) ?? 'auto';
+  const activeBarPosition: FloatingBarPosition =
+    (host ? settings.siteBarPositions?.[host] : undefined) ?? settings.floatingBarPosition;
   overlay.render(activeEditor, activeIssues, settings, {
     ...selMeta,
     localStatus,
     checking: lintPending,
     overlayHidden,
     activeLanguage,
+    activeBarPosition,
   });
 }
 
@@ -275,6 +282,53 @@ const overlay = new ShadowOverlay({
     }
 
     scheduleLint(60);
+  },
+
+  onSaveIssueReport: async (issue: GrammarIssue, expectedFix: string, note: string) => {
+    const fullText = activeEditor ? getEditorText(activeEditor) : '';
+    const beforeBoundary = fullText.lastIndexOf('\n', Math.max(0, issue.span.start - 1));
+    const afterBoundary = fullText.indexOf('\n', issue.span.end);
+    const sliceStart = Math.max(beforeBoundary >= 0 ? beforeBoundary + 1 : 0, issue.span.start - 120);
+    const sliceEnd = Math.min(
+      afterBoundary >= 0 ? afterBoundary : fullText.length,
+      issue.span.end + 120,
+    );
+    const contextSentence = fullText.slice(sliceStart, sliceEnd).replace(/\s+/g, ' ').trim();
+    try {
+      const res = await sendRuntimeMessage({
+        type: 'SAVE_ISSUE_REPORT',
+        issue,
+        contextSentence,
+        hostname: window.location.hostname,
+        expectedFix,
+        note,
+      });
+      const md = formatIssueReportsMarkdown([res.report]);
+      overlay.showToast(
+        `Issue report saved locally (${res.totalReports} queued · export in Settings).`,
+        { copyText: md, copyLabel: 'Copy MD' },
+      );
+    } catch (err) {
+      handleRuntimeError(err, 'Failed to save issue report.');
+    }
+  },
+
+  onChangeBarPosition: async (position: Exclude<FloatingBarPosition, 'auto'>) => {
+    const host = normalizeDomain(window.location.hostname);
+    try {
+      const state = await sendRuntimeMessage({
+        type: 'SET_SITE_BAR_POSITION',
+        hostname: window.location.hostname,
+        position,
+      });
+      settings = state.settings;
+      localStatus = state.localStatus;
+      renderOverlayForActive();
+      const label = BAR_POSITION_LABELS[position] || position;
+      overlay.showToast(`HUD snapped: ${label}${host ? ` (${host})` : ''}`);
+    } catch (err) {
+      handleRuntimeError(err, 'Failed to save HUD position.');
+    }
   },
 
   onBulkFix: async (scope: BulkFixScope) => {
@@ -680,7 +734,9 @@ function scheduleLint(delayMs = 260): void {
 }
 
 function handleFocusIn(e: FocusEvent): void {
-  const editable = findEditableRoot(resolveEventTarget(e));
+  const rawTarget = resolveEventTarget(e);
+  if (isInsideAimOverlay(rawTarget)) return;
+  const editable = findEditableRoot(rawTarget);
   if (!editable) return;
   if (isEditorAutoSkipped(editable)) {
     if (activeEditor !== null) {
@@ -703,7 +759,9 @@ function handleFocusIn(e: FocusEvent): void {
 }
 
 function handleInput(e: Event): void {
-  const editable = findEditableRoot(resolveEventTarget(e));
+  const rawTarget = resolveEventTarget(e);
+  if (isInsideAimOverlay(rawTarget)) return;
+  const editable = findEditableRoot(rawTarget);
   if (!editable) return;
   if (isEditorAutoSkipped(editable)) return;
   activeEditor = editable;
@@ -769,6 +827,7 @@ document.addEventListener('selectionchange', () => {
   }
 });
 document.addEventListener('keydown', (e) => {
+  if (isInsideAimOverlay(resolveEventTarget(e))) return;
   if (
     e.altKey &&
     e.shiftKey &&
@@ -840,7 +899,7 @@ document.addEventListener(
   async (e: MouseEvent) => {
     if (!e.altKey || !isEnabledOnCurrentSite()) return;
     const rawTarget = resolveEventTarget(e);
-    if (rawTarget instanceof HTMLElement && rawTarget.closest('#aim-grammar-root')) return;
+    if (isInsideAimOverlay(rawTarget)) return;
 
     let term = '';
     if (rawTarget instanceof HTMLTextAreaElement || rawTarget instanceof HTMLInputElement) {

@@ -65,9 +65,25 @@ function isContentEditableNode(el: HTMLElement): boolean {
   return el.contentEditable === 'true' || el.contentEditable === 'plaintext-only';
 }
 
+/**
+ * Returns true if `node` is `#aim-grammar-root` or sits anywhere inside its ShadowRoot tree.
+ * Note: `Element.prototype.closest()` does NOT cross Shadow DOM boundaries, so walking
+ * `getRootNode()` is required to prevent popover inputs from being treated as webpage editors.
+ */
+export function isInsideAimOverlay(node: EventTarget | null): boolean {
+  if (!(node instanceof Node)) return false;
+  if (node instanceof HTMLElement && node.closest('#aim-grammar-root')) return true;
+  let root: Node = node.getRootNode();
+  while (root instanceof ShadowRoot) {
+    if (root.host?.id === 'aim-grammar-root') return true;
+    root = root.host.getRootNode();
+  }
+  return false;
+}
+
 export function findEditableRoot(node: EventTarget | null): EditableElement | null {
   if (!(node instanceof HTMLElement)) return null;
-  if (node.closest('#aim-grammar-root')) return null;
+  if (isInsideAimOverlay(node)) return null;
 
   if (node instanceof HTMLTextAreaElement) {
     if (node.disabled || node.readOnly || node.dataset.aimGrammarIgnore === 'true') return null;

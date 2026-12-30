@@ -35,7 +35,9 @@ import {
   toContentScriptSettings,
   updateVoiceDna,
   type EnglishDialect,
+  type FloatingBarPosition,
   type GrammarIssue,
+  type IssueReportEntry,
   type LocalModelStatus,
   type MultilingualPack,
   type OptInLanguageId,
@@ -168,6 +170,8 @@ export const ADMIN_ONLY_REQUEST_TYPES = new Set<ExtensionRequest['type']>([
   'CLEAR_PRIVACY_AUDIT',
   'GET_EXAM_RECEIPT',
   'RESET_EXAM_SESSION',
+  'DELETE_ISSUE_REPORT',
+  'CLEAR_ISSUE_REPORTS',
 ]);
 
 export function isPrivilegedExtensionSender(
@@ -678,6 +682,76 @@ export async function handleExtensionRequest(
       await broadcastSettings(next);
       const localStatus = await getHydratedLocalStatus(next.ai.model);
       return { settings: toContentScriptSettings(next), localStatus };
+    }
+
+    case 'SET_SITE_BAR_POSITION': {
+      const host = normalizeDomain(request.hostname);
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        if (!host || isUnsafePrototypeKey(host)) return current;
+        const nextPos: Record<string, FloatingBarPosition> = { ...current.siteBarPositions };
+        if (request.position === 'default') {
+          delete nextPos[host];
+        } else {
+          nextPos[host] = request.position;
+        }
+        return saveSettings(mergeSettings({ ...current, siteBarPositions: nextPos }));
+      });
+      await broadcastSettings(next);
+      const localStatus = await getHydratedLocalStatus(next.ai.model);
+      return { settings: toContentScriptSettings(next), localStatus };
+    }
+
+    case 'SAVE_ISSUE_REPORT': {
+      const version =
+        typeof chrome !== 'undefined' && chrome.runtime?.getManifest
+          ? chrome.runtime.getManifest().version || ''
+          : '';
+      const host = normalizeDomain(request.hostname ?? '');
+      const report: IssueReportEntry = {
+        id: `rep-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        timestamp: Date.now(),
+        version,
+        hostname: host,
+        ruleId: request.issue.ruleId || 'Unknown',
+        lintKind: request.issue.lintKind || 'Other',
+        category: request.issue.category || 'spelling',
+        problemText: request.issue.problemText.slice(0, 120),
+        span: {
+          start: Math.max(0, Math.floor(request.issue.span?.start ?? 0)),
+          end: Math.max(0, Math.floor(request.issue.span?.end ?? 0)),
+        },
+        suggestionsShown: (request.issue.suggestions ?? [])
+          .map((s) => s.label || s.replacementText)
+          .filter(Boolean)
+          .slice(0, 8),
+        contextSentence: (request.contextSentence || '').trim().slice(0, 320),
+        expectedFix: (request.expectedFix || '').trim().slice(0, 160),
+        note: (request.note || '').trim().slice(0, 500),
+      };
+      const saved = await withStorageLock(async () => {
+        const current = await loadSettings();
+        const nextReports = [...(current.issueReports ?? []), report].slice(-200);
+        return saveSettings(mergeSettings({ ...current, issueReports: nextReports }));
+      });
+      return { report, totalReports: saved.issueReports.length };
+    }
+
+    case 'DELETE_ISSUE_REPORT': {
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        const nextReports = (current.issueReports ?? []).filter((r) => r.id !== request.id);
+        return saveSettings(mergeSettings({ ...current, issueReports: nextReports }));
+      });
+      return { settings: next, ledger: await loadLedger() };
+    }
+
+    case 'CLEAR_ISSUE_REPORTS': {
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        return saveSettings(mergeSettings({ ...current, issueReports: [] }));
+      });
+      return { settings: next, ledger: await loadLedger() };
     }
 
     case 'LINT_TEXT': {

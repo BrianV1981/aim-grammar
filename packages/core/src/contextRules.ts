@@ -1119,12 +1119,80 @@ export async function detectStrayPunctuationWords(
 ): Promise<GrammarIssue[]> {
   if (disabledRules.has('StrayInWordPunctuation')) return [];
   const issues: GrammarIssue[] = [];
-  const regex = /\b([A-Za-z]{1,})([;,])([A-Za-z]{1,})\b/g;
+  const claimedSpans: Array<{ start: number; end: number }> = [];
+
+  // 0. Contraction apostrophe+semicolon or double-apostrophe QWERTY double-hits:
+  //    "it';s" -> "it's", "it;'s" -> "it's", "it''s" -> "it's", "don';t" -> "don't",
+  //    "can;'t" -> "can't", "i';m" -> "I'm", "they';re" -> "they're", "user';s" -> "user's"
+  const contractionGlitchRe =
+    /\b([A-Za-z]{1,16})(?:['\u2019];|;['\u2019]|['\u2019]{2}|['\u2019];['\u2019]|;['\u2019];)([A-Za-z]{1,2})\b/g;
   let match: RegExpExecArray | null;
+  while ((match = contractionGlitchRe.exec(maskedText)) !== null) {
+    const start = match.index;
+    const end = match.index + match[0].length;
+    const prevChar = start > 0 ? maskedText[start - 1] : '';
+    const nextChar = end < maskedText.length ? maskedText[end] : '';
+    // Skip single-quoted code literals ("'foo';s") or HTML/brace/call syntax
+    if (
+      prevChar === "'" ||
+      prevChar === '\u2019' ||
+      prevChar === '&' ||
+      prevChar === '{' ||
+      nextChar === '}' ||
+      prevChar === '(' ||
+      nextChar === ')'
+    ) {
+      continue;
+    }
+
+    const left = match[1];
+    const right = match[2];
+    const leftLower = left.toLowerCase();
+    const rightLower = right.toLowerCase();
+
+    if (left.length === 1 && leftLower !== 'i') continue;
+    const candLower = `${leftLower}'${rightLower}`;
+    const validContraction =
+      (await isValidWord(candLower)) ||
+      (left.length >= 2 && rightLower === 's' && (await isValidWord(leftLower)));
+    if (!validContraction) continue;
+
+    const fixedLeft = leftLower === 'i' ? 'I' : left;
+    const fixedRight =
+      left.length > 1 && left === left.toUpperCase() ? right.toUpperCase() : rightLower;
+    const replacement = `${fixedLeft}'${fixedRight}`;
+    const problemText = originalText.slice(start, end);
+
+    claimedSpans.push({ start, end });
+    issues.push({
+      id: `StrayInWordPunctuation:${start}:${end}`,
+      ruleId: 'StrayInWordPunctuation',
+      lintKind: 'Typo',
+      category: 'spelling',
+      severity: 'error',
+      span: { start, end },
+      problemText,
+      message: `Stray semicolon/apostrophe in "${problemText}": did you mean "${replacement}"?`,
+      suggestions: [{ kind: 'replace', replacementText: replacement, label: replacement }],
+      safeForSpellingFix: true,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson(
+        'StrayInWordPunctuation',
+        'Typo',
+        `Fix the contraction punctuation slip: "${problemText}" → "${replacement}".`,
+        'Semicolons sit directly next to the apostrophe key on QWERTY keyboards and often sneak into contractions like "it\'s" or "don\'t".',
+      ),
+    });
+  }
+
+  const regex = /\b([A-Za-z]{1,})([;,])([A-Za-z]{1,})\b/g;
 
   while ((match = regex.exec(maskedText)) !== null) {
     const start = match.index;
     const end = match.index + match[0].length;
+    if (claimedSpans.some((s) => start < s.end && end > s.start)) {
+      continue;
+    }
     // Skip HTML entities ("&nbsp;word"), brace globs ("{ts,test}"), or parenthesized arg lists ("(h,c)")
     const prevChar = start > 0 ? maskedText[start - 1] : '';
     const nextChar = end < maskedText.length ? maskedText[end] : '';
@@ -1193,9 +1261,14 @@ export async function detectStrayPunctuationWords(
       }
     } else {
       // Semicolon branch:
-      // 1. Contraction slip first ("don;t" -> "don't", "it;s" -> "it's") so "don;t" never flattens to "dont"
-      if (left.length >= 2 && right.length <= 2 && (await isValidWord(`${left}'${right}`.toLowerCase()))) {
-        replacement = `${left}'${right}`;
+      // 1. Contraction slip first ("don;t" -> "don't", "it;s" -> "it's", "i;m" -> "I'm") so "don;t" never flattens to "dont"
+      if (
+        ((left.length >= 2 && right.length <= 2) ||
+          (left.length === 1 && left.toLowerCase() === 'i' && /^(?:m|d|ve|ll)$/i.test(right))) &&
+        (await isValidWord(`${left}'${right}`.toLowerCase()))
+      ) {
+        const fixedLeft = left.toLowerCase() === 'i' ? 'I' : left;
+        replacement = `${fixedLeft}'${right.toLowerCase()}`;
         message = `Stray semicolon instead of apostrophe in "${problemText}": did you mean "${replacement}"?`;
         lessonTitle = `Replace the accidental semicolon with an apostrophe: "${replacement}".`;
       } else if (healed.length >= 3 && (await isValidWord(healedLower))) {

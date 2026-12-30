@@ -368,10 +368,75 @@
       background: var(--bg-input);
       border: 1px dashed var(--border-strong);
       border-radius: 11px;
-      padding: 18px;
+      padding: 14px 16px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 10px;
+      position: relative;
+    }
+
+    .preview-slot {
+      display: flex;
+      align-items: center;
+      min-height: 0;
+      width: 100%;
+    }
+    .preview-slot.align-right {
+      justify-content: flex-end;
+    }
+    .preview-slot.align-left {
+      justify-content: flex-start;
+    }
+    .preview-slot.corner-dock {
+      padding-top: 8px;
+      margin-top: 4px;
+      border-top: 1px dotted var(--border-hairline);
+    }
+
+    .preview-composer {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 12px 14px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .preview-composer-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-hairline);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .preview-toolbar-icons {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .preview-send-chip {
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .preview-caption {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .preview-sentence {
@@ -992,20 +1057,35 @@
             <div class="settings-group-card" data-setting-card="livePreview">
               <div class="settings-group-title">
                 <span>LIVE FLOATING HUD PREVIEW</span>
-                <span class="info-bubble align-left" tabindex="0" data-tip="Shows how your in-page underlines and floating action bar appear on live websites with the selected color scheme.">?</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Accurately mirrors your selected Floating Pill Position, Density, Scale, Idle Opacity, Ghost BG, Quiet Mode, Workflow Mode, and Color Scheme around a mock chat composer with emoji/send buttons.">?</span>
               </div>
-              <div class="preview-stage">
-                <div class="preview-sentence">
-                  We <span class="preview-typo">shoudl</span> ship this update <span class="preview-grammar">sooner then</span> expected so everyone gets local-first grammar checks.
+              <div class="preview-stage" id="live-preview-stage">
+                <div class="preview-slot align-right" id="live-preview-top-slot"></div>
+                <div class="preview-composer">
+                  <div class="preview-sentence">
+                    We <span class="preview-typo">shoudl</span> ship this update <span class="preview-grammar">sooner then</span> expected so everyone gets local-first grammar checks.
+                  </div>
+                  <div class="preview-composer-toolbar" aria-hidden="true">
+                    <span class="preview-toolbar-icons"><span>😊</span><span>📎</span><span>GIF</span></span>
+                    <span class="preview-send-chip">Send ➤</span>
+                  </div>
                 </div>
-                <div class="preview-bar" id="live-preview-bar" data-density="standard" data-transparent-bg="false" data-quiet-dot="false">
-                  <span class="pulse-led"></span>
-                  <span id="live-preview-counts" style="color: var(--text-secondary);">1 typo · 1 grammar</span>
-                  <span class="preview-tag">WebGPU</span>
-                  <span class="preview-btn-pill">Fix Safe (2)</span>
-                  <span class="preview-btn-ghost preview-secondary">Fast</span>
-                  <span class="preview-btn-ghost preview-secondary">✨ Smart Fix</span>
-                  <span class="preview-btn-ghost" title="Eyeball Quick-Hide (Alt+Shift+H)">👁</span>
+                <div class="preview-slot align-right" id="live-preview-bottom-slot">
+                  <div class="preview-bar" id="live-preview-bar" data-density="standard" data-transparent-bg="false" data-quiet-dot="false">
+                    <span style="opacity: 0.45; font-size: 10px;" title="Drag-to-snap handle">⋮⋮</span>
+                    <span class="pulse-led"></span>
+                    <span id="live-preview-counts" style="color: var(--text-secondary);">1 typo · 1 grammar</span>
+                    <span class="preview-tag">WebGPU</span>
+                    <span class="preview-btn-pill">Fix Safe (2)</span>
+                    <span class="preview-btn-ghost preview-secondary" id="live-preview-mode">Fast</span>
+                    <span class="preview-btn-ghost preview-secondary">✨ Smart Fix</span>
+                    <span class="preview-btn-ghost" title="Eyeball Quick-Hide (Alt+Shift+H)">👁</span>
+                  </div>
+                </div>
+                <div class="preview-slot align-right corner-dock" id="live-preview-corner-slot" style="display: none;"></div>
+                <div class="preview-caption">
+                  <span id="live-preview-caption">Smart Auto: prefers outer bottom-right · auto-flips above emoji/send toolbars</span>
+                  <span>Tip: drag ⋮⋮ on any site to snap &amp; save per domain</span>
                 </div>
               </div>
             </div>
@@ -1032,15 +1112,26 @@
                 <div>
                   <span class="label-with-info">
                     <strong>Floating Pill Position</strong>
-                    <span class="info-bubble align-left" tabindex="0" data-tip="Anchored Bottom keeps the pill stably pinned near the bottom-right of your chat box without jumping as it grows. Above Editor places it over the top-right edge. Auto Flip moves it above only when space below runs out.">?</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Smart Auto (Default) matches Grammarly's familiar bottom-right placement on clean forms while automatically flipping above chat toolbars (emoji/send buttons). You can also lock to Outer Bottom-Right/Left, Above Top-Right/Left, or Fixed Screen Corners—or drag ⋮⋮ on any webpage to snap and save per site.">?</span>
                   </span>
-                  <div class="muted">Choose where the floating grammar pill anchors around text boxes</div>
+                  <div class="muted">Choose default HUD anchor (or drag ⋮⋮ on any site to override per domain)</div>
                 </div>
-                <select id="appearance-bar-position" style="width: 240px;">
-                  <option value="bottom">Anchored Bottom (Default)</option>
-                  <option value="above">Above Editor</option>
-                  <option value="auto">Auto Flip</option>
+                <select id="appearance-bar-position" style="width: 280px;">
+                  <option value="auto">Smart Auto (Default · Flips Above Toolbars)</option>
+                  <option value="bottom">Anchored Bottom-Right (Outer Composer)</option>
+                  <option value="bottom_left">Anchored Bottom-Left (Outer Composer)</option>
+                  <option value="above">Above Editor (Top-Right)</option>
+                  <option value="above_left">Above Editor (Top-Left)</option>
+                  <option value="corner_br">Fixed Screen Corner (Bottom-Right · Docked)</option>
+                  <option value="corner_bl">Fixed Screen Corner (Bottom-Left · Docked)</option>
                 </select>
+              </div>
+              <div class="setting-row" id="site-bar-positions-row" style="display: none;">
+                <div>
+                  <strong>Per-Site Dragged HUD Overrides</strong>
+                  <div class="muted">Domains where you dragged ⋮⋮ to snap the pill — click × to revert to default</div>
+                  <div class="chip-list" id="site-bar-positions-list" style="margin-top: 6px;"></div>
+                </div>
               </div>
               <div class="setting-row">
                 <div>
@@ -1752,6 +1843,27 @@
                 <button type="button" class="neon-cta-btn" id="btn-add-typo-fix">TEACH</button>
               </div>
               <div class="chip-list" id="personal-fixes-list"></div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="issueReports">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>REPORTED ISSUES QUEUE (LOCAL ONLY · 0 B WAN)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Bugs, wrong spans, or bad suggestions logged via the inline '⚑ Report Issue' button on any underline popup. Stored strictly locally — use Copy All for Agent or Export JSON to hand off a batch for fixing.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 3px;">
+                    Click <strong>⚑ Report Issue</strong> on any underline popup to log a note without leaving the page.
+                  </div>
+                </div>
+                <div class="row" style="gap: 6px; flex-wrap: wrap;">
+                  <span class="pill amber" id="issue-reports-count">0 REPORTS</span>
+                  <button type="button" class="neon-cta-btn" id="btn-copy-reports-md" style="height: 28px;">COPY ALL FOR AGENT</button>
+                  <button type="button" class="subbar-util-btn" id="btn-export-reports-json" style="height: 28px;">EXPORT JSON</button>
+                  <button type="button" class="subbar-util-btn" id="btn-clear-reports" style="height: 28px;">CLEAR ALL</button>
+                </div>
+              </div>
+              <div id="issue-reports-list" style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;"></div>
             </div>
 
             <div class="settings-group-card" data-setting-card="ignoredRules">

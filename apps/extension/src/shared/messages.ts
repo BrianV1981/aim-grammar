@@ -4,8 +4,10 @@ import type {
   CheckMode,
   ContentScriptSettings,
   ExamSafeSessionLog,
+  FloatingBarPosition,
   GrammarIssue,
   HumanAuthorshipReceipt,
+  IssueReportEntry,
   LocalModelStatus,
   MistakeLedger,
   PersonalTypoProfile,
@@ -34,6 +36,17 @@ export type ExtensionRequest =
   | { type: 'TOGGLE_SITE'; hostname: string }
   | { type: 'SET_SITE_REGISTER'; hostname: string; register: WritingRegister | 'auto' }
   | { type: 'SET_SITE_LANGUAGE'; hostname: string; language: SiteLanguagePreference }
+  | { type: 'SET_SITE_BAR_POSITION'; hostname: string; position: FloatingBarPosition | 'default' }
+  | {
+      type: 'SAVE_ISSUE_REPORT';
+      issue: GrammarIssue;
+      contextSentence: string;
+      hostname?: string;
+      expectedFix?: string;
+      note?: string;
+    }
+  | { type: 'DELETE_ISSUE_REPORT'; id: string }
+  | { type: 'CLEAR_ISSUE_REPORTS' }
   | {
       type: 'LINT_TEXT';
       text: string;
@@ -132,6 +145,10 @@ export interface ExtensionResponseMap {
   TOGGLE_SITE: StateResponse;
   SET_SITE_REGISTER: StateResponse;
   SET_SITE_LANGUAGE: ContentStateResponse;
+  SET_SITE_BAR_POSITION: ContentStateResponse;
+  SAVE_ISSUE_REPORT: { report: IssueReportEntry; totalReports: number };
+  DELETE_ISSUE_REPORT: StateResponse;
+  CLEAR_ISSUE_REPORTS: StateResponse;
   LINT_TEXT: LintResponse;
   LOOKUP_SLANG: {
     result: SlangLookupResult | null;

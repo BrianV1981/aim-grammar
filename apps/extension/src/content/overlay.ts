@@ -7,6 +7,7 @@ import {
   type ColorTheme,
   type ContentScriptSettings,
   type DictionaryLookupResult,
+  type FloatingBarPosition,
   type GrammarIssue,
   type IssueSuggestion,
   type LocalModelStatus,
@@ -16,7 +17,15 @@ import {
   type TutorExplanationResult,
 } from '@aim-grammar/core';
 import { getAllSpanClientRects, getEditorText, type EditableElement } from './editorAdapter.js';
-import { clampPopoverCoords, computeFloatingBarCoords } from './overlayPosition.js';
+import {
+  clampPopoverCoords,
+  computeFloatingBarCoords,
+  computeSnapTargets,
+  findNearestSnapTarget,
+  resolveAnchorContext,
+  type ResolvedAnchorContext,
+  type SnapTargetSpec,
+} from './overlayPosition.js';
 import { SHADOW_STYLES } from './overlayStyles.js';
 
 export interface OverlayCallbacks {
@@ -26,6 +35,8 @@ export interface OverlayCallbacks {
     suggestionIndex?: number,
   ) => void;
   onSavePersonalFix?: (issue: GrammarIssue, customFix: string) => void;
+  onSaveIssueReport?: (issue: GrammarIssue, expectedFix: string, note: string) => Promise<void>;
+  onChangeBarPosition?: (position: Exclude<FloatingBarPosition, 'auto'>) => void;
   onBulkFix: (scope: BulkFixScope) => void;
   onSmartFix: () => Promise<void>;
   onFixAdvisoryIssue: (issue: GrammarIssue) => Promise<{ replacementText: string; engineLabel: string }>;
@@ -48,12 +59,14 @@ export interface OverlayRenderOptions {
   checking?: boolean;
   overlayHidden?: boolean;
   activeLanguage?: SiteLanguagePreference;
+  activeBarPosition?: FloatingBarPosition;
 }
 
 export class ShadowOverlay {
   private host: HTMLDivElement;
   private shadow: ShadowRoot;
   private underlinesLayer: HTMLDivElement;
+  private snapLayer: HTMLDivElement;
   private barEl: HTMLDivElement;
   private restorePipEl: HTMLButtonElement;
   private popoverEl: HTMLDivElement;
@@ -71,8 +84,14 @@ export class ShadowOverlay {
   private advisoryFixError = '';
   private customFixOpen = false;
   private customFixDraft = '';
+  private reportIssueOpen = false;
+  private reportExpectedDraft = '';
+  private reportNoteDraft = '';
+  private reportSubmitting = false;
   private aiMenuOpen = false;
   private aiRewriteBusy = false;
+  private draggingBar = false;
+  private lastAnchorContext: ResolvedAnchorContext | null = null;
   private toastTimer: number | null = null;
   private hoverOpenTimer: number | null = null;
   private hoverCloseTimer: number | null = null;
@@ -97,6 +116,9 @@ export class ShadowOverlay {
     style.textContent = SHADOW_STYLES;
 
     this.underlinesLayer = document.createElement('div');
+    this.snapLayer = document.createElement('div');
+    this.snapLayer.className = 'ag-snap-layer';
+    this.snapLayer.style.display = 'none';
     this.barEl = document.createElement('div');
     this.barEl.className = 'ag-bar';
     this.barEl.style.display = 'none';
@@ -116,6 +138,12 @@ export class ShadowOverlay {
     this.popoverEl = document.createElement('div');
     this.popoverEl.className = 'ag-popover';
     this.popoverEl.style.display = 'none';
+    // Prevent clicks/focus inside the popover from bubbling out to site modal focus-traps (e.g. X.com)
+    for (const evName of ['mousedown', 'pointerdown', 'click', 'focusin'] as const) {
+      this.popoverEl.addEventListener(evName, (e) => {
+        e.stopPropagation();
+      });
+    }
     this.popoverEl.addEventListener('mouseenter', () => {
       if (this.hoverCloseTimer !== null) {
         window.clearTimeout(this.hoverCloseTimer);
@@ -143,6 +171,7 @@ export class ShadowOverlay {
     this.shadow.append(
       style,
       this.underlinesLayer,
+      this.snapLayer,
       this.barEl,
       this.restorePipEl,
       this.popoverEl,
@@ -419,7 +448,109 @@ export class ShadowOverlay {
     this.advisoryFixError = '';
     this.customFixOpen = false;
     this.customFixDraft = '';
+    this.reportIssueOpen = false;
+    this.reportExpectedDraft = '';
+    this.reportNoteDraft = '';
+    this.reportSubmitting = false;
     this.popoverEl.style.display = 'none';
+  }
+
+  private shieldPopoverInput(el: HTMLInputElement | HTMLTextAreaElement): void {
+    el.dataset.aimGrammarIgnore = 'true';
+    for (const evName of [
+      'mousedown',
+      'pointerdown',
+      'click',
+      'focusin',
+      'focusout',
+      'input',
+      'keyup',
+      'keypress',
+    ] as const) {
+      el.addEventListener(evName, (e) => {
+        e.stopPropagation();
+      });
+    }
+    el.addEventListener('mousedown', () => {
+      // Re-assert focus on the next microtask in case a site modal focus-trap tries to yank it back
+      window.setTimeout(() => {
+        if (el.isConnected && this.shadow.activeElement !== el) {
+          el.focus({ preventScroll: true });
+        }
+      }, 0);
+    });
+  }
+
+  private startBarDrag(e: MouseEvent): void {
+    if (!this.lastEditor || !this.lastEditor.isConnected) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const anchorCtx = this.lastAnchorContext ?? resolveAnchorContext(this.lastEditor, viewport);
+    const barRect = this.barEl.getBoundingClientRect();
+    const targets = computeSnapTargets(
+      anchorCtx.editorRect,
+      barRect,
+      viewport,
+      anchorCtx.composerRect,
+    );
+
+    this.draggingBar = true;
+    this.closePopover();
+    this.closeAiMenu();
+    this.snapLayer.innerHTML = '';
+    this.snapLayer.style.display = 'block';
+
+    const dotEls = new Map<SnapTargetSpec['position'], HTMLDivElement>();
+    for (const t of targets) {
+      const dot = document.createElement('div');
+      dot.className = 'ag-snap-dot';
+      dot.textContent = t.label;
+      dot.style.top = `${t.top}px`;
+      dot.style.left = `${t.left}px`;
+      this.snapLayer.appendChild(dot);
+      dotEls.set(t.position, dot);
+    }
+
+    const offsetX = e.clientX - barRect.left;
+    const offsetY = e.clientY - barRect.top;
+    let activeTarget: SnapTargetSpec | null = findNearestSnapTarget(
+      { x: e.clientX, y: e.clientY },
+      targets,
+    );
+
+    const highlightTarget = (target: SnapTargetSpec | null) => {
+      dotEls.forEach((el, pos) => {
+        el.classList.toggle('active', target?.position === pos);
+      });
+    };
+    highlightTarget(activeTarget);
+
+    const onMove = (ev: MouseEvent) => {
+      const nextLeft = Math.max(8, Math.min(viewport.width - barRect.width - 8, ev.clientX - offsetX));
+      const nextTop = Math.max(8, Math.min(viewport.height - barRect.height - 8, ev.clientY - offsetY));
+      this.barEl.style.left = `${nextLeft}px`;
+      this.barEl.style.top = `${nextTop}px`;
+      activeTarget = findNearestSnapTarget({ x: ev.clientX, y: ev.clientY }, targets);
+      highlightTarget(activeTarget);
+    };
+
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove, true);
+      window.removeEventListener('mouseup', onUp, true);
+      this.draggingBar = false;
+      this.snapLayer.style.display = 'none';
+      this.snapLayer.innerHTML = '';
+      if (activeTarget) {
+        this.barEl.style.top = `${activeTarget.top}px`;
+        this.barEl.style.left = `${activeTarget.left}px`;
+        this.callbacks.onChangeBarPosition?.(activeTarget.position);
+      }
+    };
+
+    window.addEventListener('mousemove', onMove, true);
+    window.addEventListener('mouseup', onUp, true);
   }
 
   private scheduleHoverClose(): void {
@@ -607,6 +738,19 @@ export class ShadowOverlay {
     const grammarCount = issues.length - spellingCount;
 
     this.barEl.innerHTML = '';
+
+    const dragHandle = document.createElement('button');
+    dragHandle.type = 'button';
+    dragHandle.className = 'ag-drag-handle';
+    dragHandle.title = 'Drag to snap HUD to another corner or edge (saved per site)';
+    dragHandle.setAttribute('aria-label', 'Drag to reposition AIM Grammar HUD');
+    dragHandle.innerHTML =
+      '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.15"/><circle cx="7" cy="3" r="1.15"/><circle cx="3" cy="7" r="1.15"/><circle cx="7" cy="7" r="1.15"/><circle cx="3" cy="11" r="1.15"/><circle cx="7" cy="11" r="1.15"/></svg>';
+    dragHandle.addEventListener('mousedown', (e) => {
+      this.startBarDrag(e);
+    });
+    this.barEl.appendChild(dragHandle);
+
     const dot = document.createElement('span');
     dot.className = `ag-dot ${spellingCount > 0 ? 'has-errors' : issues.length > 0 ? 'has-warnings' : ''}`;
 
@@ -873,17 +1017,32 @@ export class ShadowOverlay {
     this.barEl.appendChild(gearBtn);
 
     this.barEl.style.display = 'flex';
-    const barRect = this.barEl.getBoundingClientRect();
-    const { top, left } = computeFloatingBarCoords(
-      editorRect,
-      barRect,
-      { width: window.innerWidth, height: window.innerHeight },
-      settings.floatingBarPosition || 'bottom',
-    );
-    this.barEl.style.top = `${top}px`;
-    this.barEl.style.left = `${left}px`;
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const anchorCtx = resolveAnchorContext(editor, viewport);
+    this.lastAnchorContext = anchorCtx;
+    if (!this.draggingBar) {
+      const barRect = this.barEl.getBoundingClientRect();
+      const activeMode = options.activeBarPosition || settings.floatingBarPosition || 'auto';
+      const { top, left } = computeFloatingBarCoords(
+        anchorCtx.editorRect,
+        barRect,
+        viewport,
+        activeMode,
+        {
+          composerRect: anchorCtx.composerRect,
+          hasBottomObstruction: anchorCtx.hasBottomObstruction,
+        },
+      );
+      this.barEl.style.top = `${top}px`;
+      this.barEl.style.left = `${left}px`;
+    }
 
-    if (this.activeIssue && !issues.some((i) => i.id === this.activeIssue?.id)) {
+    const editingPopoverForm = this.popoverPinned && (this.customFixOpen || this.reportIssueOpen);
+    if (
+      !editingPopoverForm &&
+      this.activeIssue &&
+      !issues.some((i) => i.id === this.activeIssue?.id)
+    ) {
       this.closePopover();
     }
   }
@@ -904,6 +1063,10 @@ export class ShadowOverlay {
     this.advisoryFixError = '';
     this.customFixOpen = false;
     this.customFixDraft = '';
+    this.reportIssueOpen = false;
+    this.reportExpectedDraft = '';
+    this.reportNoteDraft = '';
+    this.reportSubmitting = false;
     this.renderPopoverContent(issue, anchor, settings);
   }
 
@@ -1039,17 +1202,18 @@ export class ShadowOverlay {
       this.popoverEl.appendChild(advisoryBox);
     }
 
-    // Active-Learning Controls (#76): inline "Wrong / Type my own fix" + "Keep my word"
+    // Active-Learning & Issue Reporting Controls (#76, #84)
     const cleanProblem = issue.problemText.trim();
-    if (
+    const canTeachWord =
       issue.category === 'spelling' &&
       cleanProblem.length > 0 &&
       cleanProblem.length <= 48 &&
-      !cleanProblem.includes('\n')
-    ) {
-      const learnRow = document.createElement('div');
-      learnRow.className = 'ag-active-learn-row';
+      !cleanProblem.includes('\n');
 
+    const learnRow = document.createElement('div');
+    learnRow.className = 'ag-active-learn-row';
+
+    if (canTeachWord) {
       const wrongBtn = document.createElement('button');
       wrongBtn.className = 'ag-learn-btn';
       wrongBtn.textContent = this.customFixOpen ? 'Cancel custom fix' : '✎ Wrong / Type my own fix';
@@ -1058,6 +1222,7 @@ export class ShadowOverlay {
         e.stopPropagation();
         this.popoverPinned = true;
         this.customFixOpen = !this.customFixOpen;
+        if (this.customFixOpen) this.reportIssueOpen = false;
         this.renderPopoverContent(issue, anchor, settings);
       });
       learnRow.appendChild(wrongBtn);
@@ -1073,61 +1238,158 @@ export class ShadowOverlay {
         this.callbacks.onAddToDictionary(cleanProblem, issue);
       });
       learnRow.appendChild(keepBtn);
+    }
+
+    if (this.callbacks.onSaveIssueReport) {
+      const reportBtn = document.createElement('button');
+      reportBtn.className = 'ag-learn-btn report';
+      reportBtn.textContent = this.reportIssueOpen ? 'Cancel report' : '⚑ Report Issue';
+      reportBtn.title =
+        'Log a wrong span, bad suggestion, or false positive locally (0 B WAN) to export or share for fixing';
+      reportBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.popoverPinned = true;
+        this.reportIssueOpen = !this.reportIssueOpen;
+        if (this.reportIssueOpen) this.customFixOpen = false;
+        this.renderPopoverContent(issue, anchor, settings);
+      });
+      learnRow.appendChild(reportBtn);
+    }
+
+    if (learnRow.childElementCount > 0) {
       this.popoverEl.appendChild(learnRow);
+    }
 
-      if (this.customFixOpen) {
-        const box = document.createElement('div');
-        box.className = 'ag-custom-fix-box';
+    if (canTeachWord && this.customFixOpen) {
+      const box = document.createElement('div');
+      box.className = 'ag-custom-fix-box';
 
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'ag-custom-fix-input';
-        input.placeholder = `Replace "${cleanProblem}" with…`;
-        input.value = this.customFixDraft;
-        input.addEventListener('input', () => {
-          this.customFixDraft = input.value;
-        });
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'ag-custom-fix-input';
+      input.placeholder = `Replace "${cleanProblem}" with…`;
+      input.value = this.customFixDraft;
+      this.shieldPopoverInput(input);
+      input.addEventListener('input', () => {
+        this.customFixDraft = input.value;
+      });
 
-        const submitFix = () => {
-          const val = input.value.trim();
-          if (!val) return;
-          this.closePopover();
-          if (this.callbacks.onSavePersonalFix) {
-            this.callbacks.onSavePersonalFix(issue, val);
-          } else {
-            this.callbacks.onApplySuggestion(issue, {
-              kind: 'replace',
-              replacementText: val,
-              label: val,
-            });
-          }
-        };
+      const submitFix = () => {
+        const val = input.value.trim();
+        if (!val) return;
+        this.closePopover();
+        if (this.callbacks.onSavePersonalFix) {
+          this.callbacks.onSavePersonalFix(issue, val);
+        } else {
+          this.callbacks.onApplySuggestion(issue, {
+            kind: 'replace',
+            replacementText: val,
+            label: val,
+          });
+        }
+      };
 
-        input.addEventListener('keydown', (e) => {
-          e.stopPropagation();
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            submitFix();
-          } else if (e.key === 'Escape') {
-            e.preventDefault();
-            this.customFixOpen = false;
-            this.renderPopoverContent(issue, anchor, settings);
-          }
-        });
-
-        const saveBtn = document.createElement('button');
-        saveBtn.className = 'ag-chip';
-        saveBtn.textContent = 'Save';
-        saveBtn.addEventListener('mousedown', (e) => {
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') {
           e.preventDefault();
-          e.stopPropagation();
           submitFix();
-        });
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          this.customFixOpen = false;
+          this.renderPopoverContent(issue, anchor, settings);
+        }
+      });
 
-        box.append(input, saveBtn);
-        this.popoverEl.appendChild(box);
-        window.setTimeout(() => input.focus(), 0);
-      }
+      const saveBtn = document.createElement('button');
+      saveBtn.className = 'ag-chip';
+      saveBtn.textContent = 'Save';
+      saveBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        submitFix();
+      });
+
+      box.append(input, saveBtn);
+      this.popoverEl.appendChild(box);
+      window.setTimeout(() => input.focus({ preventScroll: true }), 0);
+    }
+
+    if (this.reportIssueOpen && this.callbacks.onSaveIssueReport) {
+      const box = document.createElement('div');
+      box.className = 'ag-report-box';
+
+      const expInput = document.createElement('input');
+      expInput.type = 'text';
+      expInput.className = 'ag-custom-fix-input';
+      expInput.placeholder = 'Expected fix / what you meant (optional)';
+      expInput.value = this.reportExpectedDraft;
+      this.shieldPopoverInput(expInput);
+      expInput.addEventListener('input', () => {
+        this.reportExpectedDraft = expInput.value;
+      });
+
+      const noteArea = document.createElement('textarea');
+      noteArea.className = 'ag-report-textarea';
+      noteArea.rows = 2;
+      noteArea.placeholder = "What went wrong? (e.g. typed it';s, only flagged s)";
+      noteArea.value = this.reportNoteDraft;
+      this.shieldPopoverInput(noteArea);
+      noteArea.addEventListener('input', () => {
+        this.reportNoteDraft = noteArea.value;
+      });
+
+      const submitReport = async () => {
+        if (this.reportSubmitting) return;
+        this.reportSubmitting = true;
+        this.renderPopoverContent(issue, anchor, settings);
+        try {
+          await this.callbacks.onSaveIssueReport?.(
+            issue,
+            this.reportExpectedDraft.trim(),
+            this.reportNoteDraft.trim(),
+          );
+          this.closePopover();
+        } finally {
+          this.reportSubmitting = false;
+        }
+      };
+
+      const onKey = (e: KeyboardEvent) => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          void submitReport();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          this.reportIssueOpen = false;
+          this.renderPopoverContent(issue, anchor, settings);
+        }
+      };
+      expInput.addEventListener('keydown', onKey);
+      noteArea.addEventListener('keydown', onKey);
+
+      const actionsRow = document.createElement('div');
+      actionsRow.className = 'ag-report-actions';
+      const hint = document.createElement('span');
+      hint.className = 'ag-report-hint';
+      hint.textContent = 'Saves locally · 0 B WAN · Export in Settings';
+
+      const submitBtn = document.createElement('button');
+      submitBtn.className = 'ag-chip';
+      submitBtn.disabled = this.reportSubmitting;
+      submitBtn.textContent = this.reportSubmitting ? 'Saving…' : 'Save Report';
+      submitBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        void submitReport();
+      });
+
+      actionsRow.append(hint, submitBtn);
+      box.append(expInput, noteArea, actionsRow);
+      this.popoverEl.appendChild(box);
+      window.setTimeout(() => noteArea.focus({ preventScroll: true }), 0);
     }
 
     if (this.showLessonInFastMode) {
@@ -1367,7 +1629,10 @@ export class ShadowOverlay {
     this.aiMenuEl.style.left = `${left}px`;
   }
 
-  showToast(message: string, options?: { canUndo?: boolean; applied?: AppliedFix[] }): void {
+  showToast(
+    message: string,
+    options?: { canUndo?: boolean; applied?: AppliedFix[]; copyText?: string; copyLabel?: string },
+  ): void {
     if (this.toastTimer !== null) {
       window.clearTimeout(this.toastTimer);
     }
@@ -1380,6 +1645,23 @@ export class ShadowOverlay {
     label.textContent = message;
     label.style.flex = '1';
     row.appendChild(label);
+
+    if (options?.copyText) {
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'ag-btn primary';
+      copyBtn.textContent = options.copyLabel || 'Copy MD';
+      copyBtn.addEventListener('click', () => {
+        navigator.clipboard?.writeText(options.copyText!).then(
+          () => {
+            copyBtn.textContent = 'Copied ✓';
+          },
+          () => {
+            copyBtn.textContent = 'Copy in Settings';
+          },
+        );
+      });
+      row.appendChild(copyBtn);
+    }
 
     if (options?.canUndo) {
       const undoBtn = document.createElement('button');

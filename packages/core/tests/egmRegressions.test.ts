@@ -219,13 +219,16 @@ describe('EGM Audit Regressions (@aim-grammar/core)', () => {
       ),
     ).toBe(false);
 
-    expect(DEFAULT_SETTINGS.floatingBarPosition).toBe('bottom');
+    expect(DEFAULT_SETTINGS.floatingBarPosition).toBe('auto');
     expect(
-      mergeSettings({ floatingBarPosition: 'bogus' as unknown as 'bottom' }).floatingBarPosition,
-    ).toBe('bottom');
+      mergeSettings({ floatingBarPosition: 'bogus' as unknown as 'auto' }).floatingBarPosition,
+    ).toBe('auto');
     const above = mergeSettings({ floatingBarPosition: 'above' });
     expect(above.floatingBarPosition).toBe('above');
     expect(toContentScriptSettings(above).floatingBarPosition).toBe('above');
+    const corner = mergeSettings({ floatingBarPosition: 'corner_br' });
+    expect(corner.floatingBarPosition).toBe('corner_br');
+    expect(toContentScriptSettings(corner).floatingBarPosition).toBe('corner_br');
   });
 
   it('#61: validates, clamps, propagates, and round-trips Stealth HUD, scale, opacity, Quiet Mode, and compact auto-skip settings', () => {

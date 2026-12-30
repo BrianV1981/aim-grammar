@@ -10,6 +10,8 @@ import type {
   EnglishDialect,
   FloatingBarPosition,
   HudDensity,
+  IssueCategory,
+  IssueReportEntry,
   LexiconPackId,
   MistakeLedger,
   MultilingualOptInId,
@@ -85,8 +87,23 @@ export const COLOR_THEMES: readonly ColorThemeSpec[] = [
 ] as const;
 
 const VALID_MODES = new Set<CheckMode>(['fast', 'tutor']);
-const VALID_BAR_POSITIONS = new Set<FloatingBarPosition>(['bottom', 'above', 'auto']);
+const VALID_BAR_POSITIONS = new Set<FloatingBarPosition>([
+  'auto',
+  'bottom',
+  'bottom_left',
+  'above',
+  'above_left',
+  'corner_br',
+  'corner_bl',
+]);
 const VALID_HUD_DENSITIES = new Set<HudDensity>(['standard', 'compact', 'stealth']);
+const VALID_ISSUE_CATEGORIES = new Set<IssueCategory>([
+  'spelling',
+  'grammar',
+  'punctuation',
+  'style',
+  'clarity',
+]);
 
 export const HUD_SCALE_MIN = 75;
 export const HUD_SCALE_MAX = 110;
@@ -153,7 +170,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autoContextAI: false,
   syntaxMasking: true,
   showFloatingBadge: true,
-  floatingBarPosition: 'bottom',
+  floatingBarPosition: 'auto',
+  siteBarPositions: {},
   hudDensity: 'standard',
   hudScale: 100,
   hudIdleOpacity: 100,
@@ -178,6 +196,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   personalReplacements: {},
   suggestionBoosts: {},
   missLog: [],
+  issueReports: [],
   disabledRules: [],
   ai: getDefaultProviderConfig('local_browser'),
   systemOne: getDefaultSystemOneConfig('none'),
@@ -443,6 +462,101 @@ function sanitizeMissLog(val: unknown): PersonalMissEntry[] {
   return out.slice(-200);
 }
 
+function sanitizeSiteBarPositions(val: unknown): Record<string, FloatingBarPosition> {
+  if (!val || typeof val !== 'object') return {};
+  const out: Record<string, FloatingBarPosition> = {};
+  let count = 0;
+  for (const [key, pos] of Object.entries(val as Record<string, unknown>)) {
+    if (count >= 500) break;
+    const domain = normalizeDomain(key);
+    if (
+      domain &&
+      !isUnsafePrototypeKey(domain) &&
+      typeof pos === 'string' &&
+      VALID_BAR_POSITIONS.has(pos as FloatingBarPosition)
+    ) {
+      out[domain] = pos as FloatingBarPosition;
+      count++;
+    }
+  }
+  return out;
+}
+
+function sanitizeIssueReports(val: unknown): IssueReportEntry[] {
+  if (!Array.isArray(val)) return [];
+  const out: IssueReportEntry[] = [];
+  for (const item of val) {
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Partial<IssueReportEntry>;
+    if (typeof r.problemText !== 'string' || !r.problemText.trim()) continue;
+    const category: IssueCategory =
+      typeof r.category === 'string' && VALID_ISSUE_CATEGORIES.has(r.category as IssueCategory)
+        ? (r.category as IssueCategory)
+        : 'spelling';
+    const start =
+      typeof r.span?.start === 'number' && Number.isFinite(r.span.start) && r.span.start >= 0
+        ? Math.floor(r.span.start)
+        : 0;
+    const end =
+      typeof r.span?.end === 'number' && Number.isFinite(r.span.end) && r.span.end >= start
+        ? Math.floor(r.span.end)
+        : start + r.problemText.trim().length;
+    out.push({
+      id:
+        typeof r.id === 'string' && r.id.trim()
+          ? r.id.trim().slice(0, 64)
+          : `rep-${out.length + 1}`,
+      timestamp:
+        typeof r.timestamp === 'number' && Number.isFinite(r.timestamp) ? r.timestamp : Date.now(),
+      version: typeof r.version === 'string' ? r.version.trim().slice(0, 24) : '',
+      hostname: typeof r.hostname === 'string' ? normalizeDomain(r.hostname).slice(0, 120) : '',
+      ruleId: typeof r.ruleId === 'string' ? r.ruleId.trim().slice(0, 64) : 'Unknown',
+      lintKind: typeof r.lintKind === 'string' ? r.lintKind.trim().slice(0, 48) : 'Other',
+      category,
+      problemText: r.problemText.trim().slice(0, 120),
+      span: { start, end },
+      suggestionsShown: Array.isArray(r.suggestionsShown)
+        ? r.suggestionsShown
+            .filter((s): s is string => typeof s === 'string')
+            .map((s) => s.trim().slice(0, 80))
+            .filter(Boolean)
+            .slice(0, 8)
+        : [],
+      contextSentence:
+        typeof r.contextSentence === 'string' ? r.contextSentence.trim().slice(0, 320) : '',
+      expectedFix: typeof r.expectedFix === 'string' ? r.expectedFix.trim().slice(0, 160) : '',
+      note: typeof r.note === 'string' ? r.note.trim().slice(0, 500) : '',
+    });
+  }
+  return out.slice(-200);
+}
+
+/**
+ * Formats locally saved issue reports as a concise Markdown block ready to paste into an
+ * engineering session or GitHub issue.
+ */
+export function formatIssueReportsMarkdown(reports: readonly IssueReportEntry[]): string {
+  if (reports.length === 0) return 'No AIM Grammar issue reports saved.';
+  const lines: string[] = [
+    `# AIM Grammar Issue Reports (${reports.length})`,
+    '',
+  ];
+  reports.forEach((r, idx) => {
+    const dt = new Date(r.timestamp).toISOString();
+    const sugg = r.suggestionsShown.length > 0 ? r.suggestionsShown.join(', ') : '(none)';
+    lines.push(
+      `## ${idx + 1}. \`${r.problemText}\` (${r.ruleId} · ${r.category}${r.version ? ` · v${r.version}` : ''})`,
+    );
+    lines.push(`- **Context:** \`${r.contextSentence.replace(/`/g, "'")}\``);
+    lines.push(`- **Flagged Span:** \`[${r.span.start}..${r.span.end}]\` · **Suggestions shown:** ${sugg}`);
+    if (r.expectedFix) lines.push(`- **Expected Fix:** \`${r.expectedFix.replace(/`/g, "'")}\``);
+    if (r.note) lines.push(`- **Note:** ${r.note}`);
+    lines.push(`- **Logged:** ${dt}${r.hostname ? ` · ${r.hostname}` : ''}`);
+    lines.push('');
+  });
+  return lines.join('\n').trim();
+}
+
 export function mergeSettings(partial?: Partial<UserSettings> | null): UserSettings {
   if (!partial || typeof partial !== 'object') {
     return { ...DEFAULT_SETTINGS, ai: { ...DEFAULT_SETTINGS.ai } };
@@ -488,6 +602,7 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
       partial.floatingBarPosition && VALID_BAR_POSITIONS.has(partial.floatingBarPosition)
         ? partial.floatingBarPosition
         : DEFAULT_SETTINGS.floatingBarPosition,
+    siteBarPositions: sanitizeSiteBarPositions(partial.siteBarPositions),
     hudDensity:
       partial.hudDensity && VALID_HUD_DENSITIES.has(partial.hudDensity)
         ? partial.hudDensity
@@ -554,6 +669,7 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
     personalReplacements: sanitizePersonalReplacements(partial.personalReplacements),
     suggestionBoosts: sanitizeSuggestionBoosts(partial.suggestionBoosts),
     missLog: sanitizeMissLog(partial.missLog),
+    issueReports: sanitizeIssueReports(partial.issueReports),
     disabledRules: sanitizeStringArray(partial.disabledRules, DEFAULT_SETTINGS.disabledRules),
     ai: {
       provider,
@@ -621,6 +737,7 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
     syntaxMasking: settings.syntaxMasking,
     showFloatingBadge: settings.showFloatingBadge,
     floatingBarPosition: settings.floatingBarPosition,
+    siteBarPositions: { ...settings.siteBarPositions },
     hudDensity: settings.hudDensity,
     hudScale: settings.hudScale,
     hudIdleOpacity: settings.hudIdleOpacity,

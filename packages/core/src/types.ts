@@ -1,6 +1,13 @@
 export type CheckMode = 'fast' | 'tutor';
 
-export type FloatingBarPosition = 'bottom' | 'above' | 'auto';
+export type FloatingBarPosition =
+  | 'auto'
+  | 'bottom'
+  | 'bottom_left'
+  | 'above'
+  | 'above_left'
+  | 'corner_br'
+  | 'corner_bl';
 
 export type HudDensity = 'standard' | 'compact' | 'stealth';
 
@@ -214,7 +221,8 @@ export interface ContentScriptAIConfig {
   isLocalLoopback: boolean;
 }
 
-export interface ContentScriptSettings extends Omit<UserSettings, 'ai' | 'systemOne'> {
+export interface ContentScriptSettings
+  extends Omit<UserSettings, 'ai' | 'systemOne' | 'issueReports'> {
   ai: ContentScriptAIConfig;
   systemOne: ContentScriptSystemOneConfig;
 }
@@ -264,6 +272,22 @@ export interface PersonalTypoProfile {
   missLog?: PersonalMissEntry[];
 }
 
+export interface IssueReportEntry {
+  id: string;
+  timestamp: number;
+  version: string;
+  hostname: string;
+  ruleId: string;
+  lintKind: string;
+  category: IssueCategory;
+  problemText: string;
+  span: TextSpan;
+  suggestionsShown: string[];
+  contextSentence: string;
+  expectedFix: string;
+  note: string;
+}
+
 export interface UserSettings {
   enabled: boolean;
   mode: CheckMode;
@@ -277,6 +301,7 @@ export interface UserSettings {
   syntaxMasking: boolean;
   showFloatingBadge: boolean;
   floatingBarPosition: FloatingBarPosition;
+  siteBarPositions: Record<string, FloatingBarPosition>;
   hudDensity: HudDensity;
   hudScale: number;
   hudIdleOpacity: number;
@@ -301,6 +326,7 @@ export interface UserSettings {
   personalReplacements: Record<string, string>;
   suggestionBoosts: Record<string, Record<string, number>>;
   missLog: PersonalMissEntry[];
+  issueReports: IssueReportEntry[];
   disabledRules: string[];
   ai: AIProviderConfig;
   systemOne: SystemOneConfig;

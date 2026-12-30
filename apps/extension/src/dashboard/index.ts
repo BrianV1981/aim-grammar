@@ -7,6 +7,7 @@ import {
   createDefaultVoiceDna,
   exportStyleCartridgeJson,
   exportUserData,
+  formatIssueReportsMarkdown,
   getDefaultProviderConfig,
   getDefaultSystemOneConfig,
   getLocalBrowserModelSpec,
@@ -169,6 +170,12 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     tab: 'prefs',
     title: 'Personal Dictionary',
     keywords: 'dictionary custom words names jargon spelling ignore',
+  },
+  {
+    id: 'issueReports',
+    tab: 'prefs',
+    title: 'Reported Issues Queue (Export / Copy for Agent)',
+    keywords: 'report issue bug feedback queue export json markdown copy github wrong span false positive',
   },
   {
     id: 'siteControls',
@@ -652,22 +659,82 @@ function syncProviderVisibility(provider: AIProviderType, model: string): void {
 function updateLiveHudPreview(
   settings: Pick<
     UserSettings,
-    'hudDensity' | 'hudScale' | 'hudIdleOpacity' | 'hudTransparentBg' | 'quietMode'
+    | 'floatingBarPosition'
+    | 'showFloatingBadge'
+    | 'mode'
+    | 'hudDensity'
+    | 'hudScale'
+    | 'hudIdleOpacity'
+    | 'hudTransparentBg'
+    | 'quietMode'
   >,
 ): void {
   const bar = el<HTMLDivElement>('live-preview-bar');
   const counts = el<HTMLSpanElement>('live-preview-counts');
+  const topSlot = document.getElementById('live-preview-top-slot');
+  const bottomSlot = document.getElementById('live-preview-bottom-slot');
+  const cornerSlot = document.getElementById('live-preview-corner-slot');
+  const caption = document.getElementById('live-preview-caption');
+  const modeBadge = document.getElementById('live-preview-mode');
   if (!bar || !counts) return;
 
+  const pos = settings.floatingBarPosition || 'auto';
+  const showBadge = settings.showFloatingBadge !== false;
   const density = settings.hudDensity || 'standard';
   const transparentBg = Boolean(settings.hudTransparentBg || density === 'stealth');
   const quietDot = Boolean(settings.quietMode);
+
+  bar.style.display = showBadge ? 'inline-flex' : 'none';
   bar.setAttribute('data-density', density);
   bar.setAttribute('data-transparent-bg', transparentBg ? 'true' : 'false');
   bar.setAttribute('data-quiet-dot', quietDot ? 'true' : 'false');
+
+  const isLeft = pos === 'above_left' || pos === 'bottom_left' || pos === 'corner_bl';
+  bar.style.transformOrigin = isLeft ? 'left center' : 'right center';
   bar.style.transform = `scale(${(settings.hudScale ?? 100) / 100})`;
   bar.style.opacity = String((settings.hudIdleOpacity ?? 100) / 100);
   counts.textContent = quietDot || density === 'stealth' ? '2' : '1 typo · 1 grammar';
+  if (modeBadge) {
+    modeBadge.textContent = settings.mode === 'tutor' ? 'Tutor' : 'Fast';
+  }
+
+  if (topSlot && bottomSlot && cornerSlot) {
+    const useTop = pos === 'above' || pos === 'above_left' || pos === 'auto';
+    const useCorner = pos === 'corner_br' || pos === 'corner_bl';
+    const targetSlot = useCorner ? cornerSlot : useTop ? topSlot : bottomSlot;
+
+    cornerSlot.style.display = useCorner ? 'flex' : 'none';
+    for (const slot of [topSlot, bottomSlot, cornerSlot]) {
+      slot.classList.remove('align-left', 'align-right');
+      slot.classList.add(isLeft ? 'align-left' : 'align-right');
+    }
+    if (bar.parentElement !== targetSlot) {
+      targetSlot.appendChild(bar);
+    }
+  }
+
+  if (caption) {
+    if (!showBadge) {
+      caption.textContent = 'Floating Action Pill is hidden — underlines & hover popovers remain active';
+    } else if (pos === 'auto') {
+      caption.textContent =
+        'Smart Auto: bottom-right on clean boxes · detects this emoji/send toolbar & flips Above Top-Right';
+    } else if (pos === 'bottom') {
+      caption.textContent = 'Anchored Bottom-Right: pinned cleanly below the outer chat composer';
+    } else if (pos === 'bottom_left') {
+      caption.textContent = 'Anchored Bottom-Left: tucked below composer away from right-hand Send buttons';
+    } else if (pos === 'above') {
+      caption.textContent = 'Above Editor (Top-Right): floats cleanly over the top-right edge';
+    } else if (pos === 'above_left') {
+      caption.textContent = 'Above Editor (Top-Left): floats cleanly over the top-left edge';
+    } else if (pos === 'corner_br') {
+      caption.textContent =
+        'Fixed Screen Corner (Bottom-Right): stationary docked HUD — never moves as lines grow';
+    } else {
+      caption.textContent =
+        'Fixed Screen Corner (Bottom-Left): stationary docked HUD — never moves as lines grow';
+    }
+  }
 }
 
 function renderSettings(settings: UserSettings): void {
@@ -712,6 +779,40 @@ function renderSettings(settings: UserSettings): void {
   el<HTMLInputElement>('appearance-quiet-mode').checked = settings.quietMode;
   el<HTMLInputElement>('appearance-autoskip-compact').checked = settings.autoSkipCompactInputs;
   updateLiveHudPreview(settings);
+
+  // Per-site dragged HUD position overrides
+  const sitePosRow = document.getElementById('site-bar-positions-row');
+  const sitePosList = document.getElementById('site-bar-positions-list');
+  if (sitePosRow && sitePosList) {
+    const entries = Object.entries(settings.siteBarPositions || {});
+    sitePosRow.style.display = entries.length > 0 ? 'flex' : 'none';
+    sitePosList.innerHTML = '';
+    for (const [domain, pos] of entries.sort((a, b) => a[0].localeCompare(b[0]))) {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = `${domain} · ${pos}`;
+      const rm = document.createElement('button');
+      rm.textContent = '×';
+      rm.title = `Reset ${domain} back to global default`;
+      rm.addEventListener('click', async () => {
+        try {
+          const nextPositions = { ...(stateSettings.siteBarPositions || {}) };
+          delete nextPositions[domain];
+          const res = await sendRuntimeMessage({
+            type: 'UPDATE_SETTINGS',
+            settings: { siteBarPositions: nextPositions },
+          });
+          stateSettings = res.settings;
+          renderSettings(stateSettings);
+          showStickyToast(`RESET ${domain.toUpperCase()} HUD ✓`);
+        } catch {
+          // ignore
+        }
+      });
+      chip.appendChild(rm);
+      sitePosList.appendChild(chip);
+    }
+  }
   el<HTMLButtonElement>('appearance-mode-fast').className =
     settings.mode === 'fast' ? 'active' : '';
   el<HTMLButtonElement>('appearance-mode-tutor').className =
@@ -1128,6 +1229,98 @@ function renderSettings(settings: UserSettings): void {
       });
       chip.appendChild(rm);
       domainList.appendChild(chip);
+    }
+  }
+
+  // Reported Issues Queue (Local Only · 0 B WAN)
+  const reports = settings.issueReports || [];
+  const reportsCountEl = document.getElementById('issue-reports-count');
+  if (reportsCountEl) {
+    reportsCountEl.textContent = `${reports.length} REPORT${reports.length === 1 ? '' : 'S'}`;
+  }
+  const reportsList = document.getElementById('issue-reports-list');
+  if (reportsList) {
+    reportsList.innerHTML = '';
+    if (reports.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'muted';
+      empty.textContent =
+        'No issues reported yet. Click "⚑ Report Issue" on any underline popup to log a wrong span, bad suggestion, or false positive locally.';
+      reportsList.appendChild(empty);
+    } else {
+      for (const rep of [...reports].reverse()) {
+        const row = document.createElement('div');
+        row.className = 'ledger-row';
+
+        const top = document.createElement('div');
+        top.className = 'row';
+        const title = document.createElement('strong');
+        title.style.fontFamily = 'var(--font-mono)';
+        title.textContent = `"${rep.problemText}" · ${rep.ruleId} (${rep.category})`;
+
+        const rightBtns = document.createElement('div');
+        rightBtns.className = 'row';
+        rightBtns.style.gap = '6px';
+
+        const ghBtn = document.createElement('button');
+        ghBtn.type = 'button';
+        ghBtn.className = 'subbar-util-btn';
+        ghBtn.style.height = '24px';
+        ghBtn.textContent = 'GITHUB';
+        ghBtn.title = 'Open pre-filled GitHub issue in a new tab (manual submit)';
+        ghBtn.addEventListener('click', () => {
+          const issueTitle = `[Report] ${rep.ruleId}: "${rep.problemText}"${rep.expectedFix ? ` -> "${rep.expectedFix}"` : ''}`;
+          const issueBody = formatIssueReportsMarkdown([rep]);
+          const url = `https://github.com/BrianV1981/aim-grammar/issues/new?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(issueBody)}`;
+          window.open(url, '_blank', 'noopener,noreferrer');
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'subbar-util-btn';
+        delBtn.style.height = '24px';
+        delBtn.textContent = '×';
+        delBtn.title = 'Remove this report';
+        delBtn.addEventListener('click', async () => {
+          try {
+            const res = await sendRuntimeMessage({ type: 'DELETE_ISSUE_REPORT', id: rep.id });
+            stateSettings = res.settings;
+            renderSettings(stateSettings);
+            showStickyToast('REPORT REMOVED ✓');
+          } catch {
+            // ignore
+          }
+        });
+
+        rightBtns.append(ghBtn, delBtn);
+        top.append(title, rightBtns);
+        row.appendChild(top);
+
+        if (rep.contextSentence) {
+          const ctx = document.createElement('div');
+          ctx.className = 'muted';
+          ctx.style.fontFamily = 'var(--font-mono)';
+          ctx.style.marginTop = '4px';
+          ctx.textContent = `Context: "${rep.contextSentence}"`;
+          row.appendChild(ctx);
+        }
+        if (rep.expectedFix || rep.note) {
+          const detail = document.createElement('div');
+          detail.style.marginTop = '4px';
+          detail.style.fontSize = '12px';
+          detail.textContent = `${rep.expectedFix ? `Expected: "${rep.expectedFix}"` : ''}${rep.expectedFix && rep.note ? ' · ' : ''}${rep.note ? `Note: ${rep.note}` : ''}`;
+          row.appendChild(detail);
+        }
+        const meta = document.createElement('div');
+        meta.className = 'muted';
+        meta.style.fontSize = '10.5px';
+        meta.style.marginTop = '3px';
+        const sugg = rep.suggestionsShown.length > 0 ? rep.suggestionsShown.join(', ') : '(none)';
+        meta.textContent = `Suggestions shown: ${sugg} · ${new Date(rep.timestamp).toLocaleString()}${rep.hostname ? ` · ${rep.hostname}` : ''}`;
+        row.appendChild(meta);
+
+        reportsList.appendChild(row);
+      }
     }
   }
 
@@ -2362,6 +2555,65 @@ async function init(): Promise<void> {
         showStickyToast('PROFILE EXPORTED ✓');
       } catch {
         showStickyToast('EXPORT FAILED');
+      }
+    });
+  }
+
+  const btnCopyReportsMd = document.getElementById('btn-copy-reports-md');
+  if (btnCopyReportsMd) {
+    btnCopyReportsMd.addEventListener('click', async () => {
+      const reports = stateSettings?.issueReports || [];
+      if (reports.length === 0) {
+        showStickyToast('NO REPORTS TO COPY');
+        return;
+      }
+      try {
+        const md = formatIssueReportsMarkdown(reports);
+        await navigator.clipboard.writeText(md);
+        showStickyToast(`COPIED ${reports.length} REPORT${reports.length === 1 ? '' : 'S'} (MD) ✓`);
+      } catch {
+        showStickyToast('CLIPBOARD BLOCKED — USE EXPORT JSON');
+      }
+    });
+  }
+
+  const btnExportReportsJson = document.getElementById('btn-export-reports-json');
+  if (btnExportReportsJson) {
+    btnExportReportsJson.addEventListener('click', () => {
+      const reports = stateSettings?.issueReports || [];
+      if (reports.length === 0) {
+        showStickyToast('NO REPORTS TO EXPORT');
+        return;
+      }
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        totalReports: reports.length,
+        reports,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `aim-grammar-reports.json`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showStickyToast(`EXPORTED ${reports.length} REPORT${reports.length === 1 ? '' : 'S'} ✓`);
+    });
+  }
+
+  const btnClearReports = document.getElementById('btn-clear-reports');
+  if (btnClearReports) {
+    btnClearReports.addEventListener('click', async () => {
+      const reports = stateSettings?.issueReports || [];
+      if (reports.length === 0) return;
+      try {
+        const res = await sendRuntimeMessage({ type: 'CLEAR_ISSUE_REPORTS' });
+        stateSettings = res.settings;
+        renderSettings(stateSettings);
+        showStickyToast('ALL REPORTS CLEARED ✓');
+      } catch {
+        showStickyToast('CLEAR FAILED');
       }
     });
   }
