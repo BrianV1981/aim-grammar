@@ -530,6 +530,7 @@ export class ShadowOverlay {
     const onMove = (ev: MouseEvent) => {
       const nextLeft = Math.max(8, Math.min(viewport.width - barRect.width - 8, ev.clientX - offsetX));
       const nextTop = Math.max(8, Math.min(viewport.height - barRect.height - 8, ev.clientY - offsetY));
+      this.barEl.style.right = 'auto';
       this.barEl.style.left = `${nextLeft}px`;
       this.barEl.style.top = `${nextTop}px`;
       activeTarget = findNearestSnapTarget({ x: ev.clientX, y: ev.clientY }, targets);
@@ -543,6 +544,7 @@ export class ShadowOverlay {
       this.snapLayer.style.display = 'none';
       this.snapLayer.innerHTML = '';
       if (activeTarget) {
+        this.barEl.style.right = 'auto';
         this.barEl.style.top = `${activeTarget.top}px`;
         this.barEl.style.left = `${activeTarget.left}px`;
         this.callbacks.onChangeBarPosition?.(activeTarget.position);
@@ -706,7 +708,7 @@ export class ShadowOverlay {
       return;
     }
 
-    const density = settings.hudDensity || 'standard';
+    const density = settings.hudDensity || 'badge';
     const scalePct = Math.min(110, Math.max(75, settings.hudScale ?? 100));
     const idleOpacityPct = Math.min(100, Math.max(15, settings.hudIdleOpacity ?? 100));
     const transparentBg = Boolean(settings.hudTransparentBg || density === 'stealth');
@@ -738,6 +740,22 @@ export class ShadowOverlay {
     const grammarCount = issues.length - spellingCount;
 
     this.barEl.innerHTML = '';
+
+    // Grammarly-style circular badge orb (shown at rest when hudDensity === 'badge', expands on hover)
+    const badgeOrb = document.createElement('span');
+    badgeOrb.className = `ag-badge-orb ${spellingCount > 0 ? 'has-errors' : issues.length > 0 ? 'has-warnings' : ''}`;
+    if (issues.length > 0) {
+      badgeOrb.textContent = issues.length > 99 ? '99+' : String(issues.length);
+      badgeOrb.title = `${issues.length} issue${issues.length === 1 ? '' : 's'} — hover to fix`;
+    } else if (options.checking) {
+      badgeOrb.textContent = '·';
+      badgeOrb.title = 'Checking…';
+    } else {
+      badgeOrb.innerHTML =
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+      badgeOrb.title = 'AIM Grammar · Clean — hover for controls';
+    }
+    this.barEl.appendChild(badgeOrb);
 
     const dragHandle = document.createElement('button');
     dragHandle.type = 'button';
@@ -1023,7 +1041,7 @@ export class ShadowOverlay {
     if (!this.draggingBar) {
       const barRect = this.barEl.getBoundingClientRect();
       const activeMode = options.activeBarPosition || settings.floatingBarPosition || 'auto';
-      const { top, left } = computeFloatingBarCoords(
+      const { top, left, resolvedPlacement } = computeFloatingBarCoords(
         anchorCtx.editorRect,
         barRect,
         viewport,
@@ -1034,7 +1052,20 @@ export class ShadowOverlay {
         },
       );
       this.barEl.style.top = `${top}px`;
-      this.barEl.style.left = `${left}px`;
+      const isLeftAligned =
+        resolvedPlacement === 'above_left' ||
+        resolvedPlacement === 'bottom_left' ||
+        resolvedPlacement === 'corner_bl';
+      if (isLeftAligned) {
+        this.barEl.style.left = `${left}px`;
+        this.barEl.style.right = 'auto';
+        this.barEl.style.transformOrigin = 'left center';
+      } else {
+        const rightOffset = Math.max(8, viewport.width - (left + barRect.width));
+        this.barEl.style.right = `${rightOffset}px`;
+        this.barEl.style.left = 'auto';
+        this.barEl.style.transformOrigin = 'right center';
+      }
     }
 
     const editingPopoverForm = this.popoverPinned && (this.customFixOpen || this.reportIssueOpen);

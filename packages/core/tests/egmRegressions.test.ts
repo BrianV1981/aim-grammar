@@ -231,8 +231,8 @@ describe('EGM Audit Regressions (@aim-grammar/core)', () => {
     expect(toContentScriptSettings(corner).floatingBarPosition).toBe('corner_br');
   });
 
-  it('#61: validates, clamps, propagates, and round-trips Stealth HUD, scale, opacity, Quiet Mode, and compact auto-skip settings', () => {
-    expect(DEFAULT_SETTINGS.hudDensity).toBe('standard');
+  it('#61: validates, clamps, propagates, and round-trips Badge/Stealth HUD, scale, opacity, Quiet Mode, and compact auto-skip settings', () => {
+    expect(DEFAULT_SETTINGS.hudDensity).toBe('badge');
     expect(DEFAULT_SETTINGS.hudScale).toBe(100);
     expect(DEFAULT_SETTINGS.hudIdleOpacity).toBe(100);
     expect(DEFAULT_SETTINGS.hudTransparentBg).toBe(false);
@@ -247,7 +247,7 @@ describe('EGM Audit Regressions (@aim-grammar/core)', () => {
       quietMode: true,
       autoSkipCompactInputs: false,
     });
-    expect(clamped.hudDensity).toBe('standard');
+    expect(clamped.hudDensity).toBe('badge');
     expect(clamped.hudScale).toBe(75);
     expect(clamped.hudIdleOpacity).toBe(100);
     expect(clamped.hudTransparentBg).toBe(true);

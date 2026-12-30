@@ -477,6 +477,48 @@
       border-color: rgba(var(--accent-rgb), 0.42) !important;
       box-shadow: var(--shadow-float) !important;
     }
+    .preview-badge-orb {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.45);
+    }
+    .preview-bar[data-density="badge"] {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      gap: 0;
+      justify-content: center;
+      border-color: transparent;
+      background: transparent;
+      box-shadow: none;
+    }
+    .preview-bar[data-density="badge"] > *:not(.preview-badge-orb) {
+      display: none;
+    }
+    .preview-bar[data-density="badge"] .preview-badge-orb {
+      display: inline-flex;
+    }
+    .preview-bar[data-density="badge"]:hover {
+      width: auto;
+      height: auto;
+      padding: 6px 10px;
+      gap: 6px;
+    }
+    .preview-bar[data-density="badge"]:hover > *:not(.preview-badge-orb) {
+      display: inline-flex;
+    }
+    .preview-bar[data-density="badge"]:hover .preview-badge-orb {
+      display: none;
+    }
     .preview-bar[data-density="compact"] {
       padding: 4px 8px;
       gap: 4px;
@@ -1071,7 +1113,8 @@
                   </div>
                 </div>
                 <div class="preview-slot align-right" id="live-preview-bottom-slot">
-                  <div class="preview-bar" id="live-preview-bar" data-density="standard" data-transparent-bg="false" data-quiet-dot="false">
+                  <div class="preview-bar" id="live-preview-bar" data-density="badge" data-transparent-bg="false" data-quiet-dot="false">
+                    <span class="preview-badge-orb" id="live-preview-orb" title="Hover to expand Grammarly-style circular badge">2</span>
                     <span style="opacity: 0.45; font-size: 10px;" title="Drag-to-snap handle">⋮⋮</span>
                     <span class="pulse-led"></span>
                     <span id="live-preview-counts" style="color: var(--text-secondary);">1 typo · 1 grammar</span>
@@ -1137,11 +1180,12 @@
                 <div>
                   <span class="label-with-info">
                     <strong>HUD Density &amp; Stealth Style</strong>
-                    <span class="info-bubble align-left" tabindex="0" data-tip="Standard shows all controls. Compact trims padding and hides secondary badges. Stealth (Ghost) renders a tiny frameless transparent micro-pill that fades in smoothly only when hovered.">?</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Circular Badge (Default) matches Grammarly's compact 28px floating circle (issue count or checkmark) that smoothly expands on hover. Standard shows all controls always. Compact trims padding. Stealth renders a frameless ghost micro-pill.">?</span>
                   </span>
-                  <div class="muted">Pick Standard, Compact, or near-invisible Stealth (Ghost) HUD</div>
+                  <div class="muted">Pick Circular Badge (Grammarly style), Standard, Compact, or Stealth</div>
                 </div>
-                <select id="appearance-hud-density" style="width: 240px;">
+                <select id="appearance-hud-density" style="width: 280px;">
+                  <option value="badge">Circular Badge (Default · Grammarly Style)</option>
                   <option value="standard">Standard (Full Pill)</option>
                   <option value="compact">Compact (Slim)</option>
                   <option value="stealth">Stealth (Ghost Micro-Pill)</option>

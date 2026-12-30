@@ -330,7 +330,10 @@ function renderThemeSwatches(activeTheme: ColorTheme): void {
 
     const nameRow = document.createElement('div');
     nameRow.className = 'theme-card-name';
-    nameRow.appendChild(document.createTextNode(spec.name));
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'theme-card-title';
+    titleSpan.textContent = spec.name;
+    nameRow.appendChild(titleSpan);
     if (isSelected) {
       const tag = document.createElement('span');
       tag.className = 'theme-card-active-tag';
@@ -344,6 +347,7 @@ function renderThemeSwatches(activeTheme: ColorTheme): void {
 
     textWrap.append(nameRow, sub);
     btn.append(swatch, textWrap);
+    attachElementScramble(titleSpan, btn);
 
     btn.addEventListener('click', async () => {
       applyTheme(spec.id);
@@ -680,7 +684,7 @@ function updateLiveHudPreview(
 
   const pos = settings.floatingBarPosition || 'auto';
   const showBadge = settings.showFloatingBadge !== false;
-  const density = settings.hudDensity || 'standard';
+  const density = settings.hudDensity || 'badge';
   const transparentBg = Boolean(settings.hudTransparentBg || density === 'stealth');
   const quietDot = Boolean(settings.quietMode);
 

@@ -90,10 +90,15 @@ export function collectScrambleEntries(rootEl: Element): TextNodeEntry[] {
 
 /**
  * Attaches explicit Matrix Character Scramble hover behavior to a specific element
- * (such as the "Don't rent a seat." slogan or AIMGRAMMAR brand wordmark).
+ * (such as the "Don't rent a seat." slogan, AIMGRAMMAR brand wordmark, or Color Scheme card titles).
+ * Optional `triggerEl` allows hovering a parent card while scrambling only its title span.
  */
-export function attachElementScramble(el: HTMLElement | null): () => void {
+export function attachElementScramble(
+  el: HTMLElement | null,
+  triggerEl?: HTMLElement | null,
+): () => void {
   if (!el) return () => {};
+  const trigger = triggerEl ?? el;
   let timer: ReturnType<typeof setInterval> | null = null;
   let activeEntries: TextNodeEntry[] = [];
 
@@ -147,11 +152,11 @@ export function attachElementScramble(el: HTMLElement | null): () => void {
     restore();
   };
 
-  el.addEventListener('mouseenter', onEnter);
-  el.addEventListener('mouseleave', onLeave);
+  trigger.addEventListener('mouseenter', onEnter);
+  trigger.addEventListener('mouseleave', onLeave);
   return () => {
-    el.removeEventListener('mouseenter', onEnter);
-    el.removeEventListener('mouseleave', onLeave);
+    trigger.removeEventListener('mouseenter', onEnter);
+    trigger.removeEventListener('mouseleave', onLeave);
     restore();
   };
 }

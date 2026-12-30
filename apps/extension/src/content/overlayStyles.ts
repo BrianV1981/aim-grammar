@@ -246,6 +246,93 @@ export const SHADOW_STYLES = `
   -webkit-backdrop-filter: blur(16px);
 }
 
+.ag-bar[data-density="badge"] {
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  border-radius: 999px;
+}
+.ag-bar[data-density="badge"] .ag-drag-handle,
+.ag-bar[data-density="badge"] .ag-dot,
+.ag-bar[data-density="badge"] .ag-counts,
+.ag-bar[data-density="badge"] .ag-btn,
+.ag-bar[data-density="badge"] .ag-clarity-tag,
+.ag-bar[data-density="badge"] .ag-engine-tag {
+  display: none;
+}
+.ag-badge-orb {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  font-family: var(--ag-font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  color: var(--ag-accent);
+  background: var(--ag-panel);
+  border: 1.5px solid var(--ag-border-accent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 10px rgba(var(--ag-accent-rgb), 0.16);
+}
+.ag-badge-orb.has-errors {
+  background: var(--ag-danger);
+  border-color: var(--ag-danger);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.48);
+}
+.ag-badge-orb.has-warnings {
+  background: var(--ag-warn);
+  border-color: var(--ag-warn);
+  color: #09090b;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.45);
+}
+.ag-bar[data-density="badge"] .ag-badge-orb {
+  display: inline-flex;
+}
+.ag-bar[data-density="badge"]:hover,
+.ag-bar[data-density="badge"]:focus-within,
+.ag-bar[data-density="badge"][data-menu-open="true"] {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 4px 7px;
+  gap: 6px;
+  background: var(--ag-panel);
+  border-color: var(--ag-border-accent);
+  box-shadow: var(--ag-shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.ag-bar[data-density="badge"]:hover .ag-badge-orb,
+.ag-bar[data-density="badge"]:focus-within .ag-badge-orb,
+.ag-bar[data-density="badge"][data-menu-open="true"] .ag-badge-orb {
+  display: none;
+}
+.ag-bar[data-density="badge"]:hover .ag-drag-handle,
+.ag-bar[data-density="badge"]:hover .ag-dot,
+.ag-bar[data-density="badge"]:hover .ag-counts,
+.ag-bar[data-density="badge"]:hover .ag-btn,
+.ag-bar[data-density="badge"]:hover .ag-clarity-tag,
+.ag-bar[data-density="badge"]:hover .ag-engine-tag,
+.ag-bar[data-density="badge"]:focus-within .ag-drag-handle,
+.ag-bar[data-density="badge"]:focus-within .ag-dot,
+.ag-bar[data-density="badge"]:focus-within .ag-counts,
+.ag-bar[data-density="badge"]:focus-within .ag-btn,
+.ag-bar[data-density="badge"]:focus-within .ag-clarity-tag,
+.ag-bar[data-density="badge"]:focus-within .ag-engine-tag,
+.ag-bar[data-density="badge"][data-menu-open="true"] .ag-drag-handle,
+.ag-bar[data-density="badge"][data-menu-open="true"] .ag-dot,
+.ag-bar[data-density="badge"][data-menu-open="true"] .ag-counts,
+.ag-bar[data-density="badge"][data-menu-open="true"] .ag-btn {
+  display: inline-flex;
+}
+
 .ag-bar[data-density="stealth"] {
   padding: 2px 6px;
   gap: 4px;

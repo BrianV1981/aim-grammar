@@ -68,6 +68,29 @@ describe('Matrix Character Scramble (AIM-Connect signature hover)', () => {
       expect(btn.textContent).toBe('TEST ENGINE');
       detachGlobal();
       btn.remove();
+
+      // Color Scheme card hover scrambles only the title span when triggered from parent card
+      const card = document.createElement('button');
+      card.className = 'theme-option-card';
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'theme-card-title';
+      titleSpan.textContent = 'Emerald Matrix';
+      const activeTag = document.createElement('span');
+      activeTag.className = 'theme-card-active-tag';
+      activeTag.textContent = 'ACTIVE';
+      card.append(titleSpan, activeTag);
+      document.body.appendChild(card);
+
+      const detachCard = attachElementScramble(titleSpan, card);
+      card.dispatchEvent(new MouseEvent('mouseenter'));
+      vi.advanceTimersByTime(MATRIX_SCRAMBLE_TICK_MS * 2);
+      expect(titleSpan.textContent).not.toBe('Emerald Matrix');
+      expect(activeTag.textContent).toBe('ACTIVE');
+
+      card.dispatchEvent(new MouseEvent('mouseleave'));
+      expect(titleSpan.textContent).toBe('Emerald Matrix');
+      detachCard();
+      card.remove();
     } finally {
       vi.useRealTimers();
     }

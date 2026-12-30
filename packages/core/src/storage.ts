@@ -96,7 +96,7 @@ const VALID_BAR_POSITIONS = new Set<FloatingBarPosition>([
   'corner_br',
   'corner_bl',
 ]);
-const VALID_HUD_DENSITIES = new Set<HudDensity>(['standard', 'compact', 'stealth']);
+const VALID_HUD_DENSITIES = new Set<HudDensity>(['badge', 'standard', 'compact', 'stealth']);
 const VALID_ISSUE_CATEGORIES = new Set<IssueCategory>([
   'spelling',
   'grammar',
@@ -172,7 +172,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   showFloatingBadge: true,
   floatingBarPosition: 'auto',
   siteBarPositions: {},
-  hudDensity: 'standard',
+  hudDensity: 'badge',
   hudScale: 100,
   hudIdleOpacity: 100,
   hudTransparentBg: false,

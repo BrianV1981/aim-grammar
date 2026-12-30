@@ -9,7 +9,7 @@ export type FloatingBarPosition =
   | 'corner_br'
   | 'corner_bl';
 
-export type HudDensity = 'standard' | 'compact' | 'stealth';
+export type HudDensity = 'badge' | 'standard' | 'compact' | 'stealth';
 
 export type LexiconPackId =
   | 'internet_slang'

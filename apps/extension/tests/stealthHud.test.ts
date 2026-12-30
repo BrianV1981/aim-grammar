@@ -147,6 +147,21 @@ describe('#61: Stealth HUD, Quiet Mode, Eyeball Hide Toggle & Compact-Form Auto-
     expect(bar.getAttribute('data-quiet-dot')).toBe('true');
     expect(shadow?.querySelector('.ag-counts')?.textContent).toBe('1');
 
+    // #85 Grammarly-style Circular Badge is the default density and renders compact orb w/ issue count or checkmark
+    const defaultBadgeSettings = toContentScriptSettings(mergeSettings(DEFAULT_SETTINGS));
+    expect(defaultBadgeSettings.hudDensity).toBe('badge');
+    overlay.render(ta, [issue], defaultBadgeSettings, { overlayHidden: false });
+    expect(bar.getAttribute('data-density')).toBe('badge');
+    const orbWithErr = shadow?.querySelector('.ag-badge-orb') as HTMLSpanElement;
+    expect(orbWithErr).toBeTruthy();
+    expect(orbWithErr.classList.contains('has-errors')).toBe(true);
+    expect(orbWithErr.textContent).toBe('1');
+
+    overlay.render(ta, [], defaultBadgeSettings, { overlayHidden: false });
+    const orbClean = shadow?.querySelector('.ag-badge-orb') as HTMLSpanElement;
+    expect(orbClean.classList.contains('has-errors')).toBe(false);
+    expect(orbClean.querySelector('svg')).toBeTruthy();
+
     ta.remove();
     document.getElementById('aim-grammar-root')?.remove();
   });
