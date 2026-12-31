@@ -1274,4 +1274,76 @@ describe('background router security, Offline-Only, capabilities, and storage mu
     )) as { issues: GrammarIssue[] };
     expect(Array.isArray(afterProto.issues)).toBe(true);
   }, 15_000);
+
+  it('#89 (BUG-02) & #92 (BUG-11): blocks TEST_AI_CONNECTION under Exam-Safe Lock and rejects prototype keys in SET_SITE_REGISTER / SET_SITE_LANGUAGE', async () => {
+    await handleExtensionRequest(
+      {
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          examSafeMode: true,
+          ai: {
+            provider: 'llama_cpp',
+            baseUrl: 'http://127.0.0.1:8080/v1',
+            apiKey: '',
+            model: 'local-model',
+          },
+        },
+      },
+      DASHBOARD_SENDER,
+    );
+
+    await expect(
+      handleExtensionRequest({ type: 'TEST_AI_CONNECTION' }, DASHBOARD_SENDER),
+    ).rejects.toThrow(/Exam-Safe Lock/i);
+    expect(mockSendMessage).not.toHaveBeenCalled();
+
+    // Also reject when provider is local_browser under examSafeMode
+    await handleExtensionRequest(
+      {
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          examSafeMode: true,
+          ai: {
+            provider: 'local_browser',
+            baseUrl: '',
+            apiKey: '',
+            model: 'vikasghodke/quietchip-grammar-coedit-small-onnx',
+          },
+        },
+      },
+      DASHBOARD_SENDER,
+    );
+    await expect(
+      handleExtensionRequest({ type: 'TEST_AI_CONNECTION' }, DASHBOARD_SENDER),
+    ).rejects.toThrow(/Exam-Safe Lock/i);
+
+    // Reject unsafe prototype keys in SET_SITE_REGISTER & SET_SITE_LANGUAGE
+    await handleExtensionRequest(
+      { type: 'SET_SITE_REGISTER', hostname: 'constructor', register: 'casual' },
+      DASHBOARD_SENDER,
+    );
+    await handleExtensionRequest(
+      { type: 'SET_SITE_REGISTER', hostname: 'toString', register: 'technical' },
+      DASHBOARD_SENDER,
+    );
+    await handleExtensionRequest(
+      { type: 'SET_SITE_LANGUAGE', hostname: 'constructor', language: 'fr' },
+      PAGE_SENDER,
+    );
+    await handleExtensionRequest(
+      { type: 'SET_SITE_LANGUAGE', hostname: 'toString', language: 'de' },
+      PAGE_SENDER,
+    );
+
+    const state = (await handleExtensionRequest({ type: 'GET_STATE' }, DASHBOARD_SENDER)) as {
+      settings: {
+        siteRegisters: Record<string, string>;
+        siteLanguages: Record<string, string>;
+      };
+    };
+    expect(Object.hasOwn(state.settings.siteRegisters, 'constructor')).toBe(false);
+    expect(Object.hasOwn(state.settings.siteRegisters, 'tostring')).toBe(false);
+    expect(Object.hasOwn(state.settings.siteLanguages, 'constructor')).toBe(false);
+    expect(Object.hasOwn(state.settings.siteLanguages, 'tostring')).toBe(false);
+  });
 });

@@ -210,4 +210,23 @@ describe('Incremental Paragraph-Level Linting (#70)', () => {
       await smallLinter.dispose();
     }
   }, 20_000);
+
+  it('#92 (BUG-10): preserves exact cached vs. uncached parity on leading, middle, and trailing multi-space blocks', async () => {
+    const docs = [
+      '\n\n   \nFirst shoudl fix.\n\n\n\nSecond teh bug.\n\n  ',
+      '   \n\nFirst shoudl fix.\n\n   \n\nSecond teh bug.',
+      'First shoudl fix.  \n\n   ',
+      'First shoudl fix.\n\n    \nSecond teh bug.',
+    ];
+
+    for (const doc of docs) {
+      linter.clearCache();
+      const fullIssues = await linter.lint(doc, { useParagraphCache: false });
+      const cachedCold = await linter.lint(doc, { useParagraphCache: true });
+      const cachedWarm = await linter.lint(doc, { useParagraphCache: true });
+
+      expect(cachedCold).toEqual(fullIssues);
+      expect(cachedWarm).toEqual(fullIssues);
+    }
+  });
 });

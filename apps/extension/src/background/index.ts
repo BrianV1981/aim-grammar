@@ -672,10 +672,10 @@ export async function handleExtensionRequest(
       const host = normalizeDomain(request.hostname);
       const next = await withStorageLock(async () => {
         const current = await loadSettings();
-        if (!host) return current;
+        if (!host || isUnsafePrototypeKey(host)) return current;
         const nextRegs = { ...current.siteRegisters };
         if (request.register === 'auto') {
-          delete nextRegs[host];
+          if (Object.hasOwn(nextRegs, host)) delete nextRegs[host];
         } else {
           nextRegs[host] = request.register;
         }
@@ -689,10 +689,10 @@ export async function handleExtensionRequest(
       const host = normalizeDomain(request.hostname);
       const next = await withStorageLock(async () => {
         const current = await loadSettings();
-        if (!host) return current;
+        if (!host || isUnsafePrototypeKey(host)) return current;
         const nextLangs = { ...current.siteLanguages };
         if (request.language === 'auto') {
-          delete nextLangs[host];
+          if (Object.hasOwn(nextLangs, host)) delete nextLangs[host];
         } else {
           nextLangs[host] = request.language;
         }
@@ -1552,6 +1552,11 @@ export async function handleExtensionRequest(
 
     case 'TEST_AI_CONNECTION': {
       const settings = await loadSettings();
+      if (settings.examSafeMode) {
+        throw new Error(
+          'Academic Exam-Safe Lock is active: disable Exam-Safe Lock to test AI providers.',
+        );
+      }
       if (settings.ai.provider === 'local_browser' || settings.ai.provider === 'chrome_builtin') {
         const aiRes = await runConfiguredContextAI(
           "She don't like paywalls and its not working decent.",

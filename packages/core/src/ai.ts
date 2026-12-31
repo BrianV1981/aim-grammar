@@ -271,12 +271,16 @@ export function isLocalOnlyAIProvider(config: AIProviderConfig): boolean {
   return false;
 }
 
+const defaultBoundFetch: FetchLike = (input, init) => globalThis.fetch(input, init);
+
 export class AimAIClient {
   private readonly fetchFn: FetchLike;
   private readonly timeoutMs: number;
 
-  constructor(fetchFn: FetchLike = fetch, timeoutMs = DEFAULT_FETCH_TIMEOUT_MS) {
-    this.fetchFn = fetchFn;
+  constructor(fetchFn?: FetchLike, timeoutMs = DEFAULT_FETCH_TIMEOUT_MS) {
+    // Wrap native globalThis.fetch so Chromium MV3 WorkerGlobalScope never throws
+    // "Failed to execute 'fetch' on 'WorkerGlobalScope': Illegal invocation" (#89).
+    this.fetchFn = !fetchFn || fetchFn === globalThis.fetch ? defaultBoundFetch : fetchFn;
     this.timeoutMs = timeoutMs;
   }
 

@@ -312,7 +312,10 @@ export interface AimLinterCacheStats {
   maxEntries: number;
 }
 
-const PARAGRAPH_SEPARATOR_RE = /\r?\n[ \t]*\r?\n+/g;
+// Only treat blank lines with at most 1 horizontal space as pure paragraph separators;
+// runs of 2+ spaces can trigger Harper's NoFrenchSpaces lint and must be preserved for
+// exact cached vs. uncached parity (#92).
+const PARAGRAPH_SEPARATOR_RE = /\r?\n[ \t]?\r?\n+/g;
 const DEFAULT_MAX_PARAGRAPH_CACHE_ENTRIES = 512;
 
 /**
@@ -324,15 +327,8 @@ export function splitIntoSafeParagraphs(
   maskedText: string,
   maskedRanges: TextSpan[],
 ): ParagraphSlice[] {
-  const slices: ParagraphSlice[] = [];
-  PARAGRAPH_SEPARATOR_RE.lastIndex = 0;
-
-  let cursor = 0;
-  let match: RegExpExecArray | null;
-  const pushSlice = (start: number, end: number) => {
-    if (end <= start) return;
+  const buildSlice = (start: number, end: number): ParagraphSlice => {
     const sliceText = text.slice(start, end);
-    if (!sliceText.trim()) return;
     const sliceMaskedText = maskedText.slice(start, end);
     const localMaskedRanges: TextSpan[] = [];
     for (const r of maskedRanges) {
@@ -343,27 +339,60 @@ export function splitIntoSafeParagraphs(
         end: Math.min(r.end, end) - start,
       });
     }
-    slices.push({
+    return {
       start,
       end,
       text: sliceText,
       maskedText: sliceMaskedText,
       maskedRanges: localMaskedRanges,
-    });
+    };
   };
 
+  const rawRanges: Array<{ start: number; end: number }> = [];
+  PARAGRAPH_SEPARATOR_RE.lastIndex = 0;
+
+  let cursor = 0;
+  let match: RegExpExecArray | null;
   while ((match = PARAGRAPH_SEPARATOR_RE.exec(text)) !== null) {
     const sepStart = match.index;
     const sepEnd = sepStart + match[0].length;
     if (overlapsMaskedRange({ start: sepStart, end: sepEnd }, maskedRanges)) {
       continue;
     }
-    pushSlice(cursor, sepStart);
+    if (sepStart > cursor) {
+      rawRanges.push({ start: cursor, end: sepStart });
+    }
     cursor = sepEnd;
   }
-  pushSlice(cursor, text.length);
+  if (text.length > cursor) {
+    rawRanges.push({ start: cursor, end: text.length });
+  }
 
-  return slices;
+  // Merge whitespace-only slices containing 2+ horizontal spaces (which can trigger
+  // Harper's NoFrenchSpaces lint only when adjacent to prose) into the nearest
+  // non-empty paragraph slice so cached linting matches full-document linting 100% (#92).
+  const mergedRanges: Array<{ start: number; end: number }> = [];
+  let pendingLeadingStart: number | null = null;
+
+  for (const range of rawRanges) {
+    const seg = text.slice(range.start, range.end);
+    if (!seg.trim()) {
+      if (/[ \t]{2,}/.test(seg)) {
+        if (mergedRanges.length > 0) {
+          mergedRanges[mergedRanges.length - 1].end = range.end;
+        } else if (pendingLeadingStart === null) {
+          pendingLeadingStart = range.start;
+        }
+      }
+      continue;
+    }
+
+    const start = pendingLeadingStart !== null ? pendingLeadingStart : range.start;
+    pendingLeadingStart = null;
+    mergedRanges.push({ start, end: range.end });
+  }
+
+  return mergedRanges.map((r) => buildSlice(r.start, r.end));
 }
 
 function rebaseIssue(issue: GrammarIssue, offset: number): GrammarIssue {

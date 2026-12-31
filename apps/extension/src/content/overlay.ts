@@ -97,6 +97,7 @@ export class ShadowOverlay {
   private draggingBar = false;
   private lastAnchorContext: ResolvedAnchorContext | null = null;
   private toastTimer: number | null = null;
+  private toastHasUndo = false;
   private hoverOpenTimer: number | null = null;
   private hoverCloseTimer: number | null = null;
   private popoverPinned = false;
@@ -204,6 +205,16 @@ export class ShadowOverlay {
     if (this.lastEditor && this.lastSettings) {
       this.render(this.lastEditor, this.lastIssues, this.lastSettings, this.lastOptions);
     }
+  }
+
+  hideUndoToast(): void {
+    if (!this.toastHasUndo) return;
+    if (this.toastTimer !== null) {
+      window.clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+    this.toastHasUndo = false;
+    this.toastEl.style.display = 'none';
   }
 
   hideAll(): void {
@@ -721,9 +732,8 @@ export class ShadowOverlay {
     }
 
     const editorRect = editor.getBoundingClientRect();
-    if (editorRect.width < 40 || editorRect.height < 18) {
-      this.barEl.style.display = 'none';
-      this.restorePipEl.style.display = 'none';
+    if (!isEditorVisuallyAccessible(editor, editorRect)) {
+      this.hideAll();
       return;
     }
 
@@ -1891,6 +1901,7 @@ export class ShadowOverlay {
     if (this.toastTimer !== null) {
       window.clearTimeout(this.toastTimer);
     }
+    this.toastHasUndo = Boolean(options?.canUndo);
 
     this.toastEl.innerHTML = '';
     const row = document.createElement('div');
@@ -1976,7 +1987,59 @@ export class ShadowOverlay {
     this.toastEl.style.display = 'block';
 
     this.toastTimer = window.setTimeout(() => {
+      this.toastHasUndo = false;
       this.toastEl.style.display = 'none';
     }, 6500);
   }
+}
+
+/**
+ * Verifies that an active editor is connected, non-collapsed, intersecting the visible
+ * viewport, and not hidden by CSS display/visibility/opacity on itself or an ancestor (#90, #91).
+ */
+export function isEditorVisuallyAccessible(
+  editor: EditableElement | null,
+  precomputedRect?: DOMRect,
+): boolean {
+  if (!editor || !editor.isConnected) return false;
+  const rect = precomputedRect ?? editor.getBoundingClientRect();
+  if (rect.width < 40 || rect.height < 18) return false;
+
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+  const right = Number.isFinite(rect.right) ? rect.right : rect.left + rect.width;
+  const bottom = Number.isFinite(rect.bottom) ? rect.bottom : rect.top + rect.height;
+  if (bottom <= 0 || rect.top >= vh || right <= 0 || rect.left >= vw) {
+    return false;
+  }
+
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    let cur: Element | null = editor;
+    let depth = 0;
+    while (cur && depth < 24) {
+      const style = window.getComputedStyle(cur);
+      if (
+        style.display === 'none' ||
+        style.visibility === 'hidden' ||
+        style.visibility === 'collapse'
+      ) {
+        return false;
+      }
+      if (style.opacity !== '') {
+        const op = Number.parseFloat(style.opacity);
+        if (Number.isFinite(op) && op <= 0) {
+          return false;
+        }
+      }
+      if (cur.parentElement) {
+        cur = cur.parentElement;
+      } else {
+        const root = cur.getRootNode?.();
+        cur = root instanceof ShadowRoot ? root.host : null;
+      }
+      depth++;
+    }
+  }
+
+  return true;
 }

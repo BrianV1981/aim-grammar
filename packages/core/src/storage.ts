@@ -360,13 +360,42 @@ function sanitizeVoiceDna(val: unknown): VoiceDnaProfile {
   };
 }
 
+const UNSAFE_PROTOTYPE_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'tostring',
+  'valueof',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  'tolocalestring',
+]);
+
+/**
+ * Guards plain-object dictionary/boost maps against Object.prototype collisions
+ * and prototype-pollution payloads ("__proto__", "constructor", "prototype", "toString").
+ */
+export function isUnsafePrototypeKey(key: string): boolean {
+  return UNSAFE_PROTOTYPE_KEYS.has(key.trim().toLowerCase());
+}
+
 function sanitizeSiteRegisters(val: unknown): Record<string, WritingRegister> {
   if (!val || typeof val !== 'object') return {};
   const out: Record<string, WritingRegister> = {};
+  let count = 0;
   for (const [key, reg] of Object.entries(val as Record<string, unknown>)) {
+    if (count >= 500) break;
+    if (isUnsafePrototypeKey(key)) continue;
     const domain = normalizeDomain(key);
-    if (domain && typeof reg === 'string' && VALID_REGISTERS.has(reg as WritingRegister)) {
+    if (
+      domain &&
+      !isUnsafePrototypeKey(domain) &&
+      typeof reg === 'string' &&
+      VALID_REGISTERS.has(reg as WritingRegister)
+    ) {
       out[domain] = reg as WritingRegister;
+      count++;
     }
   }
   return out;
@@ -386,33 +415,22 @@ function sanitizeEnabledLanguages(val: unknown): MultilingualOptInId[] {
 function sanitizeSiteLanguages(val: unknown): Record<string, SiteLanguagePreference> {
   if (!val || typeof val !== 'object') return {};
   const out: Record<string, SiteLanguagePreference> = {};
+  let count = 0;
   for (const [key, lang] of Object.entries(val as Record<string, unknown>)) {
+    if (count >= 500) break;
+    if (isUnsafePrototypeKey(key)) continue;
     const domain = normalizeDomain(key);
-    if (domain && typeof lang === 'string' && VALID_SITE_LANGS.has(lang as SiteLanguagePreference)) {
+    if (
+      domain &&
+      !isUnsafePrototypeKey(domain) &&
+      typeof lang === 'string' &&
+      VALID_SITE_LANGS.has(lang as SiteLanguagePreference)
+    ) {
       out[domain] = lang as SiteLanguagePreference;
+      count++;
     }
   }
   return out;
-}
-
-const UNSAFE_PROTOTYPE_KEYS = new Set([
-  '__proto__',
-  'constructor',
-  'prototype',
-  'tostring',
-  'valueof',
-  'hasownproperty',
-  'isprototypeof',
-  'propertyisenumerable',
-  'tolocalestring',
-]);
-
-/**
- * Guards plain-object dictionary/boost maps against Object.prototype collisions
- * and prototype-pollution payloads ("__proto__", "constructor", "prototype", "toString").
- */
-export function isUnsafePrototypeKey(key: string): boolean {
-  return UNSAFE_PROTOTYPE_KEYS.has(key.trim().toLowerCase());
 }
 
 function sanitizePersonalReplacements(val: unknown): Record<string, string> {

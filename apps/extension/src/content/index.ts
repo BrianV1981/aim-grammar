@@ -36,7 +36,7 @@ import {
   type InverseSpanPatch,
 } from './editorAdapter.js';
 import { BAR_POSITION_LABELS } from './overlayPosition.js';
-import { ShadowOverlay } from './overlay.js';
+import { ShadowOverlay, isEditorVisuallyAccessible } from './overlay.js';
 
 let settings: ContentScriptSettings = toContentScriptSettings(DEFAULT_SETTINGS);
 let localStatus: LocalModelStatus = {
@@ -49,9 +49,15 @@ let localStatus: LocalModelStatus = {
 
 let activeEditor: EditableElement | null = null;
 let activeIssues: GrammarIssue[] = [];
+let lastObservedEditorText = '';
+let lastObservedUrl = window.location.href;
 let lintDebounceTimer: number | null = null;
 let contextAiTimer: number | null = null;
 let rafRenderId: number | null = null;
+let activeResizeObserver: ResizeObserver | null = null;
+let activeMutationObserver: MutationObserver | null = null;
+let activeWatchdogTimer: number | null = null;
+let reconcileRafId: number | null = null;
 let lastHasSelection = false;
 let lintPending = false;
 let lintSeq = 0;
@@ -59,6 +65,167 @@ let isComposing = false;
 let applyingEditDepth = 0;
 let overlayHidden = false;
 const summonedEditors = new WeakSet<EditableElement>();
+
+function stopActiveEditorWatchers(): void {
+  if (activeResizeObserver) {
+    activeResizeObserver.disconnect();
+    activeResizeObserver = null;
+  }
+  if (activeMutationObserver) {
+    activeMutationObserver.disconnect();
+    activeMutationObserver = null;
+  }
+  if (activeWatchdogTimer !== null) {
+    window.clearInterval(activeWatchdogTimer);
+    activeWatchdogTimer = null;
+  }
+  if (reconcileRafId !== null) {
+    window.cancelAnimationFrame(reconcileRafId);
+    reconcileRafId = null;
+  }
+}
+
+function invalidateUndoSnapshot(): void {
+  lastUndoSnapshot = null;
+  overlay.hideUndoToast();
+}
+
+function cancelPendingLintTimers(): void {
+  if (lintDebounceTimer !== null) {
+    window.clearTimeout(lintDebounceTimer);
+    lintDebounceTimer = null;
+  }
+  if (contextAiTimer !== null) {
+    window.clearTimeout(contextAiTimer);
+    contextAiTimer = null;
+  }
+  lintPending = false;
+  lintSeq++;
+}
+
+function setActiveEditor(next: EditableElement | null): void {
+  if (next === activeEditor) {
+    if (next && activeWatchdogTimer === null) {
+      startActiveEditorWatchers(next);
+    }
+    return;
+  }
+  stopActiveEditorWatchers();
+  activeEditor = next;
+  if (!next) {
+    lastObservedEditorText = '';
+    return;
+  }
+  lastObservedEditorText = getEditorText(next);
+  lastObservedUrl = window.location.href;
+  startActiveEditorWatchers(next);
+}
+
+function startActiveEditorWatchers(editor: EditableElement): void {
+  stopActiveEditorWatchers();
+  if (typeof ResizeObserver !== 'undefined') {
+    activeResizeObserver = new ResizeObserver(() => {
+      if (activeEditor !== editor) return;
+      scheduleRafReposition();
+      scheduleReconcile();
+    });
+    activeResizeObserver.observe(editor);
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    activeMutationObserver = new MutationObserver(() => {
+      if (activeEditor !== editor || applyingEditDepth > 0) return;
+      scheduleReconcile();
+    });
+    activeMutationObserver.observe(editor, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['style', 'class', 'hidden', 'aria-hidden'],
+    });
+  }
+  // Lightweight active-editor-only watchdog catches programmatic textarea.value = ''
+  // clears and ancestor visibility/opacity/URL changes that emit zero DOM events (#90).
+  activeWatchdogTimer = window.setInterval(() => {
+    reconcileActiveEditorState();
+  }, 250);
+}
+
+function scheduleReconcile(): void {
+  if (reconcileRafId !== null) return;
+  reconcileRafId = window.requestAnimationFrame(() => {
+    reconcileRafId = null;
+    reconcileActiveEditorState();
+  });
+}
+
+function schedulePostActionReconcile(): void {
+  if (!activeEditor) return;
+  scheduleReconcile();
+  window.setTimeout(reconcileActiveEditorState, 60);
+  window.setTimeout(reconcileActiveEditorState, 180);
+}
+
+function reconcileActiveEditorState(): void {
+  if (!activeEditor) {
+    stopActiveEditorWatchers();
+    return;
+  }
+  if (applyingEditDepth > 0) return;
+
+  if (!activeEditor.isConnected) {
+    cancelPendingLintTimers();
+    activeIssues = [];
+    invalidateUndoSnapshot();
+    setActiveEditor(null);
+    overlay.hideAll();
+    return;
+  }
+
+  const currentUrl = window.location.href;
+  const urlChanged = currentUrl !== lastObservedUrl;
+  if (urlChanged) {
+    lastObservedUrl = currentUrl;
+  }
+
+  const currentText = getEditorText(activeEditor);
+  const textChanged = currentText !== lastObservedEditorText;
+  const visible = isEditorVisuallyAccessible(activeEditor);
+
+  if (textChanged || urlChanged) {
+    lastObservedEditorText = currentText;
+    cancelPendingLintTimers();
+    activeIssues = [];
+    invalidateUndoSnapshot();
+    overlay.closePopover();
+    overlay.closeAiMenu();
+    overlay.closePowerMenu();
+
+    if (!visible || !isEnabledOnCurrentSite()) {
+      overlay.hideAll();
+      return;
+    }
+    renderOverlayForActive();
+    if (currentText.trim().length > 0) {
+      scheduleLint(120);
+    }
+    return;
+  }
+
+  if (!visible) {
+    overlay.hideAll();
+    return;
+  }
+
+  // Also clear stale issues if the editor is currently empty (e.g. initial load race)
+  if (!currentText.trim() && (activeIssues.length > 0 || lintPending)) {
+    cancelPendingLintTimers();
+    activeIssues = [];
+    invalidateUndoSnapshot();
+    overlay.closePopover();
+    renderOverlayForActive();
+  }
+}
 
 async function runProgrammaticEdit<T>(fn: () => Promise<T>): Promise<T> {
   applyingEditDepth++;
@@ -79,6 +246,7 @@ function showBlockedEditToast(fallbackText: string): void {
 interface UndoSnapshot {
   editor: EditableElement;
   text: string;
+  afterText?: string;
   inversePatches?: InverseSpanPatch[];
 }
 
@@ -146,7 +314,7 @@ function toggleOverlayHidden(): void {
   const focused = getDeepActiveEditable();
   if (!overlayHidden && focused && isEditorAutoSkipped(focused)) {
     summonedEditors.add(focused);
-    activeEditor = focused;
+    setActiveEditor(focused);
     activeIssues = [];
     scheduleLint(40);
     renderOverlayForActive();
@@ -167,8 +335,10 @@ function scheduleRafReposition(): void {
     if (activeEditor && activeEditor.isConnected && isEnabledOnCurrentSite()) {
       renderOverlayForActive();
     } else if (activeEditor && !activeEditor.isConnected) {
-      activeEditor = null;
+      cancelPendingLintTimers();
+      setActiveEditor(null);
       activeIssues = [];
+      invalidateUndoSnapshot();
       overlay.hideAll();
     }
   });
@@ -220,9 +390,11 @@ const overlay = new ShadowOverlay({
           ? issue.problemText + suggestion.replacementText
           : suggestion.replacementText;
 
+    lastObservedEditorText = getEditorText(activeEditor);
     lastUndoSnapshot = {
       editor: activeEditor,
       text: beforeText,
+      afterText: lastObservedEditorText,
       inversePatches: buildInversePatches([
         {
           issueId: issue.id,
@@ -270,9 +442,11 @@ const overlay = new ShadowOverlay({
       return;
     }
 
+    lastObservedEditorText = getEditorText(activeEditor);
     lastUndoSnapshot = {
       editor: activeEditor,
       text: beforeText,
+      afterText: lastObservedEditorText,
       inversePatches: buildInversePatches([
         {
           issueId: issue.id,
@@ -381,14 +555,21 @@ const overlay = new ShadowOverlay({
   onUndoLastBulk: () => {
     if (!lastUndoSnapshot || !lastUndoSnapshot.editor.isConnected) return;
     const snap = lastUndoSnapshot;
-    lastUndoSnapshot = null;
+    const currentText = getEditorText(snap.editor);
+    // Never resurrect already-sent/cleared text if the composer diverged after the fix (#90 BUG-05).
+    if (snap.afterText !== undefined && currentText !== snap.afterText) {
+      invalidateUndoSnapshot();
+      return;
+    }
+    invalidateUndoSnapshot();
     void runProgrammaticEdit(async () => {
       if (snap.inversePatches && snap.inversePatches.length > 0) {
         await applyInversePatchesToEditorAsync(snap.editor, snap.inversePatches, snap.text);
       } else {
         await replaceEntireEditorTextAsync(snap.editor, snap.text);
       }
-      activeEditor = snap.editor;
+      setActiveEditor(snap.editor);
+      lastObservedEditorText = getEditorText(snap.editor);
       activeIssues = [];
       scheduleLint(60);
     });
@@ -513,17 +694,22 @@ const overlay = new ShadowOverlay({
         return;
       }
 
-      lastUndoSnapshot = { editor: targetEditor, text: beforeFull };
       const ok = await runProgrammaticEdit(() =>
         useSelection
           ? replaceEditorSelectionAsync(targetEditor, sel, result.rewrittenText)
           : replaceEntireEditorTextAsync(targetEditor, result.rewrittenText),
       );
       if (!ok) {
-        lastUndoSnapshot = null;
+        invalidateUndoSnapshot();
         showBlockedEditToast(result.rewrittenText);
         return;
       }
+      lastObservedEditorText = getEditorText(targetEditor);
+      lastUndoSnapshot = {
+        editor: targetEditor,
+        text: beforeFull,
+        afterText: lastObservedEditorText,
+      };
       activeIssues = [];
       const scopeLabel = useSelection ? ' selection' : '';
       overlay.showToast(`Polished${scopeLabel} (${preset.replace(/_/g, ' ')})`, { canUndo: true });
@@ -558,13 +744,22 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
     const focused = getDeepActiveEditable();
     if (focused) {
       summonedEditors.add(focused);
-      activeEditor = focused;
+      setActiveEditor(focused);
     }
   }
   if (!activeEditor) return;
   const targetEditor = activeEditor;
   const currentText = getEditorText(targetEditor);
-  if (!currentText.trim()) return;
+  if (!currentText.trim()) {
+    // Reconcile stale badge/issues immediately if composer was cleared programmatically (#90 BUG-03).
+    lastObservedEditorText = currentText;
+    cancelPendingLintTimers();
+    activeIssues = [];
+    invalidateUndoSnapshot();
+    overlay.closePopover();
+    renderOverlayForActive();
+    return;
+  }
 
   // Re-lint if activeIssues is empty OR any issue span no longer matches currentText
   let issues = activeIssues;
@@ -616,19 +811,21 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
       return;
     }
 
-    lastUndoSnapshot = {
-      editor: targetEditor,
-      text: currentText,
-      inversePatches: buildInversePatches(result.applied),
-    };
     const ok = await runProgrammaticEdit(() =>
       applyBulkFixesToEditorAsync(targetEditor, result.applied, result.fixedText),
     );
     if (!ok) {
-      lastUndoSnapshot = null;
+      invalidateUndoSnapshot();
       showBlockedEditToast(result.fixedText);
       return;
     }
+    lastObservedEditorText = getEditorText(targetEditor);
+    lastUndoSnapshot = {
+      editor: targetEditor,
+      text: currentText,
+      afterText: lastObservedEditorText,
+      inversePatches: buildInversePatches(result.applied),
+    };
     activeIssues = [];
     renderOverlayForActive();
     overlay.showToast(result.summary, { canUndo: true, applied: result.applied });
@@ -643,13 +840,21 @@ async function runSmartFix(): Promise<void> {
     const focused = getDeepActiveEditable();
     if (focused) {
       summonedEditors.add(focused);
-      activeEditor = focused;
+      setActiveEditor(focused);
     }
   }
   if (!activeEditor) return;
   const targetEditor = activeEditor;
   const fullText = getEditorText(targetEditor);
-  if (!fullText.trim()) return;
+  if (!fullText.trim()) {
+    lastObservedEditorText = fullText;
+    cancelPendingLintTimers();
+    activeIssues = [];
+    invalidateUndoSnapshot();
+    overlay.closePopover();
+    renderOverlayForActive();
+    return;
+  }
 
   const sel = getEditorSelection(targetEditor);
   const useSelection = !sel.isCollapsed && sel.text.trim().length >= 3;
@@ -686,21 +891,23 @@ async function runSmartFix(): Promise<void> {
       return;
     }
 
-    lastUndoSnapshot = {
-      editor: targetEditor,
-      text: fullText,
-      inversePatches: useSelection ? undefined : buildInversePatches(result.applied),
-    };
     const ok = await runProgrammaticEdit(() =>
       useSelection
         ? replaceEditorSelectionAsync(targetEditor, sel, result.fixedText)
         : applyBulkFixesToEditorAsync(targetEditor, result.applied, result.fixedText),
     );
     if (!ok) {
-      lastUndoSnapshot = null;
+      invalidateUndoSnapshot();
       showBlockedEditToast(result.fixedText);
       return;
     }
+    lastObservedEditorText = getEditorText(targetEditor);
+    lastUndoSnapshot = {
+      editor: targetEditor,
+      text: fullText,
+      afterText: lastObservedEditorText,
+      inversePatches: useSelection ? undefined : buildInversePatches(result.applied),
+    };
     activeIssues = [];
     renderOverlayForActive();
     const scopeTag = useSelection ? ' in selection' : '';
@@ -732,6 +939,7 @@ function scheduleLint(delayMs = 260): void {
   const target = activeEditor;
   const seq = ++lintSeq;
   const currentVal = getEditorText(target);
+  lastObservedEditorText = currentVal;
   lintPending = currentVal.trim().length > 0;
   lintDebounceTimer = window.setTimeout(async () => {
     if (target !== activeEditor || !target.isConnected) {
@@ -739,6 +947,7 @@ function scheduleLint(delayMs = 260): void {
       return;
     }
     const text = getEditorText(target);
+    lastObservedEditorText = text;
     if (!text.trim()) {
       lintPending = false;
       activeIssues = [];
@@ -798,15 +1007,20 @@ function handleFocusIn(e: FocusEvent): void {
   if (!editable) return;
   if (isEditorAutoSkipped(editable)) {
     if (activeEditor !== null) {
-      activeEditor = null;
+      cancelPendingLintTimers();
+      setActiveEditor(null);
       activeIssues = [];
+      invalidateUndoSnapshot();
       overlay.hideAll();
     }
     return;
   }
   if (editable !== activeEditor) {
-    activeEditor = editable;
+    setActiveEditor(editable);
     activeIssues = [];
+    invalidateUndoSnapshot();
+  } else {
+    lastObservedEditorText = getEditorText(editable);
   }
   if (!isEnabledOnCurrentSite()) {
     overlay.hideAll();
@@ -823,7 +1037,12 @@ function handleInput(e: Event): void {
   const editable = findEditableRoot(rawTarget);
   if (!editable) return;
   if (isEditorAutoSkipped(editable)) return;
-  activeEditor = editable;
+  setActiveEditor(editable);
+  const currentText = getEditorText(editable);
+  lastObservedEditorText = currentText;
+  if (lastUndoSnapshot && lastUndoSnapshot.afterText !== currentText) {
+    invalidateUndoSnapshot();
+  }
   // Invalidate cached spans immediately so stale offsets can never be applied during debounce
   activeIssues = [];
   if (!isEnabledOnCurrentSite()) return;
@@ -866,16 +1085,27 @@ document.addEventListener(
 document.addEventListener(
   'focusout',
   () => {
-    window.setTimeout(() => {
-      if (activeEditor && !activeEditor.isConnected) {
-        activeEditor = null;
-        activeIssues = [];
-        overlay.hideAll();
-      }
-    }, 150);
+    schedulePostActionReconcile();
   },
   true,
 );
+document.addEventListener(
+  'submit',
+  () => {
+    schedulePostActionReconcile();
+  },
+  true,
+);
+document.addEventListener(
+  'click',
+  (e) => {
+    if (isInsideAimOverlay(resolveEventTarget(e))) return;
+    schedulePostActionReconcile();
+  },
+  true,
+);
+window.addEventListener('popstate', () => schedulePostActionReconcile());
+window.addEventListener('hashchange', () => schedulePostActionReconcile());
 window.addEventListener('scroll', scheduleRafReposition, { capture: true, passive: true });
 window.addEventListener('resize', scheduleRafReposition, { passive: true });
 document.addEventListener('selectionchange', () => {
@@ -908,6 +1138,10 @@ document.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (e.key === 'Enter' && activeEditor) {
+    schedulePostActionReconcile();
+  }
+
   // Local Slash Snippet & Cartridge Macro Expansion on Space or Tab (never during IME composition)
   if ((e.key === ' ' || e.key === 'Tab') && !isComposing && !e.isComposing && activeEditor && isEnabledOnCurrentSite()) {
     const allSnippets = [
@@ -927,11 +1161,16 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     const trailing = e.key === ' ' ? ' ' : '';
     const replacement = match.expandedText + trailing;
-    lastUndoSnapshot = { editor: activeEditor, text: beforeText };
     const snippetEditor = activeEditor;
     void runProgrammaticEdit(async () => {
       const ok = await applySpanFixToEditorAsync(snippetEditor, match.span, replacement, 'replace');
       if (ok) {
+        lastObservedEditorText = getEditorText(snippetEditor);
+        lastUndoSnapshot = {
+          editor: snippetEditor,
+          text: beforeText,
+          afterText: lastObservedEditorText,
+        };
         overlay.showToast(`Expanded snippet ${match.snippet.trigger}`, { canUndo: true });
         scheduleLint(100);
       }
@@ -1042,10 +1281,15 @@ document.addEventListener(
     const anchor = { x: e.clientX, y: e.clientY };
     overlay.showDictionaryLookup(word, anchor, dictHit, (replacement) => {
       if (!editable.isConnected || getEditorText(editable) !== beforeFull) return;
-      lastUndoSnapshot = { editor: editable, text: beforeFull };
       void runProgrammaticEdit(async () => {
         const ok = await replaceEditorSelectionAsync(editable, sel, replacement);
         if (ok) {
+          lastObservedEditorText = getEditorText(editable);
+          lastUndoSnapshot = {
+            editor: editable,
+            text: beforeFull,
+            afterText: lastObservedEditorText,
+          };
           overlay.showToast(`Swapped "${word}" → "${replacement}"`, { canUndo: true });
           scheduleLint(80);
         }
@@ -1058,8 +1302,10 @@ document.addEventListener(
 // Clean up orphaned overlay if an SPA modal/composer unmounts the active editor
 const removalObserver = new MutationObserver(() => {
   if (activeEditor && !activeEditor.isConnected) {
-    activeEditor = null;
+    cancelPendingLintTimers();
+    setActiveEditor(null);
     activeIssues = [];
+    invalidateUndoSnapshot();
     overlay.hideAll();
   }
 });
@@ -1076,8 +1322,10 @@ chrome.runtime.onMessage.addListener((msg: TabCommandMessage) => {
       activeIssues = [];
       overlay.hideAll();
     } else if (activeEditor && isEditorAutoSkipped(activeEditor)) {
-      activeEditor = null;
+      cancelPendingLintTimers();
+      setActiveEditor(null);
       activeIssues = [];
+      invalidateUndoSnapshot();
       overlay.hideAll();
     } else if (activeEditor) {
       renderOverlayForActive();
@@ -1109,7 +1357,7 @@ sendRuntimeMessage({ type: 'GET_CONTENT_STATE' })
     overlay.setTheme(settings.theme);
     const focused = getDeepActiveEditable();
     if (focused && isEnabledOnCurrentSite() && !isEditorAutoSkipped(focused)) {
-      activeEditor = focused;
+      setActiveEditor(focused);
       scheduleLint(100);
       renderOverlayForActive();
     }

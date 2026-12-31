@@ -222,6 +222,18 @@ export interface ExtractedEditorContent {
   segments: TextSegment[];
 }
 
+function isInterBlockHtmlIndentation(textNode: Text): boolean {
+  const value = textNode.data;
+  if (!/^[\t \r\n]*\r?\n[\t \r\n]*$/.test(value)) return false;
+  const parent = textNode.parentElement;
+  if (!parent || parent.tagName === 'PRE') return false;
+  const prevEl = textNode.previousElementSibling;
+  const nextEl = textNode.nextElementSibling;
+  return Boolean(
+    (prevEl && BLOCK_TAGS.has(prevEl.tagName)) || (nextEl && BLOCK_TAGS.has(nextEl.tagName)),
+  );
+}
+
 export function extractContentEditable(root: HTMLElement): ExtractedEditorContent {
   const segments: TextSegment[] = [];
   let text = '';
@@ -230,7 +242,7 @@ export function extractContentEditable(root: HTMLElement): ExtractedEditorConten
     if (node.nodeType === Node.TEXT_NODE) {
       const textNode = node as Text;
       const value = textNode.data;
-      if (value.length > 0) {
+      if (value.length > 0 && !isInterBlockHtmlIndentation(textNode)) {
         const start = text.length;
         text += value;
         segments.push({ node: textNode, start, end: text.length });

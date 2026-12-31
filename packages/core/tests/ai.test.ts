@@ -152,4 +152,31 @@ describe('AimAIClient', () => {
       ),
     ).rejects.toThrow(/Offline-Only mode/);
   });
+
+  it('#89 (BUG-01): invokes globalThis.fetch with globalThis receiver (Chromium WorkerGlobalScope Illegal invocation guard)', async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    function strictWorkerFetch(this: unknown): Promise<Response> {
+      if (this !== globalThis) {
+        throw new TypeError("Failed to execute 'fetch' on 'WorkerGlobalScope': Illegal invocation");
+      }
+      calls++;
+      return Promise.resolve(jsonResponse({ choices: [{ message: { content: 'READY' } }] }));
+    }
+
+    vi.stubGlobal('fetch', strictWorkerFetch);
+    try {
+      const defaultClient = new AimAIClient();
+      const explicitGlobalClient = new AimAIClient(globalThis.fetch);
+      const cfg = getDefaultProviderConfig('llama_cpp');
+
+      const r1 = await defaultClient.complete(cfg, 'Reply READY', 'Ping', true);
+      const r2 = await explicitGlobalClient.complete(cfg, 'Reply READY', 'Ping', true);
+      expect(r1).toBe('READY');
+      expect(r2).toBe('READY');
+      expect(calls).toBe(2);
+    } finally {
+      vi.stubGlobal('fetch', originalFetch);
+    }
+  });
 });
