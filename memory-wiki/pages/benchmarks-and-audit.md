@@ -1,4 +1,4 @@
-# Empirical Benchmarks & `aim-auditor` History (`v1.8.0`)
+# Empirical Benchmarks, `aim-auditor` & `aim-qa` History (`v1.9.3`)
 
 ## Automated Benchmark Suite (`npm run benchmark`)
 - **Track 1 — Official JFLEG Academic GEC Test Set (`keisks/jfleg`, Napoles et al. EACL 2017; `benchmarks/run-core-benchmarks.mjs`):**
@@ -65,3 +65,11 @@
 - **Phase H + UX/Moats + Showcase + System-One (`v1.3.0` → `v1.4.0`, ✅ SHIPPED):**
   - Closed: **`#61`** (Stealth HUD + Eyeball Hide), **`#57`** (Gboard Contextual Reranker), **`#58`** (Academic Exam-Safe Lock & SHA-256 Zero-AI Receipt), **`#59`** (Offline Burstiness/Humanity Cadence Meter), **`#60`** (Git-Committed `.aim-grammar.pack.json` auto-discovery), **`#54`** (5 Curated Cartridges + JSON Schema + Cockpit Gallery), **`#53`** (Opt-In `es`/`fr`/`de` Lazy Offline Packs), **`#64`** (Pass 8 `GRAM-014..016` → Pass 9 `A+` & `v1.3.0` Release), **`#65`** (`v1.3.1` In-App Settings User Guide + Interactive Browser Playground + Live Showcase Screenshots/GIF + `#52` AIM baseline), **`#66`** (`v1.4.0` Tier 0 Do-No-Harm Precision Shield + Universal System-One Calibrated Decision Router for Local Ollama `d1:3b` & BYOK OpenRouter `Clef`/`Jev` + Track 6 Benchmark), **`#67`** (Pass 10 `GRAM-017..018` → Pass 11 **`A+`** `18/18` closed, `115/115` Vitest, green `CI` `52403278763`, **`v1.4.0` GitHub Release live**).
   - On hold (per Operator directive): **`#52`** (`on-hold` label; 40-draft `benchmarks/blind-study/captures-template.json` populated with `v1.4.0` zero-corruption Tier 0 baseline and kept ready in-repo with zero fabricated competitor data); master tracker **`#55`** remains open.
+
+## `aim-qa` Adaptive Stress-Testing History (`v1.9.2` → `v1.9.3`, `#89`–`#95`)
+- **External QA Suite:** `../aim-agents/aim-qa/suites/aim-grammar/` (`QA_BLUEPRINT.md`, `FAILURE_MODE_MATRIX.md`, `run_wave.sh`, 4-tier architecture: `T0` unit gate, `T1` Node core fuzzer, `T2` real Chromium MV3 Playwright harnesses, `T3` exploratory charters; closed `Defect → Root-Cause Class → Permanent Regression Probe` loop).
+- **Wave 1 (`v1.9.2` @ `9836a06`):** `43` empirical probes (`20 PASS / 23 FAIL / 0 fake passes`) uncovered `14` distinct root-cause defects (`2 P0`, `6 P1`, `6 P2`), led by `BUG-01` (`WorkerGlobalScope.fetch` `Illegal invocation`), `BUG-02` (`TEST_AI_CONNECTION` Exam-Safe bypass), and `BUG-03`–`07` (post-submit stale-HUD + hidden-composer orphan popovers + stale Undo resurrection + offscreen scroll ghost HUD + textarea resize drift).
+- **QA Phase 1 (`v1.9.3` @ `2a7b7f2`, `#89`–`#92` closed) & Wave 2 Verification (`50` total probes):**
+  - **9/9 Phase 1 defects (`18/18` probes) verified `REGRESSION-GUARD` with `0` regressions** (`42/50` PASS across Wave 1 + Charter 4; `0` P0 blockers remaining; `CI` `53016423494` GREEN, `171/171` Vitest + `6/6` Rust + full E2E).
+  - **Charter 4 Passes:** `A15` blurred Shadow DOM unmount, `A17` 10K-node DOM churn (`-1.0ms` overhead), `A18` inter-block HTML indentation filter, `E8` all 5 live MV3 HTTP `AimAIClient` round-trips over `127.0.0.1` (`0 B` WAN).
+  - **QA Phase 2 Queue (`#93`, `#94`, `#95` — 8 probes):** `#93` (`BUG-08` Escape modal propagation, `BUG-09` CSS `transform: scale` underline drift), `#94` (`BUG-12` cartridge schema caps, `BUG-13` `"tot he store"` space-shift collision, `BUG-14` unclosed code-fence snippet), `#95` (`BUG-15` P1 `all_frames: true` iframe composers, `BUG-16` P2 fade-in `opacity: 0 → 1` modal watchdog, `BUG-17` P2 auto-rebuild `apps/desktop/dist/app.js`).
