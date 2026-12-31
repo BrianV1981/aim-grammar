@@ -278,11 +278,11 @@ function sanitizeCartridges(val: unknown): AimStyleCartridge[] {
       version: 1,
       id: typeof c.id === 'string' && c.id.trim() ? c.id.trim() : `pack-${out.length + 1}`,
       name: c.name.trim(),
-      author: typeof c.author === 'string' ? c.author.trim() : 'Local',
-      description: typeof c.description === 'string' ? c.description.trim() : '',
+      author: (typeof c.author === 'string' ? c.author.trim() : 'Local').slice(0, 80),
+      description: (typeof c.description === 'string' ? c.description.trim() : '').slice(0, 280),
       enabled: typeof c.enabled === 'boolean' ? c.enabled : true,
-      dictionaryWords: sanitizeStringArray(c.dictionaryWords, []),
-      exactCasingTerms: sanitizeStringArray(c.exactCasingTerms, []),
+      dictionaryWords: sanitizeStringArray(c.dictionaryWords, []).slice(0, 500),
+      exactCasingTerms: sanitizeStringArray(c.exactCasingTerms, []).slice(0, 200),
       termReplacements: Array.isArray(c.termReplacements)
         ? c.termReplacements
             .filter(
@@ -294,10 +294,11 @@ function sanitizeCartridges(val: unknown): AimStyleCartridge[] {
                 r.from.trim().length >= 2 &&
                 r.to.trim().length > 0,
             )
+            .slice(0, 200)
             .map((r) => ({
-              from: r.from.trim(),
-              to: r.to.trim(),
-              reason: typeof r.reason === 'string' ? r.reason.trim() : undefined,
+              from: r.from.trim().slice(0, 80),
+              to: r.to.trim().slice(0, 80),
+              reason: typeof r.reason === 'string' ? r.reason.trim().slice(0, 200) : undefined,
             }))
         : [],
       ...(Array.isArray(c.macros)

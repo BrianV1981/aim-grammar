@@ -1196,6 +1196,13 @@ export function getAllSpanClientRects(
 
   const doc = el.ownerDocument;
   const style = window.getComputedStyle(el);
+  const layoutW = el.offsetWidth;
+  const layoutH = el.offsetHeight;
+  // Account for ancestor CSS transform: scale(...) so mirror coordinates & wrapping stay
+  // aligned with the visually scaled textarea/input (#93 BUG-09).
+  const scaleX = layoutW > 0 ? containerRect.width / layoutW : 1;
+  const scaleY = layoutH > 0 ? containerRect.height / layoutH : 1;
+
   const mirror = doc.createElement('div');
   mirror.style.position = 'fixed';
   mirror.style.visibility = 'hidden';
@@ -1209,6 +1216,16 @@ export function getAllSpanClientRects(
 
   for (const prop of MIRROR_STYLE_PROPS) {
     mirror.style[prop] = style[prop];
+  }
+
+  const borderLeft = Number.parseFloat(style.borderLeftWidth) || 0;
+  const borderRight = Number.parseFloat(style.borderRightWidth) || 0;
+  if (el.clientWidth > 0) {
+    mirror.style.boxSizing = 'border-box';
+    mirror.style.width = `${el.clientWidth + borderLeft + borderRight}px`;
+  } else if (layoutW > 0) {
+    mirror.style.boxSizing = 'border-box';
+    mirror.style.width = `${layoutW}px`;
   }
 
   // Sort spans by start while tracking original indices
@@ -1238,14 +1255,17 @@ export function getAllSpanClientRects(
   const results: HighlightRect[][] = spans.map(() => []);
   doc.body.appendChild(mirror);
   try {
+    const mirrorRect = mirror.getBoundingClientRect();
     for (const [idx, mark] of markers.entries()) {
       const rawRects = Array.from(mark.getClientRects());
       for (const r of rawRects) {
+        const localLeft = r.left - mirrorRect.left - el.scrollLeft;
+        const localTop = r.top - mirrorRect.top - el.scrollTop;
         const shifted = new DOMRect(
-          r.left - el.scrollLeft,
-          r.top - el.scrollTop,
-          r.width,
-          r.height,
+          containerRect.left + localLeft * scaleX,
+          containerRect.top + localTop * scaleY,
+          r.width * scaleX,
+          r.height * scaleY,
         );
         const clipped = clipRectToBox(shifted, containerRect);
         if (clipped) results[idx].push(clipped);

@@ -48,6 +48,37 @@ export function renderSnippetTemplate(
 }
 
 /**
+ * Detects whether `prefix` (text before the cursor) is inside an unclosed fenced code block
+ * (CommonMark ``` or ~~~) or an unclosed inline backtick span on the current line (#94 BUG-14).
+ */
+function isInsideUnclosedCodeContext(prefix: string): boolean {
+  let openFenceChar: '`' | '~' | null = null;
+  let openFenceLen = 0;
+  const lines = prefix.split(/\r?\n/);
+  for (const line of lines) {
+    const m = line.match(/^[ \t]{0,3}(`{3,}|~{3,})(.*)$/);
+    if (!m) continue;
+    const ch = m[1][0] as '`' | '~';
+    const len = m[1].length;
+    const rest = m[2];
+    if (openFenceChar === null) {
+      if (ch === '`' && rest.includes('`')) continue;
+      openFenceChar = ch;
+      openFenceLen = len;
+    } else if (ch === openFenceChar && len >= openFenceLen && rest.trim() === '') {
+      openFenceChar = null;
+      openFenceLen = 0;
+    }
+  }
+  if (openFenceChar !== null) return true;
+
+  // Also guard an actively typed unclosed single-backtick inline code span on the current line
+  const currentLine = lines[lines.length - 1] ?? '';
+  const backticks = currentLine.match(/`/g);
+  return Boolean(backticks && backticks.length % 2 === 1);
+}
+
+/**
  * Checks if the text immediately preceding `cursorPos` ends with an enabled slash/semicolon
  * snippet trigger (on a clean word boundary and outside masked technical code blocks).
  */
@@ -62,8 +93,11 @@ export function findSnippetExpansion(
   if (active.length === 0) return null;
 
   const prefix = text.slice(0, cursorPos);
-  const maskedRanges =
-    (options.syntaxMasking ?? true) ? maskTechnicalSyntax(text).maskedRanges : [];
+  const useMasking = options.syntaxMasking ?? true;
+  if (useMasking && isInsideUnclosedCodeContext(prefix)) {
+    return null;
+  }
+  const maskedRanges = useMasking ? maskTechnicalSyntax(text).maskedRanges : [];
 
   // Longest trigger wins
   const sorted = [...active].sort((a, b) => b.trigger.length - a.trigger.length);

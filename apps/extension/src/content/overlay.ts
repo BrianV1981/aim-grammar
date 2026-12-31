@@ -217,6 +217,20 @@ export class ShadowOverlay {
     this.toastEl.style.display = 'none';
   }
 
+  dismissOpenOverlay(): boolean {
+    const wasOpen =
+      this.popoverEl.style.display !== 'none' ||
+      this.lookupEl.style.display !== 'none' ||
+      this.aiMenuOpen ||
+      this.powerMenuOpen;
+    if (!wasOpen) return false;
+    this.closePopover();
+    this.closeLookup();
+    this.closeAiMenu();
+    this.closePowerMenu();
+    return true;
+  }
+
   hideAll(): void {
     this.underlinesLayer.innerHTML = '';
     this.barEl.style.display = 'none';
@@ -640,7 +654,17 @@ export class ShadowOverlay {
     this.barEl.setAttribute('data-menu-open', 'true');
     this.powerMenuEl.innerHTML = '';
 
-    const host = (typeof window !== 'undefined' && window.location?.hostname) || 'this site';
+    let host = (typeof window !== 'undefined' && window.location?.hostname) || '';
+    if (!host && typeof window !== 'undefined') {
+      try {
+        if (window.parent && window.parent !== window && window.parent.location?.hostname) {
+          host = window.parent.location.hostname;
+        }
+      } catch {
+        // cross-origin parent
+      }
+    }
+    host = host || 'this site';
     const title = document.createElement('div');
     title.className = 'ag-power-title';
     title.textContent = `Pause AIM Grammar on ${host}?`;

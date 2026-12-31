@@ -236,9 +236,13 @@ export function parseStyleCartridgeJson(rawJson: string): AimStyleCartridge {
       ? obj.id.trim()
       : name.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '');
 
-  const cleanStrArr = (val: unknown) =>
+  const cleanStrArr = (val: unknown, maxLen: number) =>
     Array.isArray(val)
-      ? val.filter((x): x is string => typeof x === 'string').map((s) => s.trim()).filter(Boolean)
+      ? val
+          .filter((x): x is string => typeof x === 'string')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, maxLen)
       : [];
 
   const termReplacements = Array.isArray(obj.termReplacements)
@@ -251,11 +255,12 @@ export function parseStyleCartridgeJson(rawJson: string): AimStyleCartridge {
             typeof (r as { to?: unknown }).to === 'string',
         )
         .map((r) => ({
-          from: r.from.trim(),
-          to: r.to.trim(),
-          reason: typeof r.reason === 'string' ? r.reason.trim() : undefined,
+          from: r.from.trim().slice(0, 80),
+          to: r.to.trim().slice(0, 80),
+          reason: typeof r.reason === 'string' ? r.reason.trim().slice(0, 200) : undefined,
         }))
         .filter((r) => r.from.length >= 2 && r.to.length > 0)
+        .slice(0, 200)
     : [];
 
   const macros: CartridgeMacroRule[] = Array.isArray(obj.macros)
@@ -280,13 +285,13 @@ export function parseStyleCartridgeJson(rawJson: string): AimStyleCartridge {
 
   return {
     version: 1,
-    id: rawId || `pack-${Date.now()}`,
-    name,
-    author: typeof obj.author === 'string' ? obj.author.trim() : 'Local',
-    description: typeof obj.description === 'string' ? obj.description.trim() : '',
+    id: (rawId || `pack-${Date.now()}`).slice(0, 64),
+    name: name.slice(0, 80),
+    author: (typeof obj.author === 'string' ? obj.author.trim() : 'Local').slice(0, 80),
+    description: (typeof obj.description === 'string' ? obj.description.trim() : '').slice(0, 280),
     enabled: typeof obj.enabled === 'boolean' ? obj.enabled : true,
-    dictionaryWords: cleanStrArr(obj.dictionaryWords),
-    exactCasingTerms: cleanStrArr(obj.exactCasingTerms),
+    dictionaryWords: cleanStrArr(obj.dictionaryWords, 500),
+    exactCasingTerms: cleanStrArr(obj.exactCasingTerms, 200),
     termReplacements,
     ...(macros.length > 0 ? { macros } : {}),
   };

@@ -1485,6 +1485,47 @@ export async function detectSpaceShiftWords(
       continue;
     }
 
+    // Curated high-confidence valid-word space-shift collisions (#94 BUG-13):
+    // pairs where both shifted tokens accidentally exist in the dictionary ("tot he" -> "to the",
+    // "int he" -> "in the", "oft he" -> "of the") yet almost never occur in natural prose,
+    // causing Harper PronounVerbAgreement to corrupt the following noun ("tot he stores").
+    const pairKey = `${leftLower} ${rightLower}`;
+    if (pairKey === 'tot he' || pairKey === 'int he' || pairKey === 'oft he') {
+      const before = originalText.slice(Math.max(0, start - 24), start);
+      const after = originalText.slice(end, Math.min(originalText.length, end + 12));
+      const precededByDet = /\b(?:a|an|the|this|that|my|his|her|our|their|little|tiny|young)\s+$/i.test(before);
+      const looksLikeCodeDecl = pairKey === 'int he' && /^\s*[=;(,]/.test(after);
+      const validOftHeContext =
+        pairKey === 'oft he' &&
+        !/\b(?:part|rest|end|most|all|some|one|out|top|bottom|middle|front|back|side|none|each|both|half|because|instead|ahead|kind|sort|lot|rest|best|worst|start|cost|size|type|way)\s+$/i.test(before);
+      if (!precededByDet && !looksLikeCodeDecl && !validOftHeContext) {
+        const fixedFirst = pairKey === 'tot he' ? 'to' : pairKey === 'int he' ? 'in' : 'of';
+        const fixed = `${preserveCase(left, fixedFirst)} the`;
+        const problemText = originalText.slice(start, end);
+        issues.push({
+          id: `SpaceShiftBoundary:${start}:${end}`,
+          ruleId: 'SpaceShiftBoundary',
+          lintKind: 'Typo',
+          category: 'spelling',
+          severity: 'error',
+          span: { start, end },
+          problemText,
+          message: `Shifted space between words: did you mean "${fixed}" instead of "${problemText}"?`,
+          suggestions: [{ kind: 'replace', replacementText: fixed, label: fixed }],
+          safeForSpellingFix: true,
+          safeForBulkFix: true,
+          lesson: buildGrammarLesson(
+            'SpaceShiftBoundary',
+            'Typo',
+            `Shift the space by one letter: "${problemText}" → "${fixed}".`,
+            'Hitting the spacebar one keystroke late turns common prepositions ("to the", "in the", "of the") into unintended dictionary words.',
+          ),
+        });
+        regex.lastIndex = end;
+        continue;
+      }
+    }
+
     // Fast O(1) in-doc validity check: at least one side MUST be misspelled in-doc
     let leftValid = true;
     let rightValid = true;

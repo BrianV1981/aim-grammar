@@ -51,6 +51,7 @@ let activeEditor: EditableElement | null = null;
 let activeIssues: GrammarIssue[] = [];
 let lastObservedEditorText = '';
 let lastObservedUrl = window.location.href;
+let lastObservedVisible = false;
 let lintDebounceTimer: number | null = null;
 let contextAiTimer: number | null = null;
 let rafRenderId: number | null = null;
@@ -103,6 +104,33 @@ function cancelPendingLintTimers(): void {
   lintSeq++;
 }
 
+function getEffectiveHostname(): string {
+  if (window.location.hostname) return window.location.hostname;
+  try {
+    if (window.parent && window.parent !== window && window.parent.location?.hostname) {
+      return window.parent.location.hostname;
+    }
+  } catch {
+    // cross-origin parent
+  }
+  try {
+    if (window.top && window.top !== window && window.top.location?.hostname) {
+      return window.top.location.hostname;
+    }
+  } catch {
+    // cross-origin top
+  }
+  if (document.referrer) {
+    try {
+      const refHost = new URL(document.referrer).hostname;
+      if (refHost) return refHost;
+    } catch {
+      // ignore invalid referrer
+    }
+  }
+  return '';
+}
+
 function setActiveEditor(next: EditableElement | null): void {
   if (next === activeEditor) {
     if (next && activeWatchdogTimer === null) {
@@ -114,10 +142,12 @@ function setActiveEditor(next: EditableElement | null): void {
   activeEditor = next;
   if (!next) {
     lastObservedEditorText = '';
+    lastObservedVisible = false;
     return;
   }
   lastObservedEditorText = getEditorText(next);
   lastObservedUrl = window.location.href;
+  lastObservedVisible = isEditorVisuallyAccessible(next);
   startActiveEditorWatchers(next);
 }
 
@@ -191,6 +221,8 @@ function reconcileActiveEditorState(): void {
   const currentText = getEditorText(activeEditor);
   const textChanged = currentText !== lastObservedEditorText;
   const visible = isEditorVisuallyAccessible(activeEditor);
+  const becameVisible = visible && !lastObservedVisible;
+  lastObservedVisible = visible;
 
   if (textChanged || urlChanged) {
     lastObservedEditorText = currentText;
@@ -214,6 +246,15 @@ function reconcileActiveEditorState(): void {
 
   if (!visible) {
     overlay.hideAll();
+    return;
+  }
+
+  // Re-render and lint when a focused composer fades in (opacity: 0 -> 1 / visibility: hidden -> visible) (#95 BUG-16)
+  if (becameVisible && isEnabledOnCurrentSite()) {
+    renderOverlayForActive();
+    if (currentText.trim().length > 0 && activeIssues.length === 0 && !lintPending) {
+      scheduleLint(60);
+    }
     return;
   }
 
@@ -280,7 +321,7 @@ function getSelectionMeta(editor: EditableElement | null): {
 function renderOverlayForActive(): void {
   const selMeta = getSelectionMeta(activeEditor);
   lastHasSelection = selMeta.hasSelection;
-  const host = normalizeDomain(window.location.hostname);
+  const host = normalizeDomain(getEffectiveHostname());
   const activeLanguage: SiteLanguagePreference =
     (host ? settings.siteLanguages?.[host] : undefined) ?? 'auto';
   const activeBarPosition: FloatingBarPosition =
@@ -345,7 +386,7 @@ function scheduleRafReposition(): void {
 }
 
 function isEnabledOnCurrentSite(): boolean {
-  return isDomainEnabled(window.location.hostname, settings);
+  return isDomainEnabled(getEffectiveHostname(), settings);
 }
 
 function resolveEventTarget(e: Event): EventTarget | null {
@@ -417,7 +458,7 @@ const overlay = new ShadowOverlay({
       issue,
       replacementText: suggestion.replacementText,
       sourceText: beforeText,
-      hostname: window.location.hostname,
+      hostname: getEffectiveHostname(),
       suggestionIndex,
     }).catch((err) => {
       if (isContextInvalidatedError(err)) overlay.showReloadNotice();
@@ -501,7 +542,7 @@ const overlay = new ShadowOverlay({
         type: 'SAVE_ISSUE_REPORT',
         issue,
         contextSentence,
-        hostname: window.location.hostname,
+        hostname: getEffectiveHostname(),
         expectedFix,
         note,
       });
@@ -516,11 +557,11 @@ const overlay = new ShadowOverlay({
   },
 
   onChangeBarPosition: async (position: Exclude<FloatingBarPosition, 'auto'>) => {
-    const host = normalizeDomain(window.location.hostname);
+    const host = normalizeDomain(getEffectiveHostname());
     try {
       const state = await sendRuntimeMessage({
         type: 'SET_SITE_BAR_POSITION',
-        hostname: window.location.hostname,
+        hostname: getEffectiveHostname(),
         position,
       });
       settings = state.settings;
@@ -635,7 +676,7 @@ const overlay = new ShadowOverlay({
       localStatus = state.localStatus;
       activeIssues = [];
       overlay.hideAll();
-      const host = normalizeDomain(window.location.hostname) || 'this site';
+      const host = normalizeDomain(getEffectiveHostname()) || 'this site';
       overlay.showToast(`AIM Grammar disabled on ${host} (re-enable anytime in Settings).`);
     } catch (err) {
       handleRuntimeError(err, 'Failed to disable site.');
@@ -646,7 +687,7 @@ const overlay = new ShadowOverlay({
     try {
       const state = await sendRuntimeMessage({
         type: 'SET_SITE_LANGUAGE',
-        hostname: window.location.hostname,
+        hostname: getEffectiveHostname(),
         language,
       });
       settings = state.settings;
@@ -769,7 +810,7 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
       const fresh = await sendRuntimeMessage({
         type: 'LINT_TEXT',
         text: currentText,
-        hostname: window.location.hostname,
+        hostname: getEffectiveHostname(),
       });
       if (
         targetEditor !== activeEditor ||
@@ -792,7 +833,7 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
       text: currentText,
       issues,
       scope,
-      hostname: window.location.hostname,
+      hostname: getEffectiveHostname(),
     });
 
     if (
@@ -864,7 +905,7 @@ async function runSmartFix(): Promise<void> {
     const { result, usedAI, usedSystemOne, aiError } = await sendRuntimeMessage({
       type: 'SMART_FIX_CONTEXT',
       text: targetText,
-      hostname: window.location.hostname,
+      hostname: getEffectiveHostname(),
     });
 
     if (
@@ -958,7 +999,7 @@ function scheduleLint(delayMs = 260): void {
       const { issues } = await sendRuntimeMessage({
         type: 'LINT_TEXT',
         text,
-        hostname: window.location.hostname,
+        hostname: getEffectiveHostname(),
       });
       if (seq !== lintSeq || target !== activeEditor || getEditorText(target) !== text) return;
       lintPending = false;
@@ -979,7 +1020,7 @@ function scheduleLint(delayMs = 260): void {
             const { issues: aiIssues } = await sendRuntimeMessage({
               type: 'ANALYZE_CONTEXT_AI',
               text,
-              hostname: window.location.hostname,
+              hostname: getEffectiveHostname(),
             });
             if (seq !== lintSeq || target !== activeEditor || getEditorText(target) !== text) return;
             if (aiIssues.length === 0) return;
@@ -1116,6 +1157,16 @@ document.addEventListener('selectionchange', () => {
   }
 });
 document.addEventListener('keydown', (e) => {
+  // Consume Escape ONLY when an AIM overlay surface was actually open so host SPA modals
+  // stay open on first Escape and close normally when no AIM overlay is active (#93 BUG-08).
+  if (e.key === 'Escape') {
+    if (overlay.dismissOpenOverlay()) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    return;
+  }
+
   if (isInsideAimOverlay(resolveEventTarget(e))) return;
   if (
     e.altKey &&
@@ -1127,14 +1178,6 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     e.stopPropagation();
     toggleOverlayHidden();
-    return;
-  }
-
-  if (e.key === 'Escape') {
-    overlay.closePopover();
-    overlay.closeLookup();
-    overlay.closeAiMenu();
-    overlay.closePowerMenu();
     return;
   }
 
@@ -1154,7 +1197,7 @@ document.addEventListener('keydown', (e) => {
     const beforeText = getEditorText(activeEditor);
     const match = findSnippetExpansion(beforeText, sel.end, allSnippets, {
       syntaxMasking: settings.syntaxMasking,
-      domain: window.location.hostname,
+      domain: getEffectiveHostname(),
     });
     if (!match) return;
 
@@ -1349,19 +1392,44 @@ chrome.runtime.onMessage.addListener((msg: TabCommandMessage) => {
   }
 });
 
-// Hydrate sanitized settings (no secrets/ledger) on load
-sendRuntimeMessage({ type: 'GET_CONTENT_STATE' })
-  .then((state) => {
-    settings = state.settings;
-    localStatus = state.localStatus;
-    overlay.setTheme(settings.theme);
-    const focused = getDeepActiveEditable();
-    if (focused && isEnabledOnCurrentSite() && !isEditorAutoSkipped(focused)) {
-      setActiveEditor(focused);
-      scheduleLint(100);
-      renderOverlayForActive();
-    }
-  })
-  .catch(() => {
-    // ignore startup race
-  });
+// Skip eager auto-hydration inside tiny collapsed tracker/ad iframes (listeners stay active
+// if the iframe later expands and receives focus, e.g. TinyMCE / CKEditor / LMS modals) (#95).
+const isTinySubframe =
+  window !== window.top && (window.innerWidth < 40 || window.innerHeight < 18);
+
+if (!isTinySubframe) {
+  // Hydrate sanitized settings (no secrets/ledger) on load
+  sendRuntimeMessage({ type: 'GET_CONTENT_STATE' })
+    .then((state) => {
+      settings = state.settings;
+      localStatus = state.localStatus;
+      overlay.setTheme(settings.theme);
+      const focused = getDeepActiveEditable();
+      if (focused && isEnabledOnCurrentSite() && !isEditorAutoSkipped(focused)) {
+        setActiveEditor(focused);
+        scheduleLint(100);
+        renderOverlayForActive();
+      }
+    })
+    .catch(() => {
+      // ignore startup race
+    });
+} else {
+  document.addEventListener(
+    'focusin',
+    () => {
+      sendRuntimeMessage({ type: 'GET_CONTENT_STATE' })
+        .then((state) => {
+          settings = state.settings;
+          localStatus = state.localStatus;
+          overlay.setTheme(settings.theme);
+          if (activeEditor && isEnabledOnCurrentSite()) {
+            scheduleLint(80);
+            renderOverlayForActive();
+          }
+        })
+        .catch(() => {});
+    },
+    { capture: true, once: true },
+  );
+}
