@@ -1,4 +1,4 @@
-# Empirical Benchmarks, `aim-auditor` & `aim-qa` History (`v1.9.4`)
+# Empirical Benchmarks, `aim-auditor` & `aim-qa` History (`v1.9.5`)
 
 ## Automated Benchmark Suite (`npm run benchmark`)
 - **Track 1 — Official JFLEG Academic GEC Test Set (`keisks/jfleg`, Napoles et al. EACL 2017; `benchmarks/run-core-benchmarks.mjs`):**
@@ -74,3 +74,5 @@
 - **QA Phase 2 (`v1.9.4` @ `e18f92c`, `#93`–`#95` closed) & Wave 3 SHIP Verdict (`56` total automated probes):**
   - **SHIP VERDICT (`54/56` PASS/REGRESSION-GUARD, `0` P0 blockers, `0` P1 highs, `0` regressions):** Verified `BUG-15` (`A16`/`A20`/`A21` same-origin/`srcdoc`/`about:blank` iframes + tiny tracker skip), `BUG-16` (`A19` fade-in modal), `BUG-09` (`B8` `0px` drift at `1.25x` scale), `BUG-08` (`B10` Escape passthrough), `BUG-12`–`14` (`D5`–`D8`), `BUG-17` (`E9`/`E10` Desktop/Firefox parity), and Charter 5 `A22` (forced MV3 Service Worker termination & transparent wake/re-init). Green `CI` `53023454529` & 3/3 OS Desktop HUD `53023454568`; `177/177` Vitest + `6/6` Rust + full E2E.
   - **Optional Backlog (`#96` — 2 minor non-blocking P2 polish notes):** `BUG-18` (2-step Escape inside inline popover sub-forms) & `BUG-19` (broader `"oft he"` noun-phrase guard).
+- **QA Phase 3 (`v1.9.5` @ `ee9006e`, `#96` closed) & Wave 4 `61/61` Perfect `SHIP` Verdict (`61` total automated probes):**
+  - **PERFECT `61/61` PASS / `REGRESSION-GUARD` (`0` FAIL, `0` P0, `0` P1, `0` P2, `19/19` historical defects `BUG-01`..`BUG-19` permanently guarded):** Closed `BUG-18` (`B6` 2-step Escape sub-forms) & `BUG-19` (`D8` generalized `"oft he"` guard); passed all 5 Charter 6 stress probes (`A23` 3-editor ping-pong, `B11` 15,818-char paste/scroll/fix/Undo `0px` jump, `C7` RTL + CJK/IME, `E11` multi-tab live typo-memory/dictionary sync, `E12` live Dashboard Reported Issues + Zero-PII export UI). Green `CI` `53029005593`; `178/178` Vitest + `6/6` Rust + full E2E.
