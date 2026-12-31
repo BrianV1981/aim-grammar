@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AIM Grammar — Free Local Grammar & Tutor",
   "short_name": "AIM Grammar",
-  "version": "1.9.4",
+  "version": "1.9.5",
   "description": "Free, local-first grammar checker, 1-click bulk typo fixer, voice-preserving AI assistant, and Grammar Tutor. Zero paywalls.",
   "permissions": [
     "storage",

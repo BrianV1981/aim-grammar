@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS, toContentScriptSettings } from '@aim-grammar/core';
+import { DEFAULT_SETTINGS, buildGrammarLesson, toContentScriptSettings } from '@aim-grammar/core';
 import { getAllSpanClientRects } from '../src/content/editorAdapter.js';
 import { ShadowOverlay } from '../src/content/overlay.js';
 
@@ -59,6 +59,83 @@ describe('QA Phase 2 Extension Overlay, Scale Geometry & Build Parity (#93, #95)
     expect(popoverEl.style.display).toBe('none');
 
     // Second Escape -> nothing open anymore, returns false
+    expect(overlay.dismissOpenOverlay()).toBe(false);
+  });
+
+  it('#96 (BUG-18): 2-step Escape closes inline popover sub-form first, then closes base popover on 2nd Escape', () => {
+    const ta = document.createElement('textarea');
+    ta.value = 'This shoudl work.';
+    document.body.appendChild(ta);
+    vi.spyOn(ta, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 80, 400, 100));
+
+    const overlay = new ShadowOverlay({
+      onApplySuggestion: vi.fn(),
+      onSavePersonalFix: vi.fn(),
+      onSaveIssueReport: vi.fn(),
+      onBulkFix: vi.fn(),
+      onSmartFix: vi.fn(),
+      onFixAdvisoryIssue: vi.fn(),
+      onUndoLastBulk: vi.fn(),
+      onAddToDictionary: vi.fn(),
+      onDisableRule: vi.fn(),
+      onToggleMode: vi.fn(),
+      onToggleHidden: vi.fn(),
+      onOpenSettings: vi.fn(),
+      onRequestRewrite: vi.fn(),
+      onRequestAiExplain: vi.fn(),
+    });
+
+    const issue = {
+      id: 'SpellCheck:5:11',
+      ruleId: 'SpellCheck',
+      lintKind: 'Spelling',
+      category: 'spelling' as const,
+      severity: 'error' as const,
+      span: { start: 5, end: 11 },
+      problemText: 'shoudl',
+      message: 'Did you mean "should"?',
+      suggestions: [{ kind: 'replace' as const, replacementText: 'should', label: 'should' }],
+      safeForSpellingFix: true,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson('SpellCheck', 'Spelling', 'Spelling'),
+    };
+
+    const settings = toContentScriptSettings(DEFAULT_SETTINGS);
+    overlay.render(ta, [issue], settings, {});
+
+    // Open popover directly via internal openPopover (mirrors underline mousedown)
+    (
+      overlay as unknown as {
+        openPopover: (
+          i: typeof issue,
+          a: { top: number; left: number; width: number; height: number },
+          s: typeof settings,
+        ) => void;
+      }
+    ).openPopover(issue, { top: 90, left: 80, width: 50, height: 18 }, settings);
+
+    const shadow = document.getElementById('aim-grammar-root')!.shadowRoot!;
+    const popoverEl = shadow.querySelector('.ag-popover') as HTMLDivElement;
+    expect(popoverEl.style.display).toBe('block');
+
+    // Open inline "Wrong / Type my own fix" sub-form
+    const wrongBtn = Array.from(shadow.querySelectorAll('.ag-learn-btn')).find((b) =>
+      b.textContent?.includes('Wrong'),
+    ) as HTMLButtonElement;
+    expect(wrongBtn).toBeTruthy();
+    wrongBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(shadow.querySelector('.ag-custom-fix-box')).toBeTruthy();
+
+    // 1st Escape: closes inline sub-form ONLY; base popover remains open; consumed (returns true)
+    expect(overlay.dismissOpenOverlay()).toBe(true);
+    expect(popoverEl.style.display).toBe('block');
+    expect(shadow.querySelector('.ag-custom-fix-box')).toBeNull();
+
+    // 2nd Escape: closes base popover; consumed (returns true)
+    expect(overlay.dismissOpenOverlay()).toBe(true);
+    expect(popoverEl.style.display).toBe('none');
+
+    // 3rd Escape: nothing open; passes through (returns false)
     expect(overlay.dismissOpenOverlay()).toBe(false);
   });
 

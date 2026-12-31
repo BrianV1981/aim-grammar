@@ -2,7 +2,7 @@
   "name": "aim-grammar-vscode",
   "displayName": "AIM Grammar — Local-First Grammar & Tutor",
   "description": "Free, 100% local-first Harper WASM grammar checker, 1-click bulk typo fixer, Anti-AI-Slop Shield, and Living Language packs for VS Code.",
-  "version": "1.9.4",
+  "version": "1.9.5",
   "publisher": "BrianV1981",
   "license": "Apache-2.0",
   "icon": "icon.png",

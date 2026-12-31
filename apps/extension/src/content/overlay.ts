@@ -78,6 +78,8 @@ export class ShadowOverlay {
   private toastEl: HTMLDivElement;
 
   private activeIssue: GrammarIssue | null = null;
+  private activePopoverAnchor: { top: number; left: number; width: number; height: number } | null =
+    null;
   private showLessonInFastMode = false;
   private aiExplanation: TutorExplanationResult | null = null;
   private aiExplainLoading = false;
@@ -218,6 +220,21 @@ export class ShadowOverlay {
   }
 
   dismissOpenOverlay(): boolean {
+    // Two-step Escape for inline popover sub-forms ("Wrong / Type my own fix" & "Report Issue"):
+    // 1st Escape exits the active sub-form back to the base suggestion card; 2nd Escape closes
+    // the popover; 3rd Escape propagates normally to host SPA modals (#96 BUG-18).
+    if (
+      this.popoverEl.style.display !== 'none' &&
+      (this.customFixOpen || this.reportIssueOpen)
+    ) {
+      this.customFixOpen = false;
+      this.reportIssueOpen = false;
+      if (this.activeIssue && this.activePopoverAnchor && this.lastSettings) {
+        this.renderPopoverContent(this.activeIssue, this.activePopoverAnchor, this.lastSettings);
+      }
+      return true;
+    }
+
     const wasOpen =
       this.popoverEl.style.display !== 'none' ||
       this.lookupEl.style.display !== 'none' ||
@@ -474,6 +491,7 @@ export class ShadowOverlay {
     }
     this.popoverPinned = false;
     this.activeIssue = null;
+    this.activePopoverAnchor = null;
     this.showLessonInFastMode = false;
     this.aiExplanation = null;
     this.aiExplainLoading = false;
@@ -1343,6 +1361,7 @@ export class ShadowOverlay {
   ): void {
     this.closeAiMenu();
     this.activeIssue = issue;
+    this.activePopoverAnchor = anchor;
     this.showLessonInFastMode = settings.mode === 'tutor';
     this.aiExplanation = null;
     this.aiExplainLoading = false;

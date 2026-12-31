@@ -73,6 +73,20 @@ describe('QA Phase 2 Core Edge-Case Fixes (#94: BUG-12, BUG-13, BUG-14)', () => 
     const f3 = computeBulkFix(s3, i3, 'safe');
     expect(f3.fixedText).toBe('Part of the plan is already live.');
 
+    // #96 (BUG-19): broader noun-phrase "oft he" healing without harming poetic "Oft he ..."
+    const s4 = 'The color oft he sky is blue.';
+    const i4 = await linter.lint(s4);
+    const f4 = computeBulkFix(s4, i4, 'safe');
+    expect(f4.fixedText).toBe('The color of the sky is blue.');
+
+    const poetic = 'Oft he spoke of home.';
+    const iPoetic = await linter.lint(poetic);
+    expect(iPoetic.some((i) => i.ruleId === 'SpaceShiftBoundary')).toBe(false);
+
+    const poeticClause = 'Long ago, oft he walked these halls.';
+    const iPoeticClause = await linter.lint(poeticClause);
+    expect(iPoeticClause.some((i) => i.ruleId === 'SpaceShiftBoundary')).toBe(false);
+
     // Preserve valid prose / code declarations
     const safeProse = 'The little tot he carried smiled brightly.';
     const iSafe = await linter.lint(safeProse);

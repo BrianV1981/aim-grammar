@@ -1492,13 +1492,17 @@ export async function detectSpaceShiftWords(
     const pairKey = `${leftLower} ${rightLower}`;
     if (pairKey === 'tot he' || pairKey === 'int he' || pairKey === 'oft he') {
       const before = originalText.slice(Math.max(0, start - 24), start);
-      const after = originalText.slice(end, Math.min(originalText.length, end + 12));
+      const after = originalText.slice(end, Math.min(originalText.length, end + 24));
       const precededByDet = /\b(?:a|an|the|this|that|my|his|her|our|their|little|tiny|young)\s+$/i.test(before);
       const looksLikeCodeDecl = pairKey === 'int he' && /^\s*[=;(,]/.test(after);
-      const validOftHeContext =
+      const poeticOftHe =
         pairKey === 'oft he' &&
-        !/\b(?:part|rest|end|most|all|some|one|out|top|bottom|middle|front|back|side|none|each|both|half|because|instead|ahead|kind|sort|lot|rest|best|worst|start|cost|size|type|way)\s+$/i.test(before);
-      if (!precededByDet && !looksLikeCodeDecl && !validOftHeContext) {
+        (before.trim().length === 0 ||
+          /(?:[.!?\n,;:]|\b(?:and|but|for|yet|nor|so|then|as|while|when))\s*$/i.test(before) ||
+          /^\s+(?:was|were|had|has|would|could|should|will|might|may|did|does|is|said|spoke|wept|came|went|saw|told|sang|sat|stood|looked|thought|felt|knew|made|took|gave|found|kept|held|ran|[a-z]{3,}ed)\b/i.test(
+            after,
+          ));
+      if (!precededByDet && !looksLikeCodeDecl && !poeticOftHe) {
         const fixedFirst = pairKey === 'tot he' ? 'to' : pairKey === 'int he' ? 'in' : 'of';
         const fixed = `${preserveCase(left, fixedFirst)} the`;
         const problemText = originalText.slice(start, end);
