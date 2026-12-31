@@ -650,8 +650,15 @@ export async function handleExtensionRequest(
     }
 
     case 'DISABLE_CURRENT_SITE': {
-      const senderUrl = sender.tab?.url ?? sender.url ?? '';
-      const host = normalizeDomain(senderUrl);
+      // GRAM-034: Prefer the actual HTTP(S) frame URL (`sender.url`) so disabling inside a
+      // cross-origin iframe blocks the iframe's own host rather than the parent tab host, while
+      // `about:srcdoc` / `about:blank` subframes fall back to `sender.tab.url` (top-level tab).
+      const isHttpUrl = (u?: string): u is string => typeof u === 'string' && /^https?:\/\//i.test(u);
+      const host = isHttpUrl(sender.url)
+        ? normalizeDomain(sender.url)
+        : isHttpUrl(sender.tab?.url)
+          ? normalizeDomain(sender.tab.url)
+          : normalizeDomain(request.hostname ?? sender.url ?? sender.tab?.url ?? '');
       const next = await withStorageLock(async () => {
         const current = await loadSettings();
         if (!host || isUnsafePrototypeKey(host)) return current;

@@ -725,6 +725,16 @@ export class AimLinter {
             continue;
           }
 
+          // Guard #94 / GRAM-034: Harper's built-in InThe rule rewrites "int he" -> "in the"
+          // inside unmasked C/Java/C# variable declarations ("int he = 0;", "int he;", "int he,").
+          if (
+            ruleId === 'InThe' &&
+            trimmedLower === 'int he' &&
+            /^[ \t]*[=;(,]/.test(text.slice(span.end, span.end + 16))
+          ) {
+            continue;
+          }
+
           // Record ONLY single-word spelling spans from Harper's primary pass (0 extra WASM calls)
           // so multi-word Typo/CompoundNouns lints (e.g. "out ward") never mark valid words misspelled.
           if (

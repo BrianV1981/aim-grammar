@@ -34,7 +34,7 @@ export type ExtensionRequest =
     }
   | { type: 'SET_MODE'; mode: CheckMode }
   | { type: 'TOGGLE_SITE'; hostname: string }
-  | { type: 'DISABLE_CURRENT_SITE' }
+  | { type: 'DISABLE_CURRENT_SITE'; hostname?: string }
   | { type: 'SET_SITE_REGISTER'; hostname: string; register: WritingRegister | 'auto' }
   | { type: 'SET_SITE_LANGUAGE'; hostname: string; language: SiteLanguagePreference }
   | { type: 'SET_SITE_BAR_POSITION'; hostname: string; position: FloatingBarPosition | 'default' }

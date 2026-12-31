@@ -60,6 +60,20 @@ const updatedDemo = demoHtml
   .replace(/(AIM<span>GRAMMAR<\/span> <span[^>]*>v)[^<]+(<\/span>)/, `$1${nextVersion}$2`);
 writeFileSync(demoHtmlTarget, updatedDemo, 'utf8');
 
+const prevVersion = String(rootPkg.version || '').trim();
+if (prevVersion && prevVersion !== nextVersion) {
+  const escapedPrev = prevVersion.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const prevRe = new RegExp(`v${escapedPrev}\\b`, 'g');
+  for (const docRel of ['README.md', 'docs/USER_GUIDE.md']) {
+    const docPath = resolve(repoRoot, docRel);
+    const docText = readFileSync(docPath, 'utf8');
+    const updatedDoc = docText.replace(prevRe, `v${nextVersion}`);
+    if (updatedDoc !== docText) {
+      writeFileSync(docPath, updatedDoc, 'utf8');
+    }
+  }
+}
+
 const obsidianManifest = JSON.parse(
   readFileSync(resolve(repoRoot, 'apps/obsidian/manifest.json'), 'utf8'),
 );

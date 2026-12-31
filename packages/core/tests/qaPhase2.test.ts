@@ -94,7 +94,12 @@ describe('QA Phase 2 Core Edge-Case Fixes (#94: BUG-12, BUG-13, BUG-14)', () => 
 
     const codeDecl = 'int he = 0;';
     const iCode = await linter.lint(codeDecl);
-    expect(iCode.some((i) => i.ruleId === 'SpaceShiftBoundary')).toBe(false);
+    expect(iCode.some((i) => i.ruleId === 'SpaceShiftBoundary' || i.ruleId === 'InThe')).toBe(false);
+    expect(computeBulkFix(codeDecl, iCode, 'safe').fixedText).toBe('int he = 0;');
+
+    const codeParam = 'void fn(int he, int she);';
+    const iCodeParam = await linter.lint(codeParam);
+    expect(iCodeParam.some((i) => i.ruleId === 'SpaceShiftBoundary' || i.ruleId === 'InThe')).toBe(false);
   });
 
   it('#94 (BUG-14): blocks /slash snippet expansion inside unclosed fenced code blocks and unclosed inline backticks', () => {

@@ -17,7 +17,7 @@
     "benchmark:perf": "npm --workspace @aim-grammar/core run build && node benchmarks/run-incremental-perf.mjs",
     "typecheck": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/core run typecheck && npm --workspace @aim-grammar/extension run typecheck && npm --workspace aim-grammar-vscode run typecheck && npm --workspace aim-grammar-obsidian run typecheck && npm --workspace aim-grammar-desktop run typecheck",
     "build": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/extension run build && npm --workspace aim-grammar-desktop run build",
-    "build:firefox": "npm run build && node apps/extension/scripts/build-firefox.mjs",
+    "build:firefox": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/extension run build && node apps/extension/scripts/build-firefox.mjs",
     "package:all": "node scripts/package-all.mjs",
     "package:store-kit": "node scripts/build-store-kit.mjs",
     "package:store-kit:win": "node scripts/build-store-kit.mjs --mirror-win",

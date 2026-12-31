@@ -1,10 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   buildAnonymousTypoContribution,
   buildUserPluginCartridge,
+  CURATED_STYLE_CARTRIDGES,
   findSnippetExpansion,
   formatAnonymousContributionMarkdown,
   getCartridgeSnippets,
+  mergeSettings,
   parseStyleCartridgeJson,
   validateStyleCartridgeObject,
 } from '../src/index.js';
@@ -108,5 +112,90 @@ describe('#88 v1.9.2: .aim-pack.json macro+dictionary plugins & Zero-PII Anonymo
     const md = formatAnonymousContributionMarkdown(contrib);
     expect(md).toContain('| `shoudl` | `should` | 2 |');
     expect(md).toContain('Zero-PII voluntary export');
+  });
+
+  it('GRAM-033: validates README.md Scenario 3 .aim-pack.json example and real curated preset names', () => {
+    const readme = readFileSync(resolve(process.cwd(), '../../README.md'), 'utf8');
+    const scenarioStart = readme.indexOf('Scenario 3 — Lightweight Custom Macro');
+    expect(scenarioStart).toBeGreaterThan(-1);
+    const jsonMatch = readme.slice(scenarioStart).match(/```json\n([\s\S]*?)\n```/);
+    expect(jsonMatch?.[1]).toBeTruthy();
+
+    const raw = jsonMatch![1];
+    const obj = JSON.parse(raw);
+    const validation = validateStyleCartridgeObject(obj);
+    expect(validation.errors).toEqual([]);
+    expect(validation.valid).toBe(true);
+
+    const parsed = parseStyleCartridgeJson(raw);
+    expect(parsed.dictionaryWords.length).toBeGreaterThan(0);
+    expect(parsed.exactCasingTerms.length).toBeGreaterThan(0);
+    expect(parsed.termReplacements.length).toBeGreaterThan(0);
+    expect(parsed.macros?.length).toBeGreaterThan(0);
+
+    for (const preset of CURATED_STYLE_CARTRIDGES) {
+      expect(readme, `README missing curated cartridge "${preset.name}"`).toContain(preset.name);
+    }
+  });
+
+  it('GRAM-033: enforces schemas/aim-pack.schema.json macros validation and 40/2000/180 string length caps', () => {
+    const base = {
+      version: 1,
+      id: 'macro-guard-pack',
+      name: 'Macro Guard Pack',
+      author: 'QA',
+      description: 'Validates macro schema bounds.',
+      enabled: true,
+      dictionaryWords: [],
+      exactCasingTerms: [],
+      termReplacements: [],
+    };
+
+    expect(validateStyleCartridgeObject({ ...base, macros: 'evil-string' }).valid).toBe(false);
+    expect(
+      validateStyleCartridgeObject({
+        ...base,
+        macros: Array.from({ length: 205 }, (_, i) => ({ trigger: `/m${i}`, body: 'ok' })),
+      }).valid,
+    ).toBe(false);
+    expect(
+      validateStyleCartridgeObject({
+        ...base,
+        macros: [{ trigger: 123, body: null }],
+      }).valid,
+    ).toBe(false);
+    expect(
+      validateStyleCartridgeObject({
+        ...base,
+        macros: [{ trigger: '/ok', body: 'hello', expansion: 'unexpected-extra-key' }],
+      }).valid,
+    ).toBe(false);
+    expect(
+      validateStyleCartridgeObject({
+        ...base,
+        macros: [{ trigger: `/${'a'.repeat(50)}`, body: 'x'.repeat(2500), description: 'd'.repeat(250) }],
+      }).valid,
+    ).toBe(false);
+
+    const oversizedMacro = {
+      ...base,
+      macros: [
+        {
+          trigger: `/${'a'.repeat(60)}`,
+          body: 'x'.repeat(50_000),
+          description: 'd'.repeat(400),
+        },
+      ],
+    };
+    const parsed = parseStyleCartridgeJson(JSON.stringify(oversizedMacro));
+    expect(parsed.macros?.[0].trigger.length).toBe(40);
+    expect(parsed.macros?.[0].body.length).toBe(2000);
+    expect(parsed.macros?.[0].description?.length).toBe(180);
+    expect(validateStyleCartridgeObject(parsed).valid).toBe(true);
+
+    const merged = mergeSettings({ styleCartridges: [oversizedMacro] });
+    expect(merged.styleCartridges[0].macros?.[0].trigger.length).toBe(40);
+    expect(merged.styleCartridges[0].macros?.[0].body.length).toBe(2000);
+    expect(merged.styleCartridges[0].macros?.[0].description?.length).toBe(180);
   });
 });

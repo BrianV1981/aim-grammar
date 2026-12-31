@@ -63,4 +63,20 @@ describe('#65: In-App Settings User Guide, Popup Shortcut & Standalone Interacti
       expect(item.outputs.quillbot_premium).toBeNull();
     }
   });
+
+  it('GRAM-035: keeps README.md and docs/USER_GUIDE.md synced with root package.json version', () => {
+    const rootPkg = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')) as {
+      version: string;
+    };
+    const v = rootPkg.version;
+    const readme = readFileSync(resolve(repoRoot, 'README.md'), 'utf8');
+    const userGuide = readFileSync(resolve(repoRoot, 'docs/USER_GUIDE.md'), 'utf8');
+
+    expect(readme).toContain(`# AIM Grammar (\`v${v}\`)`);
+    expect(readme).toContain(`## Workspaces (\`v${v}\`)`);
+    expect(userGuide).toContain(`# AIM Grammar — Complete User Guide (\`v${v}\`)`);
+    expect(userGuide).toContain(`aim-grammar-chrome-v${v}.zip`);
+    expect(userGuide).toContain(`aim-grammar-firefox-v${v}.xpi`);
+    expect(userGuide).toContain(`aim-grammar-vscode-v${v}.vsix`);
+  });
 });

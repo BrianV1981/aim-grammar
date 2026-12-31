@@ -1346,4 +1346,31 @@ describe('background router security, Offline-Only, capabilities, and storage mu
     expect(Object.hasOwn(state.settings.siteLanguages, 'constructor')).toBe(false);
     expect(Object.hasOwn(state.settings.siteLanguages, 'tostring')).toBe(false);
   });
+
+  it('GRAM-034: DISABLE_CURRENT_SITE blocks frame host for cross-origin iframes and parent tab host for about:srcdoc iframes', async () => {
+    const crossOriginFrameSender: chrome.runtime.MessageSender = {
+      id: 'test-ext-id',
+      url: 'https://widget.example.test/composer',
+      tab: { id: 77, url: 'https://hostapp.example.test/inbox' } as chrome.tabs.Tab,
+    };
+
+    const res1 = (await handleExtensionRequest(
+      { type: 'DISABLE_CURRENT_SITE', hostname: 'widget.example.test' },
+      crossOriginFrameSender,
+    )) as { settings: { blockedDomains: string[] } };
+    expect(res1.settings.blockedDomains).toContain('widget.example.test');
+    expect(res1.settings.blockedDomains).not.toContain('hostapp.example.test');
+
+    const srcdocFrameSender: chrome.runtime.MessageSender = {
+      id: 'test-ext-id',
+      url: 'about:srcdoc',
+      tab: { id: 78, url: 'https://hostapp.example.test/inbox' } as chrome.tabs.Tab,
+    };
+
+    const res2 = (await handleExtensionRequest(
+      { type: 'DISABLE_CURRENT_SITE', hostname: 'hostapp.example.test' },
+      srcdocFrameSender,
+    )) as { settings: { blockedDomains: string[] } };
+    expect(res2.settings.blockedDomains).toContain('hostapp.example.test');
+  });
 });

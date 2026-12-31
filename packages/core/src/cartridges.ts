@@ -88,10 +88,11 @@ export function buildUserPluginCartridge(options: {
     .filter((s) => s.enabled && s.trigger.trim().length >= 2 && s.body.length > 0)
     .slice(0, 200)
     .map((s) => ({
-      trigger: s.trigger.trim(),
-      body: s.body,
-      ...(s.description ? { description: s.description.trim() } : {}),
-    }));
+      trigger: s.trigger.trim().slice(0, 40),
+      body: s.body.slice(0, 2000),
+      ...(s.description?.trim() ? { description: s.description.trim().slice(0, 180) } : {}),
+    }))
+    .filter((m) => m.trigger.length >= 2 && m.body.length > 0);
   const dictionaryWords = Array.from(
     new Set(options.personalDictionary.map((w) => w.trim()).filter(Boolean)),
   ).slice(0, 500);
@@ -257,7 +258,7 @@ export function parseStyleCartridgeJson(rawJson: string): AimStyleCartridge {
         .map((r) => ({
           from: r.from.trim().slice(0, 80),
           to: r.to.trim().slice(0, 80),
-          reason: typeof r.reason === 'string' ? r.reason.trim().slice(0, 200) : undefined,
+          reason: typeof r.reason === 'string' ? r.reason.trim().slice(0, 180) : undefined,
         }))
         .filter((r) => r.from.length >= 2 && r.to.length > 0)
         .slice(0, 200)
@@ -273,10 +274,10 @@ export function parseStyleCartridgeJson(rawJson: string): AimStyleCartridge {
             typeof (m as { body?: unknown }).body === 'string',
         )
         .map((m) => ({
-          trigger: m.trigger.trim(),
-          body: m.body,
+          trigger: m.trigger.trim().slice(0, 40),
+          body: m.body.slice(0, 2000),
           ...(typeof m.description === 'string' && m.description.trim()
-            ? { description: m.description.trim() }
+            ? { description: m.description.trim().slice(0, 180) }
             : {}),
         }))
         .filter((m) => m.trigger.length >= 2 && m.body.length > 0)
@@ -364,6 +365,44 @@ export function validateStyleCartridgeObject(input: unknown): {
       }
       if (typeof rule.to !== 'string' || rule.to.trim().length < 1 || rule.to.length > 80) {
         errors.push('termReplacements[].to must be 1-80 chars');
+      }
+      if (rule.reason !== undefined && (typeof rule.reason !== 'string' || rule.reason.length > 180)) {
+        errors.push('termReplacements[].reason must be a string <= 180 chars');
+      }
+    }
+  }
+  if (obj.macros !== undefined) {
+    if (!Array.isArray(obj.macros) || obj.macros.length > 200) {
+      errors.push('macros must be an array (<= 200 items)');
+    } else {
+      const allowedMacroKeys = new Set(['trigger', 'body', 'description']);
+      for (const m of obj.macros) {
+        if (!m || typeof m !== 'object' || Array.isArray(m)) {
+          errors.push('macros entry must be an object');
+          continue;
+        }
+        const macro = m as Record<string, unknown>;
+        for (const mk of Object.keys(macro)) {
+          if (!allowedMacroKeys.has(mk)) {
+            errors.push(`Unexpected macros property: "${mk}"`);
+          }
+        }
+        if (
+          typeof macro.trigger !== 'string' ||
+          macro.trigger.trim().length < 2 ||
+          macro.trigger.length > 40
+        ) {
+          errors.push('macros[].trigger must be 2-40 chars');
+        }
+        if (typeof macro.body !== 'string' || macro.body.length < 1 || macro.body.length > 2000) {
+          errors.push('macros[].body must be 1-2000 chars');
+        }
+        if (
+          macro.description !== undefined &&
+          (typeof macro.description !== 'string' || macro.description.length > 180)
+        ) {
+          errors.push('macros[].description must be a string <= 180 chars');
+        }
       }
     }
   }

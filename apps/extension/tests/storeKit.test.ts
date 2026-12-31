@@ -64,4 +64,23 @@ describe('#71: Store Submission Kit Visual Assets & Obsidian Metadata', () => {
     expect(obsManifest.description).not.toMatch(/\bobsidian\b/i);
     expect(obsManifest.description.endsWith('.')).toBe(true);
   });
+
+  it('GRAM-021: keeps root build:firefox decoupled from aim-grammar-desktop so clean-room AMO source archives build cleanly', () => {
+    const rootPkg = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')) as {
+      scripts?: Record<string, string>;
+    };
+    const buildFirefox = rootPkg.scripts?.['build:firefox'] ?? '';
+    expect(buildFirefox).not.toContain('npm run build');
+    expect(buildFirefox).not.toContain('aim-grammar-desktop');
+
+    const referencedWorkspaces = Array.from(
+      buildFirefox.matchAll(/--workspace(?:=|\s+)([^\s&]+)/g),
+      (m) => m[1],
+    );
+    expect(referencedWorkspaces).toEqual(['@aim-grammar/core', '@aim-grammar/extension']);
+
+    const storeKitScript = readFileSync(resolve(repoRoot, 'scripts/build-store-kit.mjs'), 'utf8');
+    expect(storeKitScript).toContain('packages/core/package.json');
+    expect(storeKitScript).toContain('apps/extension/package.json');
+  });
 });

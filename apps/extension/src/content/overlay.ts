@@ -46,6 +46,7 @@ export interface OverlayCallbacks {
   onDisableRule: (ruleId: string) => void;
   onToggleMode: (mode: CheckMode) => void;
   onToggleHidden: () => void;
+  getHostname?: () => string;
   onDisableSite?: () => Promise<void>;
   onChangeLanguage?: (lang: SiteLanguagePreference) => void;
   onOpenSettings: (tab?: 'appearance' | 'tutor' | 'ai' | 'prefs') => void;
@@ -672,14 +673,33 @@ export class ShadowOverlay {
     this.barEl.setAttribute('data-menu-open', 'true');
     this.powerMenuEl.innerHTML = '';
 
-    let host = (typeof window !== 'undefined' && window.location?.hostname) || '';
+    let host = (this.callbacks.getHostname?.() || '').trim();
     if (!host && typeof window !== 'undefined') {
-      try {
-        if (window.parent && window.parent !== window && window.parent.location?.hostname) {
-          host = window.parent.location.hostname;
+      host = window.location?.hostname || '';
+      if (!host) {
+        try {
+          if (window.parent && window.parent !== window && window.parent.location?.hostname) {
+            host = window.parent.location.hostname;
+          }
+        } catch {
+          // cross-origin parent
         }
-      } catch {
-        // cross-origin parent
+      }
+      if (!host) {
+        try {
+          if (window.top && window.top !== window && window.top.location?.hostname) {
+            host = window.top.location.hostname;
+          }
+        } catch {
+          // cross-origin top
+        }
+      }
+      if (!host && typeof document !== 'undefined' && document.referrer) {
+        try {
+          host = new URL(document.referrer).hostname;
+        } catch {
+          // ignore invalid referrer
+        }
       }
     }
     host = host || 'this site';

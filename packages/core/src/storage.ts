@@ -298,7 +298,7 @@ function sanitizeCartridges(val: unknown): AimStyleCartridge[] {
             .map((r) => ({
               from: r.from.trim().slice(0, 80),
               to: r.to.trim().slice(0, 80),
-              reason: typeof r.reason === 'string' ? r.reason.trim().slice(0, 200) : undefined,
+              reason: typeof r.reason === 'string' ? r.reason.trim().slice(0, 180) : undefined,
             }))
         : [],
       ...(Array.isArray(c.macros)
@@ -315,12 +315,13 @@ function sanitizeCartridges(val: unknown): AimStyleCartridge[] {
               )
               .slice(0, 200)
               .map((m) => ({
-                trigger: m.trigger.trim(),
-                body: m.body,
+                trigger: m.trigger.trim().slice(0, 40),
+                body: m.body.slice(0, 2000),
                 ...(typeof m.description === 'string' && m.description.trim()
-                  ? { description: m.description.trim() }
+                  ? { description: m.description.trim().slice(0, 180) }
                   : {}),
-              })),
+              }))
+              .filter((m) => m.trigger.length >= 2 && m.body.length > 0),
           }
         : {}),
     });

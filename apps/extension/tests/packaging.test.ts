@@ -203,6 +203,28 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(sourceEntries.some((e) => e.startsWith('apps/extension/dist/'))).toBe(false);
     expect(sourceEntries.some((e) => e.startsWith('apps/extension/dist-firefox/'))).toBe(false);
 
+    // GRAM-021: every --workspace invoked by root `build:firefox` must exist in the AMO source archive
+    const rootPkg = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')) as {
+      scripts?: Record<string, string>;
+    };
+    const buildFirefoxCmd = rootPkg.scripts?.['build:firefox'] ?? '';
+    expect(buildFirefoxCmd).not.toContain('npm run build');
+    const wsNameToPkgPath: Record<string, string> = {
+      '@aim-grammar/core': 'packages/core/package.json',
+      '@aim-grammar/extension': 'apps/extension/package.json',
+      'aim-grammar-vscode': 'apps/vscode/package.json',
+      'aim-grammar-obsidian': 'apps/obsidian/package.json',
+      'aim-grammar-desktop': 'apps/desktop/package.json',
+    };
+    for (const m of buildFirefoxCmd.matchAll(/--workspace(?:=|\s+)([^\s&]+)/g)) {
+      const expectedPkg = wsNameToPkgPath[m[1]];
+      expect(expectedPkg, `Unknown workspace in build:firefox: ${m[1]}`).toBeTruthy();
+      expect(
+        sourceEntries,
+        `AMO source zip missing workspace package.json for ${m[1]}`,
+      ).toContain(expectedPkg);
+    }
+
     // VS Code & Open VSX + Obsidian
     expect(existsSync(resolve(kitDir, `vscode-openvsx/aim-grammar-vscode-v${version}.vsix`))).toBe(true);
     expect(existsSync(resolve(kitDir, 'vscode-openvsx/PUBLISH_COMMANDS.txt'))).toBe(true);

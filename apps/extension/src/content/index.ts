@@ -386,7 +386,26 @@ function scheduleRafReposition(): void {
 }
 
 function isEnabledOnCurrentSite(): boolean {
-  return isDomainEnabled(getEffectiveHostname(), settings);
+  if (!isDomainEnabled(getEffectiveHostname(), settings)) return false;
+  // GRAM-034: In blocklist mode, also disable embedded cross-origin iframes whose parent
+  // host (`document.referrer`) is explicitly blocked so disabling a host app stops embedded composers.
+  if (
+    settings.siteFilterMode === 'blocklist' &&
+    typeof window !== 'undefined' &&
+    window !== window.top &&
+    typeof document !== 'undefined' &&
+    document.referrer
+  ) {
+    try {
+      const parentHost = new URL(document.referrer).hostname;
+      if (parentHost && !isDomainEnabled(parentHost, settings)) {
+        return false;
+      }
+    } catch {
+      // ignore invalid referrer
+    }
+  }
+  return true;
 }
 
 function resolveEventTarget(e: Event): EventTarget | null {
@@ -669,15 +688,20 @@ const overlay = new ShadowOverlay({
     toggleOverlayHidden();
   },
 
+  getHostname: () => normalizeDomain(getEffectiveHostname()),
+
   onDisableSite: async () => {
     try {
-      const state = await sendRuntimeMessage({ type: 'DISABLE_CURRENT_SITE' });
+      const host = normalizeDomain(getEffectiveHostname());
+      const state = await sendRuntimeMessage({
+        type: 'DISABLE_CURRENT_SITE',
+        ...(host ? { hostname: host } : {}),
+      });
       settings = state.settings;
       localStatus = state.localStatus;
       activeIssues = [];
       overlay.hideAll();
-      const host = normalizeDomain(getEffectiveHostname()) || 'this site';
-      overlay.showToast(`AIM Grammar disabled on ${host} (re-enable anytime in Settings).`);
+      overlay.showToast(`AIM Grammar disabled on ${host || 'this site'} (re-enable anytime in Settings).`);
     } catch (err) {
       handleRuntimeError(err, 'Failed to disable site.');
     }
