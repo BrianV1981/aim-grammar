@@ -67,14 +67,24 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     // Chrome Web Store .zip entries
     const chromeEntries = listZipEntries(artifacts.chromeZip);
     expect(chromeEntries).toContain('manifest.json');
+    expect(chromeEntries).toContain('dashboard.html');
     expect(chromeEntries).toContain('background.js');
     expect(chromeEntries).toContain('content.js');
     expect(chromeEntries).toContain('offscreen.js');
     expect(chromeEntries).toContain('assets/harper.wasm');
 
+    const chromeBuiltManifest = JSON.parse(
+      readFileSync(resolve(repoRoot, 'apps/extension/dist/manifest.json'), 'utf8'),
+    ) as { options_ui?: { page?: string; open_in_tab?: boolean } };
+    expect(chromeBuiltManifest.options_ui).toEqual({
+      page: 'dashboard.html',
+      open_in_tab: true,
+    });
+
     // Firefox AMO .xpi entries
     const firefoxEntries = listZipEntries(artifacts.firefoxXpi);
     expect(firefoxEntries).toContain('manifest.json');
+    expect(firefoxEntries).toContain('dashboard.html');
     expect(firefoxEntries).toContain('background.js');
     expect(firefoxEntries).toContain('assets/harper.wasm');
 
@@ -178,10 +188,15 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
       readFileSync(resolve(repoRoot, 'apps/extension/dist-firefox/manifest.json'), 'utf8'),
     ) as {
       permissions?: string[];
+      options_ui?: { page?: string; open_in_tab?: boolean };
       browser_specific_settings?: {
         gecko?: { id?: string; data_collection_permissions?: { required?: string[] } };
       };
     };
+    expect(firefoxManifest.options_ui).toEqual({
+      page: 'dashboard.html',
+      open_in_tab: true,
+    });
     expect(firefoxManifest.permissions).not.toContain('offscreen');
     expect(firefoxManifest.browser_specific_settings?.gecko?.id).toBe('aim-grammar@brianv1981.dev');
     expect(firefoxManifest.browser_specific_settings?.gecko?.data_collection_permissions?.required).toEqual([

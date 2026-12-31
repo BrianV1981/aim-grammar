@@ -530,13 +530,38 @@
     .preview-bar[data-density="compact"]:hover .preview-hover-ctrl {
       display: inline-flex;
     }
+    /* Zero-shift hover ordering in Live Preview (#98): hover-revealed controls expand strictly on the free edge */
+    .preview-bar[data-density="badge"][data-anchor-side="right"] .preview-hover-ctrl,
+    .preview-bar[data-density="compact"][data-anchor-side="right"] .preview-hover-ctrl {
+      order: 1;
+    }
+    .preview-bar[data-density="badge"][data-anchor-side="right"] .preview-drag-handle,
+    .preview-bar[data-density="compact"][data-anchor-side="right"] .preview-drag-handle {
+      order: 2;
+    }
+    .preview-bar[data-density="badge"][data-anchor-side="right"] .preview-capsule-only,
+    .preview-bar[data-density="compact"][data-anchor-side="right"] .preview-capsule-only {
+      order: 3;
+    }
+    .preview-bar[data-density="badge"][data-anchor-side="left"] .preview-drag-handle,
+    .preview-bar[data-density="compact"][data-anchor-side="left"] .preview-drag-handle {
+      order: 1;
+    }
+    .preview-bar[data-density="badge"][data-anchor-side="left"] .preview-capsule-only,
+    .preview-bar[data-density="compact"][data-anchor-side="left"] .preview-capsule-only {
+      order: 2;
+    }
+    .preview-bar[data-density="badge"][data-anchor-side="left"] .preview-hover-ctrl,
+    .preview-bar[data-density="compact"][data-anchor-side="left"] .preview-hover-ctrl {
+      order: 3;
+    }
     .preview-bar[data-transparent-bg="true"] {
       background: transparent;
       border-color: rgba(var(--accent-rgb), 0.22);
       box-shadow: none;
     }
     .preview-bar[data-density="stealth"] {
-      padding: 3px 7px;
+      padding: 4px 8px;
       gap: 5px;
       font-size: 10px;
       background: transparent;
@@ -544,19 +569,63 @@
       box-shadow: none;
     }
     .preview-bar[data-density="stealth"] .preview-tag,
-    .preview-bar[data-density="stealth"] .preview-secondary {
+    .preview-bar[data-density="stealth"] .preview-secondary,
+    .preview-bar[data-density="stealth"] .preview-hover-ctrl {
       display: none;
     }
-    .preview-bar[data-density="stealth"]:hover .preview-secondary {
+    .preview-bar[data-density="stealth"]:hover .preview-secondary,
+    .preview-bar[data-density="stealth"]:hover .preview-hover-ctrl {
       display: inline-flex;
     }
-    .preview-bar[data-quiet-dot="true"] .preview-tag,
-    .preview-bar[data-quiet-dot="true"] .preview-btn-pill,
-    .preview-bar[data-quiet-dot="true"] .preview-btn-ghost {
+    .preview-bar[data-density="stealth"][data-anchor-side="right"] .preview-secondary,
+    .preview-bar[data-density="stealth"][data-anchor-side="right"] .preview-hover-ctrl {
+      order: 1;
+    }
+    .preview-bar[data-density="stealth"][data-anchor-side="right"] .preview-drag-handle,
+    .preview-bar[data-density="stealth"][data-anchor-side="right"] .preview-primary {
+      order: 2;
+    }
+    .preview-bar[data-density="stealth"][data-anchor-side="left"] .preview-drag-handle,
+    .preview-bar[data-density="stealth"][data-anchor-side="left"] .preview-primary {
+      order: 1;
+    }
+    .preview-bar[data-density="stealth"][data-anchor-side="left"] .preview-secondary,
+    .preview-bar[data-density="stealth"][data-anchor-side="left"] .preview-hover-ctrl {
+      order: 2;
+    }
+    /* Quiet Mode dot-collapse applies strictly to Standard/Stealth modes (#98) */
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]) .preview-tag,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]) .preview-drag-handle,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]) .preview-hover-ctrl,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]) .preview-btn-pill,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]) .preview-btn-ghost {
       display: none;
     }
-    .preview-bar[data-quiet-dot="true"]:hover .preview-btn-pill,
-    .preview-bar[data-quiet-dot="true"]:hover .preview-btn-ghost {
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]):hover .preview-drag-handle,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]):hover .preview-hover-ctrl,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]):hover .preview-btn-pill,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]):hover .preview-btn-ghost {
+      display: inline-flex;
+    }
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="right"] .preview-drag-handle,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="right"] .preview-hover-ctrl,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="right"] .preview-btn-pill,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="right"] .preview-btn-ghost {
+      order: 1;
+    }
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="right"] .preview-dot-anchor {
+      order: 2;
+    }
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="left"] .preview-dot-anchor {
+      order: 1;
+    }
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="left"] .preview-drag-handle,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="left"] .preview-hover-ctrl,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="left"] .preview-btn-pill,
+    .preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="left"] .preview-btn-ghost {
+      order: 2;
+    }
+    .preview-bar[data-density="standard"]:not([data-quiet-dot="true"]) .preview-hover-ctrl {
       display: inline-flex;
     }
     .range-control {
@@ -1111,19 +1180,18 @@
                     We <span class="preview-typo">shoudl</span> ship this update <span class="preview-grammar">sooner then</span> expected so everyone gets local-first grammar checks.
                   </div>
                   <div class="preview-slot align-right" id="live-preview-inside-slot">
-                    <div class="preview-bar" id="live-preview-bar" data-density="badge" data-transparent-bg="false" data-quiet-dot="false">
-                      <span style="opacity: 0.65; display: inline-flex; align-items: center; cursor: grab;" title="Always-available Drag-to-Dock handle"><svg width="9" height="13" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.15"/><circle cx="7" cy="3" r="1.15"/><circle cx="3" cy="7" r="1.15"/><circle cx="7" cy="7" r="1.15"/><circle cx="3" cy="11" r="1.15"/><circle cx="7" cy="11" r="1.15"/></svg></span>
+                    <div class="preview-bar" id="live-preview-bar" data-density="badge" data-transparent-bg="false" data-quiet-dot="false" data-anchor-side="right">
+                      <span class="preview-drag-handle" style="opacity: 0.65; display: inline-flex; align-items: center; cursor: grab;" title="Always-available Drag-to-Dock handle"><svg width="9" height="13" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.15"/><circle cx="7" cy="3" r="1.15"/><circle cx="3" cy="7" r="1.15"/><circle cx="7" cy="7" r="1.15"/><circle cx="3" cy="11" r="1.15"/><circle cx="7" cy="11" r="1.15"/></svg></span>
                       <span class="preview-icon-circle preview-hover-ctrl" title="Power menu: Pause or disable on site"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></span>
-                      <span class="preview-icon-circle preview-hover-ctrl" title="Quick-Hide overlay (Alt+Shift+H)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+                      <span class="preview-icon-circle preview-hover-ctrl preview-eye-btn" title="Quick-Hide overlay (Alt+Shift+H)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
                       <span class="preview-icon-circle spark preview-capsule-only" title="Smart Fix &amp; AI"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg></span>
                       <span class="preview-count-badge preview-capsule-only" title="2 issues — click to fix">2</span>
-                      <span class="pulse-led preview-std-ctrl"></span>
-                      <span class="preview-std-ctrl" id="live-preview-counts" style="color: var(--text-secondary);">1 typo · 1 grammar</span>
+                      <span class="pulse-led preview-std-ctrl preview-primary preview-dot-anchor"></span>
+                      <span class="preview-std-ctrl preview-primary preview-dot-anchor" id="live-preview-counts" style="color: var(--text-secondary);">1 typo · 1 grammar</span>
                       <span class="preview-tag preview-std-ctrl">WebGPU</span>
-                      <span class="preview-btn-pill preview-std-ctrl">Fix Safe (2)</span>
+                      <span class="preview-btn-pill preview-std-ctrl preview-primary">Fix Safe (2)</span>
                       <span class="preview-btn-ghost preview-secondary preview-std-ctrl" id="live-preview-mode">Fast</span>
                       <span class="preview-btn-ghost preview-secondary preview-std-ctrl">Smart Fix</span>
-                      <span class="preview-btn-ghost preview-std-ctrl" title="Eyeball Quick-Hide (Alt+Shift+H)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
                     </div>
                   </div>
                   <div class="preview-composer-toolbar" aria-hidden="true">
@@ -1241,10 +1309,10 @@
               <div class="setting-row">
                 <div>
                   <span class="label-with-info">
-                    <strong>Quiet Mode (Auto-Hide When Clean)</strong>
-                    <span class="info-bubble align-left" tabindex="0" data-tip="Hides the floating HUD completely while your text is clean, surfacing only a tiny issue-count dot when a real typo or grammar issue is found. Tip: click 👁 or press Alt+Shift+H anytime to hide the entire overlay for the current page.">?</span>
+                    <strong>Quiet Mode (Hide Until Issues)</strong>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Hides the floating HUD completely while your text is clean, appearing only when a real typo or grammar issue is found. In Standard or Stealth modes it stays as a tiny issue-count pill until hovered (expanding away from your cursor without shifting buttons); in Compact Capsule mode it shows your capsule only on issues. Tip: click 👁 or press Alt+Shift+H anytime to hide the overlay on the current page.">?</span>
                   </span>
-                  <div class="muted">Stay invisible on clean prose; show a tiny dot only on issues</div>
+                  <div class="muted">Stay hidden while text is clean; appear only when typos or grammar issues are found</div>
                 </div>
                 <label class="toggle">
                   <input type="checkbox" id="appearance-quiet-mode" />

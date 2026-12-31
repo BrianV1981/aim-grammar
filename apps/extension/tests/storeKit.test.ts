@@ -83,4 +83,20 @@ describe('#71: Store Submission Kit Visual Assets & Obsidian Metadata', () => {
     expect(storeKitScript).toContain('packages/core/package.json');
     expect(storeKitScript).toContain('apps/extension/package.json');
   });
+
+  it('#98: permanently codifies Extension Details "Extension options" settings link (options_ui -> dashboard.html)', () => {
+    const manifest = JSON.parse(
+      readFileSync(resolve(repoRoot, 'apps/extension/public/manifest.json'), 'utf8'),
+    ) as { options_ui?: { page?: string; open_in_tab?: boolean } };
+
+    expect(manifest.options_ui).toEqual({
+      page: 'dashboard.html',
+      open_in_tab: true,
+    });
+    const dashboardHtml = readFileSync(
+      resolve(repoRoot, 'apps/extension/public/dashboard.html'),
+      'utf8',
+    );
+    expect(dashboardHtml).toContain('AIM Grammar');
+  });
 });

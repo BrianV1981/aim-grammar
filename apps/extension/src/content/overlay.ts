@@ -1099,10 +1099,10 @@ export class ShadowOverlay {
 
     // 7. Standard / Stealth / Quiet full-bar elements (.ag-std-ctrl)
     const dot = document.createElement('span');
-    dot.className = `ag-dot ag-std-ctrl ${spellingCount > 0 ? 'has-errors' : issues.length > 0 ? 'has-warnings' : ''}`;
+    dot.className = `ag-dot ag-std-ctrl ag-primary-ctrl ${spellingCount > 0 ? 'has-errors' : issues.length > 0 ? 'has-warnings' : ''}`;
 
     const counts = document.createElement('span');
-    counts.className = 'ag-counts ag-std-ctrl';
+    counts.className = 'ag-counts ag-std-ctrl ag-primary-ctrl';
     if (quietDot) {
       counts.textContent = String(issues.length);
       counts.title = `${issues.length} issue${issues.length === 1 ? '' : 's'} — hover to fix`;
@@ -1203,7 +1203,7 @@ export class ShadowOverlay {
 
     if (spellingCount > 0) {
       const fixSpellingBtn = document.createElement('button');
-      fixSpellingBtn.className = 'ag-btn spelling ag-std-ctrl';
+      fixSpellingBtn.className = 'ag-btn spelling ag-std-ctrl ag-primary-ctrl';
       fixSpellingBtn.textContent = `Fix ${spellingCount} Typo${spellingCount === 1 ? '' : 's'}`;
       fixSpellingBtn.title = 'Fix all misspellings in one click (Alt+Shift+S)';
       fixSpellingBtn.addEventListener('mousedown', (e) => {
@@ -1217,7 +1217,7 @@ export class ShadowOverlay {
 
     if (safeCount > spellingCount) {
       const fixSafeBtn = document.createElement('button');
-      fixSafeBtn.className = 'ag-btn primary ag-std-ctrl';
+      fixSafeBtn.className = 'ag-btn primary ag-std-ctrl ag-primary-ctrl';
       fixSafeBtn.textContent = `Fix Safe (${safeCount})`;
       fixSafeBtn.title = 'Fix all high-confidence spelling & grammar errors (Alt+Shift+F)';
       fixSafeBtn.addEventListener('mousedown', (e) => {
@@ -1352,6 +1352,7 @@ export class ShadowOverlay {
         resolvedPlacement === 'above_left' ||
         resolvedPlacement === 'bottom_left' ||
         resolvedPlacement === 'corner_bl';
+      this.barEl.setAttribute('data-anchor-side', isLeftAligned ? 'left' : 'right');
       if (isLeftAligned) {
         this.barEl.style.left = `${left}px`;
         this.barEl.style.right = 'auto';

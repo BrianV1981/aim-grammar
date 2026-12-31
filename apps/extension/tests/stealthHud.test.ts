@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_SETTINGS,
@@ -8,6 +10,7 @@ import {
 } from '@aim-grammar/core';
 import { shouldAutoSkipCompactInput } from '../src/content/editorAdapter.js';
 import { ShadowOverlay } from '../src/content/overlay.js';
+import { SHADOW_STYLES } from '../src/content/overlayStyles.js';
 
 function makeTypoIssue(): GrammarIssue {
   return {
@@ -167,7 +170,34 @@ describe('#61: Stealth HUD, Quiet Mode, Eyeball Hide Toggle & Compact-Form Auto-
     expect(cleanPill.classList.contains('clean')).toBe(true);
     expect(cleanPill.querySelector('svg')).toBeTruthy();
 
+    // #98: data-anchor-side reflects right vs left anchoring for zero-shift hover expansion
+    expect(bar.getAttribute('data-anchor-side')).toBe('right');
+    const leftSettings = toContentScriptSettings(
+      mergeSettings({ ...DEFAULT_SETTINGS, floatingBarPosition: 'bottom_left' }),
+    );
+    overlay.render(ta, [issue], leftSettings, { overlayHidden: false });
+    expect(bar.getAttribute('data-anchor-side')).toBe('left');
+
     ta.remove();
     document.getElementById('aim-grammar-root')?.remove();
+  });
+
+  it('#98: scopes Quiet Mode CSS away from Compact Capsule and enforces zero-shift hover flex order in overlay and Dashboard preview', () => {
+    // Overlay styles must scope quiet-dot strictly to non-capsule modes so Compact Capsule never explodes standard buttons on hover
+    expect(SHADOW_STYLES).toContain(
+      '.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])',
+    );
+    expect(SHADOW_STYLES).not.toMatch(/\.ag-bar\[data-quiet-dot="true"\]:hover\s+\.ag-btn/);
+    expect(SHADOW_STYLES).toContain('.ag-bar[data-density="badge"][data-anchor-side="right"] .ag-hover-ctrl');
+    expect(SHADOW_STYLES).toContain('.ag-bar[data-density="badge"][data-anchor-side="left"] .ag-hover-ctrl');
+
+    // Dashboard Live Preview must share the same Quiet-Mode scoping and zero duplicate eyeball buttons
+    const dashHtml = readFileSync(resolve(process.cwd(), 'public/dashboard.html'), 'utf8');
+    expect(dashHtml).toContain(
+      '.preview-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])',
+    );
+    expect(dashHtml).not.toContain('title="Eyeball Quick-Hide (Alt+Shift+H)"');
+    expect(dashHtml.match(/preview-eye-btn/g)?.length).toBe(1);
+    expect(dashHtml).toContain('.preview-bar[data-density="badge"][data-anchor-side="right"] .preview-hover-ctrl');
   });
 });

@@ -1,10 +1,10 @@
-# AIM Grammar (`v1.9.5`)
+# AIM Grammar (`v1.9.6`)
 
 > **Own your stack. Don't rent a seat. Keep sovereignty over your mind and the words it produces.**
 >
 > Free, **Apache-2.0 licensed**, **Zero-Daemon-by-default**, 100% local-first writing, grammar, macro, and language-learning suite. Runs completely on your own machine out of the box — **zero accounts, zero sign-in, zero paywalls, zero cloud keylogging (`0 B` verified external egress via Chrome DevTools Protocol)**.
 
-![AIM Grammar v1.9.5 Live Interactive Walkthrough](./docs/assets/aim-grammar-demo.gif)
+![AIM Grammar v1.9.6 Live Interactive Walkthrough](./docs/assets/aim-grammar-demo.gif)
 
 > **Try the Offline Interactive Mockup (`0 B` Network):** Open **[`docs/demo/index.html`](./docs/demo/index.html)** locally in any browser (zero CDN, zero trackers, 6 live themes, clickable scenarios) — or open **Settings → User Guide & Docs** (or the book icon in the toolbar popup) inside the extension for the built-in Interactive Quick-Try Sandbox.
 >
@@ -25,7 +25,7 @@ Most writing assistants treat every keystroke you type — private emails, draft
 
 ---
 
-## Promotional Showcase & Live Screenshots (`v1.9.5`)
+## Promotional Showcase & Live Screenshots (`v1.9.6`)
 
 Every screenshot below is captured live at `@2x` Retina resolution directly from the running MV3 browser extension, the standalone offline Interactive Mockup, and the native Desktop Hotkey HUD (`0 B` external egress).
 
@@ -256,7 +256,7 @@ flowchart LR
 
 ## Comparison: Local-First Sovereign Stack vs. Cloud SaaS vs. Browser Spellcheck
 
-| Capability | **AIM Grammar (`v1.9.5`, Apache-2.0)** | **Typical Cloud Grammar SaaS (`$120–$360/yr`)** | **Built-In Browser Spellcheck** |
+| Capability | **AIM Grammar (`v1.9.6`, Apache-2.0)** | **Typical Cloud Grammar SaaS (`$120–$360/yr`)** | **Built-In Browser Spellcheck** |
 |---|---|---|---|
 | **Price & Paywalls** | **`$0` forever** (100% open-source, zero gated rules) | Freemium (`$10–$30/mo` for tone, rewrites, style packs) | Free |
 | **Account / Sign-In Required** | **Never** (zero accounts, works instantly) | Required for full features & sync | None |
@@ -272,7 +272,7 @@ flowchart LR
 
 ---
 
-## Everything Built So Far (`v0.1` → `v1.9.5`) — Deep Breakdown
+## Everything Built So Far (`v0.1` → `v1.9.6`) — Deep Breakdown
 
 ### 1. Tier 0 Instant Offline Engine & Keyboard-Physics Solver (`packages/core`, `0 B` WAN)
 - **Harper Rust → WebAssembly (`harper.js`):** Sub-5 ms offline grammar and spellcheck across **5 English dialects** (American, British, Canadian, Australian, Indian) with zero background daemon required.
@@ -285,7 +285,7 @@ flowchart LR
   - **2-Char Drop, Contraction-Stem & Mobile Thumb-Typo Boosts:** Recovers `nd → and`, `th → the`, `tej → the`, `trned → turned`, `dnt → don't`, `gonan → gonna`, `maked → made`, and Shift-hold caps (`THis → This`).
 - **Precision Do-No-Harm Shields (`#66`, `#81`–`#83`):**
   - **Mid-Sentence Proper-Noun Shield** + **Mobile Everyday Safelist** (`mins`, `pavers`, `u`, `ur`, `rn`, `idk`, `pls`, `wks`, `bday`, `tmrw`, `prolly`, `you guys`).
-  - **Syntax-Aware Masking:** Protects fenced code blocks, inline `` `code` ``, URLs, emails, CLI `--flags`, file paths, version strings (`v1.9.5`), `camelCase`/`snake_case`/`AcronymPascalCase` (`CSVEditor`), and hotkey chords (`Ctrl+Z`) — `0/10` code corruptions and `40/40` technical drafts preserved.
+  - **Syntax-Aware Masking:** Protects fenced code blocks, inline `` `code` ``, URLs, emails, CLI `--flags`, file paths, version strings (`v1.9.6`), `camelCase`/`snake_case`/`AcronymPascalCase` (`CSVEditor`), and hotkey chords (`Ctrl+Z`) — `0/10` code corruptions and `40/40` technical drafts preserved.
 - **29.4× Faster Incremental Paragraph-Level Linting (`#70`):** Blank-line paragraph chunking with a bounded 512-entry LRU cache and mutation-safe span rebasing drops 5,000-word document edits from `225.52 ms` to **`7.68 ms`** (`15/15` exact parity).
 
 ### 2. Smart-Shrink Floating HUD, Active Learning & Framework-Safe Editing (`apps/extension`)
@@ -406,15 +406,15 @@ Every published metric below is measured live and reproducible directly from thi
 
 ---
 
-## Workspaces (`v1.9.5`)
+## Workspaces (`v1.9.6`)
 
 | Workspace | Path | Status |
 |---|---|---|
-| **Core Engine** | `packages/core` | Production (`v1.9.5`, 30K/50K quantized offline LM, Wheel-of-Fortune multi-pass solver, `±1` Space-Shift & Contraction Semicolon healer, Proper-Noun & Mobile SMS Shields, incremental paragraph linting, `.aim-pack.json` macro/dictionary plugin engine, deterministic Zero-PII typo scrubber, 105 unit tests) |
-| **Chromium & Firefox MV3 Extension** | `apps/extension` | Production (`v1.9.5`, Inside Bottom-Right Smart-Shrink HUD + 7 drag-to-dock snap zones, Active Editor Lifecycle Watchdog + iframe composer support, Framework-Safe Draft.js/Lexical/Slate/ProseMirror bridge, Active Learning + `⚑ Report Issue` queue, Data Sovereignty Zero-PII contributor, `.aim-pack.json` macro/dictionary export, 78 unit tests + Playwright smoke, 5-engine matrix & 5-round Chaos Torture E2E) |
-| **VS Code Extension** | `apps/vscode` | Packagable `.vsix` (`v1.9.5`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
-| **Obsidian Plugin** | `apps/obsidian` | Packagable production bundle (`v1.9.5`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
-| **Tauri v2 Desktop Hotkey HUD** | `apps/desktop` | Compiled native tray app (`v1.9.5`, pre-warmed offline Harper WASM `17–39 ms`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
+| **Core Engine** | `packages/core` | Production (`v1.9.6`, 30K/50K quantized offline LM, Wheel-of-Fortune multi-pass solver, `±1` Space-Shift & Contraction Semicolon healer, Proper-Noun & Mobile SMS Shields, incremental paragraph linting, `.aim-pack.json` macro/dictionary plugin engine, deterministic Zero-PII typo scrubber, 105 unit tests) |
+| **Chromium & Firefox MV3 Extension** | `apps/extension` | Production (`v1.9.6`, Inside Bottom-Right Smart-Shrink HUD + 7 drag-to-dock snap zones, Active Editor Lifecycle Watchdog + iframe composer support, Framework-Safe Draft.js/Lexical/Slate/ProseMirror bridge, Active Learning + `⚑ Report Issue` queue, Data Sovereignty Zero-PII contributor, `.aim-pack.json` macro/dictionary export, 80 unit tests + Playwright smoke, 5-engine matrix & 5-round Chaos Torture E2E) |
+| **VS Code Extension** | `apps/vscode` | Packagable `.vsix` (`v1.9.6`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
+| **Obsidian Plugin** | `apps/obsidian` | Packagable production bundle (`v1.9.6`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
+| **Tauri v2 Desktop Hotkey HUD** | `apps/desktop` | Compiled native tray app (`v1.9.6`, pre-warmed offline Harper WASM `17–39 ms`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
 
 ---
 
@@ -423,7 +423,7 @@ Every published metric below is measured live and reproducible directly from thi
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 183 Vitest unit tests (105 core + 78 extension/desktop)
+npm test                      # Runs all 185 Vitest unit tests (105 core + 80 extension/desktop)
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core, Chromium MV3 extension (apps/extension/dist), & Desktop HUD bundle
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)
@@ -443,7 +443,7 @@ npm run benchmark:perf        # Reproduces Incremental Paragraph Linting (29.4x 
 - **Built-In User Guide & Mockup:** Open the toolbar popup and click the **book icon** (or **Settings → User Guide & Docs**), open [`docs/demo/index.html`](./docs/demo/index.html), or read [`docs/USER_GUIDE.md`](./docs/USER_GUIDE.md).
 
 ## Honest Limitations (Roadmap Transparency)
-- **Broad non-English grammar coverage:** AIM Grammar (`v1.9.5`) ships English (5 dialects) plus opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs covering accents, contractions, common typos, and core grammar rules with `0 B` network egress; mature cloud suites and LanguageTool (30+ languages) still offer deeper non-English morphology and wider language breadth.
+- **Broad non-English grammar coverage:** AIM Grammar (`v1.9.6`) ships English (5 dialects) plus opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs covering accents, contractions, common typos, and core grammar rules with `0 B` network egress; mature cloud suites and LanguageTool (30+ languages) still offer deeper non-English morphology and wider language breadth.
 - **Mobile keyboards & native Office add-ins:** Dedicated mobile IME keyboards and deep native MS Word/Scrivener add-ins are not yet built; today AIM Grammar covers Chromium/Firefox browsers, VS Code, Obsidian, and system-wide desktop editing via the compiled Tauri v2 Desktop Hotkey HUD (`Alt+Shift+G`).
 
 <!-- AIM_COFFEE_START -->

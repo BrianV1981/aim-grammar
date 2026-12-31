@@ -274,7 +274,9 @@ export const SHADOW_STYLES = `
   display: inline-flex;
 }
 
-/* Power (⏻) & Hide (👁) stay tucked until hover so unobstructed capsule is tiny (~78px) */
+/* Power (⏻) & Hide (👁) stay tucked until hover so unobstructed capsule is tiny (~78px).
+   Zero-shift hover ordering (#98): hover-revealed controls ALWAYS expand strictly on the
+   free edge away from the pinned anchor so resting buttons (⋮⋮, ✨, 🔴 N) never shift px! */
 .ag-bar[data-density="badge"] .ag-hover-ctrl,
 .ag-bar[data-density="compact"] .ag-hover-ctrl {
   display: none;
@@ -286,6 +288,34 @@ export const SHADOW_STYLES = `
 .ag-bar[data-density="compact"]:focus-within .ag-hover-ctrl,
 .ag-bar[data-density="compact"][data-menu-open="true"] .ag-hover-ctrl {
   display: inline-flex;
+}
+
+/* Right-anchored capsule: expand ⏻ + 👁 to the LEFT of ⋮⋮ | ✨ | 🔴 N (0px shift on resting buttons) */
+.ag-bar[data-density="badge"][data-anchor-side="right"] .ag-hover-ctrl,
+.ag-bar[data-density="compact"][data-anchor-side="right"] .ag-hover-ctrl {
+  order: 1;
+}
+.ag-bar[data-density="badge"][data-anchor-side="right"] .ag-drag-handle,
+.ag-bar[data-density="compact"][data-anchor-side="right"] .ag-drag-handle {
+  order: 2;
+}
+.ag-bar[data-density="badge"][data-anchor-side="right"] .ag-capsule-only,
+.ag-bar[data-density="compact"][data-anchor-side="right"] .ag-capsule-only {
+  order: 3;
+}
+
+/* Left-anchored capsule: expand ⏻ + 👁 to the RIGHT of ⋮⋮ | ✨ | 🔴 N (0px shift on resting buttons) */
+.ag-bar[data-density="badge"][data-anchor-side="left"] .ag-drag-handle,
+.ag-bar[data-density="compact"][data-anchor-side="left"] .ag-drag-handle {
+  order: 1;
+}
+.ag-bar[data-density="badge"][data-anchor-side="left"] .ag-capsule-only,
+.ag-bar[data-density="compact"][data-anchor-side="left"] .ag-capsule-only {
+  order: 2;
+}
+.ag-bar[data-density="badge"][data-anchor-side="left"] .ag-hover-ctrl,
+.ag-bar[data-density="compact"][data-anchor-side="left"] .ag-hover-ctrl {
+  order: 3;
 }
 
 /* Smart-Shrink: when text crowds the bottom-right corner (or while typing), collapse to a tiny 13px dot */
@@ -455,7 +485,7 @@ export const SHADOW_STYLES = `
 }
 
 .ag-bar[data-density="stealth"] {
-  padding: 2px 6px;
+  padding: 4px 7px;
   gap: 4px;
   font-size: 10.5px;
   background: transparent;
@@ -473,7 +503,8 @@ export const SHADOW_STYLES = `
 }
 .ag-bar[data-density="stealth"] .ag-clarity-tag,
 .ag-bar[data-density="stealth"] .ag-engine-tag,
-.ag-bar[data-density="stealth"] .ag-secondary-ctrl {
+.ag-bar[data-density="stealth"] .ag-secondary-ctrl,
+.ag-bar[data-density="stealth"] .ag-hover-ctrl {
   display: none;
 }
 .ag-bar[data-density="stealth"]:hover,
@@ -487,24 +518,47 @@ export const SHADOW_STYLES = `
   -webkit-backdrop-filter: blur(16px);
 }
 .ag-bar[data-density="stealth"]:hover .ag-secondary-ctrl,
+.ag-bar[data-density="stealth"]:hover .ag-hover-ctrl,
 .ag-bar[data-density="stealth"]:focus-within .ag-secondary-ctrl,
-.ag-bar[data-density="stealth"][data-menu-open="true"] .ag-secondary-ctrl {
+.ag-bar[data-density="stealth"]:focus-within .ag-hover-ctrl,
+.ag-bar[data-density="stealth"][data-menu-open="true"] .ag-secondary-ctrl,
+.ag-bar[data-density="stealth"][data-menu-open="true"] .ag-hover-ctrl {
   display: inline-flex;
 }
+/* Zero-shift hover ordering in Stealth mode (#98) */
+.ag-bar[data-density="stealth"][data-anchor-side="right"] .ag-secondary-ctrl,
+.ag-bar[data-density="stealth"][data-anchor-side="right"] .ag-hover-ctrl {
+  order: 1;
+}
+.ag-bar[data-density="stealth"][data-anchor-side="right"] .ag-drag-handle,
+.ag-bar[data-density="stealth"][data-anchor-side="right"] .ag-primary-ctrl {
+  order: 2;
+}
+.ag-bar[data-density="stealth"][data-anchor-side="left"] .ag-drag-handle,
+.ag-bar[data-density="stealth"][data-anchor-side="left"] .ag-primary-ctrl {
+  order: 1;
+}
+.ag-bar[data-density="stealth"][data-anchor-side="left"] .ag-secondary-ctrl,
+.ag-bar[data-density="stealth"][data-anchor-side="left"] .ag-hover-ctrl {
+  order: 2;
+}
 
-.ag-bar[data-quiet-dot="true"] {
-  padding: 4px 7px;
+/* Quiet Mode dot-collapse applies strictly to Standard/Stealth modes (#98) so it NEVER
+   overrides Compact Capsule ('badge'/'compact') or leaks duplicate controls on hover. */
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]) {
+  padding: 4px 8px;
   gap: 5px;
 }
-.ag-bar[data-quiet-dot="true"] .ag-btn,
-.ag-bar[data-quiet-dot="true"] .ag-drag-handle,
-.ag-bar[data-quiet-dot="true"] .ag-clarity-tag,
-.ag-bar[data-quiet-dot="true"] .ag-engine-tag {
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]) .ag-btn,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]) .ag-hover-ctrl,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]) .ag-drag-handle,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]) .ag-clarity-tag,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]) .ag-engine-tag {
   display: none;
 }
-.ag-bar[data-quiet-dot="true"]:hover,
-.ag-bar[data-quiet-dot="true"]:focus-within,
-.ag-bar[data-quiet-dot="true"][data-menu-open="true"] {
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]):hover,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]):focus-within,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-menu-open="true"] {
   padding: 4px 8px;
   background: var(--ag-panel);
   border-color: var(--ag-border-accent);
@@ -512,12 +566,34 @@ export const SHADOW_STYLES = `
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
-.ag-bar[data-quiet-dot="true"]:hover .ag-btn,
-.ag-bar[data-quiet-dot="true"]:hover .ag-drag-handle,
-.ag-bar[data-quiet-dot="true"]:focus-within .ag-btn,
-.ag-bar[data-quiet-dot="true"]:focus-within .ag-drag-handle,
-.ag-bar[data-quiet-dot="true"][data-menu-open="true"] .ag-btn {
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]):hover .ag-btn,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]):hover .ag-hover-ctrl,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]):hover .ag-drag-handle,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]):focus-within .ag-btn,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]):focus-within .ag-hover-ctrl,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"]):focus-within .ag-drag-handle,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-menu-open="true"] .ag-btn,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-menu-open="true"] .ag-hover-ctrl {
   display: inline-flex;
+}
+/* Zero-shift hover ordering for Quiet-Dot Standard/Stealth (#98): keep dot + count pinned */
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="right"] .ag-btn,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="right"] .ag-hover-ctrl,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="right"] .ag-drag-handle {
+  order: 1;
+}
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="right"] .ag-dot,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="right"] .ag-counts {
+  order: 2;
+}
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="left"] .ag-dot,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="left"] .ag-counts {
+  order: 1;
+}
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="left"] .ag-btn,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="left"] .ag-hover-ctrl,
+.ag-bar[data-quiet-dot="true"]:not([data-density="badge"]):not([data-density="compact"])[data-anchor-side="left"] .ag-drag-handle {
+  order: 2;
 }
 
 .ag-drag-handle {

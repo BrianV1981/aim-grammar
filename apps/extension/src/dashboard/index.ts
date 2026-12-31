@@ -705,6 +705,7 @@ function updateLiveHudPreview(
   bar.setAttribute('data-quiet-dot', quietDot ? 'true' : 'false');
 
   const isLeft = pos === 'above_left' || pos === 'bottom_left' || pos === 'corner_bl';
+  bar.setAttribute('data-anchor-side', isLeft ? 'left' : 'right');
   bar.style.transformOrigin = isLeft ? 'left center' : 'right center';
   bar.style.transform = `scale(${(settings.hudScale ?? 100) / 100})`;
   bar.style.opacity = String((settings.hudIdleOpacity ?? 100) / 100);
@@ -736,28 +737,29 @@ function updateLiveHudPreview(
   }
 
   if (caption) {
+    const quietSuffix = quietDot ? ' · Quiet Mode ON: hidden when clean, shown only on issues' : '';
     if (!showBadge) {
       caption.textContent = 'Floating Action Pill is hidden — underlines & hover popovers remain active';
     } else if (pos === 'inside_br') {
       caption.textContent =
-        'Inside Bottom-Right (Default): sits inside the text box above toolbars · auto-shrinks to a tiny dot when text crowds the corner (hover to reveal Power & Hide)';
+        `Inside Bottom-Right (Default): sits inside the text box above toolbars · hover expands left without shifting buttons${quietSuffix}`;
     } else if (pos === 'auto') {
       caption.textContent =
-        'Smart Auto: bottom-right on clean boxes · detects this emoji/send toolbar & flips Above Top-Right';
+        `Smart Auto: bottom-right on clean boxes · detects this emoji/send toolbar & flips Above Top-Right${quietSuffix}`;
     } else if (pos === 'bottom') {
-      caption.textContent = 'Anchored Bottom-Right: pinned cleanly below the outer chat composer';
+      caption.textContent = `Anchored Bottom-Right: pinned cleanly below the outer chat composer${quietSuffix}`;
     } else if (pos === 'bottom_left') {
-      caption.textContent = 'Anchored Bottom-Left: tucked below composer away from right-hand Send buttons';
+      caption.textContent = `Anchored Bottom-Left: tucked below composer away from right-hand Send buttons${quietSuffix}`;
     } else if (pos === 'above') {
-      caption.textContent = 'Above Editor (Top-Right): floats cleanly over the top-right edge';
+      caption.textContent = `Above Editor (Top-Right): floats cleanly over the top-right edge${quietSuffix}`;
     } else if (pos === 'above_left') {
-      caption.textContent = 'Above Editor (Top-Left): floats cleanly over the top-left edge';
+      caption.textContent = `Above Editor (Top-Left): floats cleanly over the top-left edge${quietSuffix}`;
     } else if (pos === 'corner_br') {
       caption.textContent =
-        'Fixed Screen Corner (Bottom-Right): stationary docked HUD — never moves as lines grow';
+        `Fixed Screen Corner (Bottom-Right): stationary docked HUD — never moves as lines grow${quietSuffix}`;
     } else {
       caption.textContent =
-        'Fixed Screen Corner (Bottom-Left): stationary docked HUD — never moves as lines grow';
+        `Fixed Screen Corner (Bottom-Left): stationary docked HUD — never moves as lines grow${quietSuffix}`;
     }
   }
 }

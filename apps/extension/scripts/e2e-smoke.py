@@ -64,6 +64,39 @@ def main():
                 )
                 ext_id = sw.url.split("/")[2]
 
+                # 0. #98 Codified Extension Details 'Extension options' link opens dashboard.html
+                details_page = ctx.new_page()
+                details_page.goto(f"chrome://extensions/?id={ext_id}")
+                details_page.wait_for_timeout(500)
+                with ctx.expect_page(timeout=8000) as opt_page_info:
+                    opt_clicked = details_page.evaluate(
+                        """() => {
+                          function findRow(root) {
+                            const direct = root.querySelector('#extensionsOptions');
+                            if (direct) return direct;
+                            for (const el of root.querySelectorAll('*')) {
+                              if (el.shadowRoot) {
+                                const hit = findRow(el.shadowRoot);
+                                if (hit) return hit;
+                              }
+                            }
+                            return null;
+                          }
+                          const row = findRow(document);
+                          if (!row || row.hidden) return false;
+                          row.click();
+                          return true;
+                        }"""
+                    )
+                assert opt_clicked, "chrome://extensions Details page missing visible 'Extension options' link"
+                opt_page = opt_page_info.value
+                opt_page.wait_for_load_state("domcontentloaded")
+                assert f"chrome-extension://{ext_id}/dashboard.html" in opt_page.url, (
+                    f"Extension options opened wrong URL: {opt_page.url}"
+                )
+                opt_page.close()
+                details_page.close()
+
                 # 1. Dashboard loads cleanly with 0 errors + all 6 themes + privacy firewall 0 B
                 dash = ctx.new_page()
                 dash_errors = []
@@ -73,6 +106,64 @@ def main():
                 assert dash.locator("#theme-swatch-grid .theme-option-card").count() == 6
                 assert "0 B" in (dash.locator("#rail-privacy-badge").text_content() or "")
                 assert not dash_errors, f"Dashboard errors: {dash_errors}"
+
+                # 1b. #98 Dashboard Live Preview zero-shift hover & Quiet Mode isolation in Compact Capsule
+                dash.locator("#appearance-quiet-mode").evaluate(
+                    "el => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); }"
+                )
+                dash.wait_for_timeout(200)
+                prev_before = dash.evaluate(
+                    """() => {
+                      const b = document.getElementById('live-preview-bar');
+                      const badge = b.querySelector('.preview-count-badge').getBoundingClientRect();
+                      const spark = b.querySelector('.preview-icon-circle.spark').getBoundingClientRect();
+                      const drag = b.querySelector('.preview-drag-handle').getBoundingClientRect();
+                      return {
+                        badge: { left: badge.left, top: badge.top, width: badge.width, height: badge.height },
+                        spark: { left: spark.left, top: spark.top },
+                        drag: { left: drag.left, top: drag.top },
+                      };
+                    }"""
+                )
+                dash.mouse.move(
+                    prev_before["badge"]["left"] + prev_before["badge"]["width"] / 2,
+                    prev_before["badge"]["top"] + prev_before["badge"]["height"] / 2,
+                )
+                dash.wait_for_timeout(200)
+                prev_after = dash.evaluate(
+                    """() => {
+                      const b = document.getElementById('live-preview-bar');
+                      const badge = b.querySelector('.preview-count-badge').getBoundingClientRect();
+                      const spark = b.querySelector('.preview-icon-circle.spark').getBoundingClientRect();
+                      const drag = b.querySelector('.preview-drag-handle').getBoundingClientRect();
+                      const visibleStd = Array.from(b.querySelectorAll('.preview-std-ctrl')).filter(
+                        el => getComputedStyle(el).display !== 'none'
+                      ).length;
+                      const visibleEye = Array.from(b.querySelectorAll('.preview-eye-btn')).filter(
+                        el => getComputedStyle(el).display !== 'none'
+                      ).length;
+                      return {
+                        badge: { left: badge.left, top: badge.top },
+                        spark: { left: spark.left, top: spark.top },
+                        drag: { left: drag.left, top: drag.top },
+                        visibleStd,
+                        visibleEye,
+                      };
+                    }"""
+                )
+                for key in ("badge", "spark", "drag"):
+                    assert abs(prev_after[key]["left"] - prev_before[key]["left"]) <= 0.5, (
+                        f"Preview {key} shifted X on hover: before={prev_before[key]} after={prev_after[key]}"
+                    )
+                    assert abs(prev_after[key]["top"] - prev_before[key]["top"]) <= 0.5, (
+                        f"Preview {key} shifted Y on hover: before={prev_before[key]} after={prev_after[key]}"
+                    )
+                assert prev_after["visibleStd"] == 0, f"Quiet Mode leaked std controls into Compact Capsule preview: {prev_after}"
+                assert prev_after["visibleEye"] == 1, f"Expected exactly 1 hover eye button in preview, got: {prev_after}"
+                dash.locator("#appearance-quiet-mode").evaluate(
+                    "el => { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }"
+                )
+                dash.wait_for_timeout(200)
 
                 # 2. Content script: bottom-anchored pill + Harper typo fix + Undo
                 page = ctx.new_page()
@@ -93,6 +184,71 @@ def main():
                     timeout_ms=10000,
                 )
                 assert "typo" in bar_text.lower(), f"Expected typo badge, got: {bar_text}"
+
+                # 2b. #98 Live in-page Compact Capsule zero-shift hover check (both quietMode=False and quietMode=True)
+                for qmode in (False, True):
+                    dash.locator("#appearance-quiet-mode").evaluate(
+                        f"el => {{ el.checked = {'true' if qmode else 'false'}; el.dispatchEvent(new Event('change', {{ bubbles: true }})); }}"
+                    )
+                    page.wait_for_timeout(300)
+                    page.mouse.move(4, 4)
+                    page.wait_for_timeout(150)
+                    inpage_before = page.evaluate(
+                        """() => {
+                          const r = document.getElementById('aim-grammar-root').shadowRoot;
+                          const b = r.querySelector('.ag-bar');
+                          const pill = b.querySelector('.ag-count-pill').getBoundingClientRect();
+                          const spark = b.querySelector('.aim-spark').getBoundingClientRect();
+                          const drag = b.querySelector('.ag-drag-handle').getBoundingClientRect();
+                          return {
+                            anchorSide: b.getAttribute('data-anchor-side'),
+                            pill: { left: pill.left, top: pill.top, width: pill.width, height: pill.height },
+                            spark: { left: spark.left, top: spark.top },
+                            drag: { left: drag.left, top: drag.top },
+                          };
+                        }"""
+                    )
+                    assert inpage_before["anchorSide"] == "right", f"Expected right anchor: {inpage_before}"
+                    page.mouse.move(
+                        inpage_before["pill"]["left"] + inpage_before["pill"]["width"] / 2,
+                        inpage_before["pill"]["top"] + inpage_before["pill"]["height"] / 2,
+                    )
+                    page.wait_for_timeout(200)
+                    inpage_after = page.evaluate(
+                        """() => {
+                          const r = document.getElementById('aim-grammar-root').shadowRoot;
+                          const b = r.querySelector('.ag-bar');
+                          const pill = b.querySelector('.ag-count-pill').getBoundingClientRect();
+                          const spark = b.querySelector('.aim-spark').getBoundingClientRect();
+                          const drag = b.querySelector('.ag-drag-handle').getBoundingClientRect();
+                          const visibleStd = Array.from(b.querySelectorAll('.ag-std-ctrl')).filter(
+                            el => getComputedStyle(el).display !== 'none'
+                          ).length;
+                          const visibleHover = Array.from(b.querySelectorAll('.ag-hover-ctrl')).filter(
+                            el => getComputedStyle(el).display !== 'none'
+                          ).length;
+                          return {
+                            pill: { left: pill.left, top: pill.top },
+                            spark: { left: spark.left, top: spark.top },
+                            drag: { left: drag.left, top: drag.top },
+                            visibleStd,
+                            visibleHover,
+                          };
+                        }"""
+                    )
+                    for key in ("pill", "spark", "drag"):
+                        assert abs(inpage_after[key]["left"] - inpage_before[key]["left"]) <= 0.5, (
+                            f"In-page {key} (quiet={qmode}) shifted X on hover: before={inpage_before[key]} after={inpage_after[key]}"
+                        )
+                        assert abs(inpage_after[key]["top"] - inpage_before[key]["top"]) <= 0.5, (
+                            f"In-page {key} (quiet={qmode}) shifted Y on hover: before={inpage_before[key]} after={inpage_after[key]}"
+                        )
+                    assert inpage_after["visibleStd"] == 0, f"Quiet Mode (quiet={qmode}) leaked std controls into capsule: {inpage_after}"
+                    assert inpage_after["visibleHover"] == 2, f"Expected Power + Hide hover controls (2), got: {inpage_after}"
+                dash.locator("#appearance-quiet-mode").evaluate(
+                    "el => { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }"
+                )
+                page.wait_for_timeout(200)
 
                 # Click 1-click Fix Typo button
                 page.evaluate(
