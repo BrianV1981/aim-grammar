@@ -5,6 +5,7 @@ import { binary } from 'harper.js/binary';
 import {
   AimLinter,
   buildAnonymousTypoContribution,
+  compareSemver,
   computeBulkFix,
   DEFAULT_SETTINGS,
   detectTextLanguage,
@@ -130,5 +131,14 @@ describe('v1.9.7 External QA Regressions (#100, #102, #104, #105)', () => {
       { typo: 'shoudl', fix: 'should', count: 1 },
       { typo: 'teh', fix: 'the', count: 1 },
     ]);
+  });
+
+  it('#108: compareSemver accurately compares version strings with or without v prefix', () => {
+    expect(compareSemver('1.9.8', '1.9.7')).toBe(1);
+    expect(compareSemver('v1.10.0', '1.9.9')).toBe(1);
+    expect(compareSemver('v2.0.0', 'v1.99.99')).toBe(1);
+    expect(compareSemver('v1.9.7', '1.9.7')).toBe(0);
+    expect(compareSemver('1.9.6', 'v1.9.7')).toBe(-1);
+    expect(compareSemver('v1.9.7-beta.1', '1.9.7')).toBe(0);
   });
 });

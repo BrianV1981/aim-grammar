@@ -107,7 +107,8 @@ export type ExtensionRequest =
   | { type: 'GET_PRIVACY_AUDIT' }
   | { type: 'CLEAR_PRIVACY_AUDIT' }
   | { type: 'GET_EXAM_RECEIPT' }
-  | { type: 'RESET_EXAM_SESSION' };
+  | { type: 'RESET_EXAM_SESSION' }
+  | { type: 'CHECK_FOR_UPDATES' };
 
 export type TabCommandMessage =
   | { type: 'CMD_FIX_ALL_SPELLING' }
@@ -194,6 +195,16 @@ export interface ExtensionResponseMap {
   CLEAR_PRIVACY_AUDIT: { audit: PrivacyAuditState };
   GET_EXAM_RECEIPT: { receipt: HumanAuthorshipReceipt; markdown: string };
   RESET_EXAM_SESSION: { session: ExamSafeSessionLog };
+  CHECK_FOR_UPDATES: {
+    currentVersion: string;
+    latestVersion: string;
+    updateAvailable: boolean;
+    releaseUrl: string;
+    checkedAt: number;
+    publishedAt?: string;
+    offlineBlocked?: boolean;
+    message: string;
+  };
 }
 
 export type MessageEnvelope<T> = { ok: true; data: T } | { ok: false; error: string };

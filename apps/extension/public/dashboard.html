@@ -1135,6 +1135,10 @@
           <span class="pulse-led"></span>
           <span id="dashboard-version">v0.3.1</span>
         </span>
+        <button class="subbar-util-btn" id="btn-header-check-updates" title="Manually check GitHub Releases for a newer version (0 B automatic)">
+          <svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <span>UPDATES</span>
+        </button>
         <button class="subbar-util-btn" id="btn-import-json" title="Import settings &amp; ledger JSON backup">
           <svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           <span>IMPORT</span>
@@ -2220,6 +2224,35 @@
                 </div>
               </div>
               <div id="issue-reports-list" style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;"></div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="softwareUpdates">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>SOFTWARE UPDATES (MANUAL · 0 B AUTOMATIC)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="AIM Grammar NEVER phones home in the background. Click 'Check for Updates' to make a single opt-in request to GitHub Releases (api.github.com) and see if a newer version is available. Hard-blocked when Offline-Only Mode is ON, and logged in your Privacy Firewall.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 3px;">
+                    Store installs (Chrome Web Store / Edge / Firefox AMO) update automatically. Unpacked / sideloaded installs can check GitHub Releases on demand here (zero background pings).
+                  </div>
+                </div>
+                <span class="pill sky" id="update-version-pill">MANUAL</span>
+              </div>
+              <div class="row" style="justify-content: flex-start; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="neon-cta-btn" id="btn-check-updates">CHECK FOR UPDATES</button>
+                <a
+                  href="https://github.com/BrianV1981/aim-grammar/releases"
+                  target="_blank"
+                  rel="noreferrer"
+                  class="subbar-util-btn"
+                  id="link-github-releases"
+                  style="text-decoration: none; display: inline-flex; align-items: center;"
+                >
+                  OPEN GITHUB RELEASES
+                </a>
+              </div>
+              <div id="update-check-status" class="status-banner"></div>
             </div>
 
             <div class="settings-group-card" data-setting-card="ignoredRules">

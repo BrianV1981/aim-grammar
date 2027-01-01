@@ -164,4 +164,27 @@ describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs 
     expect(notes).toContain('Alt+Shift+G');
     expect(notes).toContain('sha256sum -c SHA256SUMS.txt');
   });
+
+  it('#108: ships manual opt-in Check for Updates UI, admin-only gating, Offline-Only block, and zero upfront api.github.com permission', () => {
+    const manifest = JSON.parse(
+      readFileSync(resolve(repoRoot, 'apps/extension/public/manifest.json'), 'utf8'),
+    ) as { host_permissions?: string[] };
+    expect(manifest.host_permissions ?? []).not.toContain('https://api.github.com/*');
+
+    const html = readFileSync(resolve(repoRoot, 'apps/extension/public/dashboard.html'), 'utf8');
+    const dashTs = readFileSync(resolve(repoRoot, 'apps/extension/src/dashboard/index.ts'), 'utf8');
+    const bgTs = readFileSync(resolve(repoRoot, 'apps/extension/src/background/index.ts'), 'utf8');
+
+    expect(html).toContain('data-setting-card="softwareUpdates"');
+    expect(html).toContain('id="btn-check-updates"');
+    expect(html).toContain('id="btn-header-check-updates"');
+    expect(html).toContain('0 B AUTOMATIC');
+    expect(dashTs).toContain("type: 'CHECK_FOR_UPDATES'");
+    expect(dashTs).toContain("ensureCustomOriginPermission('https://api.github.com/')");
+
+    expect(bgTs).toContain("'CHECK_FOR_UPDATES'");
+    expect(bgTs).toContain("case 'CHECK_FOR_UPDATES':");
+    expect(bgTs).toContain("action: 'update_check'");
+    expect(bgTs).toContain('offlineBlocked: true');
+  });
 });

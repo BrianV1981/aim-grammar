@@ -833,6 +833,31 @@ export interface PortableUserBackup {
   ledger: MistakeLedger;
 }
 
+export const GITHUB_RELEASES_PAGE = 'https://github.com/BrianV1981/aim-grammar/releases';
+export const GITHUB_LATEST_RELEASE_API =
+  'https://api.github.com/repos/BrianV1981/aim-grammar/releases/latest';
+
+/**
+ * Compares two semantic version strings (e.g. "v1.10.0" vs "1.9.7").
+ * Returns 1 if a > b, -1 if a < b, 0 if equal.
+ */
+export function compareSemver(a: string, b: string): number {
+  const parse = (raw: string): [number, number, number] => {
+    const clean = raw.trim().replace(/^v/i, '').split('-')[0] ?? '';
+    const parts = clean.split('.').map((p) => {
+      const n = Number.parseInt(p, 10);
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    });
+    return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0];
+  };
+  const [aMaj, aMin, aPat] = parse(a);
+  const [bMaj, bMin, bPat] = parse(b);
+  if (aMaj !== bMaj) return aMaj > bMaj ? 1 : -1;
+  if (aMin !== bMin) return aMin > bMin ? 1 : -1;
+  if (aPat !== bPat) return aPat > bPat ? 1 : -1;
+  return 0;
+}
+
 /**
  * Exports settings & mistake ledger as portable JSON (redacting API keys by default).
  */

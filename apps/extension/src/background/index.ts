@@ -1,8 +1,11 @@
 import {
   AimAIClient,
   AimLinter,
+  GITHUB_LATEST_RELEASE_API,
+  GITHUB_RELEASES_PAGE,
   SystemOneDecisionClient,
   buildHumanAuthorshipReceipt,
+  compareSemver,
   composeStagedBulkFix,
   computeBulkFix,
   createEmptyLedger,
@@ -172,6 +175,7 @@ export const ADMIN_ONLY_REQUEST_TYPES = new Set<ExtensionRequest['type']>([
   'RESET_EXAM_SESSION',
   'DELETE_ISSUE_REPORT',
   'CLEAR_ISSUE_REPORTS',
+  'CHECK_FOR_UPDATES',
 ]);
 
 export function isPrivilegedExtensionSender(
@@ -1646,6 +1650,70 @@ export async function handleExtensionRequest(
     case 'RESET_EXAM_SESSION': {
       const session = await withStorageLock(() => resetExamSession());
       return { session };
+    }
+
+    case 'CHECK_FOR_UPDATES': {
+      const settings = await loadSettings();
+      const currentVersion =
+        (typeof chrome !== 'undefined' ? chrome.runtime?.getManifest?.()?.version : undefined) ||
+        '0.0.0';
+      const checkedAt = Date.now();
+
+      if (settings.offlineOnly) {
+        return {
+          currentVersion,
+          latestVersion: currentVersion,
+          updateAvailable: false,
+          releaseUrl: GITHUB_RELEASES_PAGE,
+          checkedAt,
+          offlineBlocked: true,
+          message:
+            'Blocked by Offline-Only Privacy Kill Switch (0 B sent). Turn Offline-Only OFF temporarily to check GitHub Releases, or open Releases manually.',
+        };
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10_000);
+      try {
+        await recordPrivacyAuditEvent({
+          urlOrHost: GITHUB_LATEST_RELEASE_API,
+          action: 'update_check',
+          bytesSent: utf8ByteLength(GITHUB_LATEST_RELEASE_API),
+          summary: 'Manual GitHub Releases version check (0 user data sent)',
+        });
+        const res = await fetch(GITHUB_LATEST_RELEASE_API, {
+          headers: { Accept: 'application/vnd.github+json' },
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          throw new Error(`GitHub Releases check returned HTTP ${res.status}`);
+        }
+        const data = (await res.json()) as {
+          tag_name?: string;
+          html_url?: string;
+          published_at?: string;
+        };
+        const latestVersion = String(data.tag_name || currentVersion).trim().replace(/^v/i, '');
+        const safeReleaseUrl =
+          typeof data.html_url === 'string' &&
+          data.html_url.startsWith('https://github.com/BrianV1981/aim-grammar/releases')
+            ? data.html_url
+            : GITHUB_RELEASES_PAGE;
+        const updateAvailable = compareSemver(latestVersion, currentVersion) > 0;
+        return {
+          currentVersion,
+          latestVersion,
+          updateAvailable,
+          releaseUrl: safeReleaseUrl,
+          checkedAt,
+          publishedAt: typeof data.published_at === 'string' ? data.published_at : undefined,
+          message: updateAvailable
+            ? `Update available: v${latestVersion} (you are running v${currentVersion}).`
+            : `You are up to date (v${currentVersion}).`,
+        };
+      } finally {
+        clearTimeout(timeout);
+      }
     }
   }
 }

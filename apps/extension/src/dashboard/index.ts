@@ -193,6 +193,12 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     keywords: 'site controls blocklist allowlist domain pause disable website',
   },
   {
+    id: 'softwareUpdates',
+    tab: 'prefs',
+    title: 'Software Updates (Manual Check for Updates)',
+    keywords: 'update updates check version release latest github reload upgrade',
+  },
+  {
     id: 'ignoredRules',
     tab: 'prefs',
     title: 'Ignored Grammar Rules',
@@ -2945,6 +2951,99 @@ async function init(): Promise<void> {
     } catch {
       // ignore
     }
+  });
+
+  // Manual opt-in Check for Updates (never runs automatically; respects Offline-Only Mode) (#108)
+  const runManualUpdateCheck = async () => {
+    const statusBox = document.getElementById('update-check-status') as HTMLDivElement | null;
+    const pill = document.getElementById('update-version-pill') as HTMLSpanElement | null;
+    const btn = document.getElementById('btn-check-updates') as HTMLButtonElement | null;
+    if (!statusBox) return;
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'CHECKING…';
+    }
+    statusBox.className = 'status-banner ok';
+    statusBox.textContent = 'Checking GitHub Releases…';
+
+    try {
+      if (!stateSettings?.offlineOnly) {
+        await ensureCustomOriginPermission('https://api.github.com/');
+      }
+      const res = await sendRuntimeMessage({ type: 'CHECK_FOR_UPDATES' });
+      statusBox.replaceChildren();
+
+      if (res.offlineBlocked) {
+        statusBox.className = 'status-banner err';
+        statusBox.appendChild(document.createTextNode(`${res.message} `));
+        if (pill) {
+          pill.className = 'pill amber';
+          pill.textContent = 'OFFLINE-ONLY';
+        }
+        showStickyToast('BLOCKED BY OFFLINE-ONLY (0 B)');
+        return;
+      }
+
+      statusBox.className = 'status-banner ok';
+      statusBox.appendChild(document.createTextNode(res.message));
+
+      if (res.updateAvailable) {
+        if (pill) {
+          pill.className = 'pill amber';
+          pill.textContent = `v${res.latestVersion} AVAILABLE`;
+        }
+        const link = document.createElement('a');
+        link.href = res.releaseUrl;
+        link.target = '_blank';
+        link.rel = 'noreferrer';
+        link.textContent = ` Download v${res.latestVersion} →`;
+        link.style.color = 'var(--accent)';
+        link.style.fontWeight = '700';
+        link.style.marginLeft = '6px';
+        statusBox.appendChild(link);
+
+        const hint = document.createElement('div');
+        hint.className = 'muted';
+        hint.style.marginTop = '4px';
+        hint.textContent =
+          'Unpacked Chrome/Brave/Edge install: unzip over your existing folder and click ↻ Reload in chrome://extensions.';
+        statusBox.appendChild(hint);
+        showStickyToast(`UPDATE v${res.latestVersion} AVAILABLE`);
+      } else {
+        if (pill) {
+          pill.className = 'pill emerald';
+          pill.textContent = `UP TO DATE · v${res.currentVersion}`;
+        }
+        showStickyToast('UP TO DATE ✓');
+      }
+
+      const auditRes = await sendRuntimeMessage({ type: 'GET_PRIVACY_AUDIT' });
+      renderPrivacyAudit(auditRes.audit);
+    } catch (err) {
+      statusBox.className = 'status-banner err';
+      statusBox.textContent = err instanceof Error ? err.message : 'Update check failed.';
+      if (pill) {
+        pill.className = 'pill amber';
+        pill.textContent = 'CHECK FAILED';
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'CHECK FOR UPDATES';
+      }
+    }
+  };
+
+  document.getElementById('btn-check-updates')?.addEventListener('click', () => {
+    void runManualUpdateCheck();
+  });
+  document.getElementById('btn-header-check-updates')?.addEventListener('click', () => {
+    activateTab('prefs');
+    history.replaceState(null, '', '#prefs');
+    const card = document.querySelector<HTMLElement>('[data-setting-card="softwareUpdates"]');
+    card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    void runManualUpdateCheck();
   });
 
   // Export JSON backup (API key redacted; deferred revokeObjectURL)
