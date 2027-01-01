@@ -1,0 +1,156 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { binary } from 'harper.js/binary';
+import {
+  AimLinter,
+  computeBulkFix,
+  DEFAULT_SETTINGS,
+  detectTextLanguage,
+} from '../src/index.js';
+
+describe('v1.9.8 Architectural Precision Overhaul (#111, #112, #113, #114)', () => {
+  let linter: AimLinter;
+  const defaultOpts = {
+    enabledLexiconPacks: DEFAULT_SETTINGS.enabledLexiconPacks,
+    personalDictionary: DEFAULT_SETTINGS.personalDictionary,
+    disabledRules: DEFAULT_SETTINGS.disabledRules,
+    syntaxMasking: DEFAULT_SETTINGS.syntaxMasking,
+  };
+
+  beforeAll(async () => {
+    linter = new AimLinter({ binary, dialect: 'American' });
+    await linter.setup();
+  });
+
+  afterAll(async () => {
+    await linter.dispose();
+  });
+
+  it('#111: Fix Safe Do-No-Harm gate, Unicode proper-noun/title shield, and narrow grammar allowlist preserve valid names, medical/legal terms, and grammar', async () => {
+    const unchangedCases = [
+      'Amir came over for dinner last night.',
+      'Mei and I are going to the beach tomorrow.',
+      'Pax and I are going to the beach tomorrow.',
+      'Sumi came over for dinner last night.',
+      'Deland is a nice place to live.',
+      'We visited Maitland last summer.',
+      'van der Berg signed the contract this morning.',
+      'Mr. Eze spoke with Dr. Ueda and Hi Orla.',
+      'André walked across the Howard Frankland Bridge.',
+      'To whom it may concern, please review the packet.',
+      'Acme Inc. held an HOA meeting yesterday.',
+      'The patient is afebrile and takes lisinopril, albuterol, and sertraline.',
+      'Order an echocardiogram and watch for nausea or emesis.',
+      'Refer to gastroenterology and endocrinology.',
+      'Use sodium hypochlorite on the exterior masonry.',
+      'The grantor conveyed title to the grantee and the claim is barred by laches.',
+      "I'ma call him later.",
+      "What're you doing tonight?",
+      "'Tis the season for giving.",
+      'I updated aim-joshua and aim-memory.',
+    ];
+
+    for (const input of unchangedCases) {
+      const issues = await linter.lint(input, defaultOpts);
+      const fixed = computeBulkFix(input, issues, 'safe').fixedText;
+      expect(fixed, `Unexpected Fix Safe mutation on: ${input}`).toBe(input);
+    }
+  });
+
+  it('#112: Expanded technical & structured-data masking preserves UUIDs, hashes, IDs, paths, code/HTML, dotted identifiers, and abbreviations', async () => {
+    const unchangedCases = [
+      'Track request 550e8400-e29b-41d4-a716-446655440000 and commit 21f49ea.',
+      'Board flight DL123 in FY2026 and take 5mL q6h.',
+      'Export PATH=$PATH:/usr/local/bin and edit ~/.bashrc or ~/Documents/notes.txt.',
+      'Open .gitignore and unpack archive.tar.gz or report.docx.',
+      'Use .\\scripts\\run.bat and \\\\fileserver\\share\\notes.txt.',
+      'Visit www.example.org/teh-page or bit.ly/abc123 or mailto:test@example.com.',
+      'Use &nbsp; inside <code>teh value</code> and <!-- teh comment -->.',
+      'Write H<sub>2</sub>O and E = mc<sup>2</sup>.',
+      'Call os.path.join and foo.bar() with *args, stderr, stdin, argc, scanf, sizeof, and instanceof.',
+      'Parse {"name": "teh", "count": 3} with %s and ${user} and {{env}}.',
+      'Run npm run build:firefox with pandas and zsh.',
+      'Cite 42 U.S.C., A.D. 476, P.O. Box 12, Sen. Garcia, Est. 1998, and J. R. R. Tolkien.',
+      'Meet me at 5th Ave. near the library; the drive takes approx. five minutes.',
+      'Cf. the earlier report. Ibid. refers to the same source.',
+      'Dot your i\'s and cross your t\'s. She got all A\'s on her report card.',
+      '| Name | Value | Other |',
+      'This has two trailing spaces  ',
+    ];
+
+    for (const input of unchangedCases) {
+      const issues = await linter.lint(input, defaultOpts);
+      const fixed = computeBulkFix(input, issues, 'safe').fixedText;
+      expect(fixed, `Unexpected technical corruption on: ${input}`).toBe(input);
+    }
+  });
+
+  it('#113: Preserves diacritic loanwords, embedded foreign/Latin phrases, British variants, everyday slang, and full foreign sentences', async () => {
+    const unchangedCases = [
+      'We ordered crème brûlée, à la carte, au gratin, and hors d\'oeuvres.',
+      'My fiancée enjoys papier-mâché and a quiet tête-à-tête.',
+      'The contract includes force majeure, lis pendens, in personam, and in rem clauses.',
+      'The judge ruled pendente lite, ex parte, per curiam, and cited obiter dictum.',
+      'She argued respondeat superior, ultra vires, and graduated magna cum laude.',
+      'Carpe diem, nota bene, ipso facto, persona non grata, terra firma, and fait accompli.',
+      'Laissez-faire economics has a certain joie de vivre and dolce far niente.',
+      'Grazie mille, buon provecho, tutto bene, eh bien, muy bien, and no problemo.',
+      'Mi casa es su casa. Veni, vidi, vici. Memento mori. Tempus fugit.',
+      'E. coli contaminated the sample.',
+      'I want to apologise for being late, summarise the report, and prioritise this task.',
+      'She spelt her name correctly and I dreamt about the harbour near the kerb.',
+      'The sceptic questioned the pretence over Wi-Fi.',
+      'oof woah eww b4 we go ppl r weird gg wp',
+      'im gonna head out, rlly good, obvi not, probs fine, aight bet, jk lol',
+      'we\'re chillin, just vibin, goin home now, nothin much',
+      'Ayer fuimos al mercado con mis amigos.',
+      'Mi hermana trabaja en un hospital.',
+      'Wir fahren morgen nach Berlin.',
+      'Meine Eltern wohnen in einem kleinen Dorf.',
+      'Nous allons au cinéma ce soir.',
+    ];
+
+    for (const input of unchangedCases) {
+      const issues = await linter.lint(input, defaultOpts);
+      const fixed = computeBulkFix(input, issues, 'safe').fixedText;
+      expect(fixed, `Unexpected multilingual/variant/slang corruption on: ${input}`).toBe(input);
+    }
+
+    expect(detectTextLanguage('Ayer fuimos al mercado con mis amigos.')).toBe('es');
+    expect(detectTextLanguage('Mi hermana trabaja en un hospital.')).toBe('es');
+    expect(detectTextLanguage('Wir fahren morgen nach Berlin.')).toBe('de');
+    expect(detectTextLanguage('Meine Eltern wohnen in einem kleinen Dorf.')).toBe('de');
+  });
+
+  it('#114: Fixes real English typos, homophones, agreement errors, and merged phrases without collateral name rewrites', async () => {
+    const fixCases: Array<[string, string]> = [
+      ['My collegue bought fourty potatos and strawberrys.', 'My colleague bought forty potatoes and strawberries.'],
+      ['I bit my tounge accidently and fell foward.', 'I bit my tongue accidentally and fell forward.'],
+      ['The moniter flickerd and she cryed.', 'The monitor flickered and she cried.'],
+      ['The dog chaised the cat off the mattt.', 'The dog chased the cat off the mat.'],
+      ['Please rember wich one we are greatfull for.', 'Please remember which one we are grateful for.'],
+      ['There is a a problem overthere, thanks verymuch.', 'There is a problem over there, thanks very much.'],
+      ['She use to live here and we had to much food.', 'She used to live here and we had too much food.'],
+      ['I went too the store yesterday.', 'I went to the store yesterday.'],
+      ['She is taller then her brother.', 'She is taller than her brother.'],
+      ['He is loosing the game.', 'He is losing the game.'],
+      ['She dont like spicy food.', "She doesn't like spicy food."],
+      ["I don't no the answer. I no that guy from school.", "I don't know the answer. I know that guy from school."],
+      ['Can you here me now? Come hear right now.', 'Can you hear me now? Come here right now.'],
+      ['There coming to dinner tonight.', "They're coming to dinner tonight."],
+      ['They is coming over later.', 'They are coming over later.'],
+      ["The dog wagged it's tail. They put on they're coats.", 'The dog wagged its tail. They put on their coats.'],
+      ["He didn't went to school.", "He didn't go to school."],
+      ['The meeting is on Firday and Tueday in Octber, and we speak Enlish.', 'The meeting is on Friday and Tuesday in October, and we speak English.'],
+      ['It will probly rain, that is definetly extreamly weird.', 'It will probably rain, that is definitely extremely weird.'],
+      ['He felt embaressed when the maintainance crew arrived.', 'He felt embarrassed when the maintenance crew arrived.'],
+      ['Unfortunatly, accomodations in Flordia are full. Whre are my keys?', 'Unfortunately, accommodations in Florida are full. Where are my keys?'],
+      ['Jaxon said he would definately come.', 'Jaxon said he would definitely come.'],
+    ];
+
+    for (const [input, expected] of fixCases) {
+      const issues = await linter.lint(input, defaultOpts);
+      const fixed = computeBulkFix(input, issues, 'safe').fixedText;
+      expect(fixed, `Failed real-typo fix for: ${input}`).toBe(expected);
+    }
+  });
+});

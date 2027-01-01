@@ -28,6 +28,7 @@ import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
 import { detectTextLanguage } from './multilingual.js';
 import { runCodeSwitchingShield } from './registerShield.js';
 import {
+  CURATED_THUMB_TYPO_TARGETS,
   extractContextWindow,
   keyboardWeightedDistance,
   rerankSpellingSuggestions,
@@ -49,35 +50,36 @@ import type {
 const SAFE_BULK_FIX_KINDS = new Set([
   'Spelling',
   'Typo',
-  'Capitalization',
-  'Repetition',
-  'Formatting',
-  'Agreement',
-  'BoundaryError',
-  'Grammar',
 ]);
 
 const SAFE_BULK_FIX_RULES = new Set([
   'SpellCheck',
+  'The',
   'AnA',
   'RepeatedWords',
   'SentenceCapitalization',
   'CapitalizePersonalPronouns',
+  'OrthographicConsistency',
   'WrongApostrophe',
   'Spaces',
   'CommaFixes',
   'CorrectNumberSuffix',
   'UnclosedQuotes',
-  'MissingTo',
   'InflectedVerbAfterTo',
   'AdjectiveDoubleDegree',
   'ModalBeAdjective',
   'OneOfTheSingular',
-  'NominalWants',
   'LongTimeAgo',
   'FewUnitsOfTimeAgo',
   'ArriveTo',
   'CompoundNouns',
+  'PronounVerbAgreement',
+  'PronounInflectionBe',
+  'ItsPossessive',
+  'TheyreToTheir',
+  'DidPast',
+  'SplitWords',
+  'InThe',
   'Someone',
   'Everyone',
   'Everybody',
@@ -96,6 +98,22 @@ const STYLISTIC_CHURN_HOLD_RULES = new Set([
   'NumericRangeEnDash',
   'UseEllipsisCharacter',
   'NoFrenchSpaces',
+  'AndIn',
+]);
+
+// Calendar days, months, and major languages — exempt from Proper-Noun SpellCheck hold (#111/#114)
+// so typos like "Firday"->"Friday", "Tueday"->"Tuesday", "Octber"->"October", "Enlish"->"English" still fix.
+const CALENDAR_AND_LANGUAGE_WORDS = new Set([
+  'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+  'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august',
+  'september', 'october', 'november', 'december',
+  'english', 'spanish', 'french', 'german', 'italian', 'portuguese',
+  'chinese', 'japanese', 'korean', 'russian', 'arabic', 'hindi',
+]);
+
+// European nobiliary surname particles (e.g. "van der Berg", "de la Cruz", "von Neumann")
+const SURNAME_PARTICLES = new Set([
+  'van', 'von', 'der', 'den', 'de', 'del', 'della', 'di', 'da', 'dos', 'das', 'du', 'des', 'la', 'le', 'ter', 'ten',
 ]);
 
 // Formal sentence-initial discourse markers allowed for 1-click comma insertion ("However," / "Therefore,"),
@@ -111,23 +129,103 @@ const SAFE_SENTENCE_INITIAL_DISCOURSE_MARKERS = new Set([
 export const MOBILE_EVERYDAY_SAFELIST = new Set([
   'mins', 'min', 'hrs', 'secs', 'wks', 'wk', 'yrs', 'yr', 'sqft',
   'pavers', 'infrastructures', 'likeability',
-  'venmo', 'zelle', 'cashapp', 'paypal',
+  'venmo', 'zelle', 'cashapp', 'paypal', 'etsy', 'publix',
   'u', 'ur', 'rn', 'imma', 'idk', 'btw', 'thx', 'lmk', 'pls', 'plz',
   'bday', 'tmrw', 'prolly', 'msg', 'msgs', 'pic', 'pics', 'tho', 'cuz',
   'tbh', 'imo', 'imho', 'fyi', 'asap', 'brb', 'omg', 'smh', 'nvm', 'np',
   'ty', 'yw', 'dm', 'dms', 'afaik', 'irl', 'kbd', 'convo', 'convos', 'fav', 'fave',
+  // #113 expanded everyday casual / slang / common interjections
+  'gtg', 'omw', 'iirc', 'fwiw', 'nxt', 'tysm', 'wanna', 'gonna', 'gotta', 'kinda', 'sorta',
+  'yall', 'fr', 'ngl', 'hola', 'aloha', 'bonjour', 'merci', 'gracias', 'danke', 'ciao',
+  'oof', 'woah', 'eww', 'b4', 'ppl', 'rlly', 'obvi', 'luv', 'aight', 'ikr', 'jk', 'probs', 'wut',
+  "i'ma", 'ima', "'tis", "'twas", 'tis', 'twas', "what're", "where're", "who're", "how're",
+  'chillin', 'vibin', 'goin', 'nothin', 'somethin', 'doin', 'tryin', 'comin', 'lookin', 'feelin',
+  'hangin', 'talkin', 'walkin', 'workin', 'runnin', 'playin', 'stayin', 'gettin', 'makin', 'takin', 'thinkin',
+  'gg', 'wp', 'nerf', 'cashtag',
+  // #113 everyday medical, legal, food & trades terms that Harper mangles into unrelated words
+  'hypochlorite', 'afebrile', 'lisinopril', 'albuterol', 'sertraline', 'metformin',
+  'echocardiogram', 'emesis', 'gastroenterology', 'endocrinology', 'coli',
+  'indemnitee', 'indemnitor', 'certiorari', 'grantor', 'grantee', 'laches',
+  'pollo', 'pescado', 'carne',
 ]);
 
-// Cross-dialect standard spellings that must never be mangled into unrelated words (#105)
-export const UNIVERSAL_VARIANT_SAFELIST = new Set(['grey']);
+// Cross-dialect British/Commonwealth spellings that must never be mangled into unrelated words (#105, #113)
+export const UNIVERSAL_VARIANT_SAFELIST = new Set([
+  'grey', 'kerb', 'kerbs', 'pretence', 'pretences', 'sceptic', 'sceptics', 'sceptical', 'scepticism',
+  'tyre', 'tyres', 'draught', 'draughts', 'plough', 'ploughs', 'mould', 'moulds', 'moult',
+  'pyjamas', 'artefact', 'artefacts', 'storey', 'storeys', 'programme', 'programmes',
+  'cheque', 'cheques', 'gaol', 'aluminium', 'manoeuvre', 'manoeuvres', 'oesophagus',
+  'oestrogen', 'paediatric', 'paediatrics', 'anaemia', 'anaesthesia', 'diarrhoea', 'foetus',
+  'leukaemia', 'orthopaedic', 'sulphur', 'woollen', 'jewellery', 'counsellor', 'marvellous',
+  'skilful', 'wilful', 'enrol', 'enrolment', 'fulfil', 'fulfilment', 'instil', 'distil',
+  'analyse', 'paralyse', 'catalyse', 'dialyse', 'cosy', 'dozy', 'whisky', 'yoghourt',
+  'omelette', 'catalogue', 'dialogue', 'monologue', 'prologue', 'epilogue', 'analogue',
+  'harbour', 'harbours', 'harboured', 'spelt', 'dreamt', 'learnt', 'burnt', 'leapt', 'knelt', 'smelt', 'spoilt',
+  'apologise', 'apologised', 'apologising', 'summarise', 'summarised', 'summarising',
+  'prioritise', 'prioritised', 'prioritising', 'organise', 'organised', 'organising',
+  'realise', 'realised', 'realising', 'recognise', 'recognised', 'recognising',
+  'emphasise', 'emphasised', 'emphasising', 'criticise', 'criticised', 'criticising',
+  'optimise', 'optimised', 'optimising', 'customise', 'customised', 'customising',
+  'standardise', 'modernise', 'specialise', 'stabilise', 'memorise', 'categorise',
+  'authorise', 'minimise', 'maximise', 'utilise', 'finalise', 'normalise', 'visualise',
+]);
+
+const PROTECTED_EMBEDDED_PHRASES_RE = new RegExp(
+  '(?:(?<![\\p{L}\\p{N}_]))(?:' +
+    [
+      'force majeure', 'lis pendens', 'in personam', 'in rem',
+      'pendente lite', 'ex parte', 'per curiam', 'obiter dictum',
+      'respondeat superior', 'ultra vires', 'e\\.\\s*coli',
+      'magna cum laude', 'summa cum laude', 'cum laude', 'carpe diem',
+      'bona fide', 'pro bono', 'quid pro quo', 'status quo',
+      'de facto', 'de jure', 'prima facie', 'res ipsa loquitur', 'res ipsa',
+      'habeas corpus', 'stare decisis', 'amicus curiae', 'mens rea', 'actus reus',
+      'pro se', 'nolo contendere', 'voir dire', 'subpoena duces tecum',
+      'caveat emptor', 'modus operandi', 'ad hoc', 'ad hominem',
+      'a priori', 'a posteriori', 'per se', 'inter alia', 'mutatis mutandis',
+      'et al', 'nota bene', 'ipso facto', 'persona non grata', 'terra firma',
+      'memento mori', 'tempus fugit', 'veni,\\s*vidi,\\s*vici', 'fait accompli',
+      'laissez-faire', 'joie de vivre', 'à la carte', 'a la carte', 'au gratin',
+      'au pair', "hors d'oeuvres", "hors d'oeuvre", 'papier-mâché', 'papier-mache',
+      'eh bien', 'mi casa es su casa', 'muy bien', 'no problemo', 'buen provecho',
+      'grazie mille', 'dolce far niente', 'tutto bene',
+      'guten morgen', 'guten tag', 'auf wiedersehen', 'danke schön',
+      'buenos dias', 'buenos días', 'buenas noches', 'hasta la vista', 'hasta luego',
+      'por favor', 'muchas gracias', 'de nada', "c'est la vie", 'faux pas',
+      'je ne sais quoi', 'bon appétit', 'bon appetit', 'bon voyage', 'au revoir',
+      "s'il vous plaît", 'tête-à-tête', 'crème brûlée', 'déjà vu', 'deja vu',
+      "raison d'être", 'savoir faire', 'dolce vita', 'al dente', 'ciao bella',
+      'arrivederci', 'sayonara', 'konnichiwa', 'arigato', 'namaste', 'shalom',
+      'mazel tov', 'salam alaikum', 'inshallah', 'mahalo', 'schadenfreude',
+      'zeitgeist', 'wanderlust', 'doppelgänger', 'wi-fi',
+    ].join('|') +
+    ')(?![\\p{L}\\p{N}_])',
+  'giu',
+);
+
+function collectProtectedPhraseRanges(text: string): TextSpan[] {
+  const ranges: TextSpan[] = [];
+  PROTECTED_EMBEDDED_PHRASES_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = PROTECTED_EMBEDDED_PHRASES_RE.exec(text)) !== null) {
+    ranges.push({ start: m.index, end: m.index + m[0].length });
+  }
+  return ranges;
+}
+
+const LATIN_DIACRITIC_RE = /[àâäçéèêëîïôöùûüÿñáíóúýæœß]/i;
+const ABBREV_BEFORE_CAP_RE =
+  /\b(?:Inc|Jr|Sr|St|Ave|Blvd|Rd|Ln|Ct|Pl|Sq|Apt|Ste|Bldg|Mr|Mrs|Ms|Dr|Prof|Rev|Sen|Rep|Gov|Gen|Col|Capt|Lt|Sgt|Hon|Ltd|Corp|Co|Bros|No|Vol|Ch|Sec|Fig|Eq|pp|ed|est|approx|ca|cf|ibid|op|cit|vs|v|etc|e\.g|i\.e|U\.S|U\.S\.C|A\.D|B\.C|P\.O|M\.D|Ph\.D|Dept|Govt|Assoc|Jan|Feb|Mar|Apr|Aug|Sept|Oct|Nov|Dec)\.\s+$/i;
+const HONORIFIC_OR_GREETING_BEFORE_RE =
+  /(?:\b(?:Mr|Mrs|Ms|Dr|Prof|Rev|Sen|Rep|Gov|Capt|Sgt|Lt|Gen|Col|Hon)\.\s+|\b(?:Hi|Hey|Hello|Dear)\s+)$/i;
 
 function isSmsShorthandR(text: string, span: TextSpan, trimmedLower: string): boolean {
   if (trimmedLower !== 'r') return false;
-  const before = text.slice(Math.max(0, span.start - 8), span.start);
-  const after = text.slice(span.end, Math.min(text.length, span.end + 8));
+  const before = text.slice(Math.max(0, span.start - 10), span.start);
+  const after = text.slice(span.end, Math.min(text.length, span.end + 12));
   return (
-    /\b(?:u|ur|ok|okay|pls|plz|thx|rn|idk|btw|omg|lol)\s+$/i.test(before) ||
-    /^\s+(?:u|ur|ok|okay|pls|plz|thx|rn|idk|btw|omg|lol)\b/i.test(after)
+    /\b(?:u|ur|ppl|we|they|yall|ok|okay|pls|plz|thx|rn|idk|btw|omg|lol)\s+$/i.test(before) ||
+    /^\s+(?:u|ur|ok|okay|pls|plz|thx|rn|idk|btw|omg|lol|weird|cool|good|here|there|ready|late|busy|awesome)\b/i.test(after)
   );
 }
 
@@ -171,7 +269,7 @@ function isWasmTrapError(err: unknown): boolean {
 const NON_ENGLISH_DIACRITIC_RE = /[àâäçéèêëîïôöùûüÿñ¿¡ß]/i;
 
 function isLikelyTitleCaseWord(problemText: string): boolean {
-  return /^[A-Z][a-z]{2,}(?:'s)?$/.test(problemText);
+  return /^\p{Lu}\p{Ll}{1,}(?:['’]s)?$/u.test(problemText);
 }
 
 function isLikelyMidSentenceProperNoun(text: string, span: TextSpan, problemText: string): boolean {
@@ -179,7 +277,9 @@ function isLikelyMidSentenceProperNoun(text: string, span: TextSpan, problemText
   const before = text.slice(Math.max(0, span.start - 40), span.start);
   const trimmedBefore = before.trimEnd();
   if (!trimmedBefore) return false;
-  // Sentence-initial or bullet/quote-initial words are NOT mid-sentence proper nouns
+  // Sentence-initial or bullet/quote-initial words are NOT mid-sentence proper nouns,
+  // EXCEPT after honorific abbreviations ("Mr. Ueda", "Dr. Eze")
+  if (HONORIFIC_OR_GREETING_BEFORE_RE.test(before)) return true;
   const lastChar = trimmedBefore[trimmedBefore.length - 1];
   if (/[.!?\n:;(\["'\u201c\u2018\-\u2014]/.test(lastChar)) return false;
   return true;
@@ -187,9 +287,12 @@ function isLikelyMidSentenceProperNoun(text: string, span: TextSpan, problemText
 
 export const TECH_ACRONYM_SAFELIST = new Set([
   'md', 'cli', 'ui', 'ux', 'api', 'apis', 'sdk', 'wasm', 'onnx', 'llm', 'llms',
-  'gpu', 'gpus', 'cpu', 'cpus', 'ts', 'js', 'tsx', 'jsx', 'json', 'yaml', 'yml',
+  'gpu', 'gpus', 'cpu', 'cpus', 'ts', 'js', 'tsx', 'jsx', 'json', 'jsonc', 'yaml', 'yml',
   'toml', 'html', 'css', 'repo', 'repos', 'cron', 'wsl', 'wsl2', 'tmux', 'oauth',
-  'mcp', 'mv3', 'gec', 'http', 'https', 'url', 'urls', 'npm', 'pnpm', 'git', 'ssh',
+  'mcp', 'mv3', 'gec', 'http', 'https', 'url', 'urls', 'npm', 'npx', 'pnpm', 'git', 'ssh',
+  'sudo', 'nginx', 'hotfix', 'hotfixes', 'wifi', 'pandas', 'zsh', 'bash',
+  'stderr', 'stdin', 'stdout', 'argc', 'argv', 'scanf', 'printf', 'sizeof',
+  'instanceof', 'typeof', 'nullptr', 'cashtag',
   'env', 'dev', 'prod', 'localhost', 'ollama', 'webgpu', 'ngrok', 'sso', 'lgtm',
   'byok', 'sow', 'sla', 'rewriter', 'rewriters', 'spellchecker', 'spellcheckers',
   'postmortem', 'postmortems', 'autodetection', 'unblinded', 'autosave',
@@ -834,6 +937,8 @@ export class AimLinter {
       return [];
     }
 
+    const protectedPhraseRanges = collectProtectedPhraseRanges(text);
+
     let organized: Record<string, Lint[]>;
     try {
       organized = await this.linter.organizedLints(safeMaskedText, {
@@ -871,6 +976,51 @@ export class AimLinter {
           const lintKind = lint.lint_kind();
           const category = mapLintKindToCategory(lintKind, ruleId);
 
+          // Guard #113: Never mangle protected embedded foreign/Latin phrases ("force majeure", "carpe diem", "Wi-Fi")
+          if (overlapsMaskedRange(span, protectedPhraseRanges)) {
+            continue;
+          }
+
+          // Guard #113: Never mangle dropped-g informal apostrophes ("doin'" -> "doing'"),
+          // lone possessive fragments ("A.I.M.'s" -> "'so"), single-letter plurals ("i's", "A's"),
+          // title abbreviations before capitalized names ("Sen. Garcia"), European surname particles
+          // ("van der Berg"), math/physics symbols before <sup>/<sub> ("mc<sup>2</sup>"),
+          // or hyphenated lowercase slugs ("aim-joshua" -> "aim-Joshua")
+          if (
+            category === 'spelling' &&
+            ((span.end < text.length &&
+              (text[span.end] === "'" || text[span.end] === '’') &&
+              /in$/i.test(trimmedLower) &&
+              trimmedLower.length >= 4) ||
+              (trimmedLower === 's' &&
+                span.start > 0 &&
+                (text[span.start - 1] === "'" || text[span.start - 1] === '’')) ||
+              /^[A-Za-z]['’]s$/.test(problemText.trim()) ||
+              (text[span.end] === '.' &&
+                /^(?:Sen|Rep|Gov|Rev|Col|Capt|Sgt|Lt|Gen|Hon|Est|Ave|Blvd|Approx|Cf|Ibid)$/i.test(
+                  problemText.trim(),
+                )) ||
+              (SURNAME_PARTICLES.has(trimmedLower) &&
+                /^\s+\p{Lu}/u.test(text.slice(span.end, span.end + 8))) ||
+              (problemText.trim().length <= 2 &&
+                /^<(?:sup|sub)\b/i.test(text.slice(span.end, span.end + 10))))
+          ) {
+            continue;
+          }
+
+          // Guard #112/#113: Preserve single-letter plurals ("t's", "i's", "A's") and math/physics symbols
+          // before <sup>/<sub> ("mc<sup>2</sup>") from OrthographicConsistency ("t's"->"T's", "mc"->"MC"),
+          // and preserve "Est." ("Est. 1998") from OrthographicConsistency -> "EST."
+          if (
+            ruleId === 'OrthographicConsistency' &&
+            ((problemText.trim() === 'Est' && text[span.end] === '.') ||
+              /^[A-Za-z]['’]s$/.test(problemText.trim()) ||
+              (problemText.trim().length <= 2 &&
+                /^<(?:sup|sub)\b/i.test(text.slice(span.end, span.end + 10))))
+          ) {
+            continue;
+          }
+
           if (
             category === 'spelling' &&
             (dictionaryLower.has(trimmedLower) ||
@@ -882,14 +1032,56 @@ export class AimLinter {
             continue;
           }
 
+          // Guard #112/#111: Skip false SentenceCapitalization after abbreviations ("Inc. held", "Jr. went")
+          // or directly after a dot with no whitespace ("os.path.join")
+          if (ruleId === 'SentenceCapitalization') {
+            const beforeCap = text.slice(Math.max(0, span.start - 18), span.start);
+            if (
+              ABBREV_BEFORE_CAP_RE.test(beforeCap) ||
+              (span.start > 0 && text[span.start - 1] === '.')
+            ) {
+              continue;
+            }
+          }
+
+          // Guard #114: Do not turn duplicate "a a" into "an a" (ContextDuplicateArticleA deletes the extra "a")
+          if (
+            ruleId === 'AnA' &&
+            trimmedLower === 'a' &&
+            /^\s+a\b/i.test(text.slice(span.end, span.end + 8))
+          ) {
+            continue;
+          }
+
+          // Guard #111: Preserve "an HOA" (H-O-A starts with vowel sound "aitch")
+          if (
+            ruleId === 'AnA' &&
+            trimmedLower === 'an' &&
+            /^\s+(?:HOA|HTML|HTTP|HTTPS|HR|HVAC|MRI|MBA|MFA|MS|ND|NFL|NHL|SQL|SSH|SSL|SSO|XML|XSS)\b/.test(
+              text.slice(span.end, span.end + 12),
+            )
+          ) {
+            continue;
+          }
+
           // Guard #105: Harper's NominalWants rewrites missing-apostrophe "wont" -> "want"/"wants"
           // ("They wont listen." -> "They want listen."). Suppress so ContextWontContraction heals -> "won't".
           if (ruleId === 'NominalWants' && trimmedLower === 'wont') {
             continue;
           }
 
-          // Guard #105: Preserve intentional tab characters (\t) and spaces before Markdown links/images (![ or [)
-          if (ruleId === 'Spaces' && problemText.includes('\t')) {
+          // Guard #105/#112: Preserve intentional tab characters (\t), Markdown table pipe padding
+          // ("| Name | Value |"), trailing Markdown hard-break double spaces ("  \n" or "  $"),
+          // and spaces before relative paths (".\scripts\run.bat")
+          if (
+            ruleId === 'Spaces' &&
+            (problemText.includes('\t') ||
+              text[span.end] === '|' ||
+              (span.start > 0 && text[span.start - 1] === '|') ||
+              text.slice(span.end, span.end + 2) === '.\\' ||
+              text.slice(span.end, span.end + 3) === '..\\' ||
+              (problemText === '  ' && (span.end === text.length || text[span.end] === '\n')))
+          ) {
             continue;
           }
 
@@ -980,6 +1172,29 @@ export class AimLinter {
           const isSpelling = category === 'spelling';
           const topReplacement = suggestions[0]?.replacementText ?? '';
 
+          // Guard #111: Do not capitalize lowercase segments inside hyphenated slugs ("aim-joshua" -> "aim-Joshua")
+          // or lowercase slang/chat tokens when the ONLY suggested change is capitalizing a lowercase word
+          if (
+            ruleId === 'SpellCheck' &&
+            problemText === trimmedLower &&
+            topReplacement.toLowerCase() === trimmedLower &&
+            ((span.start > 0 && text[span.start - 1] === '-') || text[span.end] === '-')
+          ) {
+            continue;
+          }
+          // Guard #113: Never allow SpellCheck to corrupt a British -ise/-ised/-ising verb into a plural noun (-ies)
+          if (
+            ruleId === 'SpellCheck' &&
+            /is(?:e|ed|ing)$/i.test(trimmedLower) &&
+            /ies$/i.test(topReplacement.trim())
+          ) {
+            continue;
+          }
+          // Guard #114: Suppress Harper's SplitWords on curated known typos ("greatfull"->"great full")
+          // so ContextCuratedGreatfull / SpellCheck heals them to the real target ("grateful").
+          if (ruleId === 'SplitWords' && Object.hasOwn(CURATED_THUMB_TYPO_TARGETS, trimmedLower)) {
+            continue;
+          }
           // Guard #105: Never delete the space directly before Markdown image/link syntax ("and ![img](...)")
           if (
             ruleId === 'Spaces' &&
@@ -1180,41 +1395,125 @@ export class AimLinter {
         const isOptionalHyphen =
           iss.problemText.includes('-') &&
           iss.problemText.replace(/-/g, '').toLowerCase() === topRep.toLowerCase();
-        // Proper-Noun Do-No-Harm Shield (#81, #105): hold Title-Case names, cities, and brands
-        // both mid-sentence ("Livesey"->"Livery", "Trish"->"Trash") and sentence-initial
-        // ("Ayrianna went home."->"Adriana", "Ayrianna's"->"Adriana's") out of 1-click bulk fix
-        // while preserving genuine 1-edit capitalized English word typos ("Budgeths"->"Budgets",
-        // "Shoudl"->"Should", "Teh"->"The").
+        // Proper-Noun & Diacritic Do-No-Harm Shield (#81, #105, #111, #113):
+        // Hold Title-Case names, cities, brands, honorific-preceded names ("Mr. Eze", "Hi Orla"),
+        // and accented loanwords ("fiancée", "crème brûlée", "André") out of 1-click bulk fix
+        // unless the lowercase word is an explicit curated English typo.
         const isMidProperNoun = isLikelyMidSentenceProperNoun(text, iss.span, iss.problemText);
         const isTitleCaseWord = isLikelyTitleCaseWord(iss.problemText);
+        const beforeToken = text.slice(Math.max(0, iss.span.start - 20), iss.span.start);
+        const afterHonorific = HONORIFIC_OR_GREETING_BEFORE_RE.test(beforeToken);
+        const hasLatinDiacritic = LATIN_DIACRITIC_RE.test(iss.problemText);
+        const pLowerAll = iss.problemText.toLowerCase();
+        const isCuratedKnownTypo = Object.hasOwn(CURATED_THUMB_TYPO_TARGETS, pLowerAll);
+
         const isProperNounHold =
           iss.ruleId === 'SpellCheck' &&
           Boolean(topRep) &&
-          isTitleCaseWord &&
-          (() => {
-            const pLower = iss.problemText.toLowerCase();
-            const rLower = topRep.toLowerCase();
-            const isPureTransposition =
-              pLower.length === rLower.length &&
-              !rLower.includes(' ') &&
-              pLower.split('').sort().join('') === rLower.split('').sort().join('');
-            if (isPureTransposition) return false;
-            const rank = getWordFrequencyRank(rLower);
-            const dist = keyboardWeightedDistance(pLower, rLower);
-            const isCuratedEverydayWord =
-              getWordFrequencyTier(rLower) > 0 ||
-              MOBILE_EVERYDAY_SAFELIST.has(rLower) ||
-              TECH_ACRONYM_SAFELIST.has(rLower) ||
-              UNIVERSAL_VARIANT_SAFELIST.has(rLower);
-            // Hold if replacement is rare/OOV/proper-noun guess (rank > 12000 or not in 30k vocab),
-            // unless it is an explicit curated everyday/safelist word (GRAM-031: Spellcheckr->Spellchecker, Autocorret->Autocorrect, Pavrs->Pavers)
-            if (!isCuratedEverydayWord && (rank < 0 || rank > 12000)) return true;
-            // Hold multi-edit guesses on capitalized names (mid-sentence or sentence-initial)
-            if (dist > 1.02) return true;
-            // Hold short mid-sentence capitalized human names (len <= 5) with no contextual bigram support ("Trish"->"Trash", "Losev"->"Lose")
-            if (isMidProperNoun && pLower.length <= 5 && dist >= 0.9 && sol.contextDelta >= 0) return true;
-            return false;
-          })();
+          !isCuratedKnownTypo &&
+          (hasLatinDiacritic ||
+            (isTitleCaseWord &&
+              (() => {
+                if (afterHonorific) return true;
+                const pLower = pLowerAll;
+                const rLower = topRep.toLowerCase();
+                const dist = keyboardWeightedDistance(pLower, rLower);
+                // Calendar days, months, and major languages ("Firday"->"Friday", "Tueday"->"Tuesday",
+                // "Octber"->"October", "Enlish"->"English") are never arbitrary person/place names
+                if (CALENDAR_AND_LANGUAGE_WORDS.has(rLower) && dist <= 1.2) {
+                  return false;
+                }
+                // Pure transposition of a known English word or common place ("Teh"->"The",
+                // "Shoudl"->"Should", "Flordia"->"Florida")
+                const rank = getWordFrequencyRank(rLower);
+                const tier = getWordFrequencyTier(rLower);
+                const isKnownTarget =
+                  (rank >= 0 && rank <= 12000) ||
+                  tier > 0 ||
+                  TECH_ACRONYM_SAFELIST.has(rLower);
+                const isPureTransposition =
+                  pLower.length === rLower.length &&
+                  !rLower.includes(' ') &&
+                  pLower.split('').sort().join('') === rLower.split('').sort().join('');
+                if (isPureTransposition && isKnownTarget) {
+                  return false;
+                }
+                // Dropped apostrophe in standard English contractions ("Im"->"I'm", "Dont"->"Don't",
+                // "Cant"->"Can't", "Didnt"->"Didn't", "Youre"->"You're", "Theyre"->"They're")
+                if (
+                  rLower.includes("'") &&
+                  rLower.replace(/'/g, '') === pLower &&
+                  /^(?:i'm|i've|i'll|i'd|don't|doesn't|didn't|can't|won't|wouldn't|couldn't|shouldn't|isn't|aren't|wasn't|weren't|hasn't|haven't|hadn't|you're|you've|you'll|you'd|they're|they've|they'll|they'd|we're|we've|we'll|we'd|he's|she's|it's|that's|there's|here's|what's|who's|let's)$/.test(
+                    rLower,
+                  )
+                ) {
+                  return false;
+                }
+                // True adjacent doubled-letter slip ("Helo"->"Hello", "Tommorow"->"Tomorrow",
+                // "Accomodations"->"Accommodations") — never arbitrary deletions like "Jaxson"->"Jason" or "Dade"->"Dad"
+                const isTrueDoubleLetterSlip = (() => {
+                  if (Math.abs(pLower.length - rLower.length) !== 1) return false;
+                  const longer = rLower.length > pLower.length ? rLower : pLower;
+                  const shorter = rLower.length > pLower.length ? pLower : rLower;
+                  for (let idx = 0; idx < longer.length - 1; idx++) {
+                    if (
+                      longer[idx] === longer[idx + 1] &&
+                      longer.slice(0, idx) + longer.slice(idx + 1) === shorter
+                    ) {
+                      return true;
+                    }
+                  }
+                  return false;
+                })();
+                if (isTrueDoubleLetterSlip && isKnownTarget) {
+                  return false;
+                }
+                const isSingleDroppedLetter =
+                  rLower.length === pLower.length + 1 &&
+                  (() => {
+                    let pi = 0;
+                    let ri = 0;
+                    let skipped = 0;
+                    while (pi < pLower.length && ri < rLower.length) {
+                      if (pLower[pi] === rLower[ri]) {
+                        pi++;
+                        ri++;
+                      } else {
+                        skipped++;
+                        ri++;
+                        if (skipped > 1) return false;
+                      }
+                    }
+                    return pi === pLower.length;
+                  })();
+                // Hold mid-sentence capitalized proper nouns aggressively unless clearly a 7+ char
+                // dropped-letter typo of a common English/tech word ("Coporate"->"Corporate",
+                // "Chapionship"->"Championship", "Spellcheckr"->"Spellchecker"), while still
+                // holding same-length name substitutions like "Maitland"->"Mainland".
+                if (isMidProperNoun) {
+                  const isHighFreqLongTypo =
+                    pLower.length >= 7 &&
+                    isKnownTarget &&
+                    (isSingleDroppedLetter || (dist <= 0.95 && (tier === 1 || tier === 2)));
+                  return !isHighFreqLongTypo;
+                }
+                // Sentence-initial capitalized unknown word: almost always a person/place/brand name
+                // ("Amir", "Mei", "Pax", "Sumi", "Jaxon", "Deland", "Hardee", "Ayrianna") unless it is
+                // a clear dropped-letter typo of a known English word ("Whre"->"Where", "Unfortunatly"->"Unfortunately",
+                // "Accomodations"->"Accommodations") or a top-tier function word.
+                if (
+                  isSingleDroppedLetter &&
+                  ((pLower.length >= 7 && isKnownTarget) ||
+                    (pLower.length >= 4 && (tier === 1 || tier === 2)))
+                ) {
+                  return false;
+                }
+                const isTopTierCommonWord = tier === 1 && dist <= 0.85;
+                if (!isTopTierCommonWord) {
+                  return true;
+                }
+                return false;
+              })()));
         const allowBulk =
           !isOptionalHyphen &&
           !isProperNounHold &&
@@ -1325,25 +1624,50 @@ export class AimLinter {
       return !shouldPreferSpellCheckOverSplit(iss.problemText, spellRep, splitRep, ctx);
     });
 
-    // Non-English Do-No-Harm Guard (#104): when English linter runs on clearly foreign prose
-    // (e.g. French/Spanish/German typed while opt-in language packs are off), hold English SpellCheck
-    // out of 1-click bulk fixes so Fix Safe never mangles foreign text into nonsense English.
-    const detectedNonEnglish = detectTextLanguage(safeMaskedText) !== 'en';
-    const wordMatches = safeMaskedText.match(/[\p{L}'-]+/gu) ?? [];
-    const highForeignSpellRatio =
-      wordMatches.length >= 4 &&
-      NON_ENGLISH_DIACRITIC_RE.test(safeMaskedText) &&
-      docSpellingSpans.length / wordMatches.length >= 0.45;
-    if (detectedNonEnglish || highForeignSpellRatio) {
-      for (const iss of filteredIssues) {
-        if (iss.ruleId === 'SpellCheck' || iss.lintKind === 'Spelling') {
-          iss.safeForSpellingFix = false;
-          iss.safeForBulkFix = false;
-        }
+    // Final Do-No-Harm pass (#111, #113):
+    // 1. Suppress any automatic issue overlapping a protected embedded foreign/Latin phrase
+    // 2. Per-sentence foreign-language hold across ALL automatic rules (SpellCheck, SpaceShiftBoundary,
+    //    AccidentalWordSplit, MergedWordSplit, The) so full foreign sentences are never mangled
+    const sentenceSpans: Array<{ start: number; end: number; text: string }> = [];
+    const sentRe = /[^.!?\n]+[.!?\n]*/g;
+    let sm: RegExpExecArray | null;
+    while ((sm = sentRe.exec(safeMaskedText)) !== null) {
+      if (sm[0].trim()) {
+        sentenceSpans.push({ start: sm.index, end: sm.index + sm[0].length, text: sm[0] });
       }
     }
 
-    return resolveOverlappingIssues(filteredIssues);
+    const foreignSentenceRanges: TextSpan[] = [];
+    for (const s of sentenceSpans) {
+      const sWords = s.text.match(/[\p{L}'-]+/gu) ?? [];
+      const sSpellCount = docSpellingSpans.filter(
+        (sp) => sp.start >= s.start && sp.end <= s.end,
+      ).length;
+      const isDetectedForeign = detectTextLanguage(s.text) !== 'en';
+      const isHighDiacriticForeign =
+        sWords.length >= 3 &&
+        NON_ENGLISH_DIACRITIC_RE.test(s.text) &&
+        sSpellCount / sWords.length >= 0.35;
+      if (isDetectedForeign || isHighDiacriticForeign) {
+        foreignSentenceRanges.push({ start: s.start, end: s.end });
+      }
+    }
+
+    const finalIssues = filteredIssues.filter((iss) => {
+      if (overlapsMaskedRange(iss.span, protectedPhraseRanges)) {
+        return false;
+      }
+      if (
+        foreignSentenceRanges.length > 0 &&
+        overlapsMaskedRange(iss.span, foreignSentenceRanges)
+      ) {
+        iss.safeForSpellingFix = false;
+        iss.safeForBulkFix = false;
+      }
+      return true;
+    });
+
+    return resolveOverlappingIssues(finalIssues);
   }
 
   async lint(text: string, options: LintRequestOptions = {}): Promise<GrammarIssue[]> {

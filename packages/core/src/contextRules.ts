@@ -3,7 +3,7 @@ import {
   getWordFrequencyTier,
   isCommonEnglishBigram,
 } from './contextualLm.js';
-import { keyboardWeightedDistance } from './reranker.js';
+import { CURATED_THUMB_TYPO_TARGETS, keyboardWeightedDistance } from './reranker.js';
 import { buildGrammarLesson } from './tutor.js';
 import type { GrammarIssue, GrammarLesson, IssueCategory, TextSpan } from './types.js';
 
@@ -203,11 +203,232 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     safeForBulkFix: true,
   },
   {
+    ruleId: 'ContextMergedHighFreq',
+    lintKind: 'Spelling',
+    category: 'spelling',
+    regex: /\b(overthere|verymuch)\b/gi,
+    getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
+    getReplacement: (m) =>
+      preserveCase(m[1], m[1].toLowerCase() === 'overthere' ? 'over there' : 'very much'),
+    message: (_m, rep) => `"${rep}" is written as two separate words.`,
+    lesson: {
+      title: 'Split Merged Phrase',
+      summary: '"Over there" and "very much" are always two separate words.',
+      whyItMatters: 'Fast typing merges common two-word adverbs.',
+      tip: 'Add the space between the two words.',
+      examples: [{ wrong: 'Put it overthere.', right: 'Put it over there.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextDuplicateArticleA',
+    lintKind: 'Repetition',
+    category: 'grammar',
+    regex: /\b(a)\s+a\b/gi,
+    getReplacement: (m) => m[1],
+    message: () => 'Duplicate article "a a" — remove the extra "a".',
+    lesson: {
+      title: 'Remove Duplicate Article ("a a")',
+      summary: 'Delete the repeated indefinite article instead of turning it into "an a".',
+      whyItMatters: 'Repeated "a a" triggers broken article swaps when left unguarded.',
+      tip: 'Keep a single "a".',
+      examples: [{ wrong: 'There is a a problem.', right: 'There is a problem.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextUseToPastHabit',
+    lintKind: 'Grammar',
+    category: 'grammar',
+    regex:
+      /\b(i|you|he|she|we|they|it|people)\s+(use)\s+to\s+(be|have|do|go|live|work|play|make|get|take|know|think|see|say|like|love|hate|eat|drink|read|write|run|walk|drive|sleep|stay|watch|listen|talk|come|feel|seem|want|need)\b/gi,
+    getTargetSpan: middleWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'used'),
+    message: () => 'Use "used to" (past tense) for past habits or states.',
+    lesson: {
+      title: '"used to" for Past Habits',
+      summary: 'Write "used to" (with a "d") when describing something that happened regularly in the past.',
+      whyItMatters: 'Because the "d" blends into "to" when spoken, writers often drop it.',
+      tip: 'In affirmative statements ("She used to live here"), always include the "d".',
+      examples: [{ wrong: 'She use to live here.', right: 'She used to live here.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextToTooConfusion',
+    lintKind: 'WordChoice',
+    category: 'grammar',
+    regex:
+      /\b(had|have|has|is|are|was|were|need|needs|needed|way|far|so|got|get|ate|eat|drank|drink|spent|spend|bought|buy|took|take|made|make|feels|felt|seems|seemed|looks|looked|getting)\s+(to)\s+(much|many|heavy|light|big|small|large|short|tall|long|fast|slow|hot|cold|warm|loud|quiet|hard|soft|high|low|late|early|expensive|cheap|tired|busy|full|empty|weak|strong|tight|loose|wide|narrow|deep|wet|dry|sweet|salty|spicy|noisy|crowded|risky|dangerous|complicated|difficult|easy)\b/gi,
+    getTargetSpan: middleWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'too'),
+    message: (m) => `Use "too" (excessively) before "${m[3]}", not "to".`,
+    lesson: {
+      title: '"too" (Excessive) vs. "to" (Preposition)',
+      summary: 'Use "too" (two o\'s) before quantity words ("too much", "too many") and adjectives ("too heavy").',
+      whyItMatters: 'Spellcheckers skip "to" because it is a valid word.',
+      tip: '"Too" has an extra "o" — think "extra / excessive".',
+      examples: [{ wrong: 'We had to much food.', right: 'We had too much food.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextTooToDirection',
+    lintKind: 'WordChoice',
+    category: 'grammar',
+    regex:
+      /\b(went|go|going|goes|gone|walked|walk|drove|drive|ran|run|came|come|returned|return|moved|move|sent|send|headed|head|traveled|travel|flew|fly|rode|ride)\s+(too)\s+(the|a|an|my|your|his|her|our|their|work|school|bed|home|town|sleep)\b/gi,
+    getTargetSpan: middleWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'to'),
+    message: () => 'Use preposition "to" for direction/destination, not "too".',
+    lesson: {
+      title: '"to" (Direction) vs. "too" (Also/Excessive)',
+      summary: 'After motion verbs ("went", "drove", "came"), use "to" for direction.',
+      whyItMatters: '"Too" means "also" or "excessively", not direction.',
+      tip: 'Use "to" whenever pointing toward a place.',
+      examples: [{ wrong: 'I went too the store yesterday.', right: 'I went to the store yesterday.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextCuratedGreatfull',
+    lintKind: 'Spelling',
+    category: 'spelling',
+    regex: /\b(greatfull|greatful)\b/gi,
+    getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
+    getReplacement: (m) => preserveCase(m[1], 'grateful'),
+    message: () => '"grateful" is spelled with "grate-" and one "l".',
+    lesson: {
+      title: 'Spelling: "grateful"',
+      summary: 'Spell "grateful" as g-r-a-t-e-f-u-l (not "greatfull").',
+      whyItMatters: 'Avoids false split suggestions like "great full".',
+      tip: 'Think "gratitude" -> "grateful".',
+      examples: [{ wrong: 'We are greatfull for your help.', right: 'We are grateful for your help.' }],
+    },
+    safeForSpellingFix: true,
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextThirdPersonDont',
+    lintKind: 'Agreement',
+    category: 'grammar',
+    regex: /\b(she|he|it)\s+(dont)\b/gi,
+    getTargetSpan: secondWordSpan,
+    getReplacement: (m) => preserveCase(m[2], "doesn't"),
+    message: (m) => `Use "doesn't" with "${m[1]}", not "dont".`,
+    lesson: {
+      title: 'Third-Person Singular: "doesn\'t"',
+      summary: 'Use "doesn\'t" with singular third-person subjects ("he", "she", "it").',
+      whyItMatters: 'Fixes both the missing apostrophe and subject-verb agreement in one step.',
+      tip: 'He/she/it -> "doesn\'t"; I/you/we/they -> "don\'t".',
+      examples: [{ wrong: 'She dont like spicy food.', right: "She doesn't like spicy food." }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextLoosingLosing',
+    lintKind: 'WordChoice',
+    category: 'grammar',
+    regex:
+      /\b(is|are|was|were|am|'m|'re|'s|been|be|keep|keeps|kept|started|stop|stopped)\s+(loosing)\s+(the|a|an|my|your|his|her|our|their|its|this|that|track|control|sleep|weight|money|time|steam|ground|hope|interest|patience|focus|touch|sight|mind|customers|users|games|matches)\b/gi,
+    getTargetSpan: middleWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'losing'),
+    message: () => 'Use "losing" (failing to win / misplacing), not "loosing".',
+    lesson: {
+      title: '"losing" vs. "loosing"',
+      summary: '"Losing" (one "o") means failing to win or misplacing something.',
+      whyItMatters: '"Loosing" is a valid rare verb meaning releasing, so basic spellcheckers miss it.',
+      tip: '"Lose" lost an "o" -> "losing".',
+      examples: [{ wrong: 'He is loosing the game.', right: 'He is losing the game.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextNoKnowHomophone',
+    lintKind: 'WordChoice',
+    category: 'grammar',
+    regex:
+      /\b(?:(don't|do\s+not|didn't|did\s+not|doesn't|does\s+not|won't|will\s+not|can't|cannot)\s+(no)\b|(I|we|they|you)\s+(no)\s+(?:that|this|the|what|who|where|when|why|how|him|her|them|you|it|he|she|they)\b)/gi,
+    getTargetSpan: (m) => {
+      const target = m[2] ?? m[4];
+      const prefix = m[1] ? m[1] : m[3];
+      const rel = m[0].indexOf(target, prefix.length);
+      return { start: m.index + rel, end: m.index + rel + target.length };
+    },
+    getReplacement: (m) => preserveCase(m[2] ?? m[4], 'know'),
+    message: () => 'Use the verb "know" here, not "no".',
+    lesson: {
+      title: '"know" vs. "no"',
+      summary: 'Use "know" for awareness or familiarity ("I know that guy", "I don\'t know").',
+      whyItMatters: 'Both words are valid English, so basic spellcheckers skip them.',
+      tip: '"Know" starts with "k" like "knowledge".',
+      examples: [{ wrong: "I don't no the answer.", right: "I don't know the answer." }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextHereHearHomophone',
+    lintKind: 'WordChoice',
+    category: 'grammar',
+    regex:
+      /\b(can|could|did|didn't|do|don't|will|won't|couldn't|can't)\s+(?:you|we|they|he|she|i)\s+(here)\s+(?:me|us|him|her|them|you|it|that|this|the|anything|nothing|what)\b/gi,
+    getTargetSpan: (m) => {
+      const rel = m[0].toLowerCase().lastIndexOf(m[2].toLowerCase());
+      return { start: m.index + rel, end: m.index + rel + m[2].length };
+    },
+    getReplacement: (m) => preserveCase(m[2], 'hear'),
+    message: () => 'Use the verb "hear" (listen/perceive sound), not "here".',
+    lesson: {
+      title: '"hear" vs. "here"',
+      summary: 'Use "hear" (contains "ear") for sound, and "here" for location.',
+      whyItMatters: 'Homophone slips bypass basic spellcheckers.',
+      tip: 'You "hear" with your "ear".',
+      examples: [{ wrong: 'Can you here me now?', right: 'Can you hear me now?' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextComeHereHomophone',
+    lintKind: 'WordChoice',
+    category: 'grammar',
+    regex: /\b(come|get|stay|wait|sit|stand)\s+(hear)(?=\s+(?:right\s+now|now|please|immediately|for\s+a\s+(?:sec|second|minute|moment))|\s*[.,!?]|$)/gi,
+    getTargetSpan: secondWordSpan,
+    getReplacement: (m) => preserveCase(m[2], 'here'),
+    message: () => 'Use "here" (location), not "hear".',
+    lesson: {
+      title: '"here" (Location) vs. "hear" (Sound)',
+      summary: 'Use "here" to refer to this place ("Come here right now").',
+      whyItMatters: 'Homophone slips bypass basic spellcheckers.',
+      tip: '"Here", "there", and "where" all share "-ere" for place.',
+      examples: [{ wrong: 'Come hear right now.', right: 'Come here right now.' }],
+    },
+    safeForBulkFix: true,
+  },
+  {
+    ruleId: 'ContextThereTheyreParticiple',
+    lintKind: 'WordChoice',
+    category: 'grammar',
+    regex:
+      /\b(there)\s+(coming|going|running|leaving|working|waiting|trying|looking|getting|making|taking|playing|staying|moving|calling|talking|asking|eating|drinking|sleeping|driving|walking|sitting|standing|arriving|planning|starting|building|buying|selling|bringing|sending)\b/gi,
+    getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
+    getReplacement: (m) => preserveCase(m[1], "they're"),
+    message: () => 'Use "they\'re" ("they are") before a present participle, not "there".',
+    lesson: {
+      title: '"They\'re" vs. "There"',
+      summary: 'Use "they\'re" (they are) before "-ing" action verbs ("They\'re coming to dinner").',
+      whyItMatters: '"There" is a valid word, so basic spellcheckers miss it.',
+      tip: 'Test by expanding to "they are": "They are coming to dinner" works -> "They\'re".',
+      examples: [{ wrong: 'There coming to dinner tonight.', right: "They're coming to dinner tonight." }],
+    },
+    safeForBulkFix: true,
+  },
+  {
     ruleId: 'ContextComparativeThan',
     lintKind: 'Grammar',
     category: 'grammar',
     regex:
-      /\b(better|worse|faster|slower|clearer|simpler|easier|harder|cleaner|stronger|weaker|higher|lower|more|less|bigger|smaller|longer|shorter|older|newer|sooner|earlier|later|safer|cheaper|smarter|quicker|closer|further|farther|rather)\s+(then)\b/gi,
+      /\b(better|worse|faster|slower|clearer|simpler|easier|harder|cleaner|stronger|weaker|higher|lower|more|less|bigger|smaller|longer|shorter|taller|older|younger|wider|deeper|hotter|colder|richer|poorer|louder|quieter|heavier|lighter|brighter|darker|sharper|duller|tighter|looser|sweeter|sourer|braver|kinder|nicer|meaner|busier|happier|sadder|angrier|calmer|newer|sooner|earlier|later|safer|cheaper|smarter|quicker|closer|further|farther|rather|other)\s+(then)\b/gi,
     getTargetSpan: secondWordSpan,
     getReplacement: (m) => preserveCase(m[2], 'than'),
     message: (m) => `Use "than" for comparisons after "${m[1]}", not "then".`,
@@ -1485,6 +1706,15 @@ export async function detectSpaceShiftWords(
     const right = match[2];
     regex.lastIndex = start + left.length + 1;
 
+    // Unicode & apostrophe boundary guard (#111): never slice inside accented words or contractions
+    // (stops "cinéma ce"->"cinémace", "réserver une"->"réserve rune", "I'ma call"->"I'mac all")
+    if (
+      (start > 0 && /[\p{L}'’]/u.test(originalText[start - 1])) ||
+      (end < originalText.length && /[\p{L}'’]/u.test(originalText[end]))
+    ) {
+      continue;
+    }
+
     const leftLower = left.toLowerCase();
     const rightLower = right.toLowerCase();
 
@@ -1497,6 +1727,8 @@ export async function detectSpaceShiftWords(
     if (
       SPACE_SHIFT_SINGLE_WORD_SKIP.has(leftLower) ||
       SPACE_SHIFT_SINGLE_WORD_SKIP.has(rightLower) ||
+      Object.hasOwn(CURATED_THUMB_TYPO_TARGETS, leftLower) ||
+      Object.hasOwn(CURATED_THUMB_TYPO_TARGETS, rightLower) ||
       DROPPED_APOSTROPHE_LEFT_WORDS.has(leftLower) ||
       DROPPED_APOSTROPHE_LEFT_WORDS.has(rightLower)
     ) {
@@ -1732,6 +1964,14 @@ export async function detectAccidentalSplitWords(
     // Advance to the start of `right` so EVERY adjacent word pair (w0,w1), (w1,w2), (w2,w3)... is inspected
     regex.lastIndex = start + left.length + 1;
 
+    // Unicode & apostrophe boundary guard (#111): never join slices of accented words ("cinéma ce" -> "cinémace")
+    if (
+      (start > 0 && /[\p{L}'’]/u.test(originalText[start - 1])) ||
+      (end < originalText.length && /[\p{L}'’]/u.test(originalText[end]))
+    ) {
+      continue;
+    }
+
     const leftLower = left.toLowerCase();
     const rightLower = right.toLowerCase();
 
@@ -1855,6 +2095,17 @@ export async function detectMergedWords(
 
   for (const { span, text: token, topSpellSuggestion } of misspelledSpans) {
     if (!/^[A-Za-z]{5,}$/.test(token)) continue;
+    // Never split Title-Case proper nouns (e.g. "Howard Frankland Bridge" -> "Frankl and") unless explicit merged word (#111)
+    const lower = token.toLowerCase();
+    if (
+      /^[A-Z][a-z]+$/.test(token) &&
+      lower !== 'thankyou' &&
+      lower !== 'overthere' &&
+      lower !== 'verymuch' &&
+      !lower.startsWith('every')
+    ) {
+      continue;
+    }
 
     // If Harper already has a close single-word correction (distance <= 1.25), trust SpellCheck!
     if (
@@ -1865,7 +2116,6 @@ export async function detectMergedWords(
       continue;
     }
 
-    const lower = token.toLowerCase();
     const isAllCaps = token === token.toUpperCase() && token.length > 1;
 
     for (const suffix of MERGED_EXACT_SUFFIX_WORDS) {

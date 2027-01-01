@@ -35,6 +35,12 @@ export const LEXICON_PACKS: readonly LexiconPackSpec[] = [
       'drip', 'flex', 'flexing', 'boomer', 'zoomer', 'normie', 'normies', 'lurker',
       'lurking', 'trolling', 'rickroll', 'rickrolled', 'wholesome', 'aesthetic',
       'manifesting', 'situationship', 'breadcrumbing', 'ick', 'redflag', 'greenflag',
+      'gtg', 'omw', 'iirc', 'fwiw', 'nxt', 'imma', 'wanna', 'gonna', 'gotta', 'kinda',
+      'sorta', 'yall', 'fr', 'rn', 'dm', 'dms', 'pls', 'plz', 'thx', 'lmk', 'tysm',
+      'oof', 'woah', 'eww', 'b4', 'ppl', 'rlly', 'obvi', 'luv', 'aight', 'ikr', 'jk',
+      'probs', 'wut', 'chillin', 'vibin', 'goin', 'nothin', 'somethin', 'doin', 'tryin',
+      'comin', 'lookin', 'feelin', 'hangin', 'talkin', 'walkin', 'workin', 'runnin',
+      'playin', 'stayin', 'gettin', 'makin', 'takin', 'thinkin', 'wp',
     ],
   },
   {
@@ -80,6 +86,10 @@ export const LEXICON_PACKS: readonly LexiconPackSpec[] = [
       'typecheck', 'typechecking', 'tsconfig', 'eslint', 'prettier', 'shim', 'polyfill',
       'polyfills', 'treeshaking', 'sourcemaps', 'hotreload', 'localhost', 'changelog',
       'backport', 'backported', 'hotpatch', 'dogfood', 'dogfooding', 'unblock', 'unblocked',
+      'npx', 'sudo', 'nginx', 'hotfix', 'hotfixed', 'hotfixes', 'wifi', 'wi-fi', 'github',
+      'gitlab', 'docker', 'kubernetes', 'linux', 'ubuntu', 'macos', 'cronjob', 'jsonc',
+      'pandas', 'numpy', 'scipy', 'zsh', 'bash', 'stderr', 'stdin', 'stdout', 'argc', 'argv',
+      'scanf', 'printf', 'sizeof', 'instanceof', 'typeof', 'nullptr', 'cashtag',
     ],
   },
   {
@@ -106,7 +116,7 @@ export const LEXICON_PACKS: readonly LexiconPackSpec[] = [
     words: [
       'softwash', 'softwashing', 'pressurewash', 'powerwash', 'downstreaming', 'downstreamed',
       'xjet', 'sh', 'surfactant', 'surfactants', 'efflorescence', 'oxidation', 'algicide',
-      'mildewcide', 'gloeocapsa', 'magma', 'lichen', 'stucco', 'soffit', 'soffits', 'fascia',
+      'hypochlorite', 'mildewcide', 'gloeocapsa', 'magma', 'lichen', 'stucco', 'soffit', 'soffits', 'fascia',
       'paver', 'pavers', 'hardscape', 'hardscaping', 'sealcoat', 'sealcoating', 'polymeric',
       'gpm', 'psi', 'skid', 'unloader', 'proportioner', 'injector', 'surfacecleaner',
       'hvac', 'condenser', 'evaporator', 'ductwork', 'subpanel', 'romex', 'gfci', 'afci',

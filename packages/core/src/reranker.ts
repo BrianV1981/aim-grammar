@@ -3,6 +3,7 @@ import {
   extractContextWindow,
   getHighFrequencyLexiconWords,
   getUnigramBonus,
+  getWordFrequencyTier,
   scoreContextualCandidate,
   type ContextWindow,
 } from './contextualLm.js';
@@ -339,7 +340,7 @@ const TWO_CHAR_DROP_TARGETS: Readonly<Record<string, readonly string[]>> = {
 
 // High-frequency mobile thumb-typing & transposition slips that Harper omits or ranks behind
 // unrelated dictionary words (e.g. "tej" -> "the" instead of "tea", "maked" -> "made" not "make").
-const CURATED_THUMB_TYPO_TARGETS: Readonly<Record<string, readonly string[]>> = {
+export const CURATED_THUMB_TYPO_TARGETS: Readonly<Record<string, readonly string[]>> = {
   tej: ['the'],
   tje: ['the'],
   tge: ['the'],
@@ -365,6 +366,50 @@ const CURATED_THUMB_TYPO_TARGETS: Readonly<Record<string, readonly string[]>> = 
   recieve: ['receive'],
   seperate: ['separate'],
   maked: ['made'],
+  // #114 high-frequency real English typos mis-ranked or missed by default Harper
+  collegue: ['colleague'],
+  collegues: ['colleagues'],
+  fourty: ['forty'],
+  potatos: ['potatoes'],
+  tomatos: ['tomatoes'],
+  tounge: ['tongue'],
+  wich: ['which'],
+  mattt: ['mat'],
+  accidently: ['accidentally'],
+  foward: ['forward'],
+  flickerd: ['flickered'],
+  cryed: ['cried'],
+  tryed: ['tried'],
+  moniter: ['monitor'],
+  moniters: ['monitors'],
+  chaised: ['chased'],
+  strawberrys: ['strawberries'],
+  blueberrys: ['blueberries'],
+  rember: ['remember'],
+  remembr: ['remember'],
+  greatfull: ['grateful'],
+  definately: ['definitely'],
+  happend: ['happened'],
+  tommorow: ['tomorrow'],
+  tomorow: ['tomorrow'],
+  adress: ['address'],
+  wierd: ['weird'],
+  untill: ['until'],
+  occured: ['occurred'],
+  neccessary: ['necessary'],
+  accomodate: ['accommodate'],
+  goverment: ['government'],
+  enviroment: ['environment'],
+  independant: ['independent'],
+  maintenence: ['maintenance'],
+  maintainance: ['maintenance'],
+  priviledge: ['privilege'],
+  sucessful: ['successful'],
+  thier: ['their'],
+  probly: ['probably'],
+  definetly: ['definitely'],
+  extreamly: ['extremely'],
+  embaressed: ['embarrassed'],
 };
 
 /**
@@ -628,9 +673,55 @@ export function solveSpellingIssuesIteratively(
       const scoreGap = second ? second.score - best.score : 2.0;
       const isAnchor =
         best.score <= 0.95 && (scored.length === 1 || scoreGap >= 0.3 || best.contextDelta <= -0.45);
-      // Confidence gate for 1-click bulk fix: do not blindly apply weak uncontextualized coin flips
+
+      // Architectural Fix Safe Do-No-Harm confidence gate (#111):
+      // Keep uncertain or distant guesses underlined for manual hover review instead of
+      // blindly auto-rewriting unknown words (medical/legal terms, names, foreign words, slang).
+      const probLower = item.problemText.toLowerCase();
+      const repLower = best.sug.replacementText.toLowerCase();
+      const curatedThumbTargets = Object.hasOwn(CURATED_THUMB_TYPO_TARGETS, probLower)
+        ? CURATED_THUMB_TYPO_TARGETS[probLower]
+        : undefined;
+      const curatedTwoCharTargets = Object.hasOwn(TWO_CHAR_DROP_TARGETS, probLower)
+        ? TWO_CHAR_DROP_TARGETS[probLower]
+        : undefined;
+      const isCurated =
+        Boolean(curatedThumbTargets && curatedThumbTargets.includes(repLower)) ||
+        Boolean(curatedTwoCharTargets && curatedTwoCharTargets.includes(repLower)) ||
+        Boolean(
+          personalBoosts &&
+            Object.hasOwn(personalBoosts, probLower) &&
+            Object.hasOwn(personalBoosts[probLower], repLower),
+        );
+      const isPureTransposition =
+        probLower.length === repLower.length &&
+        !repLower.includes(' ') &&
+        probLower.split('').sort().join('') === repLower.split('').sort().join('');
+      const rawDist = keyboardWeightedDistance(probLower, repLower);
+      const addsUnexpectedApostrophe =
+        repLower.includes("'") &&
+        !probLower.includes("'") &&
+        !STANDARD_CONTRACTIONS.has(repLower);
       const isWeakCoinFlip =
-        best.score > 1.45 && scored.length > 1 && scoreGap < 0.15 && best.contextDelta >= 0;
+        best.score > 1.25 && scored.length > 1 && scoreGap < 0.2 && best.contextDelta >= 0;
+      const isDistantGuess =
+        !isCurated &&
+        !isPureTransposition &&
+        (rawDist > 1.38 ||
+          best.score > 1.45 ||
+          (rawDist > 1.05 && best.contextDelta >= 0 && getWordFrequencyTier(repLower) === 0));
+      const isRiskyShortUnknown =
+        !isCurated &&
+        !isPureTransposition &&
+        probLower.length <= 3 &&
+        rawDist > 0.65 &&
+        best.contextDelta >= 0;
+
+      const safeForBulk =
+        !isWeakCoinFlip &&
+        !isDistantGuess &&
+        !isRiskyShortUnknown &&
+        !addsUnexpectedApostrophe;
 
       solutions[i] = {
         suggestions: scored.map((s) => s.sug),
@@ -638,7 +729,7 @@ export function solveSpellingIssuesIteratively(
         scoreGap,
         contextDelta: best.contextDelta,
         highConfidence: isAnchor,
-        safeForBulk: !isWeakCoinFlip,
+        safeForBulk,
       };
 
       if (isAnchor && best.sug.kind === 'replace' && best.sug.replacementText) {

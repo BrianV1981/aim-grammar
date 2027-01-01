@@ -11,22 +11,56 @@ const MASK_PATTERNS: RegExp[] = [
   /~~~[\s\S]*?~~~/g,
   // Inline code: `...`
   /`[^`\n]+`/g,
+  // HTML <code>...</code>, <pre>...</pre> blocks (including unclosed/partial multiline <pre>/<code> fragments) & HTML comments (#112)
+  /<(?:code|pre)\b[^>]*>[\s\S]*?(?:<\/(?:code|pre)>|$)/gi,
+  /^[\s\S]*?<\/(?:code|pre)>/gi,
+  /<!--[\s\S]*?-->/g,
+  // HTML entities (&nbsp;, &amp;, &#123;, &#x1F600;) (#112)
+  /&(?:[A-Za-z][A-Za-z0-9]{1,12}|#\d{1,6}|#x[0-9A-Fa-f]{1,6});/g,
+  // Template & printf placeholders (${user}, {{var}}, %s, %d, %.2f) (#112)
+  /\$\{[A-Za-z0-9_.$[\]-]+\}/g,
+  /\{\{[A-Za-z0-9_.-]+\}\}/g,
+  /(?<=^|[\s([{"'])%(?:\d+\$)?[-+#0 ]*(?:\d+)?(?:\.\d+)?[diuoxXfFeEgGaAcspn%]\b/g,
+  // Inline JSON object literals (e.g. {"name": "teh", "count": 3}) (#112)
+  /\{\s*"[^"\n]{1,64}"\s*:\s*[^}\n]{1,400}\}/g,
   // Markdown link URLs: [label](https://...) -> mask only the (url) part so label prose still gets checked
   /(?<=\])\(https?:\/\/[^)\s]+\)/g,
-  // Bare URLs
-  /\bhttps?:\/\/[^\s<>()]+/g,
-  // Bare domain / host names (e.g. api.openai.com, docs.github.com, example.org)
-  /(?<=^|[\s([{"'])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\.(?:com|org|net|io|ai|dev|app|gov|edu|co|uk|us|me|gg|xyz|cloud)\b/gi,
+  // Bare URLs & mailto: URIs (#112)
+  /\b(?:https?:\/\/|mailto:)[^\s<>()]+/gi,
+  // Bare domains & short links with optional path (www.example.org/teh-page, bit.ly/abc123, api.openai.com) (#112)
+  /(?<=^|[\s([{"'])(?:www\.[a-z0-9-]+(?:\.[a-z0-9-]+)+|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\.(?:com|org|net|io|ai|dev|app|gov|edu|co|uk|us|me|gg|xyz|cloud|ly|sh|to|tv|cc|gl|de|fr|es|ca|au))(?:\/[^\s<>()"']*)?/gi,
   // Email addresses
   /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
   // @handles and #hashtags (common on X, Slack, GitHub, Discord)
   /(?<=^|[\s([{"'])[@#][A-Za-z0-9_.-]{2,}/g,
-  // Absolute Unix paths (/usr/local/bin), Windows drive paths (C:\Users\name\file.txt), and relative paths with extension or brace glob (src/utils/file.ts, src/index.{ts,test.ts})
-  /(?<=^|[\s([{"'])(?:\/[A-Za-z0-9._-]+){2,}/g,
+  // Shell env assignments (e.g. PATH=$PATH:/usr/local/bin, NODE_ENV=production) (#112)
+  /\b[A-Z_][A-Z0-9_]{1,}=\S+/g,
+  // Home-relative Unix paths (~/Documents/notes.txt, ~/.bashrc), absolute Unix paths, UNC paths, Windows drive/relative paths, and relative paths with extension or brace glob (#112)
+  /(?<=^|[\s([{"'])~\/[^\s"'<>|]+/g,
+  /(?<=^|[\s([{"':=])(?:\/[A-Za-z0-9._-]+){2,}/g,
+  /(?<=^|[\s([{"'])\\\\[A-Za-z0-9._-]+(?:\\[^\s"'<>|]+)+/g,
   /(?<=^|[\s([{"'])[A-Za-z]:\\[^\s"'<>|]+/g,
+  /(?<=^|[\s([{"'])\.\.?\\[^\s"'<>|]+/g,
   /(?<=^|[\s([{"'])[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+\.(?:[A-Za-z0-9]{1,8}|\{[A-Za-z0-9.,_-]+\})/g,
+  // Colon-joined npm/CLI/namespace script identifiers (build:firefox, docker:compose, test:e2e) & splat pointers (*args, **kwargs) (#112)
+  /(?<=^|[\s([{"'])[a-z][a-z0-9_-]*:[a-z][a-z0-9_:-]*\b/g,
+  /(?<=^|[\s([{"'])\*{1,2}[a-z_][a-z0-9_]*\b/g,
+  // Standalone dotfiles (.gitignore, .bashrc, .profile, .env) (#112)
+  /(?<=^|[\s([{"'])\.[a-z][a-z0-9._-]{1,32}\b/g,
   // HTML / XML tags (<p class="foo">, <a href="...">, </p>, <br />) — strict syntax avoids math inequalities (a < b and c > d)
   /<\/[A-Za-z][A-Za-z0-9-]*\s*>|<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][A-Za-z0-9_.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/g,
+  // Dotted code identifiers (3+ segments like os.path.join, process.env.PATH, or dotted method calls foo.bar()) (#112)
+  /(?<=^|[\s([{"'])[a-z_][a-z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*){2,}\b/g,
+  /(?<=^|[\s([{"'])[a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)+\([^)\n]*\)/g,
+  // UUIDs and hex commit hashes (7-64 hex chars with >=1 digit and >=1 a-f letter, e.g. 21f49ea) (#112)
+  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
+  /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,64}\b/gi,
+  // Mixed alphanumeric identifiers (flights DL123, fiscal years FY2026, dosing q6h/q12h, SHA256, EC2, A1C, 401k) (#112)
+  /\b(?:[A-Z]{1,6}\d+[A-Za-z0-9-]*|q\d{1,2}[hd]|k8s|i18n|l10n|a11y|b2b|b2c|p2p|p2w|f2p|e2ee|mv3|wsl2|401k|1099[a-z]?|[A-Za-z]{1,4}\d{2,}[A-Za-z0-9]*)\b/g,
+  // Dotted abbreviations & initials (U.S.C., A.D., B.C., P.O., M.D., Ph.D., A.I.M.'s, J. R. R.) (#112)
+  /\bPh\.D\.(?:'s)?/g,
+  /(?<=^|[\s([{"'])(?:[A-Z]\.\s+){1,4}[A-Z]\.(?=\s+[A-Z])/g,
+  /\b(?:[A-Za-z]\.){2,}(?:'s|s)?(?=$|[\s,;:!?)}\]"])/g,
   // snake_case, camelCase, PascalCase, or AcronymPascalCase code identifiers
   // (e.g., getElementById, user_profile_id, ShadowRoot, CSVEditor, JSONParser, URLSearchParams;
   // requires >=3 leading capitals before lowercase so 2-cap Shift-hold typos like WEe/TRhe/SDo/DSo still heal)
@@ -42,10 +76,10 @@ const MASK_PATTERNS: RegExp[] = [
   /(?<=^|[\s([{"'])(?:'\d{2}s|\d{2,4}'s)\b/g,
   // Oversized unbroken tokens (base64 blobs, long hashes, JWTs, 512+ non-space chars) — prevents WASM capacity overflow (#100)
   /[^\s]{512,}/g,
-  // Numeric values with compact technical units (e.g., 0.4s, 44px, 500gb, 120ms)
-  /\b\d+(?:\.\d+)?(?:ms|us|ns|s|kb|mb|gb|tb|px|rem|em|vh|vw|hz|khz|mhz|ghz|fps)\b/gi,
-  // Standalone filenames with common code/media extensions (e.g., server.py, app.config.json, photo.png)
-  /(?<=^|[\s([{"'])[A-Za-z0-9_*?-]+(?:\.[A-Za-z0-9_*?-]+)*\.(?:js|ts|tsx|jsx|mjs|cjs|py|md|json|yaml|yml|toml|html|css|scss|sh|ps1|cmd|bat|rs|go|sql|db|sqlite|txt|csv|log|xml|svg|png|jpg|jpeg|webp|gif|pdf|zip|xpi|vsix|deb|exe|msi|dmg|wasm|onnx|php)\b/g,
+  // Numeric values with compact technical units (e.g., 0.4s, 44px, 500gb, 120ms, 5mL, 10mg)
+  /\b\d+(?:\.\d+)?(?:ms|us|ns|s|kb|mb|gb|tb|px|rem|em|vh|vw|hz|khz|mhz|ghz|fps|ml|mg|mcg|kg|km|cm|mm|oz|lb|lbs|psi|gpm|mph|kph)\b/gi,
+  // Standalone filenames with common code/archive/doc/media extensions (e.g., server.py, archive.tar.gz, report.docx) (#112)
+  /(?<=^|[\s([{"'])[A-Za-z0-9_*?-]+(?:\.[A-Za-z0-9_*?-]+)*\.(?:tar\.gz|tgz|gz|bz2|xz|docx|xlsx|pptx|rtf|js|ts|tsx|jsx|mjs|cjs|py|md|json|jsonc|yaml|yml|toml|html|css|scss|sh|ps1|cmd|bat|rs|go|sql|db|sqlite|txt|csv|log|xml|svg|png|jpg|jpeg|webp|gif|pdf|zip|xpi|vsix|deb|exe|msi|dmg|wasm|onnx|php|env|lock|ini|cfg|conf)\b/gi,
   // Keyboard hotkey chords (e.g., Ctrl+Z, Alt+Shift+H, Cmd+K)
   /\b(?:Ctrl|Cmd|Command|Alt|Opt|Option|Shift|Meta|Super)(?:\+[A-Za-z0-9]+)+\b/g,
 ];
