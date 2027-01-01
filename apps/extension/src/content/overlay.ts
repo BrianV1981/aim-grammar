@@ -1019,7 +1019,7 @@ export class ShadowOverlay {
     dragHandle.title = 'Drag to dock HUD to any corner or edge (saved per site)';
     dragHandle.setAttribute('aria-label', 'Drag to reposition AIM Grammar HUD');
     dragHandle.innerHTML =
-      '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.15"/><circle cx="7" cy="3" r="1.15"/><circle cx="3" cy="7" r="1.15"/><circle cx="7" cy="7" r="1.15"/><circle cx="3" cy="11" r="1.15"/><circle cx="7" cy="11" r="1.15"/></svg>';
+      '<svg width="8" height="12" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.15"/><circle cx="7" cy="3" r="1.15"/><circle cx="3" cy="7" r="1.15"/><circle cx="7" cy="7" r="1.15"/><circle cx="3" cy="11" r="1.15"/><circle cx="7" cy="11" r="1.15"/></svg>';
     dragHandle.addEventListener('mousedown', (e) => {
       this.startBarDrag(e);
     });
@@ -1032,7 +1032,7 @@ export class ShadowOverlay {
     powerBtn.title = 'Pause or disable AIM Grammar on this site';
     powerBtn.setAttribute('aria-label', 'Pause or disable AIM Grammar');
     powerBtn.innerHTML =
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>';
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>';
     powerBtn.addEventListener('mousedown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -1049,7 +1049,7 @@ export class ShadowOverlay {
     eyeBtn.type = 'button';
     eyeBtn.className = 'ag-btn ag-eye-btn ag-hover-ctrl';
     eyeBtn.innerHTML =
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
     eyeBtn.title = 'Hide overlay on this page (Alt+Shift+H)';
     eyeBtn.setAttribute('aria-label', 'Hide AIM Grammar overlay');
     eyeBtn.addEventListener('mousedown', (e) => {
@@ -1071,7 +1071,7 @@ export class ShadowOverlay {
         : 'AIM Grammar Settings & Local AI';
     capsuleAiBtn.setAttribute('aria-label', 'AIM Grammar Smart Fix and AI');
     capsuleAiBtn.innerHTML =
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>';
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>';
     capsuleAiBtn.addEventListener('mousedown', async (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -1127,7 +1127,7 @@ export class ShadowOverlay {
       countPill.className = 'ag-count-pill clean ag-capsule-only';
       countPill.title = 'AIM Grammar · Clean';
       countPill.innerHTML =
-        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+        '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
       countPill.addEventListener('mousedown', (e) => {
         e.preventDefault();
         e.stopPropagation();

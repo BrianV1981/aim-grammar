@@ -122,6 +122,12 @@ describe('#61: Stealth HUD, Quiet Mode, Eyeball Hide Toggle & Compact-Form Auto-
     expect(bar.getAttribute('data-density')).toBe('stealth');
     expect(bar.getAttribute('data-transparent-bg')).toBe('true');
     expect(bar.style.getPropertyValue('--ag-bar-scale')).toBe('0.8');
+    // #126: Verify HUD scaling uses crisp native zoom (not blurry transform: scale())
+    // and compact 20px native capsule buttons so 100% fits cleanly below the preceding text line.
+    const styleEl = shadow?.querySelector('style');
+    expect(styleEl?.textContent).toContain('zoom: var(--ag-bar-scale, 1)');
+    expect(styleEl?.textContent).not.toContain('transform: scale(var(--ag-bar-scale, 1))');
+    expect(styleEl?.textContent).toContain('width: 20px;\n  height: 20px;');
     expect(bar.style.getPropertyValue('--ag-bar-idle-opacity')).toBe('0.35');
     expect(eyeBtn).toBeTruthy();
 

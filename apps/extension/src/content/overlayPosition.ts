@@ -206,7 +206,7 @@ export function computeFloatingBarCoords(
   const maxTop = Math.max(8, viewport.height - barSize.height - 8);
 
   if (positionMode === 'inside_br') {
-    const insideTop = Math.max(editorRect.top + 2, editorRect.bottom - barSize.height - 4);
+    const insideTop = Math.max(editorRect.top + 2, editorRect.bottom - barSize.height - 2);
     const insideLeft = Math.max(editorRect.left + 4, editorRect.right - barSize.width - 6);
     return {
       top: Math.max(8, Math.min(maxTop, insideTop)),

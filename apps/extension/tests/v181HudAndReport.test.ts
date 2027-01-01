@@ -197,7 +197,7 @@ describe('#84 v1.8.1 extension UX: Shadow DOM focus guard, inline Report Issue, 
       composerRect,
     });
     expect(insideBr).toEqual({
-      top: 380 - 32 - 4,
+      top: 380 - 32 - 2,
       left: 700 - 220 - 6,
       resolvedPlacement: 'inside_br',
     });

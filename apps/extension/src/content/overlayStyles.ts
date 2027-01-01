@@ -202,8 +202,7 @@ export const SHADOW_STYLES = `
   user-select: none;
   color: var(--ag-text);
   opacity: var(--ag-bar-idle-opacity, 1);
-  transform: scale(var(--ag-bar-scale, 1));
-  transform-origin: top left;
+  zoom: var(--ag-bar-scale, 1);
   transition: opacity 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, padding 0.16s ease;
 }
 .ag-bar:hover,
@@ -255,8 +254,8 @@ export const SHADOW_STYLES = `
 
 .ag-bar[data-density="badge"],
 .ag-bar[data-density="compact"] {
-  padding: 3px 5px;
-  gap: 4px;
+  padding: 2px 4px;
+  gap: 3px;
   border-radius: 999px;
 }
 
@@ -364,8 +363,8 @@ export const SHADOW_STYLES = `
 .ag-bar[data-density="compact"][data-text-crowded="true"]:hover,
 .ag-bar[data-density="compact"][data-text-crowded="true"]:focus-within,
 .ag-bar[data-density="compact"][data-text-crowded="true"][data-menu-open="true"] {
-  padding: 3px 5px;
-  gap: 4px;
+  padding: 2px 4px;
+  gap: 3px;
   background: var(--ag-panel);
   border-color: var(--ag-border-accent);
   box-shadow: var(--ag-shadow);
@@ -402,8 +401,8 @@ export const SHADOW_STYLES = `
 }
 
 .ag-icon-btn {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border-radius: 999px;
   justify-content: center;
@@ -412,7 +411,7 @@ export const SHADOW_STYLES = `
   color: var(--ag-text-secondary);
   cursor: pointer;
   align-items: center;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 .ag-icon-btn:hover {
   background: var(--ag-subtle-hover);
@@ -430,14 +429,14 @@ export const SHADOW_STYLES = `
 }
 
 .ag-count-pill {
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
   border-radius: 999px;
   justify-content: center;
   align-items: center;
   font-family: var(--ag-font-mono);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   line-height: 1;
 }
@@ -446,7 +445,7 @@ export const SHADOW_STYLES = `
   border: 1px solid var(--ag-border-accent);
   color: var(--ag-accent);
   padding: 0;
-  width: 24px;
+  width: 20px;
 }
 .ag-count-pill.has-warnings {
   background: var(--ag-warn);
@@ -600,14 +599,14 @@ export const SHADOW_STYLES = `
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 20px;
+  width: 12px;
+  height: 18px;
   padding: 0;
   border: none;
   background: transparent;
   color: var(--ag-muted);
   cursor: grab;
-  border-radius: 5px;
+  border-radius: 4px;
   flex-shrink: 0;
   transition: color 0.12s ease, background 0.12s ease;
 }
@@ -667,6 +666,15 @@ export const SHADOW_STYLES = `
 
 .ag-eye-btn {
   padding: 5px 6px;
+}
+.ag-bar[data-density="badge"] .ag-eye-btn,
+.ag-bar[data-density="compact"] .ag-eye-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 999px;
+  justify-content: center;
+  align-items: center;
 }
 
 .ag-restore-pip {

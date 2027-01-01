@@ -848,8 +848,8 @@ function updateLiveHudPreview(
 
   const isLeft = pos === 'above_left' || pos === 'bottom_left' || pos === 'corner_bl';
   bar.setAttribute('data-anchor-side', isLeft ? 'left' : 'right');
-  bar.style.transformOrigin = isLeft ? 'left center' : 'right center';
-  bar.style.transform = `scale(${(settings.hudScale ?? 100) / 100})`;
+  bar.style.transform = '';
+  bar.style.setProperty('zoom', String((settings.hudScale ?? 100) / 100));
   bar.style.opacity = String((settings.hudIdleOpacity ?? 100) / 100);
   counts.textContent = quietDot || density === 'stealth' ? '2' : '1 typo · 1 grammar';
   if (modeBadge) {
