@@ -16,7 +16,7 @@
     "apps/*"
   ],
   "scripts": {
-    "test": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/core run test && npm --workspace @aim-grammar/extension run test",
+    "test": "npm --workspace @aim-grammar/core run build && npm --workspace @aim-grammar/core run test && npm --workspace @aim-grammar/extension run test && node --test workers/ticket-portal/tests/worker.test.mjs",
     "test:e2e": "npm run build && python3 apps/extension/scripts/e2e-smoke.py && python3 apps/extension/scripts/e2e-editor-matrix.py && python3 apps/extension/scripts/e2e-editor-chaos.py",
     "benchmark": "npm run build && node benchmarks/run-core-benchmarks.mjs && python3 benchmarks/run-browser-telemetry.py && python3 benchmarks/render-charts.py",
     "benchmark:inbrowser": "npm run build && python3 benchmarks/run-inbrowser-ai-benchmarks.py && python3 benchmarks/render-charts.py",

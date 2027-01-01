@@ -13,7 +13,7 @@ const GENERIC_FIX_RE = /^[a-z]{2,24}$|^[a-z]{1,18}'[a-z]{1,3}$|^[a-z]{1,14} [a-z
 const COMMON_LOWERCASE_PII_TOKENS = new Set([
   'aaron', 'abigail', 'adam', 'adrian', 'adriana', 'alex', 'alexander', 'alexis', 'alice',
   'alicia', 'allison', 'alyssa', 'amanda', 'amber', 'amy', 'andrea', 'andrew', 'angela',
-  'anna', 'anthony', 'ariana', 'arianna', 'ashley', 'austin', 'ayrianna', 'benjamin', 'beth',
+  'anna', 'anthony', 'ariana', 'arianna', 'ashley', 'austin', 'alianna', 'benjamin', 'beth',
   'brandon', 'brian', 'brianna', 'brittany', 'brooke', 'caleb', 'cameron', 'carlos', 'caroline',
   'catherine', 'charles', 'charlotte', 'chloe', 'chris', 'christian', 'christina', 'christopher',
   'claire', 'cody', 'connor', 'courtney', 'daniel', 'danielle', 'david', 'derek', 'diego',

@@ -1794,6 +1794,20 @@ export class ShadowOverlay {
       ghTicketBtn.addEventListener('mousedown', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        const formatCodeSpan = (raw: string): string => {
+          const cleaned = raw
+            .replace(/[\r\n]+/g, ' ')
+            .replace(/(^|[^A-Za-z0-9_])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/g, '$1@\u200B$2')
+            .replace(/\b([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)\b/g, '$1/\u200B$2#\u200B$3')
+            .trim();
+          let maxRun = 0;
+          for (const m of cleaned.matchAll(/`+/g)) {
+            if (m[0].length > maxRun) maxRun = m[0].length;
+          }
+          const fence = '`'.repeat(maxRun + 1);
+          const pad = cleaned.startsWith('`') || cleaned.endsWith('`') ? ' ' : '';
+          return `${fence}${pad}${cleaned}${pad}${fence}`;
+        };
         const exp = this.reportExpectedDraft.trim();
         const note = this.reportNoteDraft.trim();
         const title = `[Report] ${issue.ruleId}: "${issue.problemText}"${exp ? ` -> "${exp}"` : ''}`;
@@ -1801,10 +1815,10 @@ export class ShadowOverlay {
         const bodyLines = [
           '### AIM Grammar Issue Report',
           '',
-          `- **Flagged Text:** \`${issue.problemText}\``,
-          `- **Rule:** \`${issue.ruleId}\` (${issue.category})`,
+          `- **Flagged Text:** ${formatCodeSpan(issue.problemText)}`,
+          `- **Rule:** ${formatCodeSpan(issue.ruleId)} (${issue.category})`,
           `- **Suggestions Shown:** ${sugg}`,
-          ...(exp ? [`- **Expected Fix:** \`${exp}\``] : []),
+          ...(exp ? [`- **Expected Fix:** ${formatCodeSpan(exp)}`] : []),
           ...(note ? [`- **Notes:** ${note}`] : []),
           '',
           '> _Please review this report and remove any private details before clicking **Submit new issue**._',

@@ -30,13 +30,29 @@ function stripControlChars(str) {
 }
 
 /**
- * Neutralizes GitHub @mentions and cross-repo issue references so anonymous
- * reports can never spam-ping unrelated GitHub users or repositories.
+ * Neutralizes GitHub @mentions and cross-repo issue references using zero-width
+ * spaces (\u200B) so anonymous reports can never spam-ping unrelated GitHub users
+ * or repositories — and never toggle backtick parity inside Markdown code spans.
  */
 export function scrubGithubMentions(text) {
   return stripControlChars(text)
-    .replace(/(^|[^A-Za-z0-9_`])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/g, '$1`@$2`')
-    .replace(/\b([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#\d+)\b/g, '`$1`');
+    .replace(/(^|[^A-Za-z0-9_])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/g, '$1@\u200B$2')
+    .replace(/\b([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)\b/g, '$1/\u200B$2#\u200B$3');
+}
+
+/**
+ * Formats a single-line inline CommonMark code span using an N+1 backtick fence
+ * after collapsing newlines and neutralizing mentions/cross-repo references.
+ */
+export function formatInlineCodeSpan(text, maxLen = 200) {
+  const cleaned = scrubGithubMentions(text).replace(/[\r\n]+/g, ' ').trim().slice(0, maxLen);
+  let maxRun = 0;
+  for (const m of cleaned.matchAll(/`+/g)) {
+    if (m[0].length > maxRun) maxRun = m[0].length;
+  }
+  const fence = '`'.repeat(maxRun + 1);
+  const pad = cleaned.startsWith('`') || cleaned.endsWith('`') ? ' ' : '';
+  return `${fence}${pad}${cleaned}${pad}${fence}`;
 }
 
 async function readBoundedText(request, maxBytes) {
@@ -181,16 +197,16 @@ export function buildGithubIssueMarkdown(payload) {
     '',
   ];
   if (payload.version) {
-    lines.push(`- **Extension Version:** \`${scrubGithubMentions(payload.version).slice(0, 32)}\``);
+    lines.push(`- **Extension Version:** ${formatInlineCodeSpan(payload.version, 32)}`);
   }
   if (payload.flaggedText) {
-    lines.push(`- **Flagged Text:** \`${scrubGithubMentions(payload.flaggedText).slice(0, 200)}\``);
+    lines.push(`- **Flagged Text:** ${formatInlineCodeSpan(payload.flaggedText, 200)}`);
   }
   if (payload.ruleId) {
-    lines.push(`- **Rule:** \`${scrubGithubMentions(payload.ruleId).slice(0, 80)}\``);
+    lines.push(`- **Rule:** ${formatInlineCodeSpan(payload.ruleId, 80)}`);
   }
   if (payload.expectedFix) {
-    lines.push(`- **Expected Fix:** \`${scrubGithubMentions(payload.expectedFix).slice(0, 200)}\``);
+    lines.push(`- **Expected Fix:** ${formatInlineCodeSpan(payload.expectedFix, 200)}`);
   }
   if (payload.suggestions) {
     lines.push(`- **Suggestions Shown:** ${scrubGithubMentions(payload.suggestions).slice(0, 300)}`);
@@ -562,16 +578,6 @@ export function createWorkerHandler({ fetchImpl = fetch, cacheImpl } = {}) {
           request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
           'unknown';
 
-        const maxPerHour = Number.parseInt(String(env.RATE_LIMIT_MAX_PER_HOUR ?? '5'), 10) || 5;
-        const rate = await checkAndIncrementRateLimit(clientIp, maxPerHour, cacheImpl);
-        if (!rate.allowed) {
-          console.log(JSON.stringify({ event: 'rate_limited', requestId }));
-          return jsonResponse(
-            { ok: false, error: 'Too many tickets from this network. Please try again in an hour.' },
-            429,
-          );
-        }
-
         const expectedHostnames = new Set(
           String(env.TURNSTILE_HOSTNAMES ?? '')
             .split(',')
@@ -592,6 +598,16 @@ export function createWorkerHandler({ fetchImpl = fetch, cacheImpl } = {}) {
           return jsonResponse(
             { ok: false, error: 'Human verification failed. Please retry the verification widget.' },
             403,
+          );
+        }
+
+        const maxPerHour = Number.parseInt(String(env.RATE_LIMIT_MAX_PER_HOUR ?? '5'), 10) || 5;
+        const rate = await checkAndIncrementRateLimit(clientIp, maxPerHour, cacheImpl);
+        if (!rate.allowed) {
+          console.log(JSON.stringify({ event: 'rate_limited', requestId }));
+          return jsonResponse(
+            { ok: false, error: 'Too many tickets from this network. Please try again in an hour.' },
+            429,
           );
         }
 

@@ -1882,7 +1882,7 @@ export class AimLinter {
                   return !isHighFreqLongTypo;
                 }
                 // Sentence-initial capitalized unknown word: almost always a person/place/brand name
-                // ("Amir", "Mei", "Pax", "Sumi", "Jaxon", "Deland", "Hardee", "Ayrianna") unless it is
+                // ("Amir", "Mei", "Pax", "Sumi", "Jaxon", "Deland", "Hardee", "Alianna") unless it is
                 // a clear dropped-letter typo of a known English word ("Whre"->"Where", "Unfortunatly"->"Unfortunately",
                 // "Accomodations"->"Accommodations") or a top-tier function word.
                 if (

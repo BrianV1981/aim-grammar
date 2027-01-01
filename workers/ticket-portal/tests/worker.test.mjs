@@ -3,8 +3,12 @@ import test from 'node:test';
 import {
   buildGithubIssueMarkdown,
   createWorkerHandler,
+  formatInlineCodeSpan,
   scrubGithubMentions,
 } from '../src/worker.js';
+
+const PORTAL_HOST = 'aim-grammar-tickets.aim-ecosystem.workers.dev';
+const PORTAL_ORIGIN = `https://${PORTAL_HOST}`;
 
 function createMemoryCache() {
   const store = new Map();
@@ -25,14 +29,14 @@ const BASE_ENV = {
   ISSUE_LABEL: 'community-report',
   TURNSTILE_SITEKEY: '0x4AAAAAAATESTSITEKEY',
   TURNSTILE_SECRET: '0x4AAAAAAATESTSECRET',
-  TURNSTILE_HOSTNAMES: 'aim-grammar-tickets.aim-ecosystem.workers.dev',
+  TURNSTILE_HOSTNAMES: PORTAL_HOST,
   GITHUB_TOKEN: 'github_pat_test_dummy',
   RATE_LIMIT_MAX_PER_HOUR: '2',
 };
 
 test('GET / renders HTML portal with strict CSP and Turnstile sitekey', async () => {
   const worker = createWorkerHandler({ cacheImpl: createMemoryCache() });
-  const res = await worker.fetch(new Request('https://aim-grammar-tickets.aim-ecosystem.workers.dev/'), BASE_ENV);
+  const res = await worker.fetch(new Request(`${PORTAL_ORIGIN}/`), BASE_ENV);
   assert.equal(res.status, 200);
   const html = await res.text();
   assert.ok(html.includes('0x4AAAAAAATESTSITEKEY'));
@@ -43,7 +47,7 @@ test('GET / renders HTML portal with strict CSP and Turnstile sitekey', async ()
 
 test('GET /health reports readiness without exposing secrets', async () => {
   const worker = createWorkerHandler({ cacheImpl: createMemoryCache() });
-  const res = await worker.fetch(new Request('https://aim-grammar-tickets.aim-ecosystem.workers.dev/health'), BASE_ENV);
+  const res = await worker.fetch(new Request(`${PORTAL_ORIGIN}/health`), BASE_ENV);
   assert.equal(res.status, 200);
   const body = await res.text();
   assert.ok(!body.includes('TESTSECRET'));
@@ -54,35 +58,68 @@ test('GET /health reports readiness without exposing secrets', async () => {
   assert.equal(json.githubConfigured, true);
 });
 
-test('scrubGithubMentions neutralizes @mentions and cross-repo links', () => {
-  const clean = scrubGithubMentions('Ping @torvalds and see other/repo#42 about email@example.com');
-  assert.ok(clean.includes('`@torvalds`'));
-  assert.ok(clean.includes('`other/repo#42`'));
+test('GRAM-037: scrubGithubMentions & formatInlineCodeSpan neutralize @mentions, cross-repo refs, and backtick breakouts without breaking enclosing code spans', () => {
+  const clean = scrubGithubMentions(
+    'Ping @torvalds, ``@linus, `code @octocat`, and see other/repo#42 about email@example.com',
+  );
+  assert.ok(!/(^|[^A-Za-z0-9_])@(?:torvalds|linus|octocat)\b/.test(clean));
+  assert.ok(!/\bother\/repo#42\b/.test(clean));
+  assert.ok(clean.includes('@\u200Btorvalds'));
+  assert.ok(clean.includes('@\u200Blinus'));
+  assert.ok(clean.includes('@\u200Boctocat'));
+  assert.ok(clean.includes('other/\u200Brepo#\u200B42'));
   assert.ok(clean.includes('email@example.com'));
+
+  // PoC: code-span breakout with inner backticks, mentions, cross-repo links, and newlines
+  const md = buildGithubIssueMarkdown({
+    category: 'false_positive',
+    version: '1.9.8` @evil',
+    flaggedText: 'hello @torvalds world',
+    ruleId: 'SpellCheck',
+    expectedFix: 'ping org/repo#1 `here`\nnew line',
+    details: 'Inside ``@torvalds and `code @octocat`',
+  });
+  assert.ok(!/(^|[^A-Za-z0-9_])@(?:torvalds|evil|octocat)\b/.test(md));
+  assert.ok(!/\borg\/repo#1\b/.test(md));
+  assert.ok(md.includes('Flagged Text:** `hello @\u200Btorvalds world`'));
+  assert.ok(md.includes('Expected Fix:** ``ping org/\u200Brepo#\u200B1 `here` new line``'));
+  assert.ok(md.includes(PORTAL_HOST));
+
+  assert.equal(formatInlineCodeSpan('`leading`'), '`` `leading` ``');
 });
 
-test('POST /api/tickets rejects honeypot, oversized body, wrong Turnstile hostname/action, and rate limits', async () => {
+test('POST /api/tickets rejects honeypot, oversized body, and wrong Turnstile hostname/action without burning legitimate IP rate-limit quota', async () => {
   const cache = createMemoryCache();
+  let turnstileShouldPass = false;
   const worker = createWorkerHandler({
     cacheImpl: cache,
     fetchImpl: async (url) => {
       if (String(url).includes('siteverify')) {
         return new Response(
-          JSON.stringify({
-            success: true,
-            action: 'wrong_action',
-            hostname: 'evil.example.com',
-          }),
+          JSON.stringify(
+            turnstileShouldPass
+              ? { success: true, action: 'submit_ticket', hostname: PORTAL_HOST }
+              : { success: true, action: 'wrong_action', hostname: 'evil.example.com' },
+          ),
           { status: 200 },
         );
       }
-      throw new Error('Should not reach GitHub');
+      if (String(url) === 'https://api.github.com/repos/BrianV1981/aim-grammar/issues') {
+        return new Response(
+          JSON.stringify({
+            number: 1001,
+            html_url: 'https://github.com/BrianV1981/aim-grammar/issues/1001',
+          }),
+          { status: 201 },
+        );
+      }
+      throw new Error(`Unexpected URL: ${url}`);
     },
   });
 
   // 1. Oversized body (>14 KB)
   const bigRes = await worker.fetch(
-    new Request('https://aim-grammar-tickets.aim-ecosystem.workers.dev/api/tickets', {
+    new Request(`${PORTAL_ORIGIN}/api/tickets`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: 'Oversized', details: 'x'.repeat(15_000) }),
@@ -93,7 +130,7 @@ test('POST /api/tickets rejects honeypot, oversized body, wrong Turnstile hostna
 
   // 2. Honeypot field filled
   const hpRes = await worker.fetch(
-    new Request('https://aim-grammar-tickets.aim-ecosystem.workers.dev/api/tickets', {
+    new Request(`${PORTAL_ORIGIN}/api/tickets`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -107,20 +144,38 @@ test('POST /api/tickets rejects honeypot, oversized body, wrong Turnstile hostna
   );
   assert.equal(hpRes.status, 403);
 
-  // 3. Turnstile mismatch (wrong action/hostname) fails closed
-  const tsRes = await worker.fetch(
-    new Request('https://aim-grammar-tickets.aim-ecosystem.workers.dev/api/tickets', {
+  // 3. Three failed Turnstile requests from same IP must NOT burn the 2/hr quota (GRAM-037)
+  for (let i = 0; i < 3; i++) {
+    const tsRes = await worker.fetch(
+      new Request(`${PORTAL_ORIGIN}/api/tickets`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+        body: JSON.stringify({
+          title: 'Legit bug title',
+          details: 'Some bug details here.',
+          'cf-turnstile-response': `bad-tok-${i}`,
+        }),
+      }),
+      BASE_ENV,
+    );
+    assert.equal(tsRes.status, 403);
+  }
+
+  // Subsequent verified submission from the exact same IP must still succeed (201)
+  turnstileShouldPass = true;
+  const okRes = await worker.fetch(
+    new Request(`${PORTAL_ORIGIN}/api/tickets`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
       body: JSON.stringify({
         title: 'Legit bug title',
         details: 'Some bug details here.',
-        'cf-turnstile-response': 'tok-1',
+        'cf-turnstile-response': 'good-tok',
       }),
     }),
     BASE_ENV,
   );
-  assert.equal(tsRes.status, 403);
+  assert.equal(okRes.status, 201);
 });
 
 test('POST /api/tickets verifies Turnstile, scrubs mentions, creates GitHub issue, and enforces hourly rate limit', async () => {
@@ -136,7 +191,7 @@ test('POST /api/tickets verifies Turnstile, scrubs mentions, creates GitHub issu
           JSON.stringify({
             success: true,
             action: 'submit_ticket',
-            hostname: 'aim-grammar-tickets.aim-ecosystem.workers.dev',
+            hostname: PORTAL_HOST,
           }),
           { status: 200 },
         );
@@ -157,15 +212,15 @@ test('POST /api/tickets verifies Turnstile, scrubs mentions, creates GitHub issu
   });
 
   const makeReq = (ip = '198.51.100.7') =>
-    new Request('https://aim-grammar-tickets.aim-ecosystem.workers.dev/api/tickets', {
+    new Request(`${PORTAL_ORIGIN}/api/tickets`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
       body: JSON.stringify({
         category: 'false_positive',
         version: '1.9.8',
         title: 'Wrong fix on grey @someone',
-        flaggedText: 'grey',
-        expectedFix: 'grey',
+        flaggedText: 'grey @torvalds',
+        expectedFix: 'grey org/repo#1',
         ruleId: 'SpellCheck',
         details: 'Please ask @randomuser why grey changed to grew.',
         'cf-turnstile-response': 'valid-token',
@@ -178,8 +233,10 @@ test('POST /api/tickets verifies Turnstile, scrubs mentions, creates GitHub issu
   assert.equal(json1.ok, true);
   assert.equal(json1.issueNumber, 999);
   assert.equal(json1.issueUrl, 'https://github.com/BrianV1981/aim-grammar/issues/999');
-  assert.ok(capturedGhBody.title.includes('`@someone`'));
-  assert.ok(capturedGhBody.body.includes('`@randomuser`'));
+  assert.ok(capturedGhBody.title.includes('@\u200Bsomeone'));
+  assert.ok(capturedGhBody.body.includes('@\u200Brandomuser'));
+  assert.ok(capturedGhBody.body.includes('@\u200Btorvalds'));
+  assert.ok(capturedGhBody.body.includes('org/\u200Brepo#\u200B1'));
   assert.deepEqual(capturedGhBody.labels, ['community-report', 'bug']);
   assert.equal(capturedGhHeaders.Authorization, 'Bearer github_pat_test_dummy');
 

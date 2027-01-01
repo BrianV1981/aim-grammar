@@ -215,4 +215,30 @@ describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs 
     expect(wrangler).toContain('0x4AAAAAAHMHm-1NYvPKyUD9');
     expect(wrangler).toContain('"enabled": true');
   });
+
+  it('GRAM-036 & GRAM-037: enforces private-vertical redaction across tracked sources & wires Worker tests into root npm test', () => {
+    const forbidden = [
+      ['skor', 'bane'].join(''),
+      ['ayri', 'anna'].join(''),
+    ];
+    const filesToCheck = [
+      'workers/ticket-portal/src/worker.js',
+      'workers/ticket-portal/wrangler.jsonc',
+      'workers/ticket-portal/tests/worker.test.mjs',
+      'packages/core/src/anonymousContrib.ts',
+      'packages/core/src/linter.ts',
+      'packages/core/tests/qaV197Regressions.test.ts',
+    ];
+    for (const rel of filesToCheck) {
+      const content = readFileSync(resolve(repoRoot, rel), 'utf8').toLowerCase();
+      for (const token of forbidden) {
+        expect(content, `Forbidden private-vertical token found in ${rel}`).not.toContain(token);
+      }
+    }
+
+    const rootPkg = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')) as {
+      scripts?: Record<string, string>;
+    };
+    expect(rootPkg.scripts?.test).toContain('node --test workers/ticket-portal/tests/worker.test.mjs');
+  });
 });

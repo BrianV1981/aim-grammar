@@ -41,8 +41,8 @@ describe('v1.9.7 External QA Regressions (#100, #102, #104, #105)', () => {
       ['As was his wont, he left early.', 'As was his wont, he left early.'],
       ['u r awesome', 'u r awesome'],
       ['r u ok', 'r u ok'],
-      ['Ayrianna went home.', 'Ayrianna went home.'],
-      ["Ayrianna's book is here.", "Ayrianna's book is here."],
+      ['Alianna went home.', 'Alianna went home.'],
+      ["Alianna's book is here.", "Alianna's book is here."],
       [
         '<p class="teh">Hello teh world</p> <a href="http://x.com/shoudl">link</a>',
         '<p class="teh">Hello the world</p> <a href="http://x.com/shoudl">link</a>',
@@ -121,7 +121,7 @@ describe('v1.9.7 External QA Regressions (#100, #102, #104, #105)', () => {
       personalReplacements: {
         sarah: 'sara',
         jessica: 'jess',
-        ayrianna: 'arianna',
+        alianna: 'arianna',
         'acme corp': 'acme',
         shoudl: 'should',
         teh: 'the',

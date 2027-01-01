@@ -29,7 +29,7 @@ jobs:
       - name: Typecheck all 5 workspaces
         run: npm run typecheck
 
-      - name: Run Vitest unit tests (core + extension + desktop HUD)
+      - name: Run unit tests (core + extension + desktop HUD + ticket portal Worker)
         run: npm test
 
       - name: Run Rust Desktop HUD core unit tests
