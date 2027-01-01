@@ -227,4 +227,37 @@ describe('QA Phase 1 Precision & Educational Refinements (#116-#120)', () => {
       expect(computeBulkFix(input, issues, 'safe').fixedText).toBe(expected);
     }
   });
+
+  it('#123: fixes hyphenated AnA initialisms (HTML-like), Roman-numeral SentenceCap, A. outline markers, and clinical/rare-target Fix Safe corruptions', async () => {
+    const unchangedCases = [
+      "You'll notice that we used an HTML-like syntax; we call it JSX.",
+      'We built an HTTP-based client, an MRI-guided scanner, an hour-long demo, and a HUD-style overlay.',
+      'Louis XIV. was then king of France.',
+      'Volume II. contains the letters.',
+      'A. Introduction to the system.',
+      'A) Overview of the architecture.',
+      'Betamethasone, an analog of prednisolone, has a high degree of corticosteroid activity.',
+      'In life-threatening situations due to either aerobes or anaerobes, these doses may be increased.',
+      'Intra-abdominal infections including peritonitis and intra-abdominal abscess caused by susceptible anaerobic organisms.',
+      'Administer per spray in an isotonic aqueous solution.',
+      'The dose may be titrated up to 0.6 mg to achieve the desired response.',
+      'Anaphylactoid reactions may occur in patients without prior exposure.',
+      'Avoid use on the face, groin, or axillae, or if skin atrophy is present.',
+      'Patients were selected using the hypertonic saline infusion test.',
+      'It also contains benzalkonium chloride, edetate disodium, sodium chloride, and purified water.',
+    ];
+
+    for (const input of unchangedCases) {
+      const issues = await linter.lint(input, defaultOpts);
+      const fixed = computeBulkFix(input, issues, 'safe').fixedText;
+      expect(fixed, `Unexpected Fix Safe mutation on: ${input}`).toBe(input);
+    }
+
+    // Verify mechanical slip on rare target ("flickerd" -> "flickered") still fixes automatically
+    const mechanicalSlip = 'The moniter flickerd and she cryed.';
+    const slipIssues = await linter.lint(mechanicalSlip, defaultOpts);
+    expect(computeBulkFix(mechanicalSlip, slipIssues, 'safe').fixedText).toBe(
+      'The monitor flickered and she cried.',
+    );
+  });
 });

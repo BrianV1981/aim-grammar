@@ -216,6 +216,20 @@ function collectProtectedPhraseRanges(text: string): TextSpan[] {
 const LATIN_DIACRITIC_RE = /[àâäçéèêëîïôöùûüÿñáíóúýæœß]/i;
 const ABBREV_BEFORE_CAP_RE =
   /\b(?:Inc|Jr|Sr|St|Ave|Blvd|Rd|Ln|Ct|Pl|Sq|Apt|Ste|Bldg|Mr|Mrs|Ms|Dr|Prof|Rev|Sen|Rep|Gov|Gen|Col|Capt|Lt|Lieut|Maj|Brig|Adm|Sgt|Hon|Supt|Pres|Ltd|Corp|Co|Bros|Mme|Mlle|Messrs|Messieurs|No|Vol|Ch|Sec|Fig|Eq|pp|ed|est|approx|ca|cf|viz|al|ibid|op|cit|vs|v|etc|e\.g|i\.e|U\.S|U\.S\.C|A\.D|B\.C|P\.O|M\.D|Ph\.D|Dept|Govt|Assoc|Jan|Feb|Mar|Apr|Aug|Sept|Oct|Nov|Dec)\.[)\]"'\u201d\u2019,]*\s+$/i;
+const MULTI_ROMAN_BEFORE_CAP_RE = /\b[IVXLCDM]{2,}\.\s+$/;
+const HYPHEN_PREFIX_SAFELIST = new Set([
+  'anti', 'auto', 'bio', 'cardio', 'chemo', 'co', 'counter', 'cryo', 'cyber',
+  'de', 'dis', 'electro', 'endo', 'epi', 'exo', 'extra', 'gastro', 'geo',
+  'hemi', 'hepato', 'hetero', 'homo', 'hydro', 'hyper', 'hypo', 'immuno',
+  'infra', 'inter', 'intra', 'iso', 'macro', 'meta', 'micro', 'mid', 'mini',
+  'mono', 'multi', 'myo', 'nano', 'neo', 'nephro', 'neuro', 'non', 'oligo',
+  'onco', 'ortho', 'osteo', 'oto', 'para', 'patho', 'peri', 'pharmaco', 'photo',
+  'physio', 'poly', 'post', 'pre', 'pro', 'proto', 'pseudo', 'psycho', 'pulmo',
+  'radio', 're', 'retro', 'semi', 'sero', 'socio', 'sub', 'super', 'supra',
+  'tele', 'thermo', 'thrombo', 'trans', 'tri', 'ultra', 'uni', 'uro', 'vaso',
+]);
+const CLINICAL_SCIENTIFIC_SUFFIX_RE =
+  /(?:olone|oid|ae|ate|ite|ose|ase|mab|nib|pril|sartan|statin|olol|prazole|mycin|cillin|cycline)$/i;
 const SENTENCE_CAP_LITERARY_OR_CLAUSE_RE =
   /(?:[?!][)\]"'\u201d\u2019\u00bb]*|(?:[:;\u2014\u2013]|--)[)\]"'\u201d\u2019]*)\s+$/;
 const LEADING_ELLIPSIS_BEFORE_CAP_RE = /(?:\.{3}|\u2026)[ \t]*$/;
@@ -1301,8 +1315,20 @@ export class AimLinter {
             continue;
           }
 
-          // Guard #112/#111/#117: Skip false SentenceCapitalization after abbreviations
-          // ("Inc. held", "Jr. went", "viz. the", "Mme. de"), directly after a dot ("os.path.join"),
+          // Guard #123: Protect standard scientific/Latin hyphenated left prefixes
+          // ("intra-abdominal", "vaso-active", "immuno-compromised", "extra-cellular")
+          if (
+            category === 'spelling' &&
+            text[span.end] === '-' &&
+            /\p{L}/u.test(text[span.end + 1] ?? '') &&
+            HYPHEN_PREFIX_SAFELIST.has(trimmedLower)
+          ) {
+            continue;
+          }
+
+          // Guard #112/#111/#117/#123: Skip false SentenceCapitalization after abbreviations
+          // ("Inc. held", "Jr. went", "viz. the", "Mme. de"), multi-letter Roman numerals
+          // ("Louis XIV. was...", "Volume II. contains..."), directly after a dot ("os.path.join"),
           // after leading ellipses ("...and then"), or on technical/brand tokens (iPhone, eBay, macOS, x86, user@host, src/main, npm)
           let isLiteraryOrClauseCapDemote = false;
           if (ruleId === 'SentenceCapitalization') {
@@ -1310,6 +1336,7 @@ export class AimLinter {
             const fullToken = extractFullTokenAtSpan(text, span);
             if (
               ABBREV_BEFORE_CAP_RE.test(beforeCap) ||
+              MULTI_ROMAN_BEFORE_CAP_RE.test(beforeCap) ||
               LEADING_ELLIPSIS_BEFORE_CAP_RE.test(beforeCap) ||
               (span.start > 0 && text[span.start - 1] === '.') ||
               /^[a-z].*[A-Z]/.test(fullToken) ||
@@ -1332,26 +1359,34 @@ export class AimLinter {
             continue;
           }
 
-          // Guard #111/#118: AnA silent-h suppression (incl. British "an honour"),
-          // structural [FHLMNRSX] initialism guard, bidirectional SQL/FAQ, pronounceable HUD/HIPAA/HEPA,
-          // and contested unstressed-h demotion ("an historical", "an hotel", "an humble")
+          // Guard #111/#118/#123: AnA outline marker ("A. Introduction" / "A) Intro"),
+          // silent-h suppression (incl. British "an honour" & hyphenated "an hour-long"),
+          // structural [FHLMNRSX] initialism guard (incl. hyphenated "an HTML-like"),
+          // bidirectional SQL/FAQ, pronounceable HUD/HIPAA/HEPA, and contested unstressed-h demotion
           let isContestedHArticleDemote = false;
           if (ruleId === 'AnA') {
+            if (
+              problemText.trim() === 'A' &&
+              (text[span.end] === '.' || text[span.end] === ')')
+            ) {
+              continue;
+            }
             const nextTokenMatch = /^\s+([A-Za-z][A-Za-z'-]*)/.exec(
               text.slice(span.end, span.end + 32),
             );
             const nextWord = nextTokenMatch?.[1] ?? '';
-            if (AMBIGUOUS_ARTICLE_ACRONYMS.has(nextWord)) {
+            const leadSegment = nextWord.split('-')[0] ?? nextWord;
+            if (AMBIGUOUS_ARTICLE_ACRONYMS.has(leadSegment)) {
               continue;
             }
-            if (trimmedLower === 'a' && PRONOUNCEABLE_H_ACRONYMS.has(nextWord)) {
+            if (trimmedLower === 'a' && PRONOUNCEABLE_H_ACRONYMS.has(leadSegment)) {
               continue;
             }
             if (trimmedLower === 'an') {
-              if (SILENT_H_ROOT_RE.test(nextWord) || isVowelSoundInitialism(nextWord)) {
+              if (SILENT_H_ROOT_RE.test(leadSegment) || isVowelSoundInitialism(leadSegment)) {
                 continue;
               }
-              if (CONTESTED_H_WORDS_RE.test(nextWord)) {
+              if (CONTESTED_H_WORDS_RE.test(leadSegment)) {
                 isContestedHArticleDemote = true;
               }
             }
@@ -1883,10 +1918,94 @@ export class AimLinter {
             ],
           };
         }
+        // Rare-Target & Clinical/Scientific Morphology Do-No-Harm Gate (#123):
+        // Demote SpellCheck edits out of Fix Safe (keeping hover suggestions) when the target
+        // is an out-of-core-vocabulary word (>15k rank / absent from 30k LM) and not an unambiguous
+        // mechanical slip (transposition, doubled-letter, or internal single dropped letter), OR
+        // when a long clinical/chemical suffix token ("edetate") is rewritten with high edit distance.
+        // Prevents dangerous domain corruptions (prednisolone->prednisone, isotonic->isotopic,
+        // hypertonic->hypersonic, titrated->nitrated, axillae->maxillae, anaphylactoid->anaphylactic).
+        const isRareOrClinicalTargetHold =
+          iss.ruleId === 'SpellCheck' &&
+          !isCuratedKnownTypo &&
+          Boolean(topRep) &&
+          !topRep.includes(' ') &&
+          (() => {
+            const rLower = topRep.toLowerCase();
+            if (pLowerAll === rLower) return false;
+            const targetRank = getWordFrequencyRank(rLower);
+            const targetTier = getWordFrequencyTier(rLower);
+            const isOutOfCoreTarget = targetTier === 0 && (targetRank < 0 || targetRank > 15000);
+            const hasClinicalSuffix =
+              pLowerAll.length >= 6 && CLINICAL_SCIENTIFIC_SUFFIX_RE.test(pLowerAll);
+
+            const isDoubleLetterSlip = (() => {
+              if (Math.abs(pLowerAll.length - rLower.length) !== 1) return false;
+              const longer = rLower.length > pLowerAll.length ? rLower : pLowerAll;
+              const shorter = rLower.length > pLowerAll.length ? pLowerAll : rLower;
+              for (let idx = 0; idx < longer.length - 1; idx++) {
+                if (
+                  longer[idx] === longer[idx + 1] &&
+                  longer.slice(0, idx) + longer.slice(idx + 1) === shorter
+                ) {
+                  return true;
+                }
+              }
+              return false;
+            })();
+
+            // Single strictly internal dropped letter (index > 0, so "axillae"->"maxillae" is held,
+            // while "flickerd"->"flickered" still auto-fixes)
+            const isInternalSingleDroppedLetter =
+              rLower.length === pLowerAll.length + 1 &&
+              pLowerAll[0] === rLower[0] &&
+              (() => {
+                let pi = 0;
+                let ri = 0;
+                let skipped = 0;
+                while (pi < pLowerAll.length && ri < rLower.length) {
+                  if (pLowerAll[pi] === rLower[ri]) {
+                    pi++;
+                    ri++;
+                  } else {
+                    skipped++;
+                    ri++;
+                    if (skipped > 1) return false;
+                  }
+                }
+                return pi === pLowerAll.length;
+              })();
+
+            if (
+              hasClinicalSuffix &&
+              (keyboardWeightedDistance(pLowerAll, rLower) > 1.05 ||
+                (pLowerAll.length !== rLower.length &&
+                  !isDoubleLetterSlip &&
+                  !isInternalSingleDroppedLetter))
+            ) {
+              return true;
+            }
+            if (!isOutOfCoreTarget) return false;
+            if (hasClinicalSuffix) return true;
+
+            // Allow unambiguous mechanical slips even onto rare targets (e.g. "flickerd"->"flickered"):
+            const isPureTransposition =
+              pLowerAll.length === rLower.length &&
+              pLowerAll.split('').sort().join('') === rLower.split('').sort().join('');
+            if (isPureTransposition) return false;
+            if (isDoubleLetterSlip) return false;
+            if (isInternalSingleDroppedLetter) return false;
+
+            return true;
+          })();
+        if (isRareOrClinicalTargetHold && !isDialectVariantDemote) {
+          iss.severity = 'suggestion';
+        }
         const allowBulk =
           !isOptionalHyphen &&
           !isProperNounHold &&
           !isDialectVariantDemote &&
+          !isRareOrClinicalTargetHold &&
           iss.suggestions.length > 0 &&
           sol.safeForBulk;
         iss.safeForSpellingFix = allowBulk;
