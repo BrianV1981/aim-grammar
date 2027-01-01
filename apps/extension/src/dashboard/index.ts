@@ -2855,6 +2855,42 @@ async function init(): Promise<void> {
     });
   }
 
+  const btnOpenReportsGithub = document.getElementById('btn-open-reports-github');
+  if (btnOpenReportsGithub) {
+    btnOpenReportsGithub.addEventListener('click', async () => {
+      const reports = stateSettings?.issueReports || [];
+      if (reports.length === 0) {
+        showStickyToast('NO REPORTS TO OPEN');
+        return;
+      }
+      const title =
+        reports.length === 1
+          ? `[Report] ${reports[0].ruleId}: "${reports[0].problemText}"${reports[0].expectedFix ? ` -> "${reports[0].expectedFix}"` : ''}`
+          : `[Report Batch] ${reports.length} AIM Grammar issue reports`;
+      const fullMd =
+        `${formatIssueReportsMarkdown(reports)}\n\n` +
+        '> _Please review and remove any private text before clicking **Submit new issue**._';
+      const fullUrl = `https://github.com/BrianV1981/aim-grammar/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(fullMd)}`;
+      if (fullUrl.length <= 7500) {
+        window.open(fullUrl, '_blank', 'noopener,noreferrer');
+        showStickyToast('OPENED GITHUB ISSUE ✓');
+        return;
+      }
+      // Safe fallback when batch exceeds browser/GitHub URL length limits
+      try {
+        await navigator.clipboard.writeText(fullMd);
+      } catch {
+        // ignore clipboard denial; user still has Copy All button
+      }
+      const fallbackBody =
+        `The full report batch (${reports.length} items) was copied to your clipboard — press **Ctrl+V / Cmd+V** here to paste it.\n\n` +
+        '> _Review and remove any private text before submitting._';
+      const fallbackUrl = `https://github.com/BrianV1981/aim-grammar/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(fallbackBody)}`;
+      window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+      showStickyToast('COPIED BATCH + OPENED GITHUB ✓');
+    });
+  }
+
   const btnCopyReportsMd = document.getElementById('btn-copy-reports-md');
   if (btnCopyReportsMd) {
     btnCopyReportsMd.addEventListener('click', async () => {

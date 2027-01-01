@@ -187,4 +187,13 @@ describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs 
     expect(bgTs).toContain("action: 'update_check'");
     expect(bgTs).toContain('offlineBlocked: true');
   });
+
+  it('#109: wires native Open GitHub Issue button on Reported Issues Queue with URL-length fallback', () => {
+    const html = readFileSync(resolve(repoRoot, 'apps/extension/public/dashboard.html'), 'utf8');
+    const dashTs = readFileSync(resolve(repoRoot, 'apps/extension/src/dashboard/index.ts'), 'utf8');
+    expect(html).toContain('id="btn-open-reports-github"');
+    expect(dashTs).toContain('btn-open-reports-github');
+    expect(dashTs).toContain('https://github.com/BrianV1981/aim-grammar/issues/new?');
+    expect(dashTs).toContain('fullUrl.length <= 7500');
+  });
 });

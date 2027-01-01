@@ -153,6 +153,29 @@ describe('#84 v1.8.1 extension UX: Shadow DOM focus guard, inline Report Issue, 
     await Promise.resolve();
 
     expect(onSaveIssueReport).toHaveBeenCalledTimes(1);
+
+    // #109: Verify inline "Open GitHub Ticket" button opens a pre-filled GitHub New Issue URL
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    (
+      overlay as unknown as {
+        openPopover: (
+          issueArg: typeof issue,
+          rect: { top: number; left: number; width: number; height: number },
+          settingsArg: typeof settings,
+        ) => void;
+      }
+    ).openPopover(issue, { top: 130, left: 60, width: 40, height: 18 }, settings);
+    const reportBtn2 = shadow?.querySelector('.ag-learn-btn.report') as HTMLButtonElement;
+    reportBtn2.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    const ghTicketBtn = shadow?.querySelector('.ag-chip-github') as HTMLButtonElement;
+    expect(ghTicketBtn).toBeTruthy();
+    expect(ghTicketBtn.textContent).toContain('Open GitHub Ticket');
+    ghTicketBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    const openedUrl = String(openSpy.mock.calls[0]?.[0] ?? '');
+    expect(openedUrl).toContain('https://github.com/BrianV1981/aim-grammar/issues/new?');
+    expect(openedUrl).toContain(encodeURIComponent(issue.ruleId));
+    openSpy.mockRestore();
     expect(onSaveIssueReport).toHaveBeenCalledWith(
       issue,
       "it's",

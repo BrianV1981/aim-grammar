@@ -1703,7 +1703,12 @@ export class ShadowOverlay {
       actionsRow.className = 'ag-report-actions';
       const hint = document.createElement('span');
       hint.className = 'ag-report-hint';
-      hint.textContent = 'Saves locally · 0 B WAN · Export in Settings';
+      hint.textContent = '0 B automatic · Save locally or open a GitHub ticket';
+
+      const btnGroup = document.createElement('div');
+      btnGroup.style.display = 'inline-flex';
+      btnGroup.style.gap = '6px';
+      btnGroup.style.flexWrap = 'wrap';
 
       const submitBtn = document.createElement('button');
       submitBtn.className = 'ag-chip';
@@ -1715,7 +1720,35 @@ export class ShadowOverlay {
         void submitReport();
       });
 
-      actionsRow.append(hint, submitBtn);
+      const ghTicketBtn = document.createElement('button');
+      ghTicketBtn.className = 'ag-chip ag-chip-github';
+      ghTicketBtn.title = 'Open a pre-filled GitHub issue in a new tab (review before submitting)';
+      ghTicketBtn.textContent = 'Open GitHub Ticket';
+      ghTicketBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const exp = this.reportExpectedDraft.trim();
+        const note = this.reportNoteDraft.trim();
+        const title = `[Report] ${issue.ruleId}: "${issue.problemText}"${exp ? ` -> "${exp}"` : ''}`;
+        const sugg = issue.suggestions.map((s) => s.label).slice(0, 5).join(', ') || '(none)';
+        const bodyLines = [
+          '### AIM Grammar Issue Report',
+          '',
+          `- **Flagged Text:** \`${issue.problemText}\``,
+          `- **Rule:** \`${issue.ruleId}\` (${issue.category})`,
+          `- **Suggestions Shown:** ${sugg}`,
+          ...(exp ? [`- **Expected Fix:** \`${exp}\``] : []),
+          ...(note ? [`- **Notes:** ${note}`] : []),
+          '',
+          '> _Please review this report and remove any private details before clicking **Submit new issue**._',
+        ];
+        const url = `https://github.com/BrianV1981/aim-grammar/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+        this.closePopover();
+      });
+
+      btnGroup.append(submitBtn, ghTicketBtn);
+      actionsRow.append(hint, btnGroup);
       box.append(expInput, noteArea, actionsRow);
       this.popoverEl.appendChild(box);
       window.setTimeout(() => noteArea.focus({ preventScroll: true }), 0);
