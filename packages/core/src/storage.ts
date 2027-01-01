@@ -574,9 +574,28 @@ function sanitizeIssueReports(val: unknown): IssueReportEntry[] {
   return out.slice(-200);
 }
 
+function scrubReportGithubMentions(text: string): string {
+  return String(text ?? '')
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    .replace(/(^|[^A-Za-z0-9_])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/g, '$1@\u200B$2')
+    .replace(/\b([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)\b/g, '$1/\u200B$2#\u200B$3');
+}
+
+function formatReportInlineCodeSpan(text: string): string {
+  const cleaned = scrubReportGithubMentions(text).replace(/[\r\n]+/g, ' ').trim();
+  let maxRun = 0;
+  for (const m of cleaned.matchAll(/`+/g)) {
+    if (m[0].length > maxRun) maxRun = m[0].length;
+  }
+  const fence = '`'.repeat(maxRun + 1);
+  const pad = cleaned.startsWith('`') || cleaned.endsWith('`') ? ' ' : '';
+  return `${fence}${pad}${cleaned}${pad}${fence}`;
+}
+
 /**
  * Formats locally saved issue reports as a concise Markdown block ready to paste into an
- * engineering session or GitHub issue.
+ * engineering session or GitHub issue. Neutralizes @mentions / cross-repo refs with \u200B
+ * and uses CommonMark N+1 backtick fences so untrusted text cannot break out of code spans.
  */
 export function formatIssueReportsMarkdown(reports: readonly IssueReportEntry[]): string {
   if (reports.length === 0) return 'No AIM Grammar issue reports saved.';
@@ -586,15 +605,20 @@ export function formatIssueReportsMarkdown(reports: readonly IssueReportEntry[])
   ];
   reports.forEach((r, idx) => {
     const dt = new Date(r.timestamp).toISOString();
-    const sugg = r.suggestionsShown.length > 0 ? r.suggestionsShown.join(', ') : '(none)';
+    const sugg =
+      r.suggestionsShown.length > 0
+        ? scrubReportGithubMentions(r.suggestionsShown.join(', '))
+        : '(none)';
+    const safeRule = scrubReportGithubMentions(r.ruleId).replace(/[\r\n]+/g, ' ');
+    const safeHost = r.hostname ? scrubReportGithubMentions(r.hostname).replace(/[\r\n]+/g, ' ') : '';
     lines.push(
-      `## ${idx + 1}. \`${r.problemText}\` (${r.ruleId} · ${r.category}${r.version ? ` · v${r.version}` : ''})`,
+      `## ${idx + 1}. ${formatReportInlineCodeSpan(r.problemText)} (${safeRule} · ${r.category}${r.version ? ` · v${r.version}` : ''})`,
     );
-    lines.push(`- **Context:** \`${r.contextSentence.replace(/`/g, "'")}\``);
+    lines.push(`- **Context:** ${formatReportInlineCodeSpan(r.contextSentence)}`);
     lines.push(`- **Flagged Span:** \`[${r.span.start}..${r.span.end}]\` · **Suggestions shown:** ${sugg}`);
-    if (r.expectedFix) lines.push(`- **Expected Fix:** \`${r.expectedFix.replace(/`/g, "'")}\``);
-    if (r.note) lines.push(`- **Note:** ${r.note}`);
-    lines.push(`- **Logged:** ${dt}${r.hostname ? ` · ${r.hostname}` : ''}`);
+    if (r.expectedFix) lines.push(`- **Expected Fix:** ${formatReportInlineCodeSpan(r.expectedFix)}`);
+    if (r.note) lines.push(`- **Note:** ${scrubReportGithubMentions(r.note)}`);
+    lines.push(`- **Logged:** ${dt}${safeHost ? ` · ${safeHost}` : ''}`);
     lines.push('');
   });
   return lines.join('\n').trim();

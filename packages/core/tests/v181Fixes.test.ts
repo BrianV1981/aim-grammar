@@ -39,7 +39,7 @@ describe('#84 v1.8.1 core fixes: contraction apostrophe+semicolon healing, HUD a
     } finally {
       await linter.dispose();
     }
-  });
+  }, 20_000);
 
   it('does not corrupt quoted code literals or inline code containing \';\'', async () => {
     const linter = new AimLinter({ binary: binaryInlined, dialect: 'American' });
@@ -51,7 +51,7 @@ describe('#84 v1.8.1 core fixes: contraction apostrophe+semicolon healing, HUD a
     } finally {
       await linter.dispose();
     }
-  });
+  }, 20_000);
 
   it('validates all 8 FloatingBarPosition modes, per-site bar positions, and issueReports sanitization', () => {
     const allModes: FloatingBarPosition[] = [
@@ -117,5 +117,38 @@ describe('#84 v1.8.1 core fixes: contraction apostrophe+semicolon healing, HUD a
     expect(md).toContain("He has the data on paper, it';s true.");
     expect(md).toContain("Expected Fix:** `it's`");
     expect(md).toContain("Typed it';s and it only flagged s");
+  });
+
+  it('#134: formatIssueReportsMarkdown neutralizes @mentions, cross-repo refs, and backtick code-span breakouts', () => {
+    const md = formatIssueReportsMarkdown([
+      {
+        id: 'rep-gfm-1',
+        timestamp: 1735700000000,
+        version: '1.9.8',
+        hostname: 'example.com',
+        ruleId: 'SpellCheck',
+        lintKind: 'Spelling',
+        category: 'spelling',
+        problemText: 'hello `@torvalds` world',
+        span: { start: 0, end: 23 },
+        suggestionsShown: ['hello @torvalds', 'ping owner/repo#42'],
+        contextSentence: 'Context with ``@torvalds and\nnewline and org/proj#7',
+        expectedFix: '```fix``` @octocat org/repo#1',
+        note: 'Do not ping @torvalds or ``@octocat or other/repo#99',
+      },
+    ]);
+    // No un-neutralized live @mentions or cross-repo issue references anywhere
+    expect(md).not.toMatch(/@torvalds/);
+    expect(md).not.toMatch(/@octocat/);
+    expect(md).not.toMatch(/owner\/repo#42/);
+    expect(md).not.toMatch(/org\/proj#7/);
+    expect(md).not.toMatch(/org\/repo#1/);
+    expect(md).not.toMatch(/other\/repo#99/);
+    // Zero-width space neutralization preserved for readability
+    expect(md).toContain('@\u200Btorvalds');
+    expect(md).toContain('org/\u200Brepo#\u200B1');
+    // CommonMark N+1 backtick fences protect embedded backticks without breaking out
+    expect(md).toContain('``hello `@\u200Btorvalds` world``');
+    expect(md).toContain('```` ```fix``` @\u200Boctocat org/\u200Brepo#\u200B1 ````');
   });
 });

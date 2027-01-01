@@ -1980,17 +1980,31 @@ export class AimLinter {
                 return pi === pLowerAll.length;
               })();
 
-            // Single internal adjacent-key QWERTY substitution (same length, matching first letter,
-            // 1 char diff, keyboardWeightedDistance <= 0.65): fixes real typos like "wwpt"->"wept",
-            // "ulcsr"->"ulcer", "prednisollne"->"prednisolone" while still holding non-adjacent clinical
-            // swaps ("isotonic"->"isotopic", "hypertonic"->"hypersonic", "titrated"->"nitrated")
-            // and first-letter swaps ("gipsy"->"tipsy").
+            // Single strictly-interior adjacent-key QWERTY substitution (same length, matching first &
+            // last letter, non-ALL-CAPS, never rewriting British -our words to non--or targets like
+            // "parlour"->"parkour", 1 interior char diff, keyboardWeightedDistance <= 0.65): fixes real
+            // typos like "wwpt"->"wept", "ulcsr"->"ulcer", "prednisollne"->"prednisolone" while holding
+            // non-adjacent clinical swaps ("isotonic"->"isotopic", "hypertonic"->"hypersonic",
+            // "titrated"->"nitrated"), first-letter swaps ("gipsy"->"tipsy"), final-letter swaps,
+            // ALL-CAPS tokens, and British -our -> non--or collisions (#124, #134).
+            const isAllCapsToken =
+              iss.problemText.length >= 2 &&
+              iss.problemText === iss.problemText.toUpperCase() &&
+              /[A-Z]/.test(iss.problemText);
+            const isBritishOurToNonOr =
+              pLowerAll.length >= 5 &&
+              /our(?:s|ed|ing)?$/.test(pLowerAll) &&
+              !/or(?:s|ed|ing)?$/.test(rLower);
             const isInternalAdjacentKeySub =
+              !isAllCapsToken &&
+              !isBritishOurToNonOr &&
+              pLowerAll.length >= 3 &&
               pLowerAll.length === rLower.length &&
               pLowerAll[0] === rLower[0] &&
+              pLowerAll[pLowerAll.length - 1] === rLower[rLower.length - 1] &&
               (() => {
                 let diffs = 0;
-                for (let idx = 1; idx < pLowerAll.length; idx++) {
+                for (let idx = 1; idx < pLowerAll.length - 1; idx++) {
                   if (pLowerAll[idx] !== rLower[idx]) {
                     diffs++;
                     if (diffs > 1) return false;

@@ -288,4 +288,23 @@ describe('QA Phase 1 Precision & Educational Refinements (#116-#120)', () => {
     const brandIssues = await linter.lint(brandInput, defaultOpts);
     expect(computeBulkFix(brandInput, brandIssues, 'safe').fixedText).toBe(brandInput);
   });
+
+  it('#134: tightens isInternalAdjacentKeySub (holds parlour->parkour, final-char rare swaps & ALL-CAPS tokens)', async () => {
+    // British -our word "parlour" must never be auto-rewritten to non--or "parkour"
+    const parlourInput = 'They waited quietly in the parlour downstairs.';
+    const parlourIssues = await linter.lint(parlourInput, defaultOpts);
+    const parlourFixed = computeBulkFix(parlourInput, parlourIssues, 'safe').fixedText;
+    expect(parlourFixed).not.toContain('parkour');
+    expect(parlourFixed).toBe(parlourInput);
+
+    // ALL-CAPS unknown/domain tokens must not be auto-rewritten via adjacent-key sub onto rare targets
+    const capsInput = 'Check the ULCSR and GLIMMDRING registers before rebooting.';
+    const capsIssues = await linter.lint(capsInput, defaultOpts);
+    expect(computeBulkFix(capsInput, capsIssues, 'safe').fixedText).toBe(capsInput);
+
+    // Final-letter adjacent-key swap on an out-of-core rare word ("ulcee" -> "ulcer" is final-char diff) stays held
+    const tailInput = 'The specimen showed a rare ulcee pattern.';
+    const tailIssues = await linter.lint(tailInput, defaultOpts);
+    expect(computeBulkFix(tailInput, tailIssues, 'safe').fixedText).toBe(tailInput);
+  });
 });
