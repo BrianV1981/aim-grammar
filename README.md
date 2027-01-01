@@ -381,7 +381,7 @@ Cloud writing tools justify keylogging users by claiming they need private user 
 Instead of training on private user text, AIM Grammar combines a **deterministic + statistical Tier 0 core** (`177.8 KB` gzipped 30,000-unigram / 50,000-bigram offline LM compiled strictly from commercial-permissive **AllenAI C4 `ODC-BY-1.0`** + **CoEdIT `Apache-2.0`**) with an **automated, zero-keylogging adversarial QA loop**:
 
 1. **Automated Sweep Gate (`4,362` nightly checks):** Every core change is gated against **`1,847` hostile known-good edge fixtures** (names, medical/legal terms, code/CLI flags, file paths, diacritics, British English, slang, foreign sentences) paired with **`324` injected real-world American English typos**, plus the official **747-sentence JFLEG** benchmark and open public typo/GEC corpora (`GitHub Typo Corpus`, `CoEdIT`, `C4_200M`).
-   - **Measured result (`#111`–`#120`):** Slashed `Fix Safe` edge-case false rewrites from **`341 → 1`** (`-99.7%`, `2/1,847 = 0.1%` on the latest `925d14e` gate) while lifting real typo exact-fixes from **`284/319 → 318/324`** (`98.1%` default / `323/324 = 99.7%` with language packs).
+   - **Measured result (`#111`–`#124`):** Slashed `Fix Safe` edge-case false rewrites from **`341 → 1`** (`-99.7%`, `2/1,847 = 0.1%` on the latest `b45ada9` gate) and cut mined known-good false rewrites from `10.3%` down to **`5.5%`** while lifting real typo exact-fixes from **`284/319 → 318/324`** (`98.1%` default / `323/324 = 99.7%` with language packs).
 2. **Proofread Literature Stress-Testing (Standard Ebooks — ~1,510 books / ~155M words, active Phase 1 run):** Clean, professionally proofread English books act as a free, deterministic answer key: *any* auto-rewrite on clean prose exposes a baseline rule flaw. Even in the first **`254` proofread books** analyzed against baseline rules, standard English patterns triggered **tens of thousands of false rewrites** — every one of which we fixed **structurally** (and demoted risky rules to educational Tutor suggestions rather than deleting them):
 
 | Real Baseline Engine Trap Found in Clean Prose | Measured Volume (First 254 Books) | Concrete Example (Before → After `#116`–`#120`) | Structural Fix & Educational Behavior |
@@ -462,7 +462,7 @@ Every published metric below is measured live and reproducible directly from thi
 
 | Workspace | Path | Status |
 |---|---|---|
-| **Core Engine** | `packages/core` | Production (`v1.9.8`, 30K/50K quantized offline LM, Wheel-of-Fortune multi-pass solver, `±1` Space-Shift & Contraction Semicolon healer, Proper-Noun, Dialect Tutor & Mobile SMS Shields, incremental paragraph linting, `.aim-pack.json` macro/dictionary plugin engine, deterministic Zero-PII typo scrubber, 119 unit tests) |
+| **Core Engine** | `packages/core` | Production (`v1.9.8`, 30K/50K quantized offline LM, Wheel-of-Fortune multi-pass solver, `±1` Space-Shift & Contraction Semicolon healer, Proper-Noun, Dialect Tutor & Mobile SMS Shields, incremental paragraph linting, `.aim-pack.json` macro/dictionary plugin engine, deterministic Zero-PII typo scrubber, 121 unit tests) |
 | **Chromium & Firefox MV3 Extension** | `apps/extension` | Production (`v1.9.8`, Inside Bottom-Right Smart-Shrink HUD + 7 drag-to-dock snap zones, Active Editor Lifecycle Watchdog + iframe composer support, Framework-Safe Draft.js/Lexical/Slate/ProseMirror bridge, Active Learning + `⚑ Report Issue` queue, Data Sovereignty Zero-PII contributor, `.aim-pack.json` macro/dictionary export, 89 unit tests + Playwright smoke, 5-engine matrix & 5-round Chaos Torture E2E) |
 | **VS Code Extension** | `apps/vscode` | Packagable `.vsix` (`v1.9.8`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
 | **Obsidian Plugin** | `apps/obsidian` | Packagable production bundle (`v1.9.8`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
@@ -477,7 +477,7 @@ Every published metric below is measured live and reproducible directly from thi
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 208 Vitest unit tests (119 core + 89 extension/desktop)
+npm test                      # Runs all 210 Vitest unit tests (121 core + 89 extension/desktop)
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core, Chromium MV3 extension (apps/extension/dist), & Desktop HUD bundle
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)
