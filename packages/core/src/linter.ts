@@ -220,6 +220,27 @@ const SENTENCE_CAP_LITERARY_OR_CLAUSE_RE =
   /(?:[?!][)\]"'\u201d\u2019\u00bb]*|(?:[:;\u2014\u2013]|--)[)\]"'\u201d\u2019]*)\s+$/;
 const LEADING_ELLIPSIS_BEFORE_CAP_RE = /(?:\.{3}|\u2026)[ \t]*$/;
 
+const LEGAL_TWO_LETTER_ONSETS = new Set([
+  'SC', 'SK', 'SL', 'SM', 'SN', 'SP', 'ST', 'SW', 'SH', 'SQ', 'FL', 'FR', 'RH',
+]);
+const EXPLICIT_VOWEL_SOUND_INITIALISMS = new Set([
+  'HOA', 'LED', 'MIT', 'NIH', 'NEA', 'SLA',
+]);
+const AMBIGUOUS_ARTICLE_ACRONYMS = new Set(['SQL', 'FAQ']);
+const PRONOUNCEABLE_H_ACRONYMS = new Set(['HUD', 'HIPAA', 'HEPA']);
+const SILENT_H_ROOT_RE =
+  /^(?:honou?r(?:s|ed|ing|able|ably|ary|arium|ific)?|hour(?:s|ly|glass)?|heir(?:s|ess|esses|loom|looms|ship)?|honest(?:y|ly)?|herb(?:s|al|alist|alists|icide|icides|ivore|ivores|ivorous)?|homage(?:s)?|hors)$/i;
+const CONTESTED_H_WORDS_RE =
+  /^(?:historic(?:al|ally)?|hotel(?:s)?|humble(?:r|st|d)?|habitual(?:ly)?|hereditary|heroic(?:ally)?|hypothes(?:is|es|ize|ise))$/i;
+
+function isVowelSoundInitialism(token: string): boolean {
+  if (EXPLICIT_VOWEL_SOUND_INITIALISMS.has(token)) return true;
+  if (!/^[FHLMNRSX][A-Z]{1,4}$/.test(token)) return false;
+  if (!/[AEIOUY]/.test(token)) return true;
+  const c2 = token[1];
+  return !/[AEIOUY]/.test(c2) && !LEGAL_TWO_LETTER_ONSETS.has(token.slice(0, 2));
+}
+
 function extractFullTokenAtSpan(text: string, span: TextSpan): string {
   let s = span.start;
   let e = span.end;
@@ -1089,15 +1110,29 @@ export class AimLinter {
             continue;
           }
 
-          // Guard #111: Preserve "an HOA" (H-O-A starts with vowel sound "aitch")
-          if (
-            ruleId === 'AnA' &&
-            trimmedLower === 'an' &&
-            /^\s+(?:HOA|HTML|HTTP|HTTPS|HR|HVAC|MRI|MBA|MFA|MS|ND|NFL|NHL|SQL|SSH|SSL|SSO|XML|XSS)\b/.test(
-              text.slice(span.end, span.end + 12),
-            )
-          ) {
-            continue;
+          // Guard #111/#118: AnA silent-h suppression (incl. British "an honour"),
+          // structural [FHLMNRSX] initialism guard, bidirectional SQL/FAQ, pronounceable HUD/HIPAA/HEPA,
+          // and contested unstressed-h demotion ("an historical", "an hotel", "an humble")
+          let isContestedHArticleDemote = false;
+          if (ruleId === 'AnA') {
+            const nextTokenMatch = /^\s+([A-Za-z][A-Za-z'-]*)/.exec(
+              text.slice(span.end, span.end + 32),
+            );
+            const nextWord = nextTokenMatch?.[1] ?? '';
+            if (AMBIGUOUS_ARTICLE_ACRONYMS.has(nextWord)) {
+              continue;
+            }
+            if (trimmedLower === 'a' && PRONOUNCEABLE_H_ACRONYMS.has(nextWord)) {
+              continue;
+            }
+            if (trimmedLower === 'an') {
+              if (SILENT_H_ROOT_RE.test(nextWord) || isVowelSoundInitialism(nextWord)) {
+                continue;
+              }
+              if (CONTESTED_H_WORDS_RE.test(nextWord)) {
+                isContestedHArticleDemote = true;
+              }
+            }
           }
 
           // Guard #105: Harper's NominalWants rewrites missing-apostrophe "wont" -> "want"/"wants"
@@ -1255,6 +1290,7 @@ export class AimLinter {
           const isCasualStyleHold =
             STYLISTIC_CHURN_HOLD_RULES.has(ruleId) ||
             isLiteraryOrClauseCapDemote ||
+            isContestedHArticleDemote ||
             (ruleId === 'DiscourseMarkers' &&
               !SAFE_SENTENCE_INITIAL_DISCOURSE_MARKERS.has(problemText.trim()));
           // SplitWords precision gate (#81): only allow 1-click bulk split for idiomatic 2-word
@@ -1298,7 +1334,20 @@ export class AimLinter {
                   { wrong: '"What?" She asked.', right: '"What?" she asked.' },
                 ],
               }
-            : buildGrammarLesson(ruleId, lintKind, message, this.ruleDescriptions[ruleId]);
+            : isContestedHArticleDemote
+              ? {
+                  ruleId,
+                  title: 'Articles Before Unstressed "h" Words',
+                  summary:
+                    'Modern American English typically uses "a" when the "h" is pronounced ("a historical event", "a hotel"), while traditional and British prose sometimes uses "an".',
+                  whyItMatters:
+                    'Both forms appear in published books, so aim-grammar flags this as an educational note rather than auto-rewriting your voice.',
+                  tip: 'Use "a" if you pronounce the "h" aloud ("a hotel"); keep "an" before silent "h" words ("an hour", "an honour").',
+                  examples: [
+                    { wrong: 'It was an historical moment.', right: 'It was a historical moment.' },
+                  ],
+                }
+              : buildGrammarLesson(ruleId, lintKind, message, this.ruleDescriptions[ruleId]);
 
           const issueIdx = issues.length;
           issues.push({

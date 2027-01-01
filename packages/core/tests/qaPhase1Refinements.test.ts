@@ -86,4 +86,53 @@ describe('QA Phase 1 Precision & Educational Refinements (#116-#120)', () => {
       'This is a test. Next we ship.',
     );
   });
+
+  it('#118: suppresses AnA before silent-h roots & structural [FHLMNRSX] initialisms, protects HUD/HIPAA/SQL/FAQ, and demotes contested-h words', async () => {
+    const silentHAndInitialisms = [
+      'It is an honour I did not solicit.',
+      'He gave an honourable answer within an hour.',
+      'She is an heir to an honest fortune and an herb garden.',
+      'We paid an homage with an hors d\'oeuvre.',
+      'We hired an HR lead, an HD screen, an HTML parser, an HTTP client, and an HTTPS proxy.',
+      'The building needs an HVAC unit, an HMO plan, an HBCU grant, and an HOA vote.',
+      'She earned an MBA, an MFA, and an LSAT score before joining an FBI task force.',
+      'He ordered an MRI, signed an NDA, configured an SSO login, and built an LLM on an XML feed.',
+      'We connected via an SSH tunnel, an SSL cert, an FTP server, and an LED panel.',
+      'She won an MIT fellowship, an NIH grant, an NEA award, an SLA credit, and watched an NFL game.',
+      'We wrote a SQL query and an SQL query plus a FAQ page and an FAQ page.',
+      'Launch a HUD overlay, sign a HIPAA form, and replace a HEPA filter.',
+      'We wore a STRAP, used a SHRED tool, trained a SWAT team, and tried a SCUBA dive.',
+    ];
+
+    for (const input of silentHAndInitialisms) {
+      const issues = await linter.lint(input, defaultOpts);
+      expect(
+        issues.filter((i) => i.ruleId === 'AnA'),
+        `Unexpected AnA issue on: ${input}`,
+      ).toHaveLength(0);
+    }
+
+    // Contested unstressed-h words stay out of Fix Safe (suggestion-only if Harper flags them)
+    for (const input of [
+      'It was an historical occasion.',
+      'They booked an hotel room.',
+      'He made an humble request.',
+    ]) {
+      const issues = await linter.lint(input, defaultOpts);
+      const fixed = computeBulkFix(input, issues, 'safe').fixedText;
+      expect(fixed, `Unexpected Fix Safe AnA mutation on: ${input}`).toBe(input);
+      for (const ana of issues.filter((i) => i.ruleId === 'AnA')) {
+        expect(ana.safeForBulkFix).toBe(false);
+        expect(ana.severity).toBe('suggestion');
+        expect(ana.lesson.title).toBe('Articles Before Unstressed "h" Words');
+      }
+    }
+
+    // Unambiguous AnA errors still fix automatically in Fix Safe
+    const realError = 'She wrote a email and read an book.';
+    const realIssues = await linter.lint(realError, defaultOpts);
+    expect(computeBulkFix(realError, realIssues, 'safe').fixedText).toBe(
+      'She wrote an email and read a book.',
+    );
+  });
 });
