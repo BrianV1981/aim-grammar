@@ -166,6 +166,10 @@ export function buildHumanAuthorshipReceipt(
   };
 }
 
+/**
+ * Computes a tamper-evident SHA-256 integrity digest (unkeyed checksum) over the canonical JSON
+ * payload of a HumanAuthorshipReceipt.
+ */
 export async function signHumanAuthorshipReceipt(
   receipt: HumanAuthorshipReceipt,
 ): Promise<HumanAuthorshipReceipt> {

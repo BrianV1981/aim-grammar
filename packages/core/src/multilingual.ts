@@ -61,19 +61,22 @@ const LANG_STOPWORDS: Record<SupportedLanguageCode, ReadonlySet<string>> = {
     'el', 'la', 'los', 'las', 'que', 'para', 'con', 'por', 'una', 'como', 'pero',
     'tambien', 'también', 'despues', 'después', 'esta', 'está', 'esto', 'porque', 'desde',
     'sobre', 'entre', 'donde', 'cuando', 'muy', 'mas', 'más', 'todo', 'todos', 'puede',
-    'necesito', 'quiero', 'hola', 'gracias',
+    'necesito', 'quiero', 'hola', 'gracias', 'yo', 'tengo', 'hambre', 'comer', 'nino',
+    'niño', 'nina', 'niña', 'escuela', 'estoy', 'estas', 'estás', 'buenos', 'dias', 'días',
   ]),
   fr: new Set([
     'le', 'les', 'des', 'une', 'que', 'qui', 'pour', 'dans', 'avec', 'mais', 'nous', 'vous',
     'sont', 'cette', 'etre', 'être', 'tres', 'très', 'apres', 'après', 'deja', 'déjà',
     'aussi', 'comme', 'tout', 'tous', 'plus', 'fait', 'bonjour', 'merci', 'parce', 'malgre',
-    'malgré', 'aujourdhui', "aujourd'hui", 'voila', 'voilà',
+    'malgré', 'aujourdhui', "aujourd'hui", 'voila', 'voilà', 'je', 'suis', 'il', 'elle',
+    'ils', 'elles', 'manger', 'pomme', 'heureux', 'rencontrer', 'chez', 'pas',
   ]),
   de: new Set([
     'der', 'die', 'das', 'und', 'ist', 'nicht', 'mit', 'auf', 'fuer', 'für', 'ueber', 'über',
     'eine', 'einen', 'einem', 'einer', 'wir', 'sie', 'auch', 'noch', 'aber', 'oder', 'wenn',
     'dass', 'wird', 'sind', 'haben', 'koennen', 'können', 'moechte', 'möchte', 'muessen',
     'müssen', 'bitte', 'danke', 'hallo', 'sehr', 'schon', 'wieder', 'wegen', 'trotz',
+    'ich', 'mochte', 'kaffee', 'schoen', 'schön', 'ein',
   ]),
 };
 

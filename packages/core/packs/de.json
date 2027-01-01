@@ -74,9 +74,24 @@
     "entwicker": "Entwickler",
     "qualitaet": "Qualität",
     "funktionalitaet": "Funktionalität",
-    "kompatibilitaet": "Kompatibilität"
+    "kompatibilitaet": "Kompatibilität",
+    "kaffee": "Kaffee"
   },
   "grammarRules": [
+    {
+      "id": "DeIchMochteEinen",
+      "from": "ich mochte einen",
+      "to": "ich möchte einen",
+      "category": "grammar",
+      "message": "Für eine höfliche Bitte verwende 'ich möchte einen' (mit Umlaut)."
+    },
+    {
+      "id": "DeIchMochteEine",
+      "from": "ich mochte eine",
+      "to": "ich möchte eine",
+      "category": "grammar",
+      "message": "Für eine höfliche Bitte verwende 'ich möchte eine' (mit Umlaut)."
+    },
     {
       "id": "DeEinzigste",
       "from": "einzigste",

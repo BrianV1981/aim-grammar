@@ -86,9 +86,28 @@
     "electronico": "electrónico",
     "automaticamente": "automáticamente",
     "rapidamente": "rápidamente",
-    "facilmente": "fácilmente"
+    "facilmente": "fácilmente",
+    "nino": "niño",
+    "nina": "niña",
+    "ninos": "niños",
+    "ninas": "niñas",
+    "manana": "mañana"
   },
   "grammarRules": [
+    {
+      "id": "EsEstaEn",
+      "from": "esta en",
+      "to": "está en",
+      "category": "grammar",
+      "message": "Usa el verbo 'está' (con tilde) para ubicación: 'está en'."
+    },
+    {
+      "id": "EsEstaAqui",
+      "from": "esta aqui",
+      "to": "está aquí",
+      "category": "grammar",
+      "message": "Usa el verbo 'está' y el adverbio 'aquí' con tilde."
+    },
     {
       "id": "EsContractionAl",
       "from": "a el",

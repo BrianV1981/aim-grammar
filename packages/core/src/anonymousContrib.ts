@@ -1,3 +1,4 @@
+import { getWordFrequencyRank, getWordFrequencyTier } from './contextualLm.js';
 import type {
   AnonymousTypoContribution,
   AnonymousTypoPair,
@@ -8,9 +9,46 @@ import type {
 const GENERIC_TYPO_RE = /^[a-z]{2,24}$|^[a-z]{1,18}[;,'’][a-z]{1,4}$|^[a-z]{1,14} [a-z]{1,14}$/;
 const GENERIC_FIX_RE = /^[a-z]{2,24}$|^[a-z]{1,18}'[a-z]{1,3}$|^[a-z]{1,14} [a-z]{1,14}$/;
 
+// Common lowercase personal first names & org tokens stripped even when typed without capitals (#102)
+const COMMON_LOWERCASE_PII_TOKENS = new Set([
+  'aaron', 'abigail', 'adam', 'adrian', 'adriana', 'alex', 'alexander', 'alexis', 'alice',
+  'alicia', 'allison', 'alyssa', 'amanda', 'amber', 'amy', 'andrea', 'andrew', 'angela',
+  'anna', 'anthony', 'ariana', 'arianna', 'ashley', 'austin', 'ayrianna', 'benjamin', 'beth',
+  'brandon', 'brian', 'brianna', 'brittany', 'brooke', 'caleb', 'cameron', 'carlos', 'caroline',
+  'catherine', 'charles', 'charlotte', 'chloe', 'chris', 'christian', 'christina', 'christopher',
+  'claire', 'cody', 'connor', 'courtney', 'daniel', 'danielle', 'david', 'derek', 'diego',
+  'dylan', 'edward', 'elena', 'elijah', 'elizabeth', 'emily', 'emma', 'eric', 'erica', 'ethan',
+  'evan', 'gabriel', 'garrett', 'george', 'grace', 'gregory', 'hailey', 'hannah', 'heather',
+  'henry', 'hunter', 'isaac', 'isabella', 'jack', 'jackson', 'jacob', 'james', 'jamie', 'jane',
+  'jared', 'jason', 'jasmine', 'jeffrey', 'jenna', 'jennifer', 'jeremy', 'jess', 'jesse',
+  'jessica', 'john', 'jonathan', 'jordan', 'jose', 'joseph', 'josh', 'joshua', 'julia',
+  'julian', 'julie', 'justin', 'kaitlyn', 'karen', 'katherine', 'kathryn', 'katie', 'kayla',
+  'kelly', 'kenneth', 'kevin', 'kimberly', 'kristen', 'kristin', 'kyle', 'laura', 'lauren',
+  'leah', 'liam', 'lindsay', 'lisa', 'logan', 'lucas', 'luke', 'madison', 'maria', 'marie',
+  'mark', 'martha', 'mary', 'mason', 'mateo', 'matthew', 'megan', 'melanie', 'melissa', 'mia',
+  'michael', 'michelle', 'molly', 'monica', 'morgan', 'natalie', 'nathan', 'nicholas', 'nicole',
+  'noah', 'olivia', 'owen', 'paige', 'patricia', 'patrick', 'paul', 'peter', 'rachel', 'rebecca',
+  'richard', 'robert', 'ryan', 'samantha', 'samuel', 'sandra', 'sara', 'sarah', 'savannah',
+  'scott', 'sean', 'shannon', 'shelby', 'sierra', 'sofia', 'sophia', 'stephanie', 'stephen',
+  'steven', 'sydney', 'taylor', 'thomas', 'tiffany', 'timothy', 'travis', 'trevor', 'tyler',
+  'vanessa', 'victoria', 'vincent', 'william', 'zachary',
+  // Common company / org suffix tokens
+  'acme', 'corp', 'llc', 'inc', 'ltd', 'gmbh',
+]);
+
+function isKnownGenericEnglishWord(word: string): boolean {
+  if (!word) return false;
+  if (getWordFrequencyRank(word) >= 0 || getWordFrequencyTier(word) > 0) return true;
+  if (word.includes("'")) {
+    const [stem] = word.split("'");
+    if (stem && (getWordFrequencyRank(stem) >= 0 || getWordFrequencyTier(stem) > 0)) return true;
+  }
+  return false;
+}
+
 export const SOVEREIGN_CONTRIBUTION_DISCLAIMER =
-  'Zero-PII voluntary export: contains ONLY lowercase generic typo->fix pairs and aggregate counts. ' +
-  'No sentences, no context, no websites, no timestamps, no proper nouns, no personal dictionary words, and no identity metadata.';
+  'Zero-PII voluntary export: contains ONLY lowercase generic English typo->fix pairs and aggregate counts. ' +
+  'No sentences, no context, no websites, no timestamps, no capitalized proper nouns, no common personal names, no personal dictionary words, and no identity metadata.';
 
 function isSafeGenericPair(
   rawTypo: string,
@@ -33,6 +71,15 @@ function isSafeGenericPair(
   if (personalDictLower.has(trimmedTypo) || personalDictLower.has(trimmedFix)) return null;
   for (const part of trimmedFix.split(' ')) {
     if (personalDictLower.has(part)) return null;
+  }
+
+  // Filter lowercase personal first names, org tokens, and unknown non-dictionary targets (#102)
+  const allTokens = [...trimmedTypo.split(' '), ...trimmedFix.split(' ')];
+  for (const tok of allTokens) {
+    if (COMMON_LOWERCASE_PII_TOKENS.has(tok)) return null;
+  }
+  for (const fixPart of trimmedFix.split(' ')) {
+    if (!isKnownGenericEnglishWord(fixPart)) return null;
   }
 
   return { typo: trimmedTypo, fix: trimmedFix };

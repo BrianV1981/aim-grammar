@@ -42,14 +42,25 @@ export interface VsCodeLike {
   };
   workspace: {
     workspaceFolders?: ReadonlyArray<{ uri: { fsPath?: string; toString(): string } }>;
-    getConfiguration: (section: string) => { get: <T>(key: string, fallback: T) => T };
+    getConfiguration: (section: string) => {
+      get: <T>(key: string, fallback: T) => T;
+      update?: (key: string, value: unknown, global?: boolean) => Promise<void>;
+    };
     onDidChangeTextDocument: (cb: (e: { document: VsTextDocument }) => void) => { dispose: () => void };
     onDidOpenTextDocument: (cb: (doc: VsTextDocument) => void) => { dispose: () => void };
     applyEdit: (edit: unknown) => Promise<boolean>;
   };
   window: {
-    activeTextEditor?: { document: VsTextDocument };
+    activeTextEditor?: {
+      document: VsTextDocument;
+      selection?: { isEmpty?: boolean };
+    };
     showInformationMessage: (msg: string) => void;
+    showInputBox?: (options: {
+      prompt?: string;
+      placeHolder?: string;
+      value?: string;
+    }) => Promise<string | undefined>;
   };
   commands: {
     registerCommand: (id: string, cb: () => Promise<void> | void) => { dispose: () => void };
@@ -59,7 +70,7 @@ export interface VsCodeLike {
 export interface VsTextDocument {
   uri: { fsPath?: string; toString(): string };
   languageId: string;
-  getText: () => string;
+  getText: (range?: unknown) => string;
   positionAt: (offset: number) => unknown;
 }
 
@@ -190,9 +201,12 @@ let activeController: Awaited<ReturnType<typeof createVsCodeGrammarController>> 
  * Standard VS Code Extension Host activation entrypoint.
  * Dynamically resolves the `vscode` runtime module so tests and Node builds stay decoupled.
  */
-export async function activate(context: { subscriptions: Array<{ dispose: () => unknown }> }): Promise<void> {
-  const dynamicRequire = Function('return require')() as (id: string) => VsCodeLike;
-  const vscode = dynamicRequire('vscode');
+export async function activate(
+  context: { subscriptions: Array<{ dispose: () => unknown }> },
+  vscodeOverride?: VsCodeLike,
+): Promise<void> {
+  const vscode =
+    vscodeOverride ?? (Function('return require')() as (id: string) => VsCodeLike)('vscode');
   const controller = await createVsCodeGrammarController(vscode);
   activeController = controller;
 
@@ -215,10 +229,40 @@ export async function activate(context: { subscriptions: Array<{ dispose: () => 
     vscode.workspace.onDidChangeTextDocument((e) => scheduleLint(e.document)),
     vscode.commands.registerCommand('aimGrammar.fixTypos', () => controller.runBulk('spelling')),
     vscode.commands.registerCommand('aimGrammar.fixAllSafe', () => controller.runBulk('safe')),
-    vscode.commands.registerCommand('aimGrammar.addWord', () => {
+    vscode.commands.registerCommand('aimGrammar.addWord', async () => {
+      const editor = vscode.window.activeTextEditor;
+      const selected =
+        editor && editor.selection && !editor.selection.isEmpty
+          ? editor.document.getText(editor.selection).trim()
+          : '';
+      const cfg = vscode.workspace.getConfiguration('aimGrammar');
+      if (typeof vscode.window.showInputBox !== 'function' || typeof cfg.update !== 'function') {
+        vscode.window.showInformationMessage(
+          'AIM Grammar: Add custom words under Settings → aimGrammar.personalDictionary.',
+        );
+        return;
+      }
+      const input = await vscode.window.showInputBox({
+        prompt: 'Add a word to your AIM Grammar personal dictionary',
+        placeHolder: 'e.g. Kubernetes, LanceDB, worktree',
+        value: selected && !/\s/.test(selected) ? selected : undefined,
+      });
+      const word = input?.trim();
+      if (!word) return;
+      const existing = cfg.get<string[]>('personalDictionary', []);
+      if (existing.some((w) => w.toLowerCase() === word.toLowerCase())) {
+        vscode.window.showInformationMessage(
+          `AIM Grammar: "${word}" is already in your personal dictionary.`,
+        );
+        return;
+      }
+      await cfg.update('personalDictionary', [...existing, word], true);
       vscode.window.showInformationMessage(
-        'AIM Grammar: Add custom words under Settings → aimGrammar.personalDictionary.',
+        `AIM Grammar: Added "${word}" to your personal dictionary.`,
       );
+      if (editor) {
+        await controller.lintDocument(editor.document);
+      }
     }),
     {
       dispose: () => {

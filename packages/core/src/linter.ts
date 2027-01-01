@@ -25,6 +25,7 @@ import {
 } from './contextualLm.js';
 import { getEnabledLexiconWords } from './lexicons.js';
 import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
+import { detectTextLanguage } from './multilingual.js';
 import { runCodeSwitchingShield } from './registerShield.js';
 import {
   extractContextWindow,
@@ -117,8 +118,64 @@ export const MOBILE_EVERYDAY_SAFELIST = new Set([
   'ty', 'yw', 'dm', 'dms', 'afaik', 'irl', 'kbd', 'convo', 'convos', 'fav', 'fave',
 ]);
 
+// Cross-dialect standard spellings that must never be mangled into unrelated words (#105)
+export const UNIVERSAL_VARIANT_SAFELIST = new Set(['grey']);
+
+function isSmsShorthandR(text: string, span: TextSpan, trimmedLower: string): boolean {
+  if (trimmedLower !== 'r') return false;
+  const before = text.slice(Math.max(0, span.start - 8), span.start);
+  const after = text.slice(span.end, Math.min(text.length, span.end + 8));
+  return (
+    /\b(?:u|ur|ok|okay|pls|plz|thx|rn|idk|btw|omg|lol)\s+$/i.test(before) ||
+    /^\s+(?:u|ur|ok|okay|pls|plz|thx|rn|idk|btw|omg|lol)\b/i.test(after)
+  );
+}
+
+const MAX_SAFE_WASM_TOKEN_CHARS = 512;
+const MAX_SAFE_PARAGRAPH_CHARS = 12_000;
+
+function sanitizeOversizedTokens(
+  maskedText: string,
+  maskedRanges: TextSpan[],
+): { safeMaskedText: string; effectiveMaskedRanges: TextSpan[] } {
+  const re = new RegExp(`[^\\s]{${MAX_SAFE_WASM_TOKEN_CHARS},}`, 'g');
+  let match: RegExpExecArray | null;
+  const extraRanges: TextSpan[] = [];
+  while ((match = re.exec(maskedText)) !== null) {
+    extraRanges.push({ start: match.index, end: match.index + match[0].length });
+  }
+  if (extraRanges.length === 0) {
+    return { safeMaskedText: maskedText, effectiveMaskedRanges: maskedRanges };
+  }
+  let out = '';
+  let cursor = 0;
+  for (const r of extraRanges) {
+    out += maskedText.slice(cursor, r.start);
+    out += ' '.repeat(r.end - r.start);
+    cursor = r.end;
+  }
+  out += maskedText.slice(cursor);
+  return {
+    safeMaskedText: out,
+    effectiveMaskedRanges: [...maskedRanges, ...extraRanges],
+  };
+}
+
+function isWasmTrapError(err: unknown): boolean {
+  const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  return /RuntimeError|unreachable|recursive use of an object|capacity overflow|memory access out of bounds|wasm/i.test(
+    msg,
+  );
+}
+
+const NON_ENGLISH_DIACRITIC_RE = /[àâäçéèêëîïôöùûüÿñ¿¡ß]/i;
+
+function isLikelyTitleCaseWord(problemText: string): boolean {
+  return /^[A-Z][a-z]{2,}(?:'s)?$/.test(problemText);
+}
+
 function isLikelyMidSentenceProperNoun(text: string, span: TextSpan, problemText: string): boolean {
-  if (!/^[A-Z][a-z]{2,}(?:'s)?$/.test(problemText)) return false;
+  if (!isLikelyTitleCaseWord(problemText)) return false;
   const before = text.slice(Math.max(0, span.start - 40), span.start);
   const trimmedBefore = before.trimEnd();
   if (!trimmedBefore) return false;
@@ -136,6 +193,8 @@ export const TECH_ACRONYM_SAFELIST = new Set([
   'env', 'dev', 'prod', 'localhost', 'ollama', 'webgpu', 'ngrok', 'sso', 'lgtm',
   'byok', 'sow', 'sla', 'rewriter', 'rewriters', 'spellchecker', 'spellcheckers',
   'postmortem', 'postmortems', 'autodetection', 'unblinded', 'autosave',
+  // Common HTML/DOM/web tokens (#105)
+  'href', 'src', 'div', 'span', 'aria', 'tbody', 'thead', 'doctype', 'charset', 'xmlns',
   // v1.7.0 (#76) universal dev/tech/casual safelist
   'ok', 'etc', 'lol', 'cel', 'tileable', 'antigravity',
   'py', 'png', 'jpg', 'jpeg', 'webp', 'php', 'src', 'venv', 'pytest', 'ctrl', 'cmd',
@@ -289,7 +348,8 @@ export function filterIssuesByContext(
       issue.category === 'spelling' &&
       (dictLower.has(trimmedLower) ||
         TECH_ACRONYM_SAFELIST.has(trimmedLower) ||
-        MOBILE_EVERYDAY_SAFELIST.has(trimmedLower))
+        MOBILE_EVERYDAY_SAFELIST.has(trimmedLower) ||
+        UNIVERSAL_VARIANT_SAFELIST.has(trimmedLower))
     ) {
       return false;
     }
@@ -392,7 +452,39 @@ export function splitIntoSafeParagraphs(
     mergedRanges.push({ start, end: range.end });
   }
 
-  return mergedRanges.map((r) => buildSlice(r.start, r.end));
+  // Fallback sentence/newline chunking for giant blank-line-free paragraphs (#100)
+  const finalRanges: Array<{ start: number; end: number }> = [];
+  for (const r of mergedRanges) {
+    if (r.end - r.start <= MAX_SAFE_PARAGRAPH_CHARS) {
+      finalRanges.push(r);
+      continue;
+    }
+    let chunkStart = r.start;
+    while (r.end - chunkStart > MAX_SAFE_PARAGRAPH_CHARS) {
+      const targetEnd = chunkStart + MAX_SAFE_PARAGRAPH_CHARS;
+      const windowSlice = text.slice(chunkStart, targetEnd);
+      let splitAt = -1;
+      const boundaryRe = /(?:[.!?][ \t]+|\r?\n)/g;
+      let bm: RegExpExecArray | null;
+      while ((bm = boundaryRe.exec(windowSlice)) !== null) {
+        const candidate = chunkStart + bm.index + bm[0].length;
+        if (!overlapsMaskedRange({ start: candidate - 1, end: candidate }, maskedRanges)) {
+          splitAt = candidate;
+        }
+      }
+      if (splitAt <= chunkStart) {
+        const lastWs = windowSlice.lastIndexOf(' ');
+        splitAt = lastWs > 0 ? chunkStart + lastWs + 1 : targetEnd;
+      }
+      finalRanges.push({ start: chunkStart, end: splitAt });
+      chunkStart = splitAt;
+    }
+    if (chunkStart < r.end) {
+      finalRanges.push({ start: chunkStart, end: r.end });
+    }
+  }
+
+  return finalRanges.map((r) => buildSlice(r.start, r.end));
 }
 
 function rebaseIssue(issue: GrammarIssue, offset: number): GrammarIssue {
@@ -493,7 +585,11 @@ export interface LintRequestOptions {
 }
 
 export class AimLinter {
-  private readonly linter: Linter;
+  private linter: Linter;
+  private readonly binary?: BinaryModule;
+  private readonly wasmUrl?: string;
+  private readonly injectedLinter: boolean;
+  private currentDialect: EnglishDialect;
   private initialized = false;
   private setupPromise: Promise<void> | null = null;
   private opChain: Promise<unknown> = Promise.resolve();
@@ -512,21 +608,60 @@ export class AimLinter {
       0,
       options.maxParagraphCacheEntries ?? DEFAULT_MAX_PARAGRAPH_CACHE_ENTRIES,
     );
+    this.binary = options.binary;
+    this.wasmUrl = options.wasmUrl;
+    this.currentDialect = options.dialect ?? 'American';
+    this.injectedLinter = Boolean(options.linter);
     if (options.linter) {
       this.linter = options.linter;
     } else if (options.binary) {
       this.linter = new LocalLinter({
         binary: options.binary,
-        dialect: toHarperDialect(options.dialect ?? 'American'),
+        dialect: toHarperDialect(this.currentDialect),
       });
     } else if (options.wasmUrl) {
       const binary = createBinaryModuleFromUrl(options.wasmUrl, 'full');
       this.linter = new LocalLinter({
         binary,
-        dialect: toHarperDialect(options.dialect ?? 'American'),
+        dialect: toHarperDialect(this.currentDialect),
       });
     } else {
       throw new Error('AimLinter requires either `binary`, `wasmUrl`, or an injected `linter`.');
+    }
+  }
+
+  private async recoverFromWasmTrapLocked(): Promise<void> {
+    if (this.injectedLinter) return;
+    if (this.binary) {
+      this.linter = new LocalLinter({
+        binary: this.binary,
+        dialect: toHarperDialect(this.currentDialect),
+      });
+    } else if (this.wasmUrl) {
+      const binary = createBinaryModuleFromUrl(this.wasmUrl, 'full');
+      this.linter = new LocalLinter({
+        binary,
+        dialect: toHarperDialect(this.currentDialect),
+      });
+    } else {
+      return;
+    }
+    const previousWords = [...this.importedDictionary];
+    this.initialized = false;
+    this.setupPromise = null;
+    this.importedDictionary.clear();
+    this.wordCache.clear();
+    this.paragraphCache.clear();
+    await this.linter.setup();
+    try {
+      this.ruleDescriptions = await this.linter.getLintDescriptions();
+    } catch {
+      this.ruleDescriptions = {};
+    }
+    this.initialized = true;
+    if (previousWords.length > 0) {
+      await this.linter.importWords(previousWords);
+      for (const w of previousWords) this.importedDictionary.add(w);
     }
   }
 
@@ -576,6 +711,7 @@ export class AimLinter {
   async setDialect(dialect: EnglishDialect): Promise<void> {
     await this.setup();
     return this.enqueue(async () => {
+      this.currentDialect = dialect;
       await this.linter.setDialect(toHarperDialect(dialect));
       this.wordCache.clear();
       this.paragraphCache.clear();
@@ -618,16 +754,32 @@ export class AimLinter {
     word: string,
   ): Promise<{ valid: boolean; topSuggestion?: string }> {
     const key = word.toLowerCase();
-    if (TECH_ACRONYM_SAFELIST.has(key) || MOBILE_EVERYDAY_SAFELIST.has(key)) {
+    if (
+      TECH_ACRONYM_SAFELIST.has(key) ||
+      MOBILE_EVERYDAY_SAFELIST.has(key) ||
+      UNIVERSAL_VARIANT_SAFELIST.has(key)
+    ) {
+      return { valid: true };
+    }
+    if (word.length >= MAX_SAFE_WASM_TOKEN_CHARS) {
       return { valid: true };
     }
     const cached = this.wordCache.get(key);
     if (cached) return cached;
 
-    const organized = await this.linter.organizedLints(`The ${word}.`, {
-      language: 'plaintext',
-      dedup: true,
-    });
+    let organized: Record<string, Lint[]>;
+    try {
+      organized = await this.linter.organizedLints(`The ${word}.`, {
+        language: 'plaintext',
+        dedup: true,
+      });
+    } catch (err) {
+      if (isWasmTrapError(err)) {
+        await this.recoverFromWasmTrapLocked();
+        return { valid: true };
+      }
+      throw err;
+    }
     let hasSpellingError = false;
     let topSuggestion: string | undefined;
 
@@ -674,14 +826,27 @@ export class AimLinter {
     dictionaryLower: Set<string>,
     options: LintRequestOptions,
   ): Promise<GrammarIssue[]> {
-    if (!maskedText.trim()) {
+    const { safeMaskedText, effectiveMaskedRanges } = sanitizeOversizedTokens(
+      maskedText,
+      maskedRanges,
+    );
+    if (!safeMaskedText.trim()) {
       return [];
     }
 
-    const organized = await this.linter.organizedLints(maskedText, {
-      language: options.language ?? 'plaintext',
-      dedup: false,
-    });
+    let organized: Record<string, Lint[]>;
+    try {
+      organized = await this.linter.organizedLints(safeMaskedText, {
+        language: options.language ?? 'plaintext',
+        dedup: false,
+      });
+    } catch (err) {
+      if (isWasmTrapError(err)) {
+        await this.recoverFromWasmTrapLocked();
+        return [];
+      }
+      throw err;
+    }
 
     const issues: GrammarIssue[] = [];
     const docSpellingSpans: TextSpan[] = [];
@@ -697,7 +862,7 @@ export class AimLinter {
           const span = { start: spanObj.start, end: spanObj.end };
           this.safeFree(spanObj);
 
-          if (useMasking && overlapsMaskedRange(span, maskedRanges)) {
+          if (overlapsMaskedRange(span, effectiveMaskedRanges)) {
             continue;
           }
 
@@ -710,8 +875,21 @@ export class AimLinter {
             category === 'spelling' &&
             (dictionaryLower.has(trimmedLower) ||
               TECH_ACRONYM_SAFELIST.has(trimmedLower) ||
-              MOBILE_EVERYDAY_SAFELIST.has(trimmedLower))
+              MOBILE_EVERYDAY_SAFELIST.has(trimmedLower) ||
+              UNIVERSAL_VARIANT_SAFELIST.has(trimmedLower) ||
+              isSmsShorthandR(text, span, trimmedLower))
           ) {
+            continue;
+          }
+
+          // Guard #105: Harper's NominalWants rewrites missing-apostrophe "wont" -> "want"/"wants"
+          // ("They wont listen." -> "They want listen."). Suppress so ContextWontContraction heals -> "won't".
+          if (ruleId === 'NominalWants' && trimmedLower === 'wont') {
+            continue;
+          }
+
+          // Guard #105: Preserve intentional tab characters (\t) and spaces before Markdown links/images (![ or [)
+          if (ruleId === 'Spaces' && problemText.includes('\t')) {
             continue;
           }
 
@@ -770,12 +948,13 @@ export class AimLinter {
           }
 
           // Respect user-opted dictionary/lexicon/cartridge casing (e.g. "wasm", "nerf", "dps")
-          // and never auto-rewrite casual "Ok"/"ok" or mobile shorthands ("u"->"U") via OrthographicConsistency.
+          // and never auto-rewrite casual "Ok"/"ok" or mobile shorthands ("u"->"U", "u r"->"u R") via OrthographicConsistency.
           if (
-            ruleId === 'OrthographicConsistency' &&
+            (ruleId === 'OrthographicConsistency' || ruleId === 'SentenceCapitalization') &&
             (dictionaryLower.has(trimmedLower) ||
               trimmedLower === 'ok' ||
-              MOBILE_EVERYDAY_SAFELIST.has(trimmedLower))
+              MOBILE_EVERYDAY_SAFELIST.has(trimmedLower) ||
+              isSmsShorthandR(text, span, trimmedLower))
           ) {
             continue;
           }
@@ -800,6 +979,15 @@ export class AimLinter {
           const message = lint.message();
           const isSpelling = category === 'spelling';
           const topReplacement = suggestions[0]?.replacementText ?? '';
+
+          // Guard #105: Never delete the space directly before Markdown image/link syntax ("and ![img](...)")
+          if (
+            ruleId === 'Spaces' &&
+            topReplacement === '' &&
+            (text.slice(span.end, span.end + 2) === '![' || text[span.end] === '[')
+          ) {
+            continue;
+          }
           // Do-No-Harm guard: never auto-mutate optional hyphenation preferences
           // (e.g. "re-running" -> "rerunning", "auto-detection" -> "autodetection")
           // or open/closed compound style swaps ("spellcheckers" <-> "spell checkers",
@@ -892,7 +1080,8 @@ export class AimLinter {
       if (
         dictionaryLower.has(lower) ||
         TECH_ACRONYM_SAFELIST.has(lower) ||
-        MOBILE_EVERYDAY_SAFELIST.has(lower)
+        MOBILE_EVERYDAY_SAFELIST.has(lower) ||
+        UNIVERSAL_VARIANT_SAFELIST.has(lower)
       ) {
         return true;
       }
@@ -991,14 +1180,17 @@ export class AimLinter {
         const isOptionalHyphen =
           iss.problemText.includes('-') &&
           iss.problemText.replace(/-/g, '').toLowerCase() === topRep.toLowerCase();
-        // Proper-Noun Do-No-Harm Shield (#81): hold mid-sentence Title-Case names, cities, and
-        // brands ("Livesey"->"Livery", "Kalamata"->"Kawabata", "Trish"->"Trash", "Knowsley"->"Knowles")
-        // out of 1-click bulk fix while preserving genuine 1-edit capitalized English word typos
-        // ("Budgeths"->"Budgets", "Coporate"->"Corporate", "Chapionship"->"Championship", "Renderes"->"Renders").
+        // Proper-Noun Do-No-Harm Shield (#81, #105): hold Title-Case names, cities, and brands
+        // both mid-sentence ("Livesey"->"Livery", "Trish"->"Trash") and sentence-initial
+        // ("Ayrianna went home."->"Adriana", "Ayrianna's"->"Adriana's") out of 1-click bulk fix
+        // while preserving genuine 1-edit capitalized English word typos ("Budgeths"->"Budgets",
+        // "Shoudl"->"Should", "Teh"->"The").
+        const isMidProperNoun = isLikelyMidSentenceProperNoun(text, iss.span, iss.problemText);
+        const isTitleCaseWord = isLikelyTitleCaseWord(iss.problemText);
         const isProperNounHold =
           iss.ruleId === 'SpellCheck' &&
           Boolean(topRep) &&
-          isLikelyMidSentenceProperNoun(text, iss.span, iss.problemText) &&
+          isTitleCaseWord &&
           (() => {
             const pLower = iss.problemText.toLowerCase();
             const rLower = topRep.toLowerCase();
@@ -1012,14 +1204,15 @@ export class AimLinter {
             const isCuratedEverydayWord =
               getWordFrequencyTier(rLower) > 0 ||
               MOBILE_EVERYDAY_SAFELIST.has(rLower) ||
-              TECH_ACRONYM_SAFELIST.has(rLower);
+              TECH_ACRONYM_SAFELIST.has(rLower) ||
+              UNIVERSAL_VARIANT_SAFELIST.has(rLower);
             // Hold if replacement is rare/OOV/proper-noun guess (rank > 12000 or not in 30k vocab),
             // unless it is an explicit curated everyday/safelist word (GRAM-031: Spellcheckr->Spellchecker, Autocorret->Autocorrect, Pavrs->Pavers)
             if (!isCuratedEverydayWord && (rank < 0 || rank > 12000)) return true;
-            // Hold multi-edit guesses on capitalized names
+            // Hold multi-edit guesses on capitalized names (mid-sentence or sentence-initial)
             if (dist > 1.02) return true;
-            // Hold short capitalized human names (len <= 5) with no contextual bigram support ("Trish"->"Trash", "Losev"->"Lose")
-            if (pLower.length <= 5 && dist >= 0.9 && sol.contextDelta >= 0) return true;
+            // Hold short mid-sentence capitalized human names (len <= 5) with no contextual bigram support ("Trish"->"Trash", "Losev"->"Lose")
+            if (isMidProperNoun && pLower.length <= 5 && dist >= 0.9 && sol.contextDelta >= 0) return true;
             return false;
           })();
         const allowBulk =
@@ -1131,6 +1324,24 @@ export class AimLinter {
       const ctx = extractContextWindow(text, iss.span.start, iss.span.end);
       return !shouldPreferSpellCheckOverSplit(iss.problemText, spellRep, splitRep, ctx);
     });
+
+    // Non-English Do-No-Harm Guard (#104): when English linter runs on clearly foreign prose
+    // (e.g. French/Spanish/German typed while opt-in language packs are off), hold English SpellCheck
+    // out of 1-click bulk fixes so Fix Safe never mangles foreign text into nonsense English.
+    const detectedNonEnglish = detectTextLanguage(safeMaskedText) !== 'en';
+    const wordMatches = safeMaskedText.match(/[\p{L}'-]+/gu) ?? [];
+    const highForeignSpellRatio =
+      wordMatches.length >= 4 &&
+      NON_ENGLISH_DIACRITIC_RE.test(safeMaskedText) &&
+      docSpellingSpans.length / wordMatches.length >= 0.45;
+    if (detectedNonEnglish || highForeignSpellRatio) {
+      for (const iss of filteredIssues) {
+        if (iss.ruleId === 'SpellCheck' || iss.lintKind === 'Spelling') {
+          iss.safeForSpellingFix = false;
+          iss.safeForBulkFix = false;
+        }
+      }
+    }
 
     return resolveOverlappingIssues(filteredIssues);
   }

@@ -285,6 +285,133 @@ function setSystemOneStatus(message: string, ok: boolean): void {
   box.className = `status-banner ${ok ? 'ok' : 'err'}`;
 }
 
+interface PlainEnglishGuide {
+  title: string;
+  what: string;
+  why: string;
+  setup: string;
+}
+
+const AI_PROVIDER_GUIDES: Record<AIProviderType, PlainEnglishGuide> = {
+  local_browser: {
+    title: 'Zero-Daemon Built-In Browser AI (No API Key · Free)',
+    what: 'Downloads a compact AI model once from Hugging Face and caches it inside your browser for 100% offline grammar fixing (or offline tone rewrites on WebGPU).',
+    why: 'Works on any machine with zero external apps, zero monthly fees, and 0 B internet traffic after the one-time download.',
+    setup: 'Pick a model below (CoEdIT Small works on every CPU; SmolLM2 / Qwen unlock offline Tone Rewrites on WebGPU), then click Download & Cache Model.',
+  },
+  chrome_builtin: {
+    title: 'Chrome Built-In AI (Gemini Nano · 0 MB Download)',
+    what: "Uses Google Chrome's built-in on-device Gemini Nano model directly inside Chrome 138+ with zero separate download.",
+    why: 'Fast hardware-accelerated grammar fixes, tone rewrites, and AI tutoring that stay 100% on your device even with Offline-Only Mode ON.',
+    setup: 'Select Chrome Built-In AI, click Save AI Settings, then click Test Engine to verify Gemini Nano is enabled in your Chrome profile.',
+  },
+  llama_cpp: {
+    title: 'Local llama.cpp / llama-server (0 B Internet · Ollama-Free)',
+    what: 'Connects directly to a local llama-server running on your PC at http://127.0.0.1:8080/v1.',
+    why: 'Run any open-weight GGUF model privately on your own GPU/CPU with zero cloud cost — allowed even with Offline-Only Mode ON.',
+    setup: 'Start `llama-server -m your-model.gguf --host 127.0.0.1 --port 8080`, keep Base URL as http://127.0.0.1:8080/v1, leave API Key blank, and click Test Engine.',
+  },
+  lm_studio: {
+    title: 'Local LM Studio Server (0 B Internet · Easy Desktop GUI)',
+    what: 'Connects to LM Studio running on your own machine at http://127.0.0.1:1234/v1.',
+    why: 'Point-and-click local LLM desktop app — full grammar, tone rewrites, and tutoring with 0 B leaving your computer.',
+    setup: 'Open LM Studio → Developer / Local Server tab → load a model and click Start Server, then click Save AI Settings & Test Engine here.',
+  },
+  ollama: {
+    title: 'Local Ollama Server (0 B Internet)',
+    what: 'Connects to your local Ollama server at http://localhost:11434.',
+    why: 'Use your existing local Ollama models (e.g. llama3.2, qwen2.5vl:3b) privately with 0 B external traffic.',
+    setup: 'Start Ollama with `OLLAMA_ORIGINS="chrome-extension://*" ollama serve`, enter your model name (e.g. llama3.2), leave API Key blank, and click Test Engine.',
+  },
+  openai_compatible: {
+    title: 'Cloud or Custom OpenAI-Compatible API (DeepSeek · OpenRouter · OpenAI)',
+    what: 'Connects to ANY provider that speaks the standard OpenAI /chat/completions API — including OpenRouter, Direct DeepSeek, OpenAI, vLLM, and Apple MLX.',
+    why: 'Lets you bring your own API key for frontier writing quality, full tone rewrites, and AI tutoring with Voice-Lock protection.',
+    setup: 'Turn Offline-Only OFF above. For DeepSeek via OpenRouter: Base URL = https://openrouter.ai/api/v1, Model = deepseek/deepseek-chat, Key = sk-or-... · For Direct DeepSeek: Base URL = https://api.deepseek.com/v1, Model = deepseek-chat, Key = sk-... Then click Save & Test Engine.',
+  },
+  gemini: {
+    title: 'Google Gemini API (Bring Your Own Key)',
+    what: 'Connects directly to Google Gemini (e.g. gemini-2.5-flash) using your own Google AI Studio API key.',
+    why: 'Fast, low-cost cloud rewrites and AI Grammar Tutor with zero middleman servers.',
+    setup: 'Turn Offline-Only OFF above, paste your Gemini API key, keep gemini-2.5-flash (or another Gemini model), and click Save & Test Engine.',
+  },
+  anthropic: {
+    title: 'Anthropic Claude API (Bring Your Own Key)',
+    what: 'Connects directly to Anthropic Claude (e.g. claude-3-5-haiku-latest) using your own Anthropic API key.',
+    why: 'High-nuance writing polish and clear grammar explanations routed directly from your browser to Anthropic.',
+    setup: 'Turn Offline-Only OFF above, paste your Anthropic key (sk-ant-...), click Save AI Settings, and approve the one-time host permission.',
+  },
+  none: {
+    title: 'Offline Deterministic Core Only (0 B · Instant <5 ms)',
+    what: 'Disables all generative AI models and runs strictly on the built-in Harper Rust/WASM engine, 30K/50K offline LM, and deterministic grammar rules.',
+    why: 'Zero RAM overhead, zero downloads, zero API keys, and instant sub-5 ms typo & grammar fixing.',
+    setup: 'Nothing to configure — click Save AI Settings and you are done.',
+  },
+};
+
+const SYSTEM_ONE_GUIDES: Record<SystemOneProviderType, PlainEnglishGuide> = {
+  none: {
+    title: 'Recommended Default — Disabled (Zero Extra Setup)',
+    what: 'Your instant offline grammar engine + main AI above handle everything directly without a separate gatekeeper model.',
+    why: 'Simplest setup for 95% of users. Only enable System-One if you want a fast classifier sitting in front of a slower/paid main AI.',
+    setup: 'Leave Disabled — no action needed. (Looking for DeepSeek, OpenRouter chat, or OpenAI? Put those in the AI & Neural Grammar Engine card right above!)',
+  },
+  llama_cpp_decisions: {
+    title: 'Local llama.cpp 1-Token Confidence Gate (0 B Internet)',
+    what: 'Asks your local llama-server a multiple-choice question and reads only the 1st token probability scores (logprobs) instead of generating a full reply.',
+    why: 'Judges tricky real-word pairs (then/than, wont/won\'t) in milliseconds and skips ~60–70% of heavy main AI calls on clean sentences.',
+    setup: 'Run `llama-server -m small-model.gguf --host 127.0.0.1 --port 8080`, keep the default URL, click Save System-1 & Test System-1.',
+  },
+  logprobs_decisions: {
+    title: 'Local LM Studio 1-Token Confidence Gate (0 B Internet)',
+    what: 'Uses LM Studio on port 1234 to score multiple-choice grammar checks via 1st-token confidence scores without full text generation.',
+    why: 'Private, Ollama-free way to cut false alarms and skip slow main AI calls when your sentence is already clean.',
+    setup: 'Start LM Studio Local Server on 127.0.0.1:1234 with any small instruct model loaded, leave API Key blank, then click Save & Test System-1.',
+  },
+  ollama_systemone: {
+    title: 'Local Ollama Decision Model — Liquid AI d1:3b (0 B Internet)',
+    what: 'Uses Liquid AI’s specialized d1:3b classifier via Ollama’s /v1/systemone endpoint — evaluates choices in a single pass with 0 generated tokens.',
+    why: 'Purpose-built for ultra-fast yes/no & multiple-choice precision (~35 ms) with zero cloud cost and 0 B leaving your PC.',
+    setup: 'Install Ollama 0.40+, run `ollama pull d1:3b` and `OLLAMA_ORIGINS="chrome-extension://*" ollama serve`, then click Save & Test System-1.',
+  },
+  openrouter_decisions: {
+    title: 'OpenRouter Decisions API — Cloudflare Clef / TypeSafe Jev (Not Chat Models)',
+    what: 'Calls OpenRouter’s special /api/v1/decisions endpoint built specifically for brand-new classifier models like cloudflare/clef-flash and typesafe/jev-1.14 (which output probabilities, not chat text).',
+    why: 'Costs fractions of a cent per check and avoids waking your expensive main cloud LLM on clean sentences. NOTE: Chat models like DeepSeek/Claude do NOT work here — put those in the card above.',
+    setup: 'Turn Offline-Only OFF above, keep Base URL https://openrouter.ai/api/v1/decisions, use model cloudflare/clef-flash or typesafe/jev-1.14, paste your OpenRouter key (sk-or-...), and click Save & Test System-1.',
+  },
+  custom_decisions: {
+    title: 'Custom Self-Hosted Decisions Endpoint',
+    what: 'Connects to your own LAN/VPS server implementing the System-One Decisions protocol (self-hosted Clef, Liquid d1, or Jev).',
+    why: 'Full team/enterprise control over your fast decision router without third-party cloud routing.',
+    setup: 'Enter your server URL, model slug, and optional bearer token, then click Save & Test System-1 (approve the one-time Chrome host prompt if non-localhost).',
+  },
+};
+
+function renderGuideCallout(containerId: string, guide: PlainEnglishGuide): void {
+  const box = document.getElementById(containerId);
+  if (!box) return;
+  box.replaceChildren();
+
+  const title = document.createElement('div');
+  title.className = 'ai-guide-title';
+  title.textContent = guide.title;
+  box.appendChild(title);
+
+  const rows: Array<[string, string]> = [
+    ['What it does:', guide.what],
+    ['Why use it:', guide.why],
+    ['How to set up:', guide.setup],
+  ];
+  for (const [label, body] of rows) {
+    const line = document.createElement('div');
+    const strong = document.createElement('strong');
+    strong.textContent = `${label} `;
+    line.append(strong, document.createTextNode(body));
+    box.appendChild(line);
+  }
+}
+
 function syncSystemOneVisibility(provider: SystemOneProviderType): void {
   const fields = el<HTMLDivElement>('s1-config-fields');
   const pill = el<HTMLSpanElement>('s1-provider-pill');
@@ -307,6 +434,7 @@ function syncSystemOneVisibility(provider: SystemOneProviderType): void {
               ? 'OPENROUTER BYOK'
               : 'CUSTOM BYOK';
   pill.className = isLocalPreset ? 'pill emerald' : 'pill sky';
+  renderGuideCallout('s1-provider-guide', SYSTEM_ONE_GUIDES[provider] ?? SYSTEM_ONE_GUIDES.none);
 }
 
 function renderThemeSwatches(activeTheme: ColorTheme): void {
@@ -660,10 +788,18 @@ function syncProviderVisibility(provider: AIProviderType, model: string): void {
   el<HTMLDivElement>('local-model-box').style.display = isLocal ? 'flex' : 'none';
   el<HTMLDivElement>('external-ai-fields').style.display =
     isLocal || isBuiltin || isNone ? 'none' : 'flex';
+  renderGuideCallout(
+    'ai-provider-guide',
+    AI_PROVIDER_GUIDES[provider] ?? AI_PROVIDER_GUIDES.local_browser,
+  );
   if (isLocal) {
     const spec = getLocalBrowserModelSpec(model);
     el<HTMLSelectElement>('local-model-select').value = spec.id;
-    el<HTMLElement>('local-model-desc').textContent = `${spec.description} (${spec.sizeLabel})`;
+    const hwHint =
+      spec.pipelineTask === 'text-generation'
+        ? 'Runs on GPU (WebGPU) · Unlocks full offline Tone Rewrites + AI Tutor'
+        : 'Runs on any CPU (SIMD WASM) · Grammar fixing only (no GPU required)';
+    el<HTMLElement>('local-model-desc').textContent = `${spec.description} (${spec.sizeLabel} · ${hwHint})`;
     if (lastLocalStatus) {
       renderLocalModelStatus(lastLocalStatus);
     }
@@ -2374,6 +2510,9 @@ async function init(): Promise<void> {
   el<HTMLInputElement>('pref-live-slang').addEventListener('change', async (e) => {
     try {
       const liveSlangLookup = (e.target as HTMLInputElement).checked;
+      if (liveSlangLookup) {
+        await ensureCustomOriginPermission('https://api.urbandictionary.com/');
+      }
       const res = await sendRuntimeMessage({
         type: 'UPDATE_SETTINGS',
         settings: { liveSlangLookup },

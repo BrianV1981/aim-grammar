@@ -242,7 +242,7 @@ async function runOfflineLint(
 
   const linter = await getLinter(settings.dialect);
   const { register } = resolveSiteRegister(options.hostname, settings.siteRegisters);
-  return linter.lint(text, {
+  const lintOpts = {
     syntaxMasking: settings.syntaxMasking,
     personalDictionary: settings.personalDictionary,
     personalReplacements: settings.personalReplacements,
@@ -254,7 +254,19 @@ async function runOfflineLint(
     antiAiSlop: settings.antiAiSlop,
     disabledRules: settings.disabledRules,
     language: options.language ?? 'plaintext',
-  });
+  };
+  try {
+    return await linter.lint(text, lintOpts);
+  } catch (err) {
+    const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    if (/RuntimeError|unreachable|recursive use of an object|capacity overflow|wasm/i.test(msg)) {
+      linterInstance = null;
+      linterInitPromise = null;
+      const fresh = await getLinter(settings.dialect);
+      return await fresh.lint(text, lintOpts);
+    }
+    throw err;
+  }
 }
 
 async function loadLazyLanguagePack(code: OptInLanguageId): Promise<MultilingualPack | null> {

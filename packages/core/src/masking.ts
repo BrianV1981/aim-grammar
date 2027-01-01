@@ -21,9 +21,12 @@ const MASK_PATTERNS: RegExp[] = [
   /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
   // @handles and #hashtags (common on X, Slack, GitHub, Discord)
   /(?<=^|[\s([{"'])[@#][A-Za-z0-9_.-]{2,}/g,
-  // Absolute Unix paths (/usr/local/bin) and relative paths with extension or brace glob (src/utils/file.ts, src/index.{ts,test.ts})
+  // Absolute Unix paths (/usr/local/bin), Windows drive paths (C:\Users\name\file.txt), and relative paths with extension or brace glob (src/utils/file.ts, src/index.{ts,test.ts})
   /(?<=^|[\s([{"'])(?:\/[A-Za-z0-9._-]+){2,}/g,
+  /(?<=^|[\s([{"'])[A-Za-z]:\\[^\s"'<>|]+/g,
   /(?<=^|[\s([{"'])[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+\.(?:[A-Za-z0-9]{1,8}|\{[A-Za-z0-9.,_-]+\})/g,
+  // HTML / XML tags (<p class="foo">, <a href="...">, </p>, <br />) — strict syntax avoids math inequalities (a < b and c > d)
+  /<\/[A-Za-z][A-Za-z0-9-]*\s*>|<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][A-Za-z0-9_.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/g,
   // snake_case, camelCase, PascalCase, or AcronymPascalCase code identifiers
   // (e.g., getElementById, user_profile_id, ShadowRoot, CSVEditor, JSONParser, URLSearchParams;
   // requires >=3 leading capitals before lowercase so 2-cap Shift-hold typos like WEe/TRhe/SDo/DSo still heal)
@@ -35,8 +38,10 @@ const MASK_PATTERNS: RegExp[] = [
   /(?<=^|[\s([{"'])--[a-zA-Z][a-zA-Z0-9-]*/g,
   // Semantic & single-number version strings (e.g., v1, v2, v1.3, v1.4.0, v2.0.1-beta)
   /\bv\d+(?:\.\d+)*(?:-[A-Za-z0-9.]+)?\b/gi,
-  // Decade plurals (e.g., '80s, '90s) so apostrophe-number spans never leave a naked "s"
-  /(?<=^|[\s([{"'])'\d{2}s\b/g,
+  // Decade plurals (e.g., '80s, '90s, 80's, 1990's) so apostrophe-number spans never leave a naked "s"
+  /(?<=^|[\s([{"'])(?:'\d{2}s|\d{2,4}'s)\b/g,
+  // Oversized unbroken tokens (base64 blobs, long hashes, JWTs, 512+ non-space chars) — prevents WASM capacity overflow (#100)
+  /[^\s]{512,}/g,
   // Numeric values with compact technical units (e.g., 0.4s, 44px, 500gb, 120ms)
   /\b\d+(?:\.\d+)?(?:ms|us|ns|s|kb|mb|gb|tb|px|rem|em|vh|vw|hz|khz|mhz|ghz|fps)\b/gi,
   // Standalone filenames with common code/media extensions (e.g., server.py, app.config.json, photo.png)

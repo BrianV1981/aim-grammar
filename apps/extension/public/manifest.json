@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AIM Grammar — Free Local Grammar & Tutor",
   "short_name": "AIM Grammar",
-  "version": "1.9.6",
+  "version": "1.9.7",
   "description": "Free, local-first grammar checker, 1-click bulk typo fixer, voice-preserving AI assistant, and Grammar Tutor. Zero paywalls.",
   "permissions": [
     "storage",
@@ -14,12 +14,7 @@
     "http://localhost/*",
     "http://127.0.0.1/*",
     "https://huggingface.co/*",
-    "https://*.hf.co/*",
-    "https://generativelanguage.googleapis.com/*",
-    "https://api.openai.com/*",
-    "https://api.anthropic.com/*",
-    "https://openrouter.ai/*",
-    "https://api.urbandictionary.com/*"
+    "https://*.hf.co/*"
   ],
   "optional_host_permissions": [
     "http://*/*",

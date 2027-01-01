@@ -1,0 +1,143 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { activate, deactivate, type VsCodeLike } from '../../vscode/src/extension.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(__dirname, '../../..');
+
+describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs (#101, #102, #103, #106)', () => {
+  it('#101: ships live plain-English AI & System-One guide callouts, Advanced Settings reference tables, and zero competitor names in dashboard.html', () => {
+    const html = readFileSync(resolve(repoRoot, 'apps/extension/public/dashboard.html'), 'utf8');
+    const ts = readFileSync(resolve(repoRoot, 'apps/extension/src/dashboard/index.ts'), 'utf8');
+
+    expect(html).toContain('id="ai-provider-guide"');
+    expect(html).toContain('id="s1-provider-guide"');
+    expect(html).toContain('Compare All 5 Built-In Models');
+    expect(html).toContain('Advanced Settings Table: Compare System-One Options');
+    expect(html).toContain('Most users leave this Disabled');
+    expect(html).toContain('https://openrouter.ai/api/v1');
+    expect(html).toContain('https://api.deepseek.com/v1');
+    expect(html).not.toMatch(/\b(Grammarly|LanguageTool|QuillBot|ProWritingAid)\b/i);
+
+    expect(ts).toContain('AI_PROVIDER_GUIDES');
+    expect(ts).toContain('SYSTEM_ONE_GUIDES');
+    expect(ts).toContain('renderGuideCallout');
+    expect(ts).toContain('deepseek/deepseek-chat');
+  });
+
+  it('#106: keeps opt-in cloud AI & Urban Dictionary hosts out of upfront manifest.json host_permissions', () => {
+    const manifest = JSON.parse(
+      readFileSync(resolve(repoRoot, 'apps/extension/public/manifest.json'), 'utf8'),
+    ) as {
+      host_permissions?: string[];
+      optional_host_permissions?: string[];
+    };
+
+    const upfront = manifest.host_permissions ?? [];
+    expect(upfront).toContain('http://localhost/*');
+    expect(upfront).toContain('http://127.0.0.1/*');
+    expect(upfront).toContain('https://huggingface.co/*');
+    expect(upfront).not.toContain('https://api.openai.com/*');
+    expect(upfront).not.toContain('https://generativelanguage.googleapis.com/*');
+    expect(upfront).not.toContain('https://api.anthropic.com/*');
+    expect(upfront).not.toContain('https://openrouter.ai/*');
+    expect(upfront).not.toContain('https://api.urbandictionary.com/*');
+    expect(manifest.optional_host_permissions).toContain('https://*/*');
+  });
+
+  it('#102 & #103: enforces honest Exam-Safe integrity digest copy, README 3-step install, USER_GUIDE HUD default, and root package.json metadata', () => {
+    const readme = readFileSync(resolve(repoRoot, 'README.md'), 'utf8');
+    const userGuide = readFileSync(resolve(repoRoot, 'docs/USER_GUIDE.md'), 'utf8');
+    const rootPkg = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')) as {
+      engines?: { node?: string };
+      repository?: { url?: string };
+    };
+
+    expect(readme).toContain('### Install in 3 Steps');
+    expect(readme).toContain('**Prerequisites:**');
+    expect(readme).not.toContain('SHA-256 signed');
+    expect(userGuide).toContain('Inside Bottom-Right');
+    expect(userGuide).not.toContain('SHA-256 signed');
+    expect(rootPkg.engines?.node).toBeTruthy();
+    expect(rootPkg.repository?.url).toContain('BrianV1981/aim-grammar');
+  });
+
+  it('#103: VS Code aimGrammar.addWord opens input box and persists custom word into aimGrammar.personalDictionary', async () => {
+    let personalDict: string[] = ['existingword'];
+    const registered = new Map<string, () => Promise<void> | void>();
+    const infoMessages: string[] = [];
+
+    const mockVscode: VsCodeLike = {
+      DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2 },
+      CodeActionKind: { QuickFix: 'quickfix' },
+      Range: class {
+        constructor(public start: unknown, public end: unknown) {}
+      },
+      Diagnostic: class {
+        source?: string;
+        code?: string;
+        constructor(public range: unknown, public message: string, public severity: number) {}
+      },
+      CodeAction: class {
+        edit?: unknown;
+        diagnostics?: unknown[];
+        isPreferred?: boolean;
+        constructor(public title: string, public kind: unknown) {}
+      },
+      WorkspaceEdit: class {
+        replace() {}
+      },
+      languages: {
+        createDiagnosticCollection: () => ({
+          set() {},
+          delete() {},
+          dispose() {},
+        }),
+        registerCodeActionsProvider: () => ({ dispose() {} }),
+      },
+      workspace: {
+        getConfiguration: () => ({
+          get: <T>(key: string, fallback: T): T => {
+            if (key === 'personalDictionary') return personalDict as unknown as T;
+            return fallback;
+          },
+          update: async (key: string, value: unknown) => {
+            if (key === 'personalDictionary' && Array.isArray(value)) {
+              personalDict = value as string[];
+            }
+          },
+        }),
+        onDidChangeTextDocument: () => ({ dispose() {} }),
+        onDidOpenTextDocument: () => ({ dispose() {} }),
+        applyEdit: async () => true,
+      },
+      window: {
+        showInformationMessage: (msg: string) => {
+          infoMessages.push(msg);
+        },
+        showInputBox: async () => 'LanceDB',
+      },
+      commands: {
+        registerCommand: (id, cb) => {
+          registered.set(id, cb);
+          return { dispose() {} };
+        },
+      },
+    };
+
+    const subs: Array<{ dispose: () => void }> = [];
+    await activate({ subscriptions: subs }, mockVscode);
+
+    const addWordCmd = registered.get('aimGrammar.addWord');
+    expect(addWordCmd).toBeTypeOf('function');
+    await addWordCmd!();
+
+    expect(personalDict).toEqual(['existingword', 'LanceDB']);
+    expect(infoMessages.some((m) => m.includes('Added "LanceDB"'))).toBe(true);
+
+    await deactivate();
+  });
+});

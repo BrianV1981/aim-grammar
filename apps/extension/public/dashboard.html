@@ -981,6 +981,95 @@
       margin-top: 10px;
     }
 
+    /* Plain-English AI / System-One Contextual Guide & Advanced Reference Table (#101) */
+    .ai-guide-callout {
+      padding: 11px 13px;
+      border-radius: 9px;
+      background: rgba(var(--accent-rgb), 0.06);
+      border: 1px solid rgba(var(--accent-rgb), 0.24);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .ai-guide-callout strong {
+      color: var(--text-primary);
+    }
+
+    .ai-guide-callout code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--bg-subtle);
+      color: var(--accent);
+    }
+
+    .ai-guide-title {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .advanced-ref-details {
+      border: 1px solid var(--border-hairline);
+      border-radius: 9px;
+      background: var(--bg-input);
+      padding: 8px 12px;
+    }
+
+    .advanced-ref-details summary {
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      user-select: none;
+    }
+
+    .advanced-ref-table-wrap {
+      overflow-x: auto;
+      margin-top: 10px;
+    }
+
+    .advanced-ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+
+    .advanced-ref-table th,
+    .advanced-ref-table td {
+      text-align: left;
+      padding: 7px 8px;
+      border-top: 1px solid var(--border-hairline);
+      vertical-align: top;
+      color: var(--text-secondary);
+    }
+
+    .advanced-ref-table th {
+      border-top: none;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .advanced-ref-table td:first-child {
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
     @media (max-width: 780px) {
       .settings-shell-layout {
         flex-direction: column;
@@ -1451,7 +1540,7 @@
                 <div>
                   <div class="settings-group-title">
                     <span>ACADEMIC EXAM-SAFE LOCK &amp; ZERO-AI PROOF RECEIPT</span>
-                    <span class="info-bubble align-left" tabindex="0" data-tip="Hard-locks AIM Grammar to Tier 0 deterministic rules only (disables all generative AI/SLM rewrites and external calls) and records a SHA-256 verifiable Human-Authorship Proof Receipt for university/professor submission.">?</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Hard-locks AIM Grammar to Tier 0 deterministic rules only (disables all generative AI/SLM rewrites and external calls) and records a tamper-evident SHA-256 integrity digest receipt for university/professor submission.">?</span>
                   </div>
                   <div class="muted" id="exam-receipt-summary" style="margin-top: 2px;">
                     Tier 0 deterministic lock · 0 generative rewrites · 0 B WAN egress
@@ -1484,14 +1573,17 @@
 
             <div class="settings-group-card" data-setting-card="aiEngine">
               <div class="settings-group-title">
-                <span>AI &amp; NEURAL GRAMMAR ENGINE</span>
-                <span class="info-bubble align-left" tabindex="0" data-tip="Choose between free Built-In Browser Neural (WebGPU/WASM), local Ollama/LM Studio servers, or your own cloud API key (Gemini, Claude, OpenAI).">?</span>
+                <span>AI &amp; NEURAL GRAMMAR ENGINE (MAIN WRITING AI)</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Your main writing AI for Smart Fix (Alt+Shift+A), sentence rewrites, and AI Grammar Tutor. Use this card for built-in browser models, local Ollama/LM Studio/llama.cpp, OR cloud APIs like DeepSeek, OpenRouter, OpenAI, Gemini, and Claude.">?</span>
+              </div>
+              <div class="muted" style="margin-top: -6px;">
+                Configure your main grammar/rewrite AI here — including <strong>Built-In Offline Models</strong>, local servers, or <strong>DeepSeek / OpenRouter / OpenAI / Gemini / Claude</strong> (turn off the Offline Kill Switch above for cloud APIs).
               </div>
 
               <div class="field">
                 <label for="ai-provider" class="label-with-info">
                   <span>Provider</span>
-                  <span class="info-bubble align-left" tabindex="0" data-tip="Built-In Browser Neural runs locally on WebGPU or CPU WASM after a one-time download (grammar + split only; no API key). Ollama/LM Studio connect to local LLMs. Gemini/Anthropic/OpenAI use your own API key for full tone rewrites and custom AI tutoring.">?</span>
+                  <span class="info-bubble align-left" tabindex="0" data-tip="Built-In Browser Neural runs 100% inside Chrome with no extra apps or API keys. Chrome Built-In AI uses Chrome's built-in Gemini Nano. llama.cpp / LM Studio / Ollama connect to AI apps on your PC (0 B internet). OpenAI-Compatible is where OpenRouter, DeepSeek, OpenAI, vLLM, and Apple MLX go.">?</span>
                 </label>
                 <select id="ai-provider">
                   <option value="local_browser">Built-In Browser Neural Grammar (Zero-Daemon Local WASM / WebGPU — Recommended)</option>
@@ -1499,28 +1591,83 @@
                   <option value="llama_cpp">llama.cpp / llama-server (Local 127.0.0.1:8080/v1 — 0 B WAN, Ollama-Free)</option>
                   <option value="lm_studio">LM Studio (Local 127.0.0.1:1234/v1 — 0 B WAN, Ollama-Free)</option>
                   <option value="ollama">Ollama (Local Server — localhost:11434 — 0 B WAN)</option>
-                  <option value="openai_compatible">OpenAI-Compatible (Apple MLX / vLLM / OpenRouter / OpenAI)</option>
+                  <option value="openai_compatible">OpenAI-Compatible (OpenRouter · DeepSeek · OpenAI · vLLM · Apple MLX)</option>
                   <option value="gemini">Google Gemini (Bring Your Own Key)</option>
                   <option value="anthropic">Anthropic Claude (Bring Your Own Key)</option>
                   <option value="none">None (Offline Harper + Context Rules Only)</option>
                 </select>
               </div>
 
+              <div id="ai-provider-guide" class="ai-guide-callout" aria-live="polite"></div>
+
               <div id="local-model-box" class="local-neural-box">
                 <div class="field">
                   <label for="local-model-select" class="label-with-info">
                     <span>Built-In Neural Grammar Model (Cached Locally)</span>
-                    <span class="info-bubble align-left" tabindex="0" data-tip="Downloaded once from Hugging Face and cached permanently in your browser. CoEdIT Small handles both grammar and sentence splitting (~90 MB); T5-Base focuses on higher grammar accuracy (~238 MB).">?</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Downloaded once from Hugging Face and stored in your browser forever — works offline with no API key. SIMD WASM models run on any laptop CPU (grammar fixing only). WebGPU models use your graphics card and unlock full offline Tone Rewrites (Formal/Casual/Concise) and AI Grammar Tutor.">?</span>
                   </label>
                   <select id="local-model-select">
-                    <option value="vikasghodke/quietchip-grammar-coedit-small-onnx">CoEdIT Small — Recommended Fast Grammar + Split (~90 MB SIMD WASM)</option>
-                    <option value="onnx-community/SmolLM2-360M-Instruct-ONNX">SmolLM2-360M Instruct — Full Offline Tone Rewrites &amp; AI Tutor (~230 MB WebGPU)</option>
-                    <option value="onnx-community/Qwen2.5-0.5B-Instruct-ONNX">Qwen2.5-0.5B Instruct — High-Precision Tone Rewrites &amp; Tutor (~340 MB WebGPU)</option>
-                    <option value="Xenova/t5-base-grammar-correction">T5-Base Grammar Correction — Higher Grammar Accuracy (~238 MB SIMD WASM)</option>
-                    <option value="Xenova/grammar-synthesis-small">Grammar Synthesis Small — Lightweight (~91 MB SIMD WASM)</option>
+                    <option value="vikasghodke/quietchip-grammar-coedit-small-onnx">CoEdIT Small — Recommended Fast Grammar + Split (~90 MB · Any CPU)</option>
+                    <option value="onnx-community/SmolLM2-360M-Instruct-ONNX">SmolLM2-360M Instruct — Offline Tone Rewrites &amp; AI Tutor (~230 MB · GPU/WebGPU)</option>
+                    <option value="onnx-community/Qwen2.5-0.5B-Instruct-ONNX">Qwen2.5-0.5B Instruct — High-Precision Tone Rewrites &amp; Tutor (~340 MB · GPU/WebGPU)</option>
+                    <option value="Xenova/t5-base-grammar-correction">T5-Base Grammar Correction — Highest Grammar Accuracy (~238 MB · Any CPU)</option>
+                    <option value="Xenova/grammar-synthesis-small">Grammar Synthesis Small — Lightweight Fallback (~91 MB · Any CPU)</option>
                   </select>
                 </div>
                 <div class="muted" id="local-model-desc"></div>
+                <details class="advanced-ref-details">
+                  <summary>Compare All 5 Built-In Models (CPU vs. GPU Reference Table)</summary>
+                  <div class="advanced-ref-table-wrap">
+                    <table class="advanced-ref-table">
+                      <thead>
+                        <tr>
+                          <th>Model</th>
+                          <th>Size</th>
+                          <th>Hardware</th>
+                          <th>Can Do</th>
+                          <th>Best For</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td>CoEdIT Small</td>
+                          <td>~90 MB</td>
+                          <td>Any CPU (WASM)</td>
+                          <td>Grammar + Split</td>
+                          <td>Best everyday default on any laptop</td>
+                        </tr>
+                        <tr>
+                          <td>SmolLM2-360M</td>
+                          <td>~230 MB</td>
+                          <td>GPU (WebGPU)</td>
+                          <td>Grammar + Tone + Tutor</td>
+                          <td>Fastest offline Formal/Casual rewrites &amp; tutoring</td>
+                        </tr>
+                        <tr>
+                          <td>Qwen2.5-0.5B</td>
+                          <td>~340 MB</td>
+                          <td>GPU (WebGPU)</td>
+                          <td>Grammar + Tone + Tutor</td>
+                          <td>Higher-precision offline tone rewrites &amp; tutoring</td>
+                        </tr>
+                        <tr>
+                          <td>T5-Base Grammar</td>
+                          <td>~238 MB</td>
+                          <td>Any CPU (WASM)</td>
+                          <td>Grammar Only</td>
+                          <td>Highest offline accuracy on messy typing (no GPU needed)</td>
+                        </tr>
+                        <tr>
+                          <td>Grammar Synthesis</td>
+                          <td>~91 MB</td>
+                          <td>Any CPU (WASM)</td>
+                          <td>Grammar Only</td>
+                          <td>Lightest fallback for older CPUs</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
                 <div class="progress-track">
                   <div id="local-model-bar" class="progress-fill"></div>
                 </div>
@@ -1535,25 +1682,25 @@
                   <div class="field">
                     <label for="ai-model" class="label-with-info">
                       <span>Model Name</span>
-                      <span class="info-bubble align-left" tabindex="0" data-tip="Exact model identifier served by your provider: e.g. llama3.2 (Ollama), gemini-2.5-flash (Gemini), claude-3-5-haiku-latest (Anthropic), or gpt-4o-mini (OpenAI).">?</span>
+                      <span class="info-bubble align-left" tabindex="0" data-tip="Exact model ID expected by your provider. Examples: deepseek/deepseek-chat (OpenRouter), deepseek-chat (Direct DeepSeek), gpt-4o-mini (OpenAI), llama3.2 (Ollama), gemini-2.5-flash (Gemini), claude-3-5-haiku-latest (Anthropic).">?</span>
                     </label>
-                    <input type="text" id="ai-model" placeholder="e.g. llama3.2, gemini-2.5-flash, claude-3-5-haiku-latest" />
+                    <input type="text" id="ai-model" placeholder="e.g. deepseek/deepseek-chat, deepseek-chat, llama3.2, gpt-4o-mini" />
                   </div>
                   <div class="field">
                     <label for="ai-base-url" class="label-with-info">
                       <span>Base URL</span>
-                      <span class="info-bubble align-left" tabindex="0" data-tip="Auto-filled per provider (localhost:11434 for Ollama, localhost:1234/v1 for LM Studio, or official cloud API URL). Custom LAN/self-hosted URLs prompt for one-time Chrome host permission.">?</span>
+                      <span class="info-bubble align-left" tabindex="0" data-tip="API root URL (AIM Grammar appends /chat/completions automatically for OpenAI-compatible servers). OpenRouter: https://openrouter.ai/api/v1 · Direct DeepSeek: https://api.deepseek.com/v1 · OpenAI: https://api.openai.com/v1 · LM Studio: http://127.0.0.1:1234/v1 · Ollama: http://localhost:11434.">?</span>
                     </label>
-                    <input type="url" id="ai-base-url" placeholder="http://localhost:11434" />
+                    <input type="url" id="ai-base-url" placeholder="https://openrouter.ai/api/v1 or https://api.deepseek.com/v1" />
                   </div>
                 </div>
 
                 <div class="field">
                   <label for="ai-api-key" class="label-with-info">
-                    <span>API Key (Blank for Local Ollama / LM Studio)</span>
-                    <span class="info-bubble align-left" tabindex="0" data-tip="Saved locally in extension storage only, never sent to webpage scripts, and automatically stripped from exported JSON backups.">?</span>
+                    <span>API Key (Blank for Local Ollama / LM Studio / llama.cpp)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Paste your OpenRouter (sk-or-...), DeepSeek/OpenAI (sk-...), Gemini, or Anthropic key. Stored locally in extension background storage only, stripped from webpage scripts, and redacted from exported JSON backups. Cloud hosts prompt for one-time Chrome permission on Save/Test.">?</span>
                   </label>
-                  <input type="password" id="ai-api-key" placeholder="Optional for local models" />
+                  <input type="password" id="ai-api-key" placeholder="Optional for local models · sk-or-... / sk-... for cloud APIs" />
                 </div>
               </div>
 
@@ -1568,11 +1715,11 @@
               <div class="row">
                 <div>
                   <div class="settings-group-title">
-                    <span>SYSTEM-ONE DECISION ROUTER (llama.cpp / LM STUDIO / d1 / CLEF / JEV)</span>
-                    <span class="info-bubble align-left" tabindex="0" data-tip="Fast System-1 decision models evaluate risky spans &amp; real-word confusions (then/than, wont/won't, acronyms) via single-pass / 1-token logprobs and selectively escalate only ambiguous sentences (~30%) to System-2 AI during Smart Fix and Auto Pause-Checking.">?</span>
+                    <span>SYSTEM-ONE DECISION ROUTER (OPTIONAL ADVANCED "FAST BOUNCER")</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Think of System-1 as a fast 'bouncer' that sits in front of your main AI above. It does NOT rewrite sentences — it only answers split-second multiple-choice questions ('Is this sentence already clean? Is there a real error?') so AIM Grammar skips ~60–70% of slow/paid main AI calls and cuts false alarms in half. Most users can safely leave this Disabled. Do NOT put regular chat models like DeepSeek or Claude here.">?</span>
                   </div>
                   <div class="muted" style="margin-top: 2px;">
-                    Ollama-free 1-token <code>logprobs</code> on <strong>llama.cpp</strong> / <strong>LM Studio</strong> (<code>0 B</code> WAN), local Ollama <code>d1:3b</code> (<code>0</code> output tokens), or BYOK OpenRouter Decisions (<code>cloudflare/clef-flash</code>, <code>typesafe/jev-1.14</code>).
+                    <strong>Most users leave this Disabled.</strong> Optional fast yes/no gatekeeper that filters clean sentences before waking your main AI above (do <em>not</em> put DeepSeek/GPT/Claude here — configure chat LLMs in <strong>AI &amp; Neural Grammar Engine</strong> above).
                   </div>
                 </div>
                 <span class="pill sky" id="s1-provider-pill">DISABLED</span>
@@ -1581,48 +1728,58 @@
               <div class="field">
                 <label for="s1-provider" class="label-with-info">
                   <span>System-1 Decision Provider</span>
-                  <span class="info-bubble align-left" tabindex="0" data-tip="Choose Ollama-free local 1-token logprobs (llama.cpp :8080/v1 or LM Studio :1234/v1 — 0 B WAN, works Offline-Only), local Ollama /v1/systemone (d1:3b), or opt-in BYOK OpenRouter Decisions / Custom endpoint.">?</span>
+                  <span class="info-bubble align-left" tabindex="0" data-tip="Pick Disabled unless you want a specialized fast gatekeeper. Local options (llama.cpp, LM Studio, Ollama d1:3b) send 0 B to the internet. OpenRouter Decisions uses brand-new classifier models (Cloudflare Clef / TypeSafe Jev) on OpenRouter's /api/v1/decisions endpoint — not regular chat models.">?</span>
                 </label>
                 <select id="s1-provider">
-                  <option value="none">Disabled (Tier 0 Deterministic Fast-Path Only)</option>
-                  <option value="llama_cpp_decisions">llama.cpp / llama-server 1-Token Logprobs (127.0.0.1:8080/v1 — 0 B WAN, Ollama-Free)</option>
-                  <option value="logprobs_decisions">LM Studio / OpenAI-Compatible 1-Token Logprobs (127.0.0.1:1234/v1 — 0 B WAN, Ollama-Free)</option>
-                  <option value="ollama_systemone">Local Ollama System-1 (d1:3b — 0 B WAN, 0 Output Tokens)</option>
-                  <option value="openrouter_decisions">OpenRouter Decisions API (BYOK — Cloudflare Clef / TypeSafe Jev)</option>
-                  <option value="custom_decisions">Custom Decisions Endpoint (BYOK — Self-Hosted Clef / Liquid / Jev)</option>
+                  <option value="none">Disabled — Recommended for Most Users (Offline Fast-Path + Main AI Only)</option>
+                  <option value="llama_cpp_decisions">llama.cpp / llama-server 1-Token Confidence (Local 127.0.0.1:8080/v1 · 0 B Internet)</option>
+                  <option value="logprobs_decisions">LM Studio / Local OpenAI 1-Token Confidence (Local 127.0.0.1:1234/v1 · 0 B Internet)</option>
+                  <option value="ollama_systemone">Local Ollama Decision Model (d1:3b · 0 B Internet · Single-Pass Classifier)</option>
+                  <option value="openrouter_decisions">OpenRouter Decisions API (Cloud Classifier Models Only: Cloudflare Clef / TypeSafe Jev)</option>
+                  <option value="custom_decisions">Custom Decisions Endpoint (Self-Hosted Clef / Liquid d1 / Jev Server)</option>
                 </select>
               </div>
+
+              <div id="s1-provider-guide" class="ai-guide-callout" aria-live="polite"></div>
 
               <div id="s1-config-fields" style="display: none; flex-direction: column; gap: 11px;">
                 <div class="grid-2">
                   <div class="field">
-                    <label for="s1-model">Model Slug</label>
+                    <label for="s1-model" class="label-with-info">
+                      <span>Decision Model Slug</span>
+                      <span class="info-bubble align-left" tabindex="0" data-tip="Specialized decision/classifier model ID: d1:3b for local Ollama, cloudflare/clef-flash or typesafe/jev-1.14 for OpenRouter Decisions, or your loaded local model alias for llama.cpp / LM Studio.">?</span>
+                    </label>
                     <input type="text" id="s1-model" placeholder="d1:3b or cloudflare/clef-flash" />
                   </div>
                   <div class="field">
-                    <label for="s1-base-url">Decisions Endpoint URL</label>
+                    <label for="s1-base-url" class="label-with-info">
+                      <span>Decisions Endpoint URL</span>
+                      <span class="info-bubble align-left" tabindex="0" data-tip="Auto-filled per option. Local llama.cpp (:8080) &amp; LM Studio (:1234) use /v1/chat/completions with 1-token logprobs; Ollama uses /v1/systemone; OpenRouter Decisions uses https://openrouter.ai/api/v1/decisions.">?</span>
+                    </label>
                     <input type="text" id="s1-base-url" placeholder="http://localhost:11434/v1/systemone" />
                   </div>
                 </div>
 
                 <div class="field">
                   <label for="s1-api-key" class="label-with-info">
-                    <span>BYOK API Key (Blank for Local Ollama)</span>
-                    <span class="info-bubble align-left" tabindex="0" data-tip="Stored only in background extension storage, stripped from webpage content scripts, and redacted from exported JSON backups.">?</span>
+                    <span>API Key (Blank for Local llama.cpp / LM Studio / Ollama)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Only needed for cloud OpenRouter Decisions (sk-or-...) or an authenticated self-hosted server. Stored only in background extension storage, stripped from webpage content scripts, and redacted from exported JSON backups.">?</span>
                   </label>
-                  <input type="password" id="s1-api-key" placeholder="sk-or-... (leave blank for local Ollama d1:3b)" />
+                  <input type="password" id="s1-api-key" placeholder="sk-or-... (leave blank for local models)" />
                 </div>
 
                 <div class="grid-2">
                   <div class="field">
-                    <label for="s1-conf-threshold">
+                    <label for="s1-conf-threshold" class="label-with-info">
                       <span>Auto-Apply Confidence Threshold: <strong id="s1-conf-val">0.65</strong></span>
+                      <span class="info-bubble align-left" tabindex="0" data-tip="How sure System-1 must be (0.45–0.90) before automatically approving a risky fix like then/than or wont/won't. Higher = fewer false alarms (0.65 is balanced).">?</span>
                     </label>
                     <input type="range" id="s1-conf-threshold" min="45" max="90" step="5" value="65" />
                   </div>
                   <div class="field">
-                    <label for="s1-esc-threshold">
+                    <label for="s1-esc-threshold" class="label-with-info">
                       <span>System-2 Escalation Threshold: <strong id="s1-esc-val">0.30</strong></span>
+                      <span class="info-bubble align-left" tabindex="0" data-tip="Minimum error probability (0.15–0.65) needed before waking up your heavier main AI above. Lower = checks more sentences with main AI; higher = saves more latency and API cost (0.30 escalates ~30% of sentences).">?</span>
                     </label>
                     <input type="range" id="s1-esc-threshold" min="15" max="65" step="5" value="30" />
                   </div>
@@ -1630,7 +1787,10 @@
 
                 <div class="setting-row">
                   <div>
-                    <strong>Selective System-2 Escalation</strong>
+                    <span class="label-with-info">
+                      <strong>Selective System-2 Escalation</strong>
+                      <span class="info-bubble align-left" tabindex="0" data-tip="When ON, if System-1 says a sentence looks clean, AIM Grammar skips calling your main AI completely — cutting cloud API bills and latency by ~60–70% without losing accuracy.">?</span>
+                    </span>
                     <div class="muted">Skip heavy System-2 AI when System-1 says the sentence is clean (cuts LLM calls 56–72%).</div>
                   </div>
                   <label class="toggle">
@@ -1639,6 +1799,60 @@
                   </label>
                 </div>
               </div>
+
+              <details class="advanced-ref-details">
+                <summary>Advanced Settings Table: Compare System-One Options (What, Why &amp; Setup)</summary>
+                <div class="advanced-ref-table-wrap">
+                  <table class="advanced-ref-table">
+                    <thead>
+                      <tr>
+                        <th>Option</th>
+                        <th>How It Works</th>
+                        <th>Privacy / Cost</th>
+                        <th>What You Need</th>
+                        <th>Best For</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Disabled</td>
+                        <td>Offline Harper + your main AI run directly</td>
+                        <td>0 B extra · $0</td>
+                        <td>Nothing</td>
+                        <td>Most users (zero extra setup)</td>
+                      </tr>
+                      <tr>
+                        <td>llama.cpp / LM Studio</td>
+                        <td>Reads 1st-token probability scores (<code>logprobs</code>) from a local model</td>
+                        <td>0 B WAN · $0</td>
+                        <td>Local <code>llama-server</code> (:8080) or LM Studio (:1234)</td>
+                        <td>Private local users who don't use Ollama</td>
+                      </tr>
+                      <tr>
+                        <td>Ollama <code>d1:3b</code></td>
+                        <td>Liquid AI's dedicated single-pass classifier (0 output tokens)</td>
+                        <td>0 B WAN · $0</td>
+                        <td>Ollama 0.40+ &amp; <code>ollama pull d1:3b</code></td>
+                        <td>Fastest local precision gatekeeper</td>
+                      </tr>
+                      <tr>
+                        <td>OpenRouter Decisions</td>
+                        <td>Calls <code>/api/v1/decisions</code> with Cloudflare <code>Clef</code> or TypeSafe <code>Jev</code></td>
+                        <td>Cloud · Fractions of 1¢</td>
+                        <td>OpenRouter key + Offline-Only OFF</td>
+                        <td>Cloud BYOK users who want 60–70% fewer main LLM calls</td>
+                      </tr>
+                      <tr>
+                        <td>Custom Decisions</td>
+                        <td>Same Decisions API on your own server</td>
+                        <td>Your LAN / VPS</td>
+                        <td>Self-hosted Clef / Liquid / Jev URL</td>
+                        <td>Teams &amp; power users self-hosting classifiers</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
 
               <div class="row" style="justify-content: flex-start;">
                 <button class="neon-cta-btn" id="btn-save-s1">SAVE SYSTEM-1</button>
@@ -2159,11 +2373,15 @@
                 </div>
                 <div class="guide-tile">
                   <div class="guide-tile-title">Tier 2 — Built-In Browser Neural</div>
-                  <p><strong>CoEdIT Small (~90 MB)</strong> SIMD WASM beats LanguageTool Cloud Free with zero Ollama; <strong>SmolLM2-360M</strong> &amp; <strong>Qwen2.5-0.5B</strong> unlock offline tone rewrites &amp; tutoring. Cached once, 0 B post-cache.</p>
+                  <p><strong>CoEdIT Small (~90 MB)</strong> runs on any CPU (WASM) for fast grammar fixing; <strong>SmolLM2-360M</strong> &amp; <strong>Qwen2.5-0.5B</strong> use your GPU (WebGPU) for offline tone rewrites &amp; tutoring. Cached once, 0 B post-cache.</p>
                 </div>
                 <div class="guide-tile">
-                  <div class="guide-tile-title">Tier 3 — Ollama or BYOK Cloud</div>
-                  <p>Loopback <strong>Ollama</strong> (<code>127.0.0.1:11434</code>) or LM Studio (allowed offline, 0 B WAN), or opt-in OpenAI / OpenRouter / Gemini / Claude with Voice-Lock &amp; Minimal-Edit Guard.</p>
+                  <div class="guide-tile-title">Tier 3 — Local Servers or Cloud BYOK (DeepSeek / OpenRouter)</div>
+                  <p>Connect local <strong>llama.cpp</strong>, <strong>LM Studio</strong>, or <strong>Ollama</strong> (0 B WAN), or pick <strong>OpenAI-Compatible</strong> in the main AI card for <strong>DeepSeek</strong> (<code>https://api.deepseek.com/v1</code>) or <strong>OpenRouter</strong> (<code>https://openrouter.ai/api/v1</code>).</p>
+                </div>
+                <div class="guide-tile">
+                  <div class="guide-tile-title">Optional: System-One Decision Router</div>
+                  <p>A fast yes/no "bouncer" (local <code>d1:3b</code> / 1-token confidence, or OpenRouter Decisions <code>Clef</code>/<code>Jev</code>) that skips ~60–70% of main AI calls on clean sentences. <strong>Most users leave it Disabled</strong> — chat LLMs like DeepSeek always go in the main AI card above.</p>
                 </div>
               </div>
               <div class="guide-code"># Allow Chrome/Brave extension origins when running local Ollama:
@@ -2176,7 +2394,7 @@ OLLAMA_ORIGINS="chrome-extension://*" ollama serve</div>
             <div class="settings-group-card" data-setting-card="guideExamPrivacy">
               <div class="settings-group-title">
                 <span>ACADEMIC EXAM-SAFE LOCK, ZERO-AI RECEIPT &amp; PRIVACY FIREWALL</span>
-                <span class="info-bubble align-left" tabindex="0" data-tip="Hard-lock generative AI off for exams/essays and export a SHA-256 signed JSON/Markdown Human-Authorship Proof Receipt.">?</span>
+                <span class="info-bubble align-left" tabindex="0" data-tip="Hard-lock generative AI off for exams/essays and export a tamper-evident SHA-256 JSON/Markdown Human-Authorship Proof Receipt.">?</span>
               </div>
               <div class="guide-grid">
                 <div class="guide-tile">
@@ -2185,7 +2403,7 @@ OLLAMA_ORIGINS="chrome-extension://*" ollama serve</div>
                 </div>
                 <div class="guide-tile">
                   <div class="guide-tile-title">SHA-256 Zero-AI Proof Receipt</div>
-                  <p>Click <strong>Reset Session</strong> before starting an assignment, then export a signed JSON or Markdown receipt proving <code>VERIFIED_ZERO_AI</code>, <code>0 B</code> external network egress, and every deterministic edit made.</p>
+                  <p>Click <strong>New Assignment Session</strong> before starting an assignment, then export a tamper-evident JSON or Markdown receipt with a SHA-256 integrity digest proving <code>VERIFIED_ZERO_AI</code>, <code>0 B</code> external network egress, and every deterministic edit made.</p>
                 </div>
                 <div class="guide-tile">
                   <div class="guide-tile-title">Verifiable Privacy Firewall</div>

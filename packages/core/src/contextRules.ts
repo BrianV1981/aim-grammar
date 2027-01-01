@@ -151,8 +151,26 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     ruleId: 'ContextWontContraction',
     lintKind: 'Punctuation',
     category: 'punctuation',
-    regex:
-      /\b(wont)\s+(be|have|do|get|go|make|work|ship|need|let|take|see|know|run|stop|fail|break|crash|change|matter|last|happen|help|fit|allow|cause|return|send|show|start|support)\b/gi,
+    regex: /\b(wont)\b/gi,
+    guard: (match, fullText) => {
+      const before = fullText.slice(Math.max(0, match.index - 24), match.index);
+      const after = fullText.slice(match.index + match[0].length, match.index + match[0].length + 24);
+      // Preserve archaic literary idioms: "as was his wont", "is wont to complain"
+      if (/\b(?:my|your|his|her|its|our|their)\s+$/i.test(before)) return false;
+      if (/^\s+to\b/i.test(after)) return false;
+      if (/\b(?:as\s+(?:is|was|were)|is|was|were)\s+$/i.test(before)) return false;
+      // Fire when preceded by a subject pronoun/noun or followed by a verb/punctuation/clause end
+      if (
+        /\b(?:i|you|he|she|it|we|they|who|that|this|there|people|everyone|someone|nobody|nothing|everything)\s+$/i.test(
+          before,
+        )
+      ) {
+        return true;
+      }
+      return /^\s+(?:be|have|do|get|go|make|work|ship|need|let|take|see|know|run|stop|fail|break|crash|change|matter|last|happen|help|fit|allow|cause|return|send|show|start|support|listen|try|come|give|tell|say|ask|find|keep|leave|move|stay|wait|pay|play|read|write|eat|sleep|agree|accept|budge|quit)\b/i.test(
+        after,
+      );
+    },
     getTargetSpan: (m) => ({ start: m.index, end: m.index + m[1].length }),
     getReplacement: (m) => preserveCase(m[1], "won't"),
     message: () => 'Use contraction "won\'t" ("will not") here instead of "wont".',
@@ -189,7 +207,7 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     lintKind: 'Grammar',
     category: 'grammar',
     regex:
-      /\b(better|worse|faster|slower|clearer|simpler|easier|harder|cleaner|stronger|weaker|higher|lower|more|less|bigger|smaller|longer|shorter|older|newer|earlier|later|safer|cheaper|smarter|quicker|closer|further|farther|rather)\s+(then)\b/gi,
+      /\b(better|worse|faster|slower|clearer|simpler|easier|harder|cleaner|stronger|weaker|higher|lower|more|less|bigger|smaller|longer|shorter|older|newer|sooner|earlier|later|safer|cheaper|smarter|quicker|closer|further|farther|rather)\s+(then)\b/gi,
     getTargetSpan: secondWordSpan,
     getReplacement: (m) => preserveCase(m[2], 'than'),
     message: (m) => `Use "than" for comparisons after "${m[1]}", not "then".`,

@@ -95,6 +95,20 @@
   },
   "grammarRules": [
     {
+      "id": "FrIlAManger",
+      "from": "il a manger",
+      "to": "il a mangé",
+      "category": "grammar",
+      "message": "Après l'auxiliaire 'a', utilisez le participe passé 'mangé'."
+    },
+    {
+      "id": "FrElleAManger",
+      "from": "elle a manger",
+      "to": "elle a mangé",
+      "category": "grammar",
+      "message": "Après l'auxiliaire 'a', utilisez le participe passé 'mangé'."
+    },
+    {
       "id": "FrContractionAu",
       "from": "à le",
       "to": "au",

@@ -1,4 +1,4 @@
-# AIM Grammar — Complete User Guide (`v1.9.6`)
+# AIM Grammar — Complete User Guide (`v1.9.7`)
 
 AIM Grammar is a free, Apache-2.0 licensed, **Zero-Daemon-by-default**, local-first grammar checker, 1-click bulk fixer, voice-preserving AI writing assistant, Academic Exam-Safe proofreader, and Grammar Tutor. Everything runs locally on your machine by default (`0 B` external network egress).
 
@@ -9,7 +9,7 @@ AIM Grammar is a free, Apache-2.0 licensed, **Zero-Daemon-by-default**, local-fi
 ## 1. Installation
 
 ### Option A: Chrome, Brave, Edge, or Arc (Unpacked Dev Build or `.zip`)
-1. Clone and build from source (or download `aim-grammar-chrome-v1.9.6.zip` from GitHub Releases):
+1. Clone and build from source (or download `aim-grammar-chrome-v1.9.7.zip` from GitHub Releases):
    ```bash
    git clone https://github.com/BrianV1981/aim-grammar.git
    cd aim-grammar
@@ -26,7 +26,7 @@ AIM Grammar is a free, Apache-2.0 licensed, **Zero-Daemon-by-default**, local-fi
 > **Using alongside other writing extensions:** Disable any competing browser spellcheck overlay at `chrome://extensions` so two overlays do not draw over the same text box.
 
 ### Option B: Firefox (MV3 / `.xpi`)
-1. Build the Firefox manifest bundle (or download `aim-grammar-firefox-v1.9.6.xpi`):
+1. Build the Firefox manifest bundle (or download `aim-grammar-firefox-v1.9.7.xpi`):
    ```bash
    npm run build:firefox
    ```
@@ -34,7 +34,7 @@ AIM Grammar is a free, Apache-2.0 licensed, **Zero-Daemon-by-default**, local-fi
 3. Click **Load Temporary Add-on…** and select `apps/extension/dist-firefox/manifest.json`.
 
 ### Option C: VS Code, Obsidian & Compiled Desktop Hotkey HUD (`Alt+Shift+G`)
-- **VS Code:** Install `aim-grammar-vscode-v1.9.6.vsix` (built via `npm run package:all`). Auto-discovers `.aim-grammar.pack.json` in your repo root.
+- **VS Code:** Install `aim-grammar-vscode-v1.9.7.vsix` (built via `npm run package:all`). Auto-discovers `.aim-grammar.pack.json` in your repo root.
 - **Obsidian:** Copy `release/obsidian/` (`main.js`, `manifest.json`, `styles.css`) into `<vault>/.obsidian/plugins/aim-grammar/`. Auto-discovers `.aim-grammar.pack.json` in your vault root.
 - **System-Wide Desktop Hotkey HUD:** Install the native `.exe`/`.msi` (Windows), `.deb` (Linux), or `.dmg` (macOS) from GitHub Releases, then press **`Alt+Shift+G`** inside any desktop app to proofread the selected text offline (`0 B` WAN). See [apps/desktop/README.md](../apps/desktop/README.md).
 
@@ -108,16 +108,18 @@ Powered by Harper WASM (`harper.js`), a **Gboard-grade on-device 4-token context
      OLLAMA_ORIGINS="chrome-extension://*" ollama serve
      ```
   2. In Cockpit → **Local & Cloud AI**, choose **Ollama**, keep `http://localhost:11434`, set your model (e.g., `qwen2.5vl:3b` or `llama3.2`), and click **Test Engine**.
-- **BYOK Cloud (Opt-In Only):**
-  - Supports **OpenAI-Compatible** (Apple MLX, vLLM, OpenRouter, OpenAI), **Google Gemini** (`x-goog-api-key` header), and **Anthropic Claude**.
+- **BYOK Cloud (Opt-In Only — DeepSeek, OpenRouter, OpenAI, Gemini, Claude):**
+  - Configure all regular chat/writing LLMs in **Local & Cloud AI → AI & Neural Grammar Engine** (NOT in the System-One Decision Router card below it), and turn **Offline-Only Privacy Kill Switch** OFF.
+  - **OpenAI-Compatible** supports OpenRouter (`Base URL: https://openrouter.ai/api/v1`, `Model: deepseek/deepseek-chat`), Direct DeepSeek (`Base URL: https://api.deepseek.com/v1`, `Model: deepseek-chat`), OpenAI (`https://api.openai.com/v1`), Apple MLX, and vLLM. Also includes native **Google Gemini** (`x-goog-api-key` header) and **Anthropic Claude** presets.
+  - Cloud API hosts are requested **only at runtime** via `optional_host_permissions` when you save or test a cloud provider (never requested at install time).
   - API keys stay exclusively in background extension storage and are **stripped** before settings reach webpage content scripts.
   - Syntax masking replaces code blocks, inline code, URLs, and CLI flags with `[[CODE_N]]` placeholders before sending prose to any model, and `applyMinimalEditGuard` preserves your natural voice.
 
-### System-One Calibrated Decision Router (`llama.cpp` / LM Studio 1-Token `logprobs`, Ollama `d1:3b`, or BYOK OpenRouter `Clef` / `Jev`)
-In **Local & Cloud AI → System-One Decision Router**, optionally enable fast single-pass / 1-token `logprobs` gating across both **Smart Fix (`Alt+Shift+A`)** and **Live Auto Pause-Checking (`ANALYZE_CONTEXT_AI`)**:
+### System-One Calibrated Decision Router (Optional Advanced "Fast Bouncer" — Most Users Leave Disabled)
+In **Local & Cloud AI → System-One Decision Router**, you can optionally enable a fast single-pass / 1-token `logprobs` **gatekeeper** across both **Smart Fix (`Alt+Shift+A`)** and **Live Auto Pause-Checking (`ANALYZE_CONTEXT_AI`)**. Unlike your main writing AI above, System-One does **not** rewrite sentences — it makes split-second multiple-choice decisions (*"Is this sentence clean or ambiguous?"*) so AIM Grammar skips ~60–70% of heavy main AI calls. **Do not enter chat models like DeepSeek or Claude here.**
 - **`llama.cpp` / LM Studio 1-Token `logprobs` (`0 B` WAN, Ollama-Free):** Queries any compact local GGUF over standard `/v1/chat/completions` (`max_tokens: 1, logprobs: true, top_logprobs: 5`) and converts first-token logprobs into calibrated softmax probabilities — zero dependency on Ollama's `/v1/systemone`, allowed in Strict Offline-Only Mode.
 - **Local Ollama System-1 (`d1:3b`, `0 B` WAN, `0` Output Tokens):** Pull `ollama pull d1:3b`, select **Local Ollama System-1**, and click **Test System-1**.
-- **OpenRouter Decisions / Custom Endpoint (BYOK):** Paste your OpenRouter key and choose `cloudflare/clef-flash` (Apache 2.0), `cloudflare/clef`, or `typesafe/jev-1.14`.
+- **OpenRouter Decisions / Custom Endpoint (BYOK):** Paste your OpenRouter key and choose specialized classifier models `cloudflare/clef-flash` (Apache 2.0), `cloudflare/clef`, or `typesafe/jev-1.14` on OpenRouter's `/api/v1/decisions` endpoint.
 - Evaluates risky spans and real-word confusions (`then/than`, `lets/let's`, `wont/won't`, `thing/think`, `everyday/every day`, `weather/whether`) and selectively escalates only ambiguous sentences (`~30%`) to System-2 AI instead of invoking heavy LLMs on every typing pause.
 
 ---
@@ -128,7 +130,7 @@ Built for students, researchers, and compliance-sensitive writers who need **pro
 1. Toggle **Academic Exam-Safe Lock** ON in the Cockpit (or Toolbar Popup) and click **Start Fresh Assignment Session** before writing.
 2. While active, **every generative AI endpoint is hard-locked off** (`REWRITE_TEXT`, `FIX_ADVISORY_ISSUE`, `EXPLAIN_ISSUE_AI`, `ANALYZE_CONTEXT_AI`, and the AI part of `SMART_FIX_CONTEXT`), leaving only deterministic Tier 0 spelling, punctuation, and grammar fixes active.
 3. Any generative edit run during the session (even if Exam-Safe is toggled off temporarily to use local `0 B` Ollama/CoEdIT/Gemini Nano and toggled back on) is permanently recorded in the session counter so the receipt cannot falsely certify `VERIFIED_ZERO_AI`.
-4. Click **Export Receipt (JSON / Markdown)** in the Cockpit to download a **SHA-256 signed `HumanAuthorshipReceipt`** proving `VERIFIED_ZERO_AI`, `0 B` external network egress, and every deterministic fix applied.
+4. Click **Export Receipt (JSON / Markdown)** in the Cockpit to download a **tamper-evident `HumanAuthorshipReceipt` with a SHA-256 integrity digest** proving `VERIFIED_ZERO_AI`, `0 B` external network egress, and every deterministic fix applied.
 
 ---
 
@@ -175,7 +177,7 @@ Enable **Spanish (`es`)**, **French (`fr`)**, or **German (`de`)** in **Dictiona
 ## 9. Appearance, Backup & Troubleshooting
 
 - **6 Live Color Themes:** Switch between *Emerald Matrix*, *Pure OLED Black*, *Daylight Crisp*, *Classic AIM Navy*, *Cyber Amethyst*, and *Tactical Amber* — syncs live across every open tab and the Desktop HUD.
-- **Floating Pill Anchor:** Choose `Bottom` (default), `Above`, or `Auto` in **Appearance & Themes**.
+- **Floating Pill Anchor:** Defaults to **`Inside Bottom-Right` (`inside_br`)** Smart-Shrink compact capsule (with 7 drag-to-dock snap zones saved per domain: Inside Bottom-Right, Smart Auto, Bottom-Right, Bottom-Left, Above Top-Right, Above Top-Left, and Fixed Screen Corner) in **Appearance & Themes**.
 - **Full JSON Backup:** Export/Import your personal dictionary, snippets, cartridges, and Mistake Ledger from the top-right Cockpit header (API keys are automatically redacted on export).
 - **Troubleshooting:**
   - *Pill doesn't appear after reloading extension:* Refresh the target tab (`Ctrl+R`) once so the updated content script attaches, or check if Eyeball Quick-Hide (`Alt+Shift+H`) or Quiet Mode is active.

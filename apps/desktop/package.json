@@ -1,6 +1,6 @@
 {
   "name": "aim-grammar-desktop",
-  "version": "1.9.6",
+  "version": "1.9.7",
   "license": "Apache-2.0",
   "private": true,
   "description": "System-Wide Desktop Hotkey HUD (Tauri v2 tray app) powered by @aim-grammar/core & AIM-Connect 6-theme UI.",

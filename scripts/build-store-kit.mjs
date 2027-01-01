@@ -193,9 +193,7 @@ Key Features:
 - **Host permissions (${hosts.map((h) => `\`${h}\``).join(', ')}):**
   - \`http://localhost/*\`, \`http://127.0.0.1/*\`: Strictly loopback connections to the user's local llama.cpp (:8080), LM Studio (:1234), or Ollama (:11434) server (0 B external WAN egress).
   - \`https://huggingface.co/*\`, \`https://*.hf.co/*\`: Used ONLY when the user explicitly clicks Download for an on-device neural model to fetch ONNX weight files into local browser cache; hard-blocked in Offline-Only mode.
-  - \`https://api.openai.com/*\`, \`https://generativelanguage.googleapis.com/*\`, \`https://api.anthropic.com/*\`, \`https://openrouter.ai/*\`: Opt-in BYOK cloud AI endpoints used ONLY if the user disables Offline-Only mode and supplies their own API key.
-  - \`https://api.urbandictionary.com/*\`: Opt-in live fallback for Alt+Click Slang Decoder only when Live Slang Lookup is explicitly enabled (disabled by default; offline glossary handles lookups with 0 B egress).
-- **Optional host permissions (${optHosts.map((h) => `\`${h}\``).join(', ')}):** Requested at runtime only if the user explicitly configures a custom self-hosted OpenAI-compatible or Ollama endpoint outside the default allowlist.
+- **Optional host permissions (${optHosts.map((h) => `\`${h}\``).join(', ')}):** Requested ONLY at runtime when the user explicitly configures an opt-in BYOK cloud AI provider (OpenAI, Gemini, Anthropic, OpenRouter, DeepSeek), a custom self-hosted endpoint, or enables Live Slang Lookup (\`api.urbandictionary.com\`). Never requested at install time.
 - **Content Scripts (\`http://*/*\`, \`https://*/*\`):** Required so the user can check spelling and grammar inside \`<textarea>\`, \`<input>\`, and \`contenteditable\` editors on any website they write on (respecting user domain blocklists/allowlists).
 - **Declared Permissions Verification:** ${perms.map((p) => `\`${p}\``).join(', ')}
 `;

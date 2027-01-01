@@ -109,7 +109,15 @@ describe('#84 v1.8.1 extension UX: Shadow DOM focus guard, inline Report Issue, 
     expect(shadow?.querySelector('.ag-drag-handle')).toBeTruthy();
 
     // Open popover directly via internal openPopover on a grammar issue (verify Report button exists even for non-spelling!)
-    (overlay as unknown as { openPopover: Function }).openPopover(
+    (
+      overlay as unknown as {
+        openPopover: (
+          issueArg: typeof issue,
+          rect: { top: number; left: number; width: number; height: number },
+          settingsArg: typeof settings,
+        ) => void;
+      }
+    ).openPopover(
       issue,
       { top: 130, left: 60, width: 40, height: 18 },
       settings,
