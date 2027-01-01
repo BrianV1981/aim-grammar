@@ -233,6 +233,228 @@ const SILENT_H_ROOT_RE =
 const CONTESTED_H_WORDS_RE =
   /^(?:historic(?:al|ally)?|hotel(?:s)?|humble(?:r|st|d)?|habitual(?:ly)?|hereditary|heroic(?:ally)?|hypothes(?:is|es|ize|ise))$/i;
 
+const BRITISH_TO_AMERICAN_EXACT_PAIRS: Record<string, string> = {
+  grey: 'gray',
+  ageing: 'aging',
+  judgement: 'judgment',
+  judgements: 'judgments',
+  acknowledgement: 'acknowledgment',
+  acknowledgements: 'acknowledgments',
+  abridgement: 'abridgment',
+  cheque: 'check',
+  cheques: 'checks',
+  tyre: 'tire',
+  tyres: 'tires',
+  kerb: 'curb',
+  kerbs: 'curbs',
+  plough: 'plow',
+  ploughs: 'plows',
+  ploughed: 'plowed',
+  ploughing: 'plowing',
+  mould: 'mold',
+  moulds: 'molds',
+  moulded: 'molded',
+  moulding: 'molding',
+  mouldy: 'moldy',
+  moult: 'molt',
+  moults: 'molts',
+  pyjamas: 'pajamas',
+  artefact: 'artifact',
+  artefacts: 'artifacts',
+  storey: 'story',
+  storeys: 'stories',
+  storeyed: 'storied',
+  gaol: 'jail',
+  gaols: 'jails',
+  gaoler: 'jailer',
+  gaolers: 'jailers',
+  aluminium: 'aluminum',
+  sulphur: 'sulfur',
+  cosy: 'cozy',
+  cosily: 'cozily',
+  cosiness: 'coziness',
+  whisky: 'whiskey',
+  yoghourt: 'yogurt',
+  yoghurt: 'yogurt',
+  omelette: 'omelet',
+  omelettes: 'omelets',
+  draught: 'draft',
+  draughts: 'drafts',
+  draughty: 'drafty',
+  sceptic: 'skeptic',
+  sceptics: 'skeptics',
+  sceptical: 'skeptical',
+  scepticism: 'skepticism',
+  axe: 'ax',
+  chequered: 'checkered',
+  behove: 'behoove',
+  behoves: 'behooves',
+  behoved: 'behooved',
+  connexion: 'connection',
+  connexions: 'connections',
+  inflexion: 'inflection',
+  reflexion: 'reflection',
+  shew: 'show',
+  shewed: 'showed',
+  shewn: 'shown',
+  waggon: 'wagon',
+  waggons: 'wagons',
+  waggoner: 'wagoner',
+  mamma: 'mama',
+  moustache: 'mustache',
+  moustaches: 'mustaches',
+  smoulder: 'smolder',
+  smouldered: 'smoldered',
+  smouldering: 'smoldering',
+  smoulders: 'smolders',
+  despatch: 'dispatch',
+  despatched: 'dispatched',
+  despatches: 'dispatches',
+  despatching: 'dispatching',
+  enquire: 'inquire',
+  enquired: 'inquired',
+  enquires: 'inquires',
+  enquiring: 'inquiring',
+  enquiry: 'inquiry',
+  enquiries: 'inquiries',
+  furore: 'furor',
+  glycerine: 'glycerin',
+  liquorice: 'licorice',
+  nought: 'naught',
+  phial: 'vial',
+  phials: 'vials',
+  speciality: 'specialty',
+  specialities: 'specialties',
+  verandah: 'veranda',
+  verandahs: 'verandas',
+  spelt: 'spelled',
+  dreamt: 'dreamed',
+  learnt: 'learned',
+  burnt: 'burned',
+  leapt: 'leaped',
+  knelt: 'kneeled',
+  smelt: 'smelled',
+  spoilt: 'spoiled',
+  whilst: 'while',
+  amongst: 'among',
+  amidst: 'amid',
+  jewellery: 'jewelry',
+  manoeuvre: 'maneuver',
+  manoeuvres: 'maneuvers',
+  manoeuvred: 'maneuvered',
+  manoeuvring: 'maneuvering',
+  carburettor: 'carburetor',
+  chilli: 'chili',
+  cypher: 'cipher',
+  stanch: 'staunch',
+  enrol: 'enroll',
+  fulfil: 'fulfill',
+  distil: 'distill',
+  instil: 'instill',
+  appal: 'appall',
+  enthral: 'enthrall',
+  enrolment: 'enrollment',
+  fulfilment: 'fulfillment',
+  instalment: 'installment',
+  instalments: 'installments',
+  skilful: 'skillful',
+  wilful: 'willful',
+  wilfully: 'willfully',
+  skilfully: 'skillfully',
+};
+
+const NON_RE_VARIANT_TARGETS = new Set([
+  'later', 'water', 'other', 'after', 'under', 'over', 'never', 'ever', 'enter',
+  'letter', 'better', 'matter', 'father', 'mother', 'sister', 'brother', 'master',
+]);
+
+/**
+ * Detects pure British/Commonwealth -> American English regional spelling conversions
+ * so default American Fix Safe demotes them to educational suggestion-only cards rather
+ * than silently rewriting valid regional English (#119).
+ */
+export function isBritishToAmericanVariant(problemText: string, replacementText: string): boolean {
+  const p = problemText.trim().toLowerCase();
+  const r = replacementText.trim().toLowerCase();
+  if (!p || !r || p === r || /\s/.test(p)) return false;
+
+  if (Object.hasOwn(BRITISH_TO_AMERICAN_EXACT_PAIRS, p) && BRITISH_TO_AMERICAN_EXACT_PAIRS[p] === r) {
+    return true;
+  }
+
+  // -our -> -or (honour->honor, colour->color, flavour->flavor, neighbour->neighbor, behaviour->behavior)
+  // Exclude "fourty" -> "forty" (genuine typo, not British English)
+  if (
+    p.length >= 5 &&
+    p !== 'fourty' &&
+    !/^four/.test(p) &&
+    p.replace(/our(s|ed|ing|er|ers|able|ably|ful|less|ite|ites|ism|ist|ists|ous|hood)?$/, 'or$1') === r
+  ) {
+    return true;
+  }
+
+  // -re -> -er (centre->center, theatre->theater, metre->meter, fibre->fiber, sombre->somber)
+  if (
+    p.length >= 5 &&
+    !NON_RE_VARIANT_TARGETS.has(r) &&
+    /(?:[a-z][tbgv]|ch)re(s|d)?$/.test(p) &&
+    p.replace(/re(s|d)?$/, 'er$1') === r
+  ) {
+    return true;
+  }
+
+  // -ce <-> -se (defence->defense, offence->offense, licence->license, pretence->pretense, practise->practice)
+  if (
+    /^(?:defen|offen|licen|preten|practi)[cs](?:e|es|ed|ing|less|ful|ive|ible|ibility)$/.test(p) &&
+    p.replace(/[cs](?=(?:e|es|ed|ing|less|ful|ive|ible|ibility)$)/, (ch) => (ch === 'c' ? 's' : 'c')) === r
+  ) {
+    return true;
+  }
+
+  // -ise/-yse -> -ize/-yze (realise->realize, organise->organize, analyse->analyze, civilisation->civilization)
+  if (
+    p.length >= 6 &&
+    p.replace(/([iy])s(e|es|ed|ing|er|ers|ation|ations|able|ability)$/, '$1z$2') === r
+  ) {
+    return true;
+  }
+
+  // Doubled -ll- / -pp- -> single -l- / -p- (travelling->traveling, cancelled->canceled, marvellous->marvelous, worshipped->worshiped)
+  if (
+    p.length >= 6 &&
+    (p.replace(/ll(ed|ing|er|ers|or|ors|ous|en)$/, 'l$1') === r ||
+      (p.length >= 7 && p.replace(/pp(ed|ing|er|ers)$/, 'p$1') === r))
+  ) {
+    return true;
+  }
+
+  // -wards -> -ward (afterwards->afterward, towards->toward, forwards->forward, backwards->backward)
+  if (/^[a-z]{2,}wards$/.test(p) && p.slice(0, -1) === r) {
+    return true;
+  }
+
+  // -ae- / -oe- -> -e- (anaemia->anemia, encyclopaedia->encyclopedia, mediaeval->medieval, foetus->fetus)
+  if (
+    p.length >= 6 &&
+    ((p.includes('ae') && p.replace(/ae/g, 'e') === r) ||
+      (p.includes('oe') && p.replace(/oe/g, 'e') === r))
+  ) {
+    return true;
+  }
+
+  // -logue -> -log (catalogue->catalog, dialogue->dialog, prologue->prolog)
+  if (p.length >= 7 && p.replace(/logue(s|d)?$/, 'log$1') === r) {
+    return true;
+  }
+
+  // -mme -> -m (programme->program, kilogramme->kilogram)
+  if (p.length >= 6 && p.replace(/mme(s)?$/, 'm$1') === r) {
+    return true;
+  }
+
+  return false;
+}
+
 function isVowelSoundInitialism(token: string): boolean {
   if (EXPLICIT_VOWEL_SOUND_INITIALISMS.has(token)) return true;
   if (!/^[FHLMNRSX][A-Z]{1,4}$/.test(token)) return false;
@@ -1612,9 +1834,34 @@ export class AimLinter {
                 }
                 return false;
               })()));
+        const isDialectVariantDemote =
+          iss.ruleId === 'SpellCheck' &&
+          this.currentDialect === 'American' &&
+          Boolean(topRep) &&
+          isBritishToAmericanVariant(iss.problemText, topRep);
+        if (isDialectVariantDemote) {
+          iss.category = 'style';
+          iss.severity = 'suggestion';
+          iss.message = `British English spelling "${iss.problemText}" — American English uses "${topRep}".`;
+          iss.lesson = {
+            ruleId: iss.ruleId,
+            title: 'American vs. British English Spelling',
+            summary: `"${iss.problemText}" is standard British/Commonwealth English; American English uses "${topRep}".`,
+            whyItMatters:
+              'Consistent regional spelling keeps your writing cohesive. Fix Safe leaves valid dialect variants untouched so quoted or international text is never silently altered.',
+            tip: 'Prefer British, Canadian, Australian, or Indian English? Change your English Dialect in Settings to make these spellings your default.',
+            examples: [
+              {
+                wrong: 'British: defence, centre, honour, travelling',
+                right: 'American: defense, center, honor, traveling',
+              },
+            ],
+          };
+        }
         const allowBulk =
           !isOptionalHyphen &&
           !isProperNounHold &&
+          !isDialectVariantDemote &&
           iss.suggestions.length > 0 &&
           sol.safeForBulk;
         iss.safeForSpellingFix = allowBulk;

@@ -135,4 +135,49 @@ describe('QA Phase 1 Precision & Educational Refinements (#116-#120)', () => {
       'She wrote an email and read a book.',
     );
   });
+
+  it('#119: demotes pure en-GB -> en-US dialect variants out of Fix Safe with educational Tutor cards while honoring British dialect mode', async () => {
+    const britishSentences = [
+      'Afterwards, they walked towards the centre of town for the defence hearing.',
+      'He took no offence while travelling to the theatre in his favourite colour.',
+      'It is an honour to assist our neighbour with her behaviour and judgement.',
+      'She began to enquire about the civilisation and its moustache traditions.',
+    ];
+
+    for (const input of britishSentences) {
+      const issues = await linter.lint(input, defaultOpts);
+      const fixed = computeBulkFix(input, issues, 'safe').fixedText;
+      expect(fixed, `Unexpected Fix Safe dialect rewrite on: ${input}`).toBe(input);
+    }
+
+    // Verify educational suggestion card is still surfaced under American dialect (demote, don't delete)
+    const sample = 'The defence met at the centre while travelling.';
+    const usIssues = await linter.lint(sample, defaultOpts);
+    const dialectIssues = usIssues.filter(
+      (i) => i.ruleId === 'SpellCheck' && i.lesson.title === 'American vs. British English Spelling',
+    );
+    expect(dialectIssues.length).toBeGreaterThanOrEqual(2);
+    for (const di of dialectIssues) {
+      expect(di.safeForBulkFix).toBe(false);
+      expect(di.safeForSpellingFix).toBe(false);
+      expect(di.severity).toBe('suggestion');
+      expect(di.category).toBe('style');
+      expect(di.lesson.tip).toContain('English Dialect');
+    }
+
+    // Verify real typo "fourty" -> "forty" is NOT misclassified as British -our/-or
+    const typoInput = 'She bought fourty apples.';
+    const typoIssues = await linter.lint(typoInput, defaultOpts);
+    expect(computeBulkFix(typoInput, typoIssues, 'safe').fixedText).toBe('She bought forty apples.');
+
+    // Verify switching dialect to British accepts British spellings natively without dialect warnings
+    const ukLinter = new AimLinter({ binary, dialect: 'British' });
+    await ukLinter.setup();
+    try {
+      const ukIssues = await ukLinter.lint(sample, defaultOpts);
+      expect(ukIssues.filter((i) => i.ruleId === 'SpellCheck')).toHaveLength(0);
+    } finally {
+      await ukLinter.dispose();
+    }
+  });
 });
