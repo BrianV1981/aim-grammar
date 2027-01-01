@@ -180,4 +180,51 @@ describe('QA Phase 1 Precision & Educational Refinements (#116-#120)', () => {
       await ukLinter.dispose();
     }
   });
+
+  it('#120: demotes blanket-Typo rules (QuiteQuiet/ThatThan), guards ContextModalOfToHave idioms, hyphenated compounds, and ModalBeAdjective', async () => {
+    const unchangedCases = [
+      'He stayed here quite four years.',
+      'I would sooner that you would ask.',
+      'I would rather stay home tonight.',
+      'You had better finish the report before noon.',
+      'She had sooner resign than compromise.',
+      'He had rather wait outside.',
+      'She could of herself do little.',
+      'He would of course agree to the terms.',
+      'It must of necessity follow from the premise.',
+      'They would of all people understand.',
+      'He is an ill-natured and hard-hearted critic, though cold-blooded and wide-eyed.',
+      'She remained level-headed, soft-spoken, and well-meaning.',
+    ];
+
+    for (const input of unchangedCases) {
+      const issues = await linter.lint(input, defaultOpts);
+      const fixed = computeBulkFix(input, issues, 'safe').fixedText;
+      expect(fixed, `Unexpected Fix Safe mutation on: ${input}`).toBe(input);
+    }
+
+    // Verify QuiteQuiet and ThatThan stay visible as educational suggestions (demoted, not deleted)
+    const quiteIssues = await linter.lint('He stayed here quite four years.', defaultOpts);
+    const quiteIssue = quiteIssues.find((i) => i.ruleId === 'QuiteQuiet');
+    expect(quiteIssue).toBeDefined();
+    expect(quiteIssue?.safeForBulkFix).toBe(false);
+    expect(quiteIssue?.safeForSpellingFix).toBe(false);
+    expect(quiteIssue?.severity).toBe('suggestion');
+
+    const thatIssues = await linter.lint('I would sooner that you would ask.', defaultOpts);
+    const thatIssue = thatIssues.find((i) => i.ruleId === 'ThatThan');
+    expect(thatIssue).toBeDefined();
+    expect(thatIssue?.safeForBulkFix).toBe(false);
+    expect(thatIssue?.severity).toBe('suggestion');
+
+    // Verify real ContextModalOfToHave errors still fix cleanly in Fix Safe
+    for (const [input, expected] of [
+      ['We should of tested that first.', 'We should have tested that first.'],
+      ['She could of been there on time.', 'She could have been there on time.'],
+      ['They would of gone if invited.', 'They would have gone if invited.'],
+    ] as const) {
+      const issues = await linter.lint(input, defaultOpts);
+      expect(computeBulkFix(input, issues, 'safe').fixedText).toBe(expected);
+    }
+  });
 });

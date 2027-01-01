@@ -49,7 +49,6 @@ import type {
 
 const SAFE_BULK_FIX_KINDS = new Set([
   'Spelling',
-  'Typo',
 ]);
 
 const SAFE_BULK_FIX_RULES = new Set([
@@ -79,6 +78,7 @@ const SAFE_BULK_FIX_RULES = new Set([
   'TheyreToTheir',
   'DidPast',
   'SplitWords',
+  'TransposedSpace',
   'InThe',
   'Someone',
   'Everyone',
@@ -1388,6 +1388,15 @@ export class AimLinter {
             continue;
           }
 
+          // Guard #120: Harper's ModalBeAdjective misfires on idiomatic comparative modals
+          // ("would sooner", "would rather", "had sooner", "had rather", "had better").
+          if (
+            ruleId === 'ModalBeAdjective' &&
+            /^\s+(?:sooner|rather|better)\b/i.test(text.slice(span.end, span.end + 16))
+          ) {
+            continue;
+          }
+
           // Guard #94 / GRAM-034: Harper's built-in InThe rule rewrites "int he" -> "in the"
           // inside unmasked C/Java/C# variable declarations ("int he = 0;", "int he;", "int he,").
           if (
@@ -1462,8 +1471,23 @@ export class AimLinter {
           }
 
           const message = lint.message();
-          const isSpelling = category === 'spelling';
+          const isTrueSpelling = ruleId === 'SpellCheck' || lintKind === 'Spelling';
+          const isDemotedContextTypo =
+            lintKind === 'Typo' && !isTrueSpelling && !SAFE_BULK_FIX_RULES.has(ruleId);
+          const isSpelling = isTrueSpelling;
           const topReplacement = suggestions[0]?.replacementText ?? '';
+
+          // Guard #120: Protect hyphenated compound participle halves ("ill-natured", "hard-hearted",
+          // "cold-blooded", "wide-eyed", "well-meaning") when Harper checks the right half in isolation.
+          const isHyphenCompoundParticipleHalf =
+            ruleId === 'SpellCheck' &&
+            span.start >= 2 &&
+            text[span.start - 1] === '-' &&
+            /\p{L}/u.test(text[span.start - 2]) &&
+            /^[a-z]{4,}(?:ed|ing)$/.test(problemText.trim());
+          if (isHyphenCompoundParticipleHalf) {
+            continue;
+          }
 
           // Guard #111: Do not capitalize lowercase segments inside hyphenated slugs ("aim-joshua" -> "aim-Joshua")
           // or lowercase slang/chat tokens when the ONLY suggested change is capitalizing a lowercase word
@@ -1513,6 +1537,7 @@ export class AimLinter {
             STYLISTIC_CHURN_HOLD_RULES.has(ruleId) ||
             isLiteraryOrClauseCapDemote ||
             isContestedHArticleDemote ||
+            isDemotedContextTypo ||
             (ruleId === 'DiscourseMarkers' &&
               !SAFE_SENTENCE_INITIAL_DISCOURSE_MARKERS.has(problemText.trim()));
           // SplitWords precision gate (#81): only allow 1-click bulk split for idiomatic 2-word

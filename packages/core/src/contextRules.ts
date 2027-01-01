@@ -618,7 +618,8 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     ruleId: 'ContextModalOfToHave',
     lintKind: 'Grammar',
     category: 'grammar',
-    regex: /\b(should|could|would|must|might)\s+(of)\b/gi,
+    regex:
+      /\b(should|could|would|must|might)\s+(of)\b(?!\s+(?:course|necessity|late|old|right|all|itself|himself|herself|themselves|myself|yourself|yourselves|ourselves|one['’]s|which|whom|what|whose|this|that|these|those|his|her|its|our|their|my|your|a|an|the)\b)/gi,
     getTargetSpan: secondWordSpan,
     getReplacement: (m) => preserveCase(m[2], 'have'),
     message: (m) => `Use "${m[1]} have" instead of "${m[1]} of".`,
