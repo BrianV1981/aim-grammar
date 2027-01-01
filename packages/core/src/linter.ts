@@ -981,6 +981,21 @@ export class AimLinter {
             continue;
           }
 
+          // Guard #116: Never mangle sentence-final pronoun "I." or Roman numerals ("I.", "II.", "III.", "IV.")
+          // into "IF" or strip their terminal period, and protect scoped single-letter list markers / initials ("A. First", "J. Smith").
+          if (
+            category === 'spelling' &&
+            (/^[IVXLCDM]+\.$/.test(problemText.trim()) ||
+              (/^[A-Z]\.$/.test(problemText.trim()) &&
+                (span.start === 0 ||
+                  /(?:^|\n|[.!?:;(\[\u201c\u2018])\s*$/.test(
+                    text.slice(Math.max(0, span.start - 4), span.start),
+                  ) ||
+                  /^\s+\p{Lu}/u.test(text.slice(span.end, Math.min(text.length, span.end + 4))))))
+          ) {
+            continue;
+          }
+
           // Guard #113: Never mangle dropped-g informal apostrophes ("doin'" -> "doing'"),
           // lone possessive fragments ("A.I.M.'s" -> "'so"), single-letter plurals ("i's", "A's"),
           // title abbreviations before capitalized names ("Sen. Garcia"), European surname particles
