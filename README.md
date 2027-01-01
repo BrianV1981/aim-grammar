@@ -259,6 +259,30 @@ flowchart LR
 
 ---
 
+## Open-Source Comparison: AIM Grammar vs. Harper vs. LanguageTool vs. Scramble
+
+AIM Grammar is built **on top of Harper's Apache-2.0 Rust/WASM engine** — we openly credit Automattic's Harper team for creating the fastest local-first rule core in open source. Below is an honest, empirically grounded comparison across the main open-source writing tools, including where each tool genuinely wins today:
+
+| Capability | **AIM Grammar (`v1.9.8`)** | **Harper (Vanilla)** | **LanguageTool** | **Scramble** |
+|---|---|---|---|---|
+| **License & Pricing** | **Apache-2.0**, `$0` forever, zero paywalls, zero accounts | **Apache-2.0**, `$0`, zero accounts | Core LGPL (self-hosted Docker); Cloud freemium (`$60–$240/yr` Premium) | **MIT**, `$0` (BYO LLM / API cost) |
+| **English Precision & Code Safety (Measured)** | **Best overall:** Harper WASM + 30K/50K LM + Multi-Pass Solver + Keyboard Physics (`it';s`, `nee dto`, `comp;laints`) + Code/CLI masking + Do-No-Harm Shields (`51.79` GLEU+ / `54.51` F₀.₅ Tier 0; `0/10` code corruptions; `0.1%` edge FPs) | Fast Rust rules (`49.49` GLEU+ / `48.45` F₀.₅; `9/10` code prompts corrupted; raw `I.→IF`, `ill-natured→ill-nature`, `an honour→a honour`) | Strong rules (`50.57` GLEU+ / `51.42` F₀.₅ Free API; `5/10` code prompts corrupted; `206 ms` RTT + cloud upsells) | No deterministic inline rules — LLM prompt wrapper only |
+| **Local AI & Token Efficiency** | **Best hybrid:** `0 B` Tier 0 + Zero-Daemon in-browser `CoEdIT-Small`/`T5-Base`/Gemini Nano + optional local `llama.cpp`/LM Studio/Ollama **System-One router** (`65.22` F₀.₅, `-55.8%` FPs) | None (rule-only by design) | Paid cloud AI rewrites only (not in OSS core) | Every rewrite hits an LLM (cloud or local) |
+| **English Pedagogy & Education** | **Clear winner:** Tutor Mode, American-vs-British Dialect cards, Mistake Ledger, 60s Drills, Rule Graduation, Offline Thesaurus, Slang Decoder, Anti-AI-Slop & Cadence Meter | Short rule message only | Rule notes only (no drills, graduation, slang, or slop meter) | None (black-box LLM rewrite) |
+| **Privacy & Academic Proof** | **`0 B` WAN default** + live UTF-8 Privacy Firewall + **Academic Exam-Safe Lock + SHA-256 Receipt** | **`0 B` WAN** (strictly offline Rust/WASM) | Cloud streams text to servers; self-hosted Docker is local (~1–2 GB JVM) | Sends selected text to configured LLM endpoint |
+| **Custom Macros & Portable Packs** | **Declarative zero-JS `.aim-pack.json`** (rules + dictionary + `/slash` macros) + Git repo auto-load | Custom word list only | Server-side XML rules | Custom prompt templates |
+| **Non-English Languages** | 5 English dialects + lightweight opt-in offline `es`/`fr`/`de` packs (`11.4 KB` total) | English only (4 dialects) | **Clear winner:** 30+ languages with deep morphology | Depends on underlying LLM (slower, token-costly) |
+| **Editor & Office Coverage** | Chrome/Brave/Edge, Firefox, VS Code, Obsidian, **compiled 3-OS Desktop Hotkey HUD (`Alt+Shift+G`)** | **Wins terminal/LSP editors:** Neovim, Zed, Helix, Emacs, `harper-ls` CLI/LSP, Chrome/VS Code/Obsidian | **Wins native Office/Safari:** Word, LibreOffice, Google Docs native, Safari, Chrome/Firefox | Chrome extension only |
+| **Project Maturity** | Solo-dev (`v1.9.8`), rapid iteration, `4,362`-job automated QA gate | **Backed by Automattic**; mature Rust core (our Tier 0 foundation) | **20+ years** of community rules & deployments | Lightweight MIT Chrome extension |
+
+**Which Open-Source Tool Fits Best?**
+- **Choose AIM Grammar** if you want the strongest **local-first English grammar, education, and writing suite** across browsers, VS Code, Obsidian, and desktop apps — with code/CLI safety, keyboard-physics typo recovery, American-vs-British dialect coaching, `/slash` macros, Exam-Safe receipts, and optional Zero-Daemon / local hybrid AI.
+- **Choose Vanilla Harper** if you want a featherweight Rust LSP (`harper-ls`) embedded directly in **Neovim, Zed, Helix, Emacs, or CI/CLI pipelines** with zero extra UI or neural tiers.
+- **Choose LanguageTool** if you write heavily in **non-English languages** (30+ tongues) or require native **Microsoft Word / LibreOffice / Safari** add-ins.
+- **Choose Scramble** if you only want a minimal prompt wrapper to send highlighted text to an LLM endpoint (or **Vale** for CI/CD documentation style linting).
+
+---
+
 ## Comparison: Local-First Sovereign Stack vs. Cloud SaaS vs. Browser Spellcheck
 
 | Capability | **AIM Grammar (`v1.9.8`, Apache-2.0)** | **Typical Cloud Grammar SaaS (`$120–$360/yr`)** | **Built-In Browser Spellcheck** |
@@ -348,6 +372,28 @@ AIM Grammar is designed to make you a **stronger writer over time**, not depende
 
 ---
 
+---
+
+## How AIM Grammar Improves Without Keylogging You (Zero-Keylogging Precision Loop)
+
+Cloud writing tools justify keylogging users by claiming they need private user keystrokes to improve accuracy. **AIM Grammar proves you never need user telemetry to build a high-precision English engine.**
+
+Instead of training on private user text, AIM Grammar combines a **deterministic + statistical Tier 0 core** (`177.8 KB` gzipped 30,000-unigram / 50,000-bigram offline LM compiled strictly from commercial-permissive **AllenAI C4 `ODC-BY-1.0`** + **CoEdIT `Apache-2.0`**) with an **automated, zero-keylogging adversarial QA loop**:
+
+1. **Automated Sweep Gate (`4,362` nightly checks):** Every core change is gated against **`1,847` hostile known-good edge fixtures** (names, medical/legal terms, code/CLI flags, file paths, diacritics, British English, slang, foreign sentences) paired with **`324` injected real-world American English typos**, plus the official **747-sentence JFLEG** benchmark and open public typo/GEC corpora (`GitHub Typo Corpus`, `CoEdIT`, `C4_200M`).
+   - **Measured result (`#111`–`#120`):** Slashed `Fix Safe` edge-case false rewrites from **`341 → 1`** (`-99.7%`, `2/1,847 = 0.1%` on the latest `925d14e` gate) while lifting real typo exact-fixes from **`284/319 → 318/324`** (`98.1%` default / `323/324 = 99.7%` with language packs).
+2. **Proofread Literature Stress-Testing (Standard Ebooks — ~1,510 books / ~155M words, active Phase 1 run):** Clean, professionally proofread English books act as a free, deterministic answer key: *any* auto-rewrite on clean prose exposes a baseline rule flaw. Even in the first **`254` proofread books** analyzed against baseline rules, standard English patterns triggered **tens of thousands of false rewrites** — every one of which we fixed **structurally** (and demoted risky rules to educational Tutor suggestions rather than deleting them):
+
+| Real Baseline Engine Trap Found in Clean Prose | Measured Volume (First 254 Books) | Concrete Example (Before → After `#116`–`#120`) | Structural Fix & Educational Behavior |
+|---|---|---|---|
+| **Sentence-final `"I."` & Roman numerals** (`SpellCheck`) | `1,725` edits across `222` books | `"Nor I. I have not..."` → ~~`"Nor IF..."`~~ → **unchanged** (`I.` / `II.` / `III.` protected) | Unconditionally suppress `SpellCheck` on `/^[IVXLCDM]+\.$/` & scoped `/^[A-Z]\.$/` list markers (`#116`) |
+| **Lowercase after `?` / `!` / `:` / `;` / `—`** (`SentenceCapitalization`) | `30,400+` edits across `249` books (`91%` after `?`/`!`) | `"Alas! this happiness..."`, `"What's the matter? and why..."` → **unchanged in `Fix Safe`** | Demoted to educational Tutor suggestions; everyday start-of-message capitalization stays active with `iPhone`/`eBay`/`macOS`/`npm`/`...and then` guards (`#117`) |
+| **Silent-`h` & initialism articles** (`AnA`) | `2,651` edits across `82/85` books | `"an honour"` → ~~`"a honour"`~~, `"an HVAC"` / `"an LED"` → **unchanged** (`"a HUD"` / `"a HIPAA"` intact) | Suppress silent-`h` roots across all dialects + structural `[FHLMNRSX]` initialism rule; demote `"an historical"` / `"an hotel"` to Tutor notes (`#118`) |
+| **British-to-American regional swaps** (`SpellCheck`) | `4,600+` edits across `80/85` books | `defence`, `centre`, `travelling`, `honour`, `afterwards` → **unchanged in `Fix Safe`** | American English default + 5-dialect setting; pure `en-GB → en-US` variants demote to **American vs. British Tutor cards** instead of silent auto-rewrites (`#119`) |
+| **Blanket `'Typo'` leak, idiomatic `"of"`, hyphenated halves & comparative modals** | `1,325+` hyphen splits, `745` `quite→quiet`, `704` `of→have`, `306` `that→than` | `"ill-natured"`, `"hard-hearted"`, `"would of course"`, `"could of herself"`, `"quite four years"`, `"would sooner"` → **unchanged in `Fix Safe`** | Removed blanket `'Typo'` pass-through (`QuiteQuiet`/`ThatThan` suggestion-only), guarded idiomatic `of`, hyphenated `-ed`/`-ing` halves, and `would sooner/rather`/`had better` (`#120`) |
+
+---
+
 ## Empirical Benchmarks (Reproducible via `npm run benchmark`, `benchmark:inbrowser`, `benchmark:systemone` & `benchmark:perf`)
 
 Every published metric below is measured live and reproducible directly from this repository with zero fabricated cells.
@@ -416,8 +462,8 @@ Every published metric below is measured live and reproducible directly from thi
 
 | Workspace | Path | Status |
 |---|---|---|
-| **Core Engine** | `packages/core` | Production (`v1.9.8`, 30K/50K quantized offline LM, Wheel-of-Fortune multi-pass solver, `±1` Space-Shift & Contraction Semicolon healer, Proper-Noun & Mobile SMS Shields, incremental paragraph linting, `.aim-pack.json` macro/dictionary plugin engine, deterministic Zero-PII typo scrubber, 110 unit tests) |
-| **Chromium & Firefox MV3 Extension** | `apps/extension` | Production (`v1.9.8`, Inside Bottom-Right Smart-Shrink HUD + 7 drag-to-dock snap zones, Active Editor Lifecycle Watchdog + iframe composer support, Framework-Safe Draft.js/Lexical/Slate/ProseMirror bridge, Active Learning + `⚑ Report Issue` queue, Data Sovereignty Zero-PII contributor, `.aim-pack.json` macro/dictionary export, 88 unit tests + Playwright smoke, 5-engine matrix & 5-round Chaos Torture E2E) |
+| **Core Engine** | `packages/core` | Production (`v1.9.8`, 30K/50K quantized offline LM, Wheel-of-Fortune multi-pass solver, `±1` Space-Shift & Contraction Semicolon healer, Proper-Noun, Dialect Tutor & Mobile SMS Shields, incremental paragraph linting, `.aim-pack.json` macro/dictionary plugin engine, deterministic Zero-PII typo scrubber, 119 unit tests) |
+| **Chromium & Firefox MV3 Extension** | `apps/extension` | Production (`v1.9.8`, Inside Bottom-Right Smart-Shrink HUD + 7 drag-to-dock snap zones, Active Editor Lifecycle Watchdog + iframe composer support, Framework-Safe Draft.js/Lexical/Slate/ProseMirror bridge, Active Learning + `⚑ Report Issue` queue, Data Sovereignty Zero-PII contributor, `.aim-pack.json` macro/dictionary export, 89 unit tests + Playwright smoke, 5-engine matrix & 5-round Chaos Torture E2E) |
 | **VS Code Extension** | `apps/vscode` | Packagable `.vsix` (`v1.9.8`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
 | **Obsidian Plugin** | `apps/obsidian` | Packagable production bundle (`v1.9.8`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
 | **Tauri v2 Desktop Hotkey HUD** | `apps/desktop` | Compiled native tray app (`v1.9.8`, pre-warmed offline Harper WASM `17–39 ms`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
@@ -431,7 +477,7 @@ Every published metric below is measured live and reproducible directly from thi
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 203 Vitest unit tests (114 core + 89 extension/desktop)
+npm test                      # Runs all 208 Vitest unit tests (119 core + 89 extension/desktop)
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core, Chromium MV3 extension (apps/extension/dist), & Desktop HUD bundle
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)

@@ -151,6 +151,11 @@ Domains map to default registers (`mail.google.com` / `linkedin.com` → **Profe
 - **Offline Burstiness & Humanity Cadence Meter** scores sentence-length rhythm (`CoV`, burstiness, robotic uniformity) right in the floating pill, Cockpit, and Desktop HUD so flat AI-cadence paragraphs stand out immediately.
 - **Voice DNA** computes a tiny, purely numerical local fingerprint (`avgSentenceWords`, `contractionRatio`, `exclamationRate`, `formalityScore` — never stores raw drafts) and injects a 3-line constraint into opt-in AI rewrites so your cadence stays intact.
 
+### English Dialects & Educational Suggestions (American Default + British / Commonwealth)
+AIM Grammar defaults to **American English** and includes a **5-dialect selector** (`American`, `British`, `Canadian`, `Australian`, `Indian`) under **Settings → Dictionary, Sites & Rules**:
+- **Do-No-Harm `Fix Safe` + Educational Tutor Cards (`#117`–`#120`):** Under default American English, valid British/Commonwealth spellings (`defence`, `centre`, `travelling`, `honour`, `afterwards`), contested unstressed-`h` articles (`an historical`, `an hotel`), and literary punctuation capitalization (`Alas! this...`, `"What?" she asked.`) are **never silently rewritten by 1-click `Fix Safe`**. Instead, they surface as gentle educational **Tutor suggestions** explaining the American vs. British or stylistic convention so you learn the difference while keeping full control over quoted or international text.
+- **Native British / Commonwealth Mode:** Switching your English Dialect to **British**, **Canadian**, **Australian**, or **Indian** configures the offline engine natively for that regional standard.
+
 ### Opt-In Lazy-Loaded Offline Multilingual Packs (`#53`)
 Enable **Spanish (`es`)**, **French (`fr`)**, or **German (`de`)** in **Dictionary, Sites & Rules → Opt-In Offline Languages**:
 - Packs live in lazy-loaded `assets/lang/*.json` files (`0` runtime cost for English-only users, `0 B` WAN).
