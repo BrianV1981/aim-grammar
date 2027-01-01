@@ -34,9 +34,9 @@ export function renderReleaseNotes(version) {
 - **Quick Try (Temporary Add-on):** Download **\`aim-grammar-firefox-${tag}.xpi\`**, open \`about:debugging#/runtime/this-firefox\`, click **Load Temporary Add-on…**, and pick the \`.xpi\` file.
 
 ### System-Wide Desktop Hotkey HUD (\`Alt+Shift+G\` in Any App)
-- **Windows:** Download and run the **\`_x64-setup.exe\`** (or **\`.msi\`**) installer.
-- **Linux (Ubuntu / Debian):** Download the **\`.deb\`** and run \`sudo apt install ./aim-grammar-desktop_*_amd64.deb\`.
-- **macOS (Apple Silicon):** Download the **\`.dmg\`** and drag **AIM Grammar** into Applications.
+- **Windows:** Download and run **\`AIM.Grammar.HUD_${v}_x64-setup.exe\`** (or **\`AIM.Grammar.HUD_${v}_x64_en-US.msi\`**).
+- **Linux (Ubuntu / Debian):** Download **\`AIM.Grammar.HUD_${v}_amd64.deb\`** and run \`sudo apt install ./AIM.Grammar.HUD_${v}_amd64.deb\`.
+- **macOS (Apple Silicon):** Download **\`AIM.Grammar.HUD_${v}_aarch64.dmg\`** and drag **AIM Grammar** into Applications.
 - Press **\`Alt+Shift+G\`** anywhere to proofread selected text 100% offline.
 
 ### VS Code & Obsidian

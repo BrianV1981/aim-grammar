@@ -160,6 +160,10 @@ describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs 
     expect(notes).toContain('aim-grammar-firefox-v1.9.7.xpi');
     expect(notes).toContain('aim-grammar-vscode-v1.9.7.vsix');
     expect(notes).toContain('aim-grammar-obsidian-v1.9.7.zip');
+    expect(notes).toContain('sudo apt install ./AIM.Grammar.HUD_1.9.7_amd64.deb');
+    expect(notes).toContain('AIM.Grammar.HUD_1.9.7_x64-setup.exe');
+    expect(notes).toContain('AIM.Grammar.HUD_1.9.7_aarch64.dmg');
+    expect(notes).not.toContain('aim-grammar-desktop_');
     expect(notes).toContain('chrome://extensions');
     expect(notes).toContain('Alt+Shift+G');
     expect(notes).toContain('sha256sum -c SHA256SUMS.txt');
