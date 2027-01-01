@@ -215,7 +215,18 @@ function collectProtectedPhraseRanges(text: string): TextSpan[] {
 
 const LATIN_DIACRITIC_RE = /[àâäçéèêëîïôöùûüÿñáíóúýæœß]/i;
 const ABBREV_BEFORE_CAP_RE =
-  /\b(?:Inc|Jr|Sr|St|Ave|Blvd|Rd|Ln|Ct|Pl|Sq|Apt|Ste|Bldg|Mr|Mrs|Ms|Dr|Prof|Rev|Sen|Rep|Gov|Gen|Col|Capt|Lt|Sgt|Hon|Ltd|Corp|Co|Bros|No|Vol|Ch|Sec|Fig|Eq|pp|ed|est|approx|ca|cf|ibid|op|cit|vs|v|etc|e\.g|i\.e|U\.S|U\.S\.C|A\.D|B\.C|P\.O|M\.D|Ph\.D|Dept|Govt|Assoc|Jan|Feb|Mar|Apr|Aug|Sept|Oct|Nov|Dec)\.\s+$/i;
+  /\b(?:Inc|Jr|Sr|St|Ave|Blvd|Rd|Ln|Ct|Pl|Sq|Apt|Ste|Bldg|Mr|Mrs|Ms|Dr|Prof|Rev|Sen|Rep|Gov|Gen|Col|Capt|Lt|Lieut|Maj|Brig|Adm|Sgt|Hon|Supt|Pres|Ltd|Corp|Co|Bros|Mme|Mlle|Messrs|Messieurs|No|Vol|Ch|Sec|Fig|Eq|pp|ed|est|approx|ca|cf|viz|al|ibid|op|cit|vs|v|etc|e\.g|i\.e|U\.S|U\.S\.C|A\.D|B\.C|P\.O|M\.D|Ph\.D|Dept|Govt|Assoc|Jan|Feb|Mar|Apr|Aug|Sept|Oct|Nov|Dec)\.[)\]"'\u201d\u2019,]*\s+$/i;
+const SENTENCE_CAP_LITERARY_OR_CLAUSE_RE =
+  /(?:[?!][)\]"'\u201d\u2019\u00bb]*|(?:[:;\u2014\u2013]|--)[)\]"'\u201d\u2019]*)\s+$/;
+const LEADING_ELLIPSIS_BEFORE_CAP_RE = /(?:\.{3}|\u2026)[ \t]*$/;
+
+function extractFullTokenAtSpan(text: string, span: TextSpan): string {
+  let s = span.start;
+  let e = span.end;
+  while (s > 0 && !/\s/.test(text[s - 1])) s--;
+  while (e < text.length && !/\s/.test(text[e])) e++;
+  return text.slice(s, e).replace(/^["'(\[\u201c\u2018]+|["')\].,;:!?\u201d\u2019]+$/g, '');
+}
 const HONORIFIC_OR_GREETING_BEFORE_RE =
   /(?:\b(?:Mr|Mrs|Ms|Dr|Prof|Rev|Sen|Rep|Gov|Capt|Sgt|Lt|Gen|Col|Hon)\.\s+|\b(?:Hi|Hey|Hello|Dear)\s+)$/i;
 
@@ -1047,15 +1058,25 @@ export class AimLinter {
             continue;
           }
 
-          // Guard #112/#111: Skip false SentenceCapitalization after abbreviations ("Inc. held", "Jr. went")
-          // or directly after a dot with no whitespace ("os.path.join")
+          // Guard #112/#111/#117: Skip false SentenceCapitalization after abbreviations
+          // ("Inc. held", "Jr. went", "viz. the", "Mme. de"), directly after a dot ("os.path.join"),
+          // after leading ellipses ("...and then"), or on technical/brand tokens (iPhone, eBay, macOS, x86, user@host, src/main, npm)
+          let isLiteraryOrClauseCapDemote = false;
           if (ruleId === 'SentenceCapitalization') {
-            const beforeCap = text.slice(Math.max(0, span.start - 18), span.start);
+            const beforeCap = text.slice(Math.max(0, span.start - 24), span.start);
+            const fullToken = extractFullTokenAtSpan(text, span);
             if (
               ABBREV_BEFORE_CAP_RE.test(beforeCap) ||
-              (span.start > 0 && text[span.start - 1] === '.')
+              LEADING_ELLIPSIS_BEFORE_CAP_RE.test(beforeCap) ||
+              (span.start > 0 && text[span.start - 1] === '.') ||
+              /^[a-z].*[A-Z]/.test(fullToken) ||
+              /[0-9.@/_]/.test(fullToken) ||
+              TECH_ACRONYM_SAFELIST.has(trimmedLower)
             ) {
               continue;
+            }
+            if (SENTENCE_CAP_LITERARY_OR_CLAUSE_RE.test(beforeCap)) {
+              isLiteraryOrClauseCapDemote = true;
             }
           }
 
@@ -1233,6 +1254,7 @@ export class AimLinter {
           // ("However,", "Therefore,", "Hence,", "Instead,") while holding casual "also" as advisory.
           const isCasualStyleHold =
             STYLISTIC_CHURN_HOLD_RULES.has(ruleId) ||
+            isLiteraryOrClauseCapDemote ||
             (ruleId === 'DiscourseMarkers' &&
               !SAFE_SENTENCE_INITIAL_DISCOURSE_MARKERS.has(problemText.trim()));
           // SplitWords precision gate (#81): only allow 1-click bulk split for idiomatic 2-word
@@ -1252,26 +1274,38 @@ export class AimLinter {
             !isLowConfidenceSplitWords &&
             (SAFE_BULK_FIX_RULES.has(ruleId) || SAFE_BULK_FIX_KINDS.has(lintKind));
 
+          const effectiveCategory: GrammarIssue['category'] = isCasualStyleHold
+            ? 'style'
+            : category;
           const severity: GrammarIssue['severity'] =
-            category === 'spelling' && !isCasualStyleHold && !isLowConfidenceSplitWords
+            effectiveCategory === 'spelling' && !isCasualStyleHold && !isLowConfidenceSplitWords
               ? 'error'
-              : category === 'grammar' || category === 'punctuation'
+              : effectiveCategory === 'grammar' || effectiveCategory === 'punctuation'
                 ? 'warning'
                 : 'suggestion';
 
-          const lesson = buildGrammarLesson(
-            ruleId,
-            lintKind,
-            message,
-            this.ruleDescriptions[ruleId],
-          );
+          const lesson = isLiteraryOrClauseCapDemote
+            ? {
+                ruleId,
+                title: 'Capitalization After Punctuation',
+                summary:
+                  'Modern American English usually capitalizes after "?" or "!", whereas dialogue tags, parentheticals, colons/semicolons, dashes, and classic literature often stay lowercase.',
+                whyItMatters:
+                  'Capitalizing signals a brand-new sentence, while lowercase preserves continuity inside dialogue tags ("What?" she asked) or mid-sentence clauses.',
+                tip: 'Keep lowercase for dialogue tags and mid-sentence clauses; capitalize if you are starting a fresh standalone sentence.',
+                examples: [
+                  { wrong: 'Are you coming? let us go.', right: 'Are you coming? Let us go.' },
+                  { wrong: '"What?" She asked.', right: '"What?" she asked.' },
+                ],
+              }
+            : buildGrammarLesson(ruleId, lintKind, message, this.ruleDescriptions[ruleId]);
 
           const issueIdx = issues.length;
           issues.push({
             id: `${ruleId}:${span.start}:${span.end}`,
             ruleId,
             lintKind,
-            category: isCasualStyleHold ? 'style' : category,
+            category: effectiveCategory,
             severity,
             span,
             problemText,
