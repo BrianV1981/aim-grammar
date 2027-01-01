@@ -289,17 +289,18 @@ flowchart LR
 - **29.4× Faster Incremental Paragraph-Level Linting (`#70`):** Blank-line paragraph chunking with a bounded 512-entry LRU cache and mutation-safe span rebasing drops 5,000-word document edits from `225.52 ms` to **`7.68 ms`** (`15/15` exact parity).
 
 ### 2. Smart-Shrink Floating HUD, Active Learning & Framework-Safe Editing (`apps/extension`)
-- **Inside Bottom-Right Smart-Shrink Default (`#84`–`#86`):** Sits neatly inside the bottom-right corner of your text box above chat toolbars (never covering emoji, attachment, or send buttons):
+- **Inside Bottom-Right Smart-Shrink Default & Zero-Shift Hover (`#84`–`#86`, `#98`):** Sits neatly inside the bottom-right corner of your text box above chat toolbars (never covering emoji, attachment, or send buttons):
   - Displays a clean compact capsule (`⋮⋮ | ✨ | 🔴 N`) when corner space is clear.
   - **Auto-shrinks to a 12 px status dot** when your text approaches the right margin so it never obscures what you are typing.
-  - Hovering reveals `⏻` **Power Menu** (Pause on site / Pause 1 hour / Settings) and `👁` **Quick-Hide** (`Alt+Shift+H`).
+  - **Zero-Shift Hover Expansion (`0 px` Movement):** Hovering reveals `⏻` **Power Menu** and `👁` **Quick-Hide** (`Alt+Shift+H`) strictly on the free edge away from the pinned anchor so whichever resting button you move to click never shifts out from under your cursor.
   - **Always-Present `⋮⋮` Drag Handle:** Grab and dock the pill to any of **7 snap zones** (`Inside Bottom-Right`, `Smart Auto`, `Above Right`, `Below Right`, `Bottom Corner`, `Right Margin`, `Left Margin`) — persisted per domain.
-- **Stealth & Minimalist Controls (`#61`):** Tune HUD density (`Compact Capsule`, `Standard`, `Compact`, `Stealth`), UI Scale (`75%–110%`), Idle Opacity (`15%–100%`), Transparent Ghost BG, Quiet Mode, and Smart Compact-Form Auto-Skip (`<120px`).
+- **Stealth, Quiet Mode & Minimalist Controls (`#61`, `#98`):** Tune HUD density (`Compact Capsule`, `Compact Minimal`, `Standard`, `Stealth`), UI Scale (`75%–110%`), Idle Opacity (`15%–100%`), Transparent Ghost BG, **Quiet Mode (Hide Until Issues)** (invisible on clean text, appears only when typos/grammar issues exist), Smart Compact-Form Auto-Skip (`<120px`), and a codified `chrome://extensions` Details **`Extension options`** link.
 - **Inline Active Learning & `⚑ Report Issue` Queue (`#76`, `#84`):**
   - Click any red underline (`3px` thick with `7–10px` easy-click rail) to apply the fix, pick suggestion #2/#3 (auto-boosted on repeat), click **`Wrong / Type my own fix`** (permanently saved in local `PersonalTypoMemory`), click **`Keep my word`** (instant safelist), or click **`⚑ Report Issue`** to log a bad span/suggestion locally with a note — reviewable in Settings with 1-click Markdown/JSON export.
-- **Framework-Safe Rich-Editor Bridge & Chaos Torture Suite (`#87`):**
-  - Detects React/framework-managed rich editors (`Draft.js` on X/Twitter, `Lexical`, `Slate`, `ProseMirror`/`TipTap`, `Quill`, `CKEditor`, `CodeMirror`, nested `Shadow DOM`, and CJK/dead-key IME).
-  - Routes edits through `selectionchange` synchronization and synthetic `ClipboardEvent('paste')` / `execCommand` reconciliation — **forbidding raw DOM text-node mutations** that cause Backspace text duplication or editor lockups. Verified by our 5-round adversarial **Playwright Chaos Torture Suite** (`e2e-editor-chaos.py`).
+- **Active Editor Lifecycle Watchdog, Iframe Composers & Framework-Safe Bridge (`#87`, `#89`–`#96`):**
+  - Detects React/framework-managed rich editors (`Draft.js` on X/Twitter, `Lexical`, `Slate`, `ProseMirror`/`TipTap`, `Quill`, `CKEditor`, `CodeMirror`, nested `Shadow DOM`, same-origin/`srcdoc`/cross-origin `<iframe>` composers, and CJK/dead-key IME).
+  - Reconciles programmatic SPA clears, fade-in modals, offscreen scroll, CSS `transform: scale` underline mirrors, and 2-step `Escape` popover dismissal (preserving host SPA modals).
+  - Routes edits through `selectionchange` synchronization and synthetic `ClipboardEvent('paste')` / `execCommand` reconciliation — **forbidding raw DOM text-node mutations** that cause Backspace text duplication or editor lockups. Verified by our 5-round adversarial **Playwright Chaos Torture Suite** (`e2e-editor-chaos.py`) and 61-probe adaptive QA suite.
 
 ### 3. Lightweight Custom Macros & Dictionaries Plugin System (`.aim-pack.json`, `#54`, `#60`, `#88`)
 - **Zero-JS, Safe-by-Construction Plugins:** Anyone can create, share, or version-control a lightweight `.aim-pack.json` plugin (validated by [`schemas/aim-pack.schema.json`](./schemas/aim-pack.schema.json) with ReDoS-safe literal matching — zero arbitrary regex execution) containing:

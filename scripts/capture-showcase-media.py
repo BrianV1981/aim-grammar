@@ -31,9 +31,14 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def start_static_server(directory: Path) -> tuple[socketserver.TCPServer, int]:
+class QuietThreadingServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+def start_static_server(directory: Path) -> tuple[socketserver.ThreadingTCPServer, int]:
     handler = functools.partial(QuietHandler, directory=str(directory))
-    server = socketserver.TCPServer(("127.0.0.1", 0), handler)
+    server = QuietThreadingServer(("127.0.0.1", 0), handler)
     port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

@@ -14,6 +14,7 @@ from playwright.sync_api import sync_playwright
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC_ASSETS = REPO_ROOT / "benchmarks" / "assets"
+SHOWCASE_ASSETS = REPO_ROOT / "docs" / "assets"
 OUT_DIR = REPO_ROOT / "docs" / "store-assets"
 ICON_PATH = (
     REPO_ROOT / "apps" / "extension" / "dist" / "assets" / "icon-128.png"
@@ -22,11 +23,11 @@ ICON_PATH = (
 )
 
 SCREENSHOTS = [
-    ("01-inline-code-masking.png", "01-inline-code-masking-1280x800.png"),
-    ("02-bulk-fix-diff-receipt.png", "02-bulk-fix-diff-receipt-1280x800.png"),
-    ("03-slang-decoder-lens.png", "03-slang-decoder-lens-1280x800.png"),
-    ("04-micro-thesaurus-ai-slop.png", "04-micro-thesaurus-ai-slop-1280x800.png"),
-    ("05-cockpit-privacy-firewall.png", "05-cockpit-privacy-firewall-1280x800.png"),
+    (SRC_ASSETS / "01-inline-code-masking.png", "01-inline-code-masking-1280x800.png"),
+    (SRC_ASSETS / "02-bulk-fix-diff-receipt.png", "02-bulk-fix-diff-receipt-1280x800.png"),
+    (SRC_ASSETS / "03-slang-decoder-lens.png", "03-slang-decoder-lens-1280x800.png"),
+    (SRC_ASSETS / "04-micro-thesaurus-ai-slop.png", "04-micro-thesaurus-ai-slop-1280x800.png"),
+    (SHOWCASE_ASSETS / "07-cockpit-appearance-themes.png", "05-cockpit-privacy-firewall-1280x800.png"),
 ]
 
 
@@ -375,8 +376,7 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     # 1. Resize all 5 live screenshots to exact 1280x800 24-bit RGB PNG (zero alpha)
-    for src_name, dst_name in SCREENSHOTS:
-        src = SRC_ASSETS / src_name
+    for src, dst_name in SCREENSHOTS:
         if not src.exists():
             raise FileNotFoundError(f"Missing source screenshot: {src}")
         with Image.open(src) as im:
