@@ -250,6 +250,33 @@ def main():
                 )
                 page.wait_for_timeout(200)
 
+                # 2c. #115 Clicking a red underline pins the suggestion popover; clicking outside auto-closes it
+                mark_clicked = page.evaluate(
+                    """() => {
+                      const r = document.getElementById('aim-grammar-root').shadowRoot;
+                      const mark = r.querySelector('.ag-underline');
+                      if (!mark) return false;
+                      mark.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true }));
+                      return r.querySelector('.ag-popover')?.style.display === 'block';
+                    }"""
+                )
+                assert mark_clicked, "Expected clicking red underline to open suggestion popover"
+                still_open_inside = page.evaluate(
+                    """() => {
+                      const r = document.getElementById('aim-grammar-root').shadowRoot;
+                      const pop = r.querySelector('.ag-popover');
+                      pop.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true }));
+                      return pop.style.display === 'block';
+                    }"""
+                )
+                assert still_open_inside, "Expected clicking inside suggestion popover to keep it open"
+                page.mouse.click(5, 5)
+                page.wait_for_timeout(150)
+                closed_outside = page.evaluate(
+                    "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-popover')?.style.display === 'none'"
+                )
+                assert closed_outside, "Expected clicking outside suggestion popover to auto-close it (#115)"
+
                 # Click 1-click Fix Typo button
                 page.evaluate(
                     "document.getElementById('aim-grammar-root').shadowRoot.querySelector('.ag-btn.spelling').dispatchEvent(new MouseEvent('mousedown', {bubbles:true}))"

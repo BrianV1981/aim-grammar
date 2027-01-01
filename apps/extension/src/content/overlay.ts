@@ -193,7 +193,46 @@ export class ShadowOverlay {
       this.toastEl,
     );
     document.documentElement.appendChild(this.host);
+    // #115: Auto-close pinned suggestion popovers, lookup cards, and menus on any outside click/tap
+    document.addEventListener('mousedown', this.handleOutsidePointerDown, { capture: true });
+    document.addEventListener('touchstart', this.handleOutsidePointerDown, {
+      capture: true,
+      passive: true,
+    });
   }
+
+  private readonly handleOutsidePointerDown = (e: Event): void => {
+    if (!this.host.isConnected) {
+      document.removeEventListener('mousedown', this.handleOutsidePointerDown, { capture: true });
+      document.removeEventListener('touchstart', this.handleOutsidePointerDown, { capture: true });
+      return;
+    }
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target];
+    if (
+      this.popoverEl.style.display !== 'none' &&
+      !path.includes(this.popoverEl) &&
+      !path.includes(this.underlinesLayer)
+    ) {
+      this.closePopover();
+    }
+    if (this.lookupEl.style.display !== 'none' && !path.includes(this.lookupEl)) {
+      this.closeLookup();
+    }
+    if (
+      this.aiMenuOpen &&
+      !path.includes(this.aiMenuEl) &&
+      !path.includes(this.barEl)
+    ) {
+      this.closeAiMenu();
+    }
+    if (
+      this.powerMenuOpen &&
+      !path.includes(this.powerMenuEl) &&
+      !path.includes(this.barEl)
+    ) {
+      this.closePowerMenu();
+    }
+  };
 
   setTheme(theme: ColorTheme): void {
     this.host.setAttribute('data-theme', theme || 'emerald');

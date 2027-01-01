@@ -139,6 +139,116 @@ describe('QA Phase 2 Extension Overlay, Scale Geometry & Build Parity (#93, #95)
     expect(overlay.dismissOpenOverlay()).toBe(false);
   });
 
+  it('#115: clicking outside automatically closes pinned suggestion popover, lookup card, and menus while keeping inside clicks intact', () => {
+    const ta = document.createElement('textarea');
+    ta.value = 'This shoudl work.';
+    document.body.appendChild(ta);
+    const outsideBtn = document.createElement('button');
+    outsideBtn.textContent = 'Outside page element';
+    document.body.appendChild(outsideBtn);
+    vi.spyOn(ta, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 80, 400, 100));
+
+    const overlay = new ShadowOverlay({
+      onApplySuggestion: vi.fn(),
+      onSavePersonalFix: vi.fn(),
+      onSaveIssueReport: vi.fn(),
+      onBulkFix: vi.fn(),
+      onSmartFix: vi.fn(),
+      onFixAdvisoryIssue: vi.fn(),
+      onUndoLastBulk: vi.fn(),
+      onAddToDictionary: vi.fn(),
+      onDisableRule: vi.fn(),
+      onToggleMode: vi.fn(),
+      onToggleHidden: vi.fn(),
+      onOpenSettings: vi.fn(),
+      onRequestRewrite: vi.fn(),
+      onRequestAiExplain: vi.fn(),
+    });
+
+    const issue = {
+      id: 'SpellCheck:5:11',
+      ruleId: 'SpellCheck',
+      lintKind: 'Spelling',
+      category: 'spelling' as const,
+      severity: 'error' as const,
+      span: { start: 5, end: 11 },
+      problemText: 'shoudl',
+      message: 'Did you mean "should"?',
+      suggestions: [{ kind: 'replace' as const, replacementText: 'should', label: 'should' }],
+      safeForSpellingFix: true,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson('SpellCheck', 'Spelling', 'Spelling'),
+    };
+
+    const settings = toContentScriptSettings(DEFAULT_SETTINGS);
+    overlay.render(ta, [issue], settings, {});
+
+    // Simulate clicking a red underline (pinned popover)
+    (
+      overlay as unknown as {
+        popoverPinned: boolean;
+        openPopover: (
+          i: typeof issue,
+          a: { top: number; left: number; width: number; height: number },
+          s: typeof settings,
+        ) => void;
+      }
+    ).popoverPinned = true;
+    (
+      overlay as unknown as {
+        openPopover: (
+          i: typeof issue,
+          a: { top: number; left: number; width: number; height: number },
+          s: typeof settings,
+        ) => void;
+      }
+    ).openPopover(issue, { top: 90, left: 80, width: 50, height: 18 }, settings);
+
+    const shadow = document.getElementById('aim-grammar-root')!.shadowRoot!;
+    const popoverEl = shadow.querySelector('.ag-popover') as HTMLDivElement;
+    expect(popoverEl.style.display).toBe('block');
+
+    // Clicking inside the popover keeps it open
+    popoverEl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true }));
+    expect(popoverEl.style.display).toBe('block');
+
+    // Clicking outside on the page closes the pinned popover immediately
+    outsideBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true }));
+    expect(popoverEl.style.display).toBe('none');
+
+    // Re-open pinned popover, then click back in the textarea away from underline -> closes
+    (
+      overlay as unknown as {
+        popoverPinned: boolean;
+        openPopover: (
+          i: typeof issue,
+          a: { top: number; left: number; width: number; height: number },
+          s: typeof settings,
+        ) => void;
+      }
+    ).popoverPinned = true;
+    (
+      overlay as unknown as {
+        openPopover: (
+          i: typeof issue,
+          a: { top: number; left: number; width: number; height: number },
+          s: typeof settings,
+        ) => void;
+      }
+    ).openPopover(issue, { top: 90, left: 80, width: 50, height: 18 }, settings);
+    expect(popoverEl.style.display).toBe('block');
+    ta.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true }));
+    expect(popoverEl.style.display).toBe('none');
+
+    // Lookup card also closes on outside click
+    overlay.showSlangLookup('rizz', { x: 120, y: 120 }, { loading: true });
+    const allPopovers = shadow.querySelectorAll('.ag-popover');
+    const lookupEl = allPopovers[1] as HTMLDivElement;
+    expect(lookupEl.style.display).toBe('block');
+    outsideBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true }));
+    expect(lookupEl.style.display).toBe('none');
+  });
+
   it('#93 (BUG-09): getAllSpanClientRects scales mirror rect coordinates under CSS transform: scale(1.25)', () => {
     const ta = document.createElement('textarea');
     ta.value = 'Testing long prefix words here shoudl';
