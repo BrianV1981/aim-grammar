@@ -1,9 +1,13 @@
 // @vitest-environment node
+import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { activate, deactivate, type VsCodeLike } from '../../vscode/src/extension.js';
+
+const execFileAsync = promisify(execFile);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../../..');
@@ -139,5 +143,25 @@ describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs 
     expect(infoMessages.some((m) => m.includes('Added "LanceDB"'))).toBe(true);
 
     await deactivate();
+  });
+
+  it('#107: renders multi-platform install instructions for GitHub Releases and wires body_path in release.yml', async () => {
+    const releaseYml = readFileSync(resolve(repoRoot, '.github/workflows/release.yml'), 'utf8');
+    expect(releaseYml).toContain('scripts/render-release-notes.mjs');
+    expect(releaseYml).toContain('body_path: release/RELEASE_NOTES.md');
+    expect(releaseYml).toContain('generate_release_notes: true');
+
+    const { stdout: notes } = await execFileAsync(
+      'node',
+      [resolve(repoRoot, 'scripts/render-release-notes.mjs'), 'v1.9.7', '--stdout'],
+      { cwd: repoRoot },
+    );
+    expect(notes).toContain('aim-grammar-chrome-v1.9.7.zip');
+    expect(notes).toContain('aim-grammar-firefox-v1.9.7.xpi');
+    expect(notes).toContain('aim-grammar-vscode-v1.9.7.vsix');
+    expect(notes).toContain('aim-grammar-obsidian-v1.9.7.zip');
+    expect(notes).toContain('chrome://extensions');
+    expect(notes).toContain('Alt+Shift+G');
+    expect(notes).toContain('sha256sum -c SHA256SUMS.txt');
   });
 });

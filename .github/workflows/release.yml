@@ -39,6 +39,9 @@ jobs:
         working-directory: release
         run: sha256sum -c SHA256SUMS.txt
 
+      - name: Render multi-platform install instructions for GitHub Release notes
+        run: node scripts/render-release-notes.mjs "${GITHUB_REF_NAME:-}" release/RELEASE_NOTES.md
+
       - name: Upload release bundle workflow artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -48,12 +51,14 @@ jobs:
             release/*.xpi
             release/*.vsix
             release/SHA256SUMS.txt
+            release/RELEASE_NOTES.md
             release/obsidian/*
 
       - name: Publish GitHub Release (on v* tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release/RELEASE_NOTES.md
           generate_release_notes: true
           files: |
             release/aim-grammar-chrome-*.zip
