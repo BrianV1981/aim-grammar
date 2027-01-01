@@ -260,4 +260,32 @@ describe('QA Phase 1 Precision & Educational Refinements (#116-#120)', () => {
       'The monitor flickered and she cried.',
     );
   });
+
+  it('#124: fixes miniscule & internal adjacent-key typos onto out-of-core targets + CamelCase AllMusic AnA without re-breaking clinical holds', async () => {
+    const fixCases: Array<[string, string]> = [
+      ['There was a miniscule chance of rain.', 'There was a minuscule chance of rain.'],
+      ['She wwpt after the cgaps left.', 'She wept after the chaps left.'],
+      ['He felt afitated by the ulcsr.', 'He felt agitated by the ulcer.'],
+      ['The untestwd odorless gel was odotless.', 'The untested odorless gel was odorless.'],
+      ['Do not expstulate during a gqle.', 'Do not expostulate during a gale.'],
+      ['The pjanists stopped muzing after the footbaloer spoke.', 'The pianists stopped musing after the footballer spoke.'],
+      ['She tried to enlihhten the fonented crowd.', 'She tried to enlighten the fomented crowd.'],
+      ['Their sipremacy left a glimmdring trail.', 'Their supremacy left a glimmering trail.'],
+    ];
+
+    for (const [input, expected] of fixCases) {
+      const issues = await linter.lint(input, defaultOpts);
+      expect(computeBulkFix(input, issues, 'safe').fixedText, `Failed #124 typo fix on: ${input}`).toBe(expected);
+    }
+
+    // Never silently rewrite misspelled rare drug "prednisollne" into a DIFFERENT drug ("prednisone")
+    const drugTypo = 'The doctor prescribed prednisollne yesterday.';
+    const drugIssues = await linter.lint(drugTypo, defaultOpts);
+    expect(computeBulkFix(drugTypo, drugIssues, 'safe').fixedText).not.toContain('prednisone');
+
+    // CamelCase vowel-start brand ("an AllMusic review") stays untouched
+    const brandInput = 'In an AllMusic review, she praised the album.';
+    const brandIssues = await linter.lint(brandInput, defaultOpts);
+    expect(computeBulkFix(brandInput, brandIssues, 'safe').fixedText).toBe(brandInput);
+  });
 });

@@ -342,6 +342,8 @@ const TWO_CHAR_DROP_TARGETS: Readonly<Record<string, readonly string[]>> = {
 // unrelated dictionary words (e.g. "tej" -> "the" instead of "tea", "maked" -> "made" not "make").
 export const CURATED_THUMB_TYPO_TARGETS: Readonly<Record<string, readonly string[]>> = {
   tej: ['the'],
+  miniscule: ['minuscule'],
+  ingeneous: ['ingenious'],
   tje: ['the'],
   tge: ['the'],
   teh: ['the'],

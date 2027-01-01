@@ -1383,7 +1383,11 @@ export class AimLinter {
               continue;
             }
             if (trimmedLower === 'an') {
-              if (SILENT_H_ROOT_RE.test(leadSegment) || isVowelSoundInitialism(leadSegment)) {
+              if (
+                SILENT_H_ROOT_RE.test(leadSegment) ||
+                isVowelSoundInitialism(leadSegment) ||
+                /^[AEIO][a-z]+[A-Z]/.test(leadSegment)
+              ) {
                 continue;
               }
               if (CONTESTED_H_WORDS_RE.test(leadSegment)) {
@@ -1976,25 +1980,46 @@ export class AimLinter {
                 return pi === pLowerAll.length;
               })();
 
+            // Single internal adjacent-key QWERTY substitution (same length, matching first letter,
+            // 1 char diff, keyboardWeightedDistance <= 0.65): fixes real typos like "wwpt"->"wept",
+            // "ulcsr"->"ulcer", "prednisollne"->"prednisolone" while still holding non-adjacent clinical
+            // swaps ("isotonic"->"isotopic", "hypertonic"->"hypersonic", "titrated"->"nitrated")
+            // and first-letter swaps ("gipsy"->"tipsy").
+            const isInternalAdjacentKeySub =
+              pLowerAll.length === rLower.length &&
+              pLowerAll[0] === rLower[0] &&
+              (() => {
+                let diffs = 0;
+                for (let idx = 1; idx < pLowerAll.length; idx++) {
+                  if (pLowerAll[idx] !== rLower[idx]) {
+                    diffs++;
+                    if (diffs > 1) return false;
+                  }
+                }
+                return diffs === 1 && keyboardWeightedDistance(pLowerAll, rLower) <= 0.65;
+              })();
+
+            const isPureTransposition =
+              pLowerAll.length === rLower.length &&
+              pLowerAll.split('').sort().join('') === rLower.split('').sort().join('');
+
+            if (
+              isPureTransposition ||
+              isDoubleLetterSlip ||
+              isInternalSingleDroppedLetter ||
+              isInternalAdjacentKeySub
+            ) {
+              return false;
+            }
+
             if (
               hasClinicalSuffix &&
               (keyboardWeightedDistance(pLowerAll, rLower) > 1.05 ||
-                (pLowerAll.length !== rLower.length &&
-                  !isDoubleLetterSlip &&
-                  !isInternalSingleDroppedLetter))
+                pLowerAll.length !== rLower.length)
             ) {
               return true;
             }
             if (!isOutOfCoreTarget) return false;
-            if (hasClinicalSuffix) return true;
-
-            // Allow unambiguous mechanical slips even onto rare targets (e.g. "flickerd"->"flickered"):
-            const isPureTransposition =
-              pLowerAll.length === rLower.length &&
-              pLowerAll.split('').sort().join('') === rLower.split('').sort().join('');
-            if (isPureTransposition) return false;
-            if (isDoubleLetterSlip) return false;
-            if (isInternalSingleDroppedLetter) return false;
 
             return true;
           })();
