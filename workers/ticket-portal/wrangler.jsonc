@@ -1,0 +1,29 @@
+{
+  "name": "aim-grammar-tickets",
+  "main": "src/worker.js",
+  "compatibility_date": "2027-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  },
+  "workers_dev": true,
+  "vars": {
+    "GITHUB_OWNER": "BrianV1981",
+    "GITHUB_REPO": "aim-grammar",
+    "ISSUE_LABEL": "community-report",
+    "TURNSTILE_SITEKEY": "0x4AAAAAAHMHm-1NYvPKyUD9",
+    "TURNSTILE_HOSTNAMES": "aim-grammar-tickets.aim-ecosystem.workers.dev",
+    "RATE_LIMIT_MAX_PER_HOUR": "5"
+  }
+  // Secrets (set via Wrangler / Cloudflare API — NEVER commit):
+  // - TURNSTILE_SECRET
+  // - GITHUB_TOKEN (Fine-grained PAT scoped strictly to BrianV1981/aim-grammar Issues: Read & Write)
+}

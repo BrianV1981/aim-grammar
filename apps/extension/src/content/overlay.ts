@@ -1720,6 +1720,34 @@ export class ShadowOverlay {
         void submitReport();
       });
 
+      const portalTicketBtn = document.createElement('button');
+      portalTicketBtn.className = 'ag-chip ag-chip-portal';
+      portalTicketBtn.title = 'Submit anonymously via AIM Grammar Ticket Portal (no GitHub account needed)';
+      portalTicketBtn.textContent = 'Submit Ticket (No GitHub)';
+      portalTicketBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const exp = this.reportExpectedDraft.trim();
+        const note = this.reportNoteDraft.trim();
+        const title = `${issue.ruleId}: "${issue.problemText}"${exp ? ` -> "${exp}"` : ''}`;
+        const sugg = issue.suggestions.map((s) => s.label).slice(0, 5).join(', ') || '(none)';
+        const params = new URLSearchParams({
+          category: 'false_positive',
+          title,
+          flagged: issue.problemText,
+          rule: issue.ruleId,
+          suggestions: sugg,
+          ...(exp ? { expected: exp } : {}),
+          details: note || `Flagged "${issue.problemText}" under rule ${issue.ruleId}.`,
+        });
+        window.open(
+          `https://aim-grammar-tickets.aim-ecosystem.workers.dev/?${params.toString()}`,
+          '_blank',
+          'noopener,noreferrer',
+        );
+        this.closePopover();
+      });
+
       const ghTicketBtn = document.createElement('button');
       ghTicketBtn.className = 'ag-chip ag-chip-github';
       ghTicketBtn.title = 'Open a pre-filled GitHub issue in a new tab (review before submitting)';
@@ -1747,7 +1775,7 @@ export class ShadowOverlay {
         this.closePopover();
       });
 
-      btnGroup.append(submitBtn, ghTicketBtn);
+      btnGroup.append(submitBtn, portalTicketBtn, ghTicketBtn);
       actionsRow.append(hint, btnGroup);
       box.append(expInput, noteArea, actionsRow);
       this.popoverEl.appendChild(box);

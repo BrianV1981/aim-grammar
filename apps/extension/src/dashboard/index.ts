@@ -2840,6 +2840,32 @@ async function init(): Promise<void> {
     });
   }
 
+  const btnPortalAnonShare = document.getElementById('btn-portal-anon-share');
+  if (btnPortalAnonShare) {
+    btnPortalAnonShare.addEventListener('click', () => {
+      const contrib = getFilteredAnonContribution();
+      if (contrib.pairs.length === 0) {
+        showStickyToast('NO SAFE PAIRS SELECTED');
+        return;
+      }
+      const title = `Community Typo Pack: ${contrib.pairs.length} Zero-PII lowercase typo pairs`;
+      const details = formatAnonymousContributionMarkdown(contrib);
+      const version = chrome.runtime?.getManifest?.()?.version || '';
+      const params = new URLSearchParams({
+        category: 'typo_pack',
+        version,
+        title,
+        details: details.slice(0, 6500),
+      });
+      window.open(
+        `https://aim-grammar-tickets.aim-ecosystem.workers.dev/?${params.toString()}`,
+        '_blank',
+        'noopener,noreferrer',
+      );
+      showStickyToast('OPENED TICKET PORTAL ✓');
+    });
+  }
+
   const btnGithubAnonShare = document.getElementById('btn-github-anon-share');
   if (btnGithubAnonShare) {
     btnGithubAnonShare.addEventListener('click', () => {
@@ -2852,6 +2878,60 @@ async function init(): Promise<void> {
       const body = formatAnonymousContributionMarkdown(contrib);
       const url = `https://github.com/BrianV1981/aim-grammar/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
       window.open(url, '_blank', 'noopener,noreferrer');
+    });
+  }
+
+  const btnOpenReportsPortal = document.getElementById('btn-open-reports-portal');
+  if (btnOpenReportsPortal) {
+    btnOpenReportsPortal.addEventListener('click', async () => {
+      const reports = stateSettings?.issueReports || [];
+      if (reports.length === 0) {
+        showStickyToast('NO REPORTS TO SUBMIT');
+        return;
+      }
+      const version = chrome.runtime?.getManifest?.()?.version || '';
+      const title =
+        reports.length === 1
+          ? `${reports[0].ruleId}: "${reports[0].problemText}"${reports[0].expectedFix ? ` -> "${reports[0].expectedFix}"` : ''}`
+          : `Report Batch: ${reports.length} AIM Grammar issue reports`;
+      const fullMd = formatIssueReportsMarkdown(reports);
+      const params = new URLSearchParams({
+        category: 'false_positive',
+        version,
+        title,
+        ...(reports.length === 1
+          ? {
+              flagged: reports[0].problemText,
+              rule: reports[0].ruleId,
+              expected: reports[0].expectedFix || '',
+              suggestions: reports[0].suggestionsShown.join(', '),
+            }
+          : {}),
+        details: fullMd.slice(0, 6500),
+      });
+      const portalUrl = `https://aim-grammar-tickets.aim-ecosystem.workers.dev/?${params.toString()}`;
+      if (portalUrl.length <= 7500) {
+        window.open(portalUrl, '_blank', 'noopener,noreferrer');
+        showStickyToast('OPENED TICKET PORTAL ✓');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(fullMd);
+      } catch {
+        // ignore
+      }
+      const fallbackParams = new URLSearchParams({
+        category: 'false_positive',
+        version,
+        title,
+        details: `Full report batch (${reports.length} items) copied to clipboard — press Ctrl+V / Cmd+V to paste.`,
+      });
+      window.open(
+        `https://aim-grammar-tickets.aim-ecosystem.workers.dev/?${fallbackParams.toString()}`,
+        '_blank',
+        'noopener,noreferrer',
+      );
+      showStickyToast('COPIED BATCH + OPENED PORTAL ✓');
     });
   }
 

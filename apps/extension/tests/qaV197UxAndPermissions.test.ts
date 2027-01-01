@@ -196,4 +196,19 @@ describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs 
     expect(dashTs).toContain('https://github.com/BrianV1981/aim-grammar/issues/new?');
     expect(dashTs).toContain('fullUrl.length <= 7500');
   });
+
+  it('#110: wires zero-account anonymous ticket portal into inline popover, Settings Cockpit, and Cloudflare Worker config', () => {
+    const html = readFileSync(resolve(repoRoot, 'apps/extension/public/dashboard.html'), 'utf8');
+    const dashTs = readFileSync(resolve(repoRoot, 'apps/extension/src/dashboard/index.ts'), 'utf8');
+    const overlayTs = readFileSync(resolve(repoRoot, 'apps/extension/src/content/overlay.ts'), 'utf8');
+    const wrangler = readFileSync(resolve(repoRoot, 'workers/ticket-portal/wrangler.jsonc'), 'utf8');
+
+    expect(html).toContain('id="btn-open-reports-portal"');
+    expect(html).toContain('id="btn-portal-anon-share"');
+    expect(dashTs).toContain('https://aim-grammar-tickets.aim-ecosystem.workers.dev');
+    expect(overlayTs).toContain('ag-chip-portal');
+    expect(overlayTs).toContain('https://aim-grammar-tickets.aim-ecosystem.workers.dev');
+    expect(wrangler).toContain('0x4AAAAAAHMHm-1NYvPKyUD9');
+    expect(wrangler).toContain('"enabled": true');
+  });
 });

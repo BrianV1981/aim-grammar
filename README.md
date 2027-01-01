@@ -417,7 +417,7 @@ Every published metric below is measured live and reproducible directly from thi
 | Workspace | Path | Status |
 |---|---|---|
 | **Core Engine** | `packages/core` | Production (`v1.9.8`, 30K/50K quantized offline LM, Wheel-of-Fortune multi-pass solver, `±1` Space-Shift & Contraction Semicolon healer, Proper-Noun & Mobile SMS Shields, incremental paragraph linting, `.aim-pack.json` macro/dictionary plugin engine, deterministic Zero-PII typo scrubber, 110 unit tests) |
-| **Chromium & Firefox MV3 Extension** | `apps/extension` | Production (`v1.9.8`, Inside Bottom-Right Smart-Shrink HUD + 7 drag-to-dock snap zones, Active Editor Lifecycle Watchdog + iframe composer support, Framework-Safe Draft.js/Lexical/Slate/ProseMirror bridge, Active Learning + `⚑ Report Issue` queue, Data Sovereignty Zero-PII contributor, `.aim-pack.json` macro/dictionary export, 87 unit tests + Playwright smoke, 5-engine matrix & 5-round Chaos Torture E2E) |
+| **Chromium & Firefox MV3 Extension** | `apps/extension` | Production (`v1.9.8`, Inside Bottom-Right Smart-Shrink HUD + 7 drag-to-dock snap zones, Active Editor Lifecycle Watchdog + iframe composer support, Framework-Safe Draft.js/Lexical/Slate/ProseMirror bridge, Active Learning + `⚑ Report Issue` queue, Data Sovereignty Zero-PII contributor, `.aim-pack.json` macro/dictionary export, 88 unit tests + Playwright smoke, 5-engine matrix & 5-round Chaos Torture E2E) |
 | **VS Code Extension** | `apps/vscode` | Packagable `.vsix` (`v1.9.8`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
 | **Obsidian Plugin** | `apps/obsidian` | Packagable production bundle (`v1.9.8`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
 | **Tauri v2 Desktop Hotkey HUD** | `apps/desktop` | Compiled native tray app (`v1.9.8`, pre-warmed offline Harper WASM `17–39 ms`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
@@ -431,7 +431,7 @@ Every published metric below is measured live and reproducible directly from thi
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 197 Vitest unit tests (110 core + 87 extension/desktop)
+npm test                      # Runs all 198 Vitest unit tests (110 core + 88 extension/desktop)
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core, Chromium MV3 extension (apps/extension/dist), & Desktop HUD bundle
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)

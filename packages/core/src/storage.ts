@@ -836,6 +836,7 @@ export interface PortableUserBackup {
 export const GITHUB_RELEASES_PAGE = 'https://github.com/BrianV1981/aim-grammar/releases';
 export const GITHUB_LATEST_RELEASE_API =
   'https://api.github.com/repos/BrianV1981/aim-grammar/releases/latest';
+export const ANONYMOUS_TICKET_PORTAL_URL = 'https://aim-grammar-tickets.aim-ecosystem.workers.dev';
 
 /**
  * Compares two semantic version strings (e.g. "v1.10.0" vs "1.9.7").
