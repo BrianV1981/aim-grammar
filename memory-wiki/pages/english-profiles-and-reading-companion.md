@@ -1,6 +1,6 @@
 # English Profiles & Historical Literature Reading Companion (`Phase I` Vision & Agreed v2 Spec)
 
-> **Status:** Design / Vision documented; `English Profiles Plan (v2)` agreed by `project-qa` and `aim-grammar` (`2027-01-01`, anchored to `main` `3d12c2a`, thread `thr_52cf0fcc2173`). Awaiting `aim-auditor` third-party spec review and Operator sign-off before Phase 1 implementation. Zero code written yet.
+> **Status:** **Phase I.0 (`#127`) & Phase I.1 (`#128`) SHIPPED on `main` (`v1.9.9`, `1e77301`)**. Canonical spec committed at `docs/specs/ENGLISH_PROFILES_SPEC.md` (`v2.1`, approved by `aim-auditor` Pass 30 with 5 mandatory guardrails + Operator sign-off); tolerance-only schema (`schemas/aim-english-profile-layer.schema.json`), fail-closed validator/merger (`packages/core/src/profiles.ts`), `AimLinter` hooks, and lazy `assets/profiles/*.json` loader (`0 KB` cold-boot gate on `Modern US`) live and green (`223/223` Vitest, `CI` `53253752710`). PG-19 odd shard (`14,400` books on `4115701`) running in background (`aim-pg19-odd`); Phase I.2 (`#129`) next.
 > **Related:** [Architecture](architecture.md) · [Benchmarks & Audit](benchmarks-and-audit.md) · [Security & Lifecycle](security-and-lifecycle.md)
 
 ---
@@ -85,13 +85,20 @@ To keep the public `aim-grammar` repository strictly **Apache-2.0** and free of 
   3. Switching `en-US` → non-US adds `0` `Fix Safe` rewrites on valid US spellings.
   4. Cumulative era monotonicity + modern typo fix rate non-regression + zero raw book text or workstation paths in shipped layer JSONs.
 
+### 5 Mandatory `aim-auditor` Pass 30 Guardrails (`docs/specs/ENGLISH_PROFILES_SPEC.md` §6)
+1. **Dual Bulk-Fix Scope & All-Surface Parity (`Fix Safe` AND `Fix Typos`):** Profile demotions clear BOTH `safeForAutoFix` AND `safeForSpellingFix` (`severity: 'suggestion'`), and profile filtering executes across `AimLinter.lint()`, `filterIssuesByContext()`, `SMART_FIX_CONTEXT`, System-One, and Tiers 1–3.
+2. **Post-Wave-0 Execution Order & `isSpanValidInDoc`:** `isSpanProtectedByProfile()` executes in `isSpanValidInDoc` before Wave 0 (`detectSpaceShiftWords`, `detectAccidentalSplitWords`, `detectMergedWords`), and `applyEnglishProfileToIssues()` runs after Wave 0 + Harper + context rules before `solveSpellingIssuesIteratively()`.
+3. **Unwrapped PG `#29765` Webster's 1913 + OEWN/Standard Ebooks `NOTICE` Pinning:** Phase I.5 (`#133`) must strip the Project Gutenberg trademark license header/footer from PG `#29765` (never mention "Project Gutenberg" in UI/docs unless redistributing full PG license text) and add OEWN (`CC BY 4.0`) + Standard Ebooks (`CC0-1.0`) attributions to `NOTICE` (propagating into `.vsix` & AMO source `.zip`).
+4. **`CSS.highlights` + `StaticRange` Read-Only Page Highlighter Isolation:** Phase I.5 (`#133`) read-only web-page highlighting must be `false` by default, use `CSS.highlights` + `StaticRange` with zero host-DOM `<mark>`/`<span>` wrapping, skip editable/code/input subtrees, cap highlights per page, and stay `0 B` WAN.
+5. **4-Host Lazy Packaging (`0 KB` Cold-Boot Gate):** Default `Modern US` performs `0` profile JSON fetches (`0 KB` cold-boot overhead); shipped layer JSONs stay lazy-loaded across MV3/Firefox, VS Code, Obsidian, and Desktop HUD, keeping clean-room Firefox AMO `.xpi` builds `20/20` bit-identical.
+
 ### Tracked GitHub Roadmap (`Phase I`, Label `phase-i`, Master Tracker `#55`)
 | Issue | Phase | Scope | Status |
 |---|---|---|---|
-| `#127` | **I.0** | `aim-auditor` v2 spec review + finalized `docs/specs/ENGLISH_PROFILES_SPEC.md` + Operator sign-off | Open (Pending `aim-auditor`) |
-| `#128` | **I.1** | Layer schema, lazy loader/merger, TS post-pass + `filterIssuesByContext` + `buildOptionsFingerprint`, `UserSettings` + `siteProfiles` (`era`/`genres`) | Open (Blocked on `#127`) |
-| `#129` | **I.2** | Symmetric non-US dialect support (`en-GB`/`en-CA`/`en-AU`/`en-IN`) + `UNIVERSAL_VARIANT_SAFELIST` reconciliation + dialect layers | Open (Blocked on `#127`, `#128`) |
-| `#130` | **I.3** | Cumulative era layers (`19th`, `18th`, `early_modern`) from `aim-grammar-lab` Phase 2 PG-19 runs | Open (Blocked on `#127`, `#128` + Phase 2 corpus) |
-| `#131` | **I.4** | Genre extras (`verse`, `dialect_fiction`, `technical`), 5 presets, 4-host Settings UI (incl. `apps/desktop` parity), cartridge `profileLayers` | Open (Blocked on `#128`–`#130`) |
+| `#127` | **I.0** | `aim-auditor` v2 spec review + finalized `docs/specs/ENGLISH_PROFILES_SPEC.md` (`v2.1`, 5 guardrails) + Operator sign-off | ✅ Closed (`1a8d60d`) |
+| `#128` | **I.1** | Layer schema, fail-closed validator/merger (`profiles.ts`), `isSpanValidInDoc` + post-Wave-0 + `filterIssuesByContext` + `buildOptionsFingerprint`, `UserSettings` + `siteProfiles` (`era`/`genres`), lazy `assets/profiles/*.json` (`0 KB` cold-boot gate) | ✅ Closed (`1e77301`, `v1.9.9`) |
+| `#129` | **I.2** | Symmetric non-US dialect support (`en-GB`/`en-CA`/`en-AU`/`en-IN`) + `UNIVERSAL_VARIANT_SAFELIST` reconciliation + dialect layers | Open (Next — `#127` & `#128` complete) |
+| `#130` | **I.3** | Cumulative era layers (`19th`, `18th`, `early_modern`) from `aim-grammar-lab` Phase 2 PG-19 runs | Open (Awaiting PG-19 Phase 2 corpus) |
+| `#131` | **I.4** | Genre extras (`verse`, `dialect_fiction`, `technical`), 5 presets, 4-host Settings UI (incl. `apps/desktop` parity), cartridge `profileLayers` | Open (Blocked on `#129`–`#130`) |
 | `#132` | **I.4b** | Pooled `AimLinter` per `EnglishDialect` for per-site/doc dialect overrides + VS Code `settings.json` / Obsidian frontmatter | Open (Later) |
-| `#133` | **I.5** | **Historical Literature Reading & Learning Companion** (Webster 1913 + WordNet/OEWN glosses, `off/few/medium/many` density, era notes, opt-in read-only page highlighter, local saved words) | Open (Post-profiles) |
+| `#133` | **I.5** | **Historical Literature Reading & Learning Companion** (unwrapped PG `#29765` Webster 1913 + WordNet/OEWN glosses, `off/few/medium/many` density, era notes, opt-in `CSS.highlights` + `StaticRange` read-only page highlighter, local saved words) | Open (Post-profiles) |
