@@ -158,7 +158,20 @@ export const MOBILE_EVERYDAY_SAFELIST = new Set([
   'pollo', 'pescado', 'carne',
 ]);
 
-// Cross-dialect British/Commonwealth spellings that must never be mangled into unrelated words (#105, #113)
+// Cross-dialect British/Commonwealth spellings that are silently accepted across all English
+// dialects (#105, #113, #129 Q4 reconciliation).
+//
+// Intentional two-tier dialect design (Q4):
+//   1. UNIVERSAL_VARIANT_SAFELIST (silent acceptance): asymmetric homographs (cheque/check,
+//      tyre/tire, kerb/curb, storey/story, draught/draft, programme/program) and Commonwealth
+//      forms that Harper's American dictionary would otherwise mangle into unrelated English words
+//      (e.g. kerb->herb, gaol->goal, sceptic->septic, plough->plush) plus core -ise/-t forms
+//      locked by existing American-default regression suites.
+//   2. Educational Dialect Tutor demotion (`isBritishToAmericanVariant` under `American`;
+//      `isAmericanToCommonwealthVariant` under `British`/`Canadian`/`Australian`/`Indian`):
+//      productive 1:1 regional spelling pairs (-our/-or, -re/-er, -ce/-se, -ll-/-l-, -wards/-ward,
+//      -ae-/-oe-/-e-, -logue/-log, judgement/judgment, enquire/inquire, etc.) surface as non-auto
+//      hover suggestions (`safeForBulkFix: false`, `safeForSpellingFix: false`) with a Tutor card.
 export const UNIVERSAL_VARIANT_SAFELIST = new Set([
   'grey', 'kerb', 'kerbs', 'pretence', 'pretences', 'sceptic', 'sceptics', 'sceptical', 'scepticism',
   'tyre', 'tyres', 'draught', 'draughts', 'plough', 'ploughs', 'mould', 'moulds', 'moult',
@@ -478,6 +491,412 @@ export function isBritishToAmericanVariant(problemText: string, replacementText:
   return false;
 }
 
+// Universal standard English inflections missing from Harper's non-US dialect dictionaries (#129):
+// both US "fulfill" and UK/Commonwealth "fulfil" double the final "l" in "fulfilled"/"fulfilling".
+const NON_US_HARPER_DICTIONARY_GAPS = new Set(['fulfilled', 'fulfilling']);
+
+// Standard Canadian Oxford Dictionary spellings falsely flagged by Harper's Dialect.Canadian (#129):
+// Canadian English natively uses "skeptic*" and "distill*" alongside "-our" and "-re".
+const CANADIAN_STANDARD_OXFORD_WORDS = new Set([
+  'skeptic',
+  'skeptics',
+  'skeptical',
+  'skepticism',
+  'distill',
+  'distills',
+  'distilled',
+  'distilling',
+]);
+
+// Exact verified American -> British/Commonwealth dictionary pairs (#129 Phase I.2).
+// Every key is a valid American English dictionary word; asymmetric homographs (check/cheque,
+// story/storey, draft/draught, tire/tyre, curb/kerb, program/programme, practice/practise,
+// license/licence) are intentionally excluded from fallback synthesis and only match when
+// Harper itself emits a lint proposing the Commonwealth counterpart.
+export const AMERICAN_TO_COMMONWEALTH_EXACT_PAIRS: Record<string, string> = {
+  gray: 'grey',
+  grays: 'greys',
+  grayed: 'greyed',
+  graying: 'greying',
+  grayish: 'greyish',
+  aging: 'ageing',
+  judgment: 'judgement',
+  judgments: 'judgements',
+  acknowledgment: 'acknowledgement',
+  acknowledgments: 'acknowledgements',
+  abridgment: 'abridgement',
+  abridgments: 'abridgements',
+  lodgment: 'lodgement',
+  plow: 'plough',
+  plows: 'ploughs',
+  plowed: 'ploughed',
+  plowing: 'ploughing',
+  snowplow: 'snowplough',
+  mold: 'mould',
+  molds: 'moulds',
+  molded: 'moulded',
+  molding: 'molding',
+  moldy: 'mouldy',
+  molt: 'moult',
+  molts: 'moults',
+  molted: 'moulted',
+  molting: 'moulting',
+  pajamas: 'pyjamas',
+  pajama: 'pyjama',
+  artifact: 'artefact',
+  artifacts: 'artefacts',
+  jail: 'gaol',
+  jails: 'gaols',
+  jailed: 'gaoled',
+  jailer: 'gaoler',
+  jailers: 'gaolers',
+  aluminum: 'aluminium',
+  sulfur: 'sulphur',
+  sulfuric: 'sulphuric',
+  sulfate: 'sulphate',
+  sulfates: 'sulphates',
+  sulfide: 'sulphide',
+  cozy: 'cosy',
+  cozier: 'cosier',
+  coziest: 'cosiest',
+  cozily: 'cosily',
+  coziness: 'cosiness',
+  yogurt: 'yoghurt',
+  yogurts: 'yoghurts',
+  omelet: 'omelette',
+  omelets: 'omelettes',
+  skeptic: 'sceptic',
+  skeptics: 'sceptics',
+  skeptical: 'sceptical',
+  skepticism: 'scepticism',
+  ax: 'axe',
+  checkered: 'chequered',
+  behoove: 'behove',
+  behooves: 'behoves',
+  behooved: 'behoved',
+  mustache: 'moustache',
+  mustaches: 'moustaches',
+  smolder: 'smoulder',
+  smolders: 'smoulders',
+  smoldered: 'smouldered',
+  smoldering: 'smouldering',
+  inquire: 'enquire',
+  inquires: 'enquires',
+  inquired: 'enquired',
+  inquiring: 'inquiring',
+  inquiry: 'enquiry',
+  inquiries: 'enquiries',
+  furor: 'furore',
+  glycerin: 'glycerine',
+  licorice: 'liquorice',
+  specialty: 'speciality',
+  specialties: 'specialities',
+  veranda: 'verandah',
+  verandas: 'verandahs',
+  spelled: 'spelt',
+  dreamed: 'dreamt',
+  learned: 'learnt',
+  burned: 'burnt',
+  leaped: 'leapt',
+  kneeled: 'knelt',
+  smelled: 'smelt',
+  spoiled: 'spoilt',
+  jewelry: 'jewellery',
+  jeweler: 'jeweller',
+  jewelers: 'jewellers',
+  jeweled: 'jewelled',
+  maneuver: 'manoeuvre',
+  maneuvers: 'manoeuvres',
+  maneuvered: 'manoeuvred',
+  maneuvering: 'manoeuvring',
+  carburetor: 'carburettor',
+  carburetors: 'carburettors',
+  enroll: 'enrol',
+  enrolls: 'enrols',
+  enrollment: 'enrolment',
+  enrollments: 'enrolments',
+  fulfill: 'fulfil',
+  fulfills: 'fulfils',
+  fulfillment: 'fulfilment',
+  distill: 'distil',
+  distills: 'distils',
+  instill: 'instil',
+  instills: 'instils',
+  appall: 'appal',
+  appalls: 'appals',
+  enthrall: 'enthral',
+  enthralls: 'enthrals',
+  installment: 'instalment',
+  installments: 'instalments',
+  skillful: 'skilful',
+  skillfully: 'skilfully',
+  willful: 'wilful',
+  willfully: 'wilfully',
+  woolen: 'woollen',
+  woolens: 'woollens',
+  kidnaped: 'kidnapped',
+  kidnaping: 'kidnapping',
+  kidnaper: 'kidnapper',
+  kidnapers: 'kidnappers',
+  worshiped: 'worshipped',
+  worshiping: 'worshipping',
+  worshiper: 'worshipper',
+  worshipers: 'worshippers',
+  programed: 'programmed',
+  programing: 'programming',
+  dialyze: 'dialyse',
+  dialyzes: 'dialyses',
+  dialyzed: 'dialysed',
+  dialyzing: 'dialysing',
+  catalyze: 'catalyse',
+  catalyzes: 'catalyses',
+  catalyzed: 'catalysed',
+  catalyzing: 'catalysing',
+  paralyze: 'paralyse',
+  paralyzes: 'paralyses',
+  paralyzed: 'paralysed',
+  paralyzing: 'paralysing',
+  glamor: 'glamour',
+  mom: 'mum',
+  moms: 'mums',
+  donut: 'doughnut',
+  donuts: 'doughnuts',
+  catalog: 'catalogue',
+  catalogs: 'catalogues',
+  cataloged: 'catalogued',
+  cataloging: 'cataloguing',
+  dialog: 'dialogue',
+  dialogs: 'dialogues',
+  analog: 'analogue',
+  analogs: 'analogues',
+  monolog: 'monologue',
+  monologs: 'monologues',
+  prolog: 'prologue',
+  prologs: 'prologues',
+  epilog: 'epilogue',
+  epilogs: 'epilogues',
+  travelog: 'travelogue',
+  travelogs: 'travelogues',
+  liter: 'litre',
+  liters: 'litres',
+  milliliter: 'millilitre',
+  milliliters: 'millilitres',
+  meter: 'metre',
+  meters: 'metres',
+  kilometer: 'kilometre',
+  kilometers: 'kilometres',
+  centimeter: 'centimetre',
+  centimeters: 'centimetres',
+  millimeter: 'millimetre',
+  millimeters: 'millimetres',
+  fiber: 'fibre',
+  fibers: 'fibres',
+  fiberglass: 'fibreglass',
+  center: 'centre',
+  centers: 'centres',
+  centered: 'centred',
+  centering: 'centring',
+  epicenter: 'epicentre',
+  theater: 'theatre',
+  theaters: 'theatres',
+  amphitheater: 'amphitheatre',
+  somber: 'sombre',
+  caliber: 'calibre',
+  calibers: 'calibres',
+  saber: 'sabre',
+  sabers: 'sabres',
+  specter: 'spectre',
+  specters: 'spectres',
+  luster: 'lustre',
+  meager: 'meagre',
+  ocher: 'ochre',
+  reconnoiter: 'reconnoitre',
+  reconnoiters: 'reconnoitres',
+  reconnoitered: 'reconnoitred',
+  goiter: 'goitre',
+  goiters: 'goitres',
+  saltpeter: 'saltpetre',
+  miter: 'mitre',
+  miters: 'mitres',
+  sepulcher: 'sepulchre',
+  louver: 'louvre',
+  louvers: 'louvres',
+  anemia: 'anaemia',
+  anemic: 'anaemic',
+  anesthesia: 'anaesthesia',
+  anesthetic: 'anaesthetic',
+  anesthetics: 'anaesthetics',
+  anesthetize: 'anaesthetise',
+  anesthesiologist: 'anaesthetist',
+  diarrhea: 'diarrhoea',
+  esophagus: 'oesophagus',
+  estrogen: 'oestrogen',
+  fetus: 'foetus',
+  fetuses: 'foetuses',
+  leukemia: 'leukaemia',
+  orthopedic: 'orthopaedic',
+  orthopedics: 'orthopaedics',
+  pediatric: 'paediatric',
+  pediatrics: 'paediatrics',
+  pediatrician: 'paediatrician',
+  pediatricians: 'paediatricians',
+  encyclopedia: 'encyclopaedia',
+  encyclopedias: 'encyclopaedias',
+  medieval: 'mediaeval',
+  gynecology: 'gynaecology',
+  gynecologist: 'gynaecologist',
+  hemorrhage: 'haemorrhage',
+  hemorrhages: 'haemorrhages',
+  hemoglobin: 'haemoglobin',
+  hematology: 'haematology',
+  cesarean: 'caesarean',
+  archeology: 'archaeology',
+  archeological: 'archaeological',
+  archeologist: 'archaeologist',
+  paleontology: 'palaeontology',
+  paleontologist: 'palaeontologist',
+  esthetic: 'aesthetic',
+  esthetics: 'aesthetics',
+  ameba: 'amoeba',
+  amebas: 'amoebas',
+  homeopathy: 'homoeopathy',
+  homeopathic: 'homoeopathic',
+};
+
+// Stems that are spelled with -our, -re, -ll-, or -ise in American English too,
+// so dropping 'u'/'l' or swapping endings on them is a genuine typo in ALL dialects
+// (e.g. "devor"->"devour", "compeled"->"compelled", "mediocer"->"mediocre", "advertize"->"advertise").
+const US_ALWAYS_OUR_TYPO_RE =
+  /^(?:dev|cont|det|vel|param|troubad|tamb|t|p|s|fl|sc|d|h|f|am)or(?:s|ed|ing|er|ers)?$/;
+const US_ALWAYS_RE_TYPO_RE = /^(?:massac|medioc|ac|luc|og|timb|gen|cad|macab)er(?:s|d)?$/;
+const US_STRESSED_DOUBLE_L_TYPO_RE =
+  /^(?:compel|propel|expel|repel|rebel|excel|dispel|impel|control|patrol|extol|enroll|fulfill|instill|distill|install|appall|enthrall)(?:ed|ing|er|ers)$/;
+const US_ALWAYS_ISE_TYPO_RE =
+  /^(?:advert|adv|ar|chast|circumc|compr|comprom|dem|desp|dev|disgu|enterpr|exc|exerc|franch|improv|inc|merchand|prem|rev|superv|surm|surpr|telev)iz/;
+const NON_DIRECTIONAL_WARD_NOUN_RE = /^(?:a|re|ste|co)?ward$/;
+
+const VERIFIED_US_VARIANT_STEM_RE =
+  /^(?:(?:dis|multi|water|re|un|mis|over|under)?(?:col|flav|hon|neighb|behav|hum|lab|rum|val|vig|vap|harb|parl|arb|splend|cand|od|endeav|fav|sav|ferv|clam|glam|ranc|succ|arm|tum|demean|rig|ard)or(?:s|ed|ing|er|ers|able|ably|ful|less|ite|ites|ism|ist|ists|ous|hood|hoods|al|y|ly)?|(?:epi|amphi|kilo|centi|milli)?(?:cent|theat|met|lit|fib|somb|calib|sab|spect|lust|meag|och|reconnoit|goit|saltpet|mit|sepulch|louv)er(?:s|ed|ing|glass)?|(?:defen|offen|licen|preten|practi)[cs](?:e|es|ed|ing|less|ful|ive|ible|ibility)|(?:travel|cancel|marvel|counsel|model|label|signal|fuel|dial|equal|rival|quarrel|shovel|tunnel|panel|level|channel|funnel|barrel|carol|pedal|total|spiral|marshal|jewel|pummel|tassel|towel|trowel|unravel|grovel|shrivel|snivel|swivel|drivel|duel|cruel|gruel|chisel|pencil|stencil|imperil|cavil|devil|peril|wool)(?:ed|ing|er|ers|or|ors|ous|ously|en|ens)|(?:worship|kidnap|program)(?:ed|ing|er|ers)|(?:after|to|for|back|up|down|in|out|on|home|east|west|north|south|sky|sea|earth|land|wind|lee|heaven|on)ward)$/;
+
+function isVerifiedAmericanVariantWord(usLower: string): boolean {
+  if (Object.hasOwn(AMERICAN_TO_COMMONWEALTH_EXACT_PAIRS, usLower)) return true;
+  if (
+    US_ALWAYS_OUR_TYPO_RE.test(usLower) ||
+    US_ALWAYS_RE_TYPO_RE.test(usLower) ||
+    US_STRESSED_DOUBLE_L_TYPO_RE.test(usLower) ||
+    US_ALWAYS_ISE_TYPO_RE.test(usLower) ||
+    NON_DIRECTIONAL_WARD_NOUN_RE.test(usLower)
+  ) {
+    return false;
+  }
+  if (VERIFIED_US_VARIANT_STEM_RE.test(usLower)) return true;
+  return getWordFrequencyRank(usLower) >= 0;
+}
+
+/**
+ * Symmetric counterpart to `isBritishToAmericanVariant` for non-US dialects
+ * (`British`, `Canadian`, `Australian`, `Indian` — #129 Phase I.2, `Q4`).
+ *
+ * Returns `true` strictly when `problemText` is a genuine American English spelling
+ * and `replacementText` is its British/Commonwealth regional counterpart, ensuring
+ * non-US profiles demote valid US spellings to educational Tutor hover suggestions
+ * (`safeForBulkFix: false`, `safeForSpellingFix: false`) without misclassifying genuine
+ * typos ("devor"->"devour", "compeled"->"compelled", "mediocer"->"mediocre", "moniter"->"monitor").
+ */
+export function isAmericanToCommonwealthVariant(
+  problemText: string,
+  replacementText: string,
+): boolean {
+  const p = problemText.trim().toLowerCase();
+  const r = replacementText.trim().toLowerCase();
+  if (!p || !r || p === r || /\s/.test(p) || /\s/.test(r)) return false;
+
+  if (
+    Object.hasOwn(AMERICAN_TO_COMMONWEALTH_EXACT_PAIRS, p) &&
+    AMERICAN_TO_COMMONWEALTH_EXACT_PAIRS[p] === r
+  ) {
+    return true;
+  }
+  if (Object.hasOwn(BRITISH_TO_AMERICAN_EXACT_PAIRS, r) && BRITISH_TO_AMERICAN_EXACT_PAIRS[r] === p) {
+    return true;
+  }
+
+  if (!isVerifiedAmericanVariantWord(p)) {
+    return false;
+  }
+
+  if (isBritishToAmericanVariant(r, p)) {
+    return true;
+  }
+
+  // Extended -our/-or suffixes ("neighborhoods"->"neighbourhoods", "behavioral"->"behavioural", "savory"->"savoury")
+  if (
+    p.length >= 5 &&
+    r.replace(
+      /our(s|ed|ing|er|ers|able|ably|ful|less|ite|ites|ism|ist|ists|ous|hood|hoods|al|y|ly)?$/,
+      'or$1',
+    ) === p
+  ) {
+    return true;
+  }
+
+  // Extended -re/-er suffixes ("centering"->"centring", "fiberglass"->"fibreglass")
+  if (
+    p.length >= 6 &&
+    (r.replace(/r(ing)$/, 'er$1') === p || r.replace(/re(glass)$/, 'er$1') === p)
+  ) {
+    return true;
+  }
+
+  // Extended -ise/-ize suffixes ("organizational"->"organisational")
+  if (
+    p.length >= 6 &&
+    r.replace(/([iy])s(e|es|ed|ing|er|ers|ation|ations|ational|ationally|able|ability)$/, '$1z$2') === p
+  ) {
+    return true;
+  }
+
+  // Extended doubled -ll- suffixes ("woolens"->"woollens", "marvelously"->"marvellously")
+  if (p.length >= 6 && r.replace(/ll(ens|ously)$/, 'l$1') === p) {
+    return true;
+  }
+
+  return false;
+}
+
+function applySourceTokenCasing(source: string, targetLower: string): string {
+  if (!source || !targetLower) return targetLower;
+  if (source.length >= 2 && source === source.toUpperCase() && /[A-Z]/.test(source)) {
+    return targetLower.toUpperCase();
+  }
+  if (source[0] >= 'A' && source[0] <= 'Z' && source.slice(1) === source.slice(1).toLowerCase()) {
+    return targetLower[0].toUpperCase() + targetLower.slice(1);
+  }
+  return targetLower;
+}
+
+function buildNonUsDialectLesson(
+  ruleId: string,
+  dialect: Exclude<EnglishDialect, 'American'>,
+  problemText: string,
+  targetText: string,
+) {
+  return {
+    ruleId,
+    title: `${dialect} vs. American English Spelling`,
+    summary: `"${problemText}" is standard American English; ${dialect} English typically uses "${targetText}".`,
+    whyItMatters:
+      'Consistent regional spelling keeps your writing cohesive. Fix Safe leaves valid American English variants untouched so quoted or cross-border text is never silently rewritten.',
+    tip: 'Prefer American English for this draft? Switch your English Dialect in Settings to make American spellings your default.',
+    examples: [
+      {
+        wrong: 'American: color, center, defense, traveling',
+        right: `${dialect}: colour, centre, defence, travelling`,
+      },
+    ],
+  };
+}
+
 function isVowelSoundInitialism(token: string): boolean {
   if (EXPLICIT_VOWEL_SOUND_INITIALISMS.has(token)) return true;
   if (!/^[FHLMNRSX][A-Z]{1,4}$/.test(token)) return false;
@@ -585,7 +1004,7 @@ export const TECH_ACRONYM_SAFELIST = new Set([
   'surfactant', 'surfactants',
 ]);
 
-function toHarperDialect(dialect: EnglishDialect): Dialect {
+export function toHarperDialect(dialect: EnglishDialect): Dialect {
   switch (dialect) {
     case 'British':
       return Dialect.British;
@@ -707,6 +1126,7 @@ export function filterIssuesByContext(
     enabledLexiconPacks?: LexiconPackId[];
     styleCartridges?: AimStyleCartridge[];
     disabledRules?: string[];
+    dialect?: EnglishDialect;
     profileLayers?: readonly EnglishProfileLayer[];
     mergedProfile?: MergedEnglishProfile;
   } = {},
@@ -725,22 +1145,50 @@ export function filterIssuesByContext(
   );
   const mergedProfile =
     options.mergedProfile ?? mergeEnglishProfileLayers(options.profileLayers);
+  const activeDialect = options.dialect;
 
-  const baseFiltered = issues.filter((issue) => {
-    if (disabled.has(issue.ruleId)) return false;
-    if (useMasking && overlapsMaskedRange(issue.span, maskedRanges)) return false;
-    const trimmedLower = issue.problemText.trim().toLowerCase();
-    if (
-      issue.category === 'spelling' &&
-      (dictLower.has(trimmedLower) ||
-        TECH_ACRONYM_SAFELIST.has(trimmedLower) ||
-        MOBILE_EVERYDAY_SAFELIST.has(trimmedLower) ||
-        UNIVERSAL_VARIANT_SAFELIST.has(trimmedLower))
-    ) {
-      return false;
-    }
-    return true;
-  });
+  const baseFiltered = issues
+    .filter((issue) => {
+      if (disabled.has(issue.ruleId)) return false;
+      if (useMasking && overlapsMaskedRange(issue.span, maskedRanges)) return false;
+      const trimmedLower = issue.problemText.trim().toLowerCase();
+      if (
+        issue.category === 'spelling' &&
+        (dictLower.has(trimmedLower) ||
+          TECH_ACRONYM_SAFELIST.has(trimmedLower) ||
+          MOBILE_EVERYDAY_SAFELIST.has(trimmedLower) ||
+          UNIVERSAL_VARIANT_SAFELIST.has(trimmedLower) ||
+          (activeDialect &&
+            activeDialect !== 'American' &&
+            (NON_US_HARPER_DICTIONARY_GAPS.has(trimmedLower) ||
+              (activeDialect === 'Canadian' && CANADIAN_STANDARD_OXFORD_WORDS.has(trimmedLower)))))
+      ) {
+        return false;
+      }
+      return true;
+    })
+    .map((issue): GrammarIssue => {
+      if (!activeDialect || activeDialect === 'American') return issue;
+      const top = issue.suggestions[0];
+      if (!top || top.kind !== 'replace' || !top.replacementText) return issue;
+      if (isAmericanToCommonwealthVariant(issue.problemText, top.replacementText)) {
+        return {
+          ...issue,
+          category: 'style',
+          severity: 'suggestion',
+          safeForBulkFix: false,
+          safeForSpellingFix: false,
+          message: `American English spelling "${issue.problemText}" — ${activeDialect} English uses "${top.replacementText}".`,
+          lesson: buildNonUsDialectLesson(
+            issue.ruleId,
+            activeDialect,
+            issue.problemText,
+            top.replacementText,
+          ),
+        };
+      }
+      return issue;
+    });
 
   return applyEnglishProfileToIssues(baseFiltered, originalText, mergedProfile);
 }
@@ -1162,7 +1610,10 @@ export class AimLinter {
     if (
       TECH_ACRONYM_SAFELIST.has(key) ||
       MOBILE_EVERYDAY_SAFELIST.has(key) ||
-      UNIVERSAL_VARIANT_SAFELIST.has(key)
+      UNIVERSAL_VARIANT_SAFELIST.has(key) ||
+      (this.currentDialect !== 'American' &&
+        (NON_US_HARPER_DICTIONARY_GAPS.has(key) ||
+          (this.currentDialect === 'Canadian' && CANADIAN_STANDARD_OXFORD_WORDS.has(key))))
     ) {
       return { valid: true };
     }
@@ -1344,7 +1795,11 @@ export class AimLinter {
               TECH_ACRONYM_SAFELIST.has(trimmedLower) ||
               MOBILE_EVERYDAY_SAFELIST.has(trimmedLower) ||
               UNIVERSAL_VARIANT_SAFELIST.has(trimmedLower) ||
-              isSmsShorthandR(text, span, trimmedLower))
+              isSmsShorthandR(text, span, trimmedLower) ||
+              (this.currentDialect !== 'American' &&
+                (NON_US_HARPER_DICTIONARY_GAPS.has(trimmedLower) ||
+                  (this.currentDialect === 'Canadian' &&
+                    CANADIAN_STANDARD_OXFORD_WORDS.has(trimmedLower)))))
           ) {
             continue;
           }
@@ -1543,13 +1998,67 @@ export class AimLinter {
             for (const s of rawSuggestions) this.safeFree(s);
           }
 
-          const message = lint.message();
+          let message = lint.message();
           const isTrueSpelling = ruleId === 'SpellCheck' || lintKind === 'Spelling';
           const isSafeSpellingTypo =
             lintKind === 'Typo' && !isTrueSpelling && SAFE_BULK_FIX_RULES.has(ruleId);
           const isDemotedContextTypo =
             lintKind === 'Typo' && !isTrueSpelling && !SAFE_BULK_FIX_RULES.has(ruleId);
           const isSpelling = isTrueSpelling || isSafeSpellingTypo;
+
+          // Phase I.2 (#129 Q4): Symmetric US -> non-US (British/Canadian/Australian/Indian)
+          // Dialect Tutor demotion before Waves 1-3 US-LM reranking can displace Commonwealth
+          // candidates (e.g. "odor"->"odour" vs. "door", "rumor"->"rumour" vs. "tumor").
+          // Only fires on lints Harper actually emitted — never synthesizes new lints on
+          // valid homographs ("check", "story", "draft", "tire", "program", "curb").
+          let nonUsVariantTarget: string | null = null;
+          if (
+            this.currentDialect !== 'American' &&
+            (ruleId === 'SpellCheck' ||
+              ruleId === 'RegularIrregulars' ||
+              (ruleId === 'SplitWords' &&
+                Object.hasOwn(AMERICAN_TO_COMMONWEALTH_EXACT_PAIRS, trimmedLower)))
+          ) {
+            const matchIdx = suggestions.findIndex(
+              (s) =>
+                s.kind === 'replace' &&
+                Boolean(s.replacementText) &&
+                isAmericanToCommonwealthVariant(problemText, s.replacementText),
+            );
+            if (matchIdx >= 0) {
+              const matched = suggestions[matchIdx];
+              if (matchIdx > 0) {
+                suggestions = [
+                  matched,
+                  ...suggestions.slice(0, matchIdx),
+                  ...suggestions.slice(matchIdx + 1),
+                ];
+              }
+              nonUsVariantTarget = matched.replacementText;
+            } else if (Object.hasOwn(AMERICAN_TO_COMMONWEALTH_EXACT_PAIRS, trimmedLower)) {
+              const cased = applySourceTokenCasing(
+                problemText.trim(),
+                AMERICAN_TO_COMMONWEALTH_EXACT_PAIRS[trimmedLower],
+              );
+              const filteredRest =
+                ruleId === 'SplitWords'
+                  ? []
+                  : suggestions.filter(
+                      (s) => s.replacementText.trim().toLowerCase() !== cased.toLowerCase(),
+                    );
+              suggestions = [
+                { kind: 'replace', replacementText: cased, label: cased },
+                ...filteredRest,
+              ];
+              nonUsVariantTarget = cased;
+            }
+          }
+          const isReverseDialectVariantDemote =
+            this.currentDialect !== 'American' && nonUsVariantTarget !== null;
+          if (isReverseDialectVariantDemote && nonUsVariantTarget) {
+            message = `American English spelling "${problemText}" — ${this.currentDialect} English uses "${nonUsVariantTarget}".`;
+          }
+
           const topReplacement = suggestions[0]?.replacementText ?? '';
 
           // Guard #120: Protect hyphenated compound participle halves ("ill-natured", "hard-hearted",
@@ -1612,6 +2121,7 @@ export class AimLinter {
             STYLISTIC_CHURN_HOLD_RULES.has(ruleId) ||
             isLiteraryOrClauseCapDemote ||
             isContestedHArticleDemote ||
+            isReverseDialectVariantDemote ||
             isDemotedContextTypo ||
             (ruleId === 'DiscourseMarkers' &&
               !SAFE_SENTENCE_INITIAL_DISCOURSE_MARKERS.has(problemText.trim()));
@@ -1669,7 +2179,16 @@ export class AimLinter {
                     { wrong: 'It was an historical moment.', right: 'It was a historical moment.' },
                   ],
                 }
-              : buildGrammarLesson(ruleId, lintKind, message, this.ruleDescriptions[ruleId]);
+                : isReverseDialectVariantDemote &&
+                    this.currentDialect !== 'American' &&
+                    nonUsVariantTarget
+                  ? buildNonUsDialectLesson(
+                      ruleId,
+                      this.currentDialect,
+                      problemText,
+                      nonUsVariantTarget,
+                    )
+                  : buildGrammarLesson(ruleId, lintKind, message, this.ruleDescriptions[ruleId]);
 
           const issueIdx = issues.length;
           issues.push({
@@ -1720,7 +2239,11 @@ export class AimLinter {
         TECH_ACRONYM_SAFELIST.has(lower) ||
         MOBILE_EVERYDAY_SAFELIST.has(lower) ||
         UNIVERSAL_VARIANT_SAFELIST.has(lower) ||
-        isSpanProtectedByProfile(text, { start, end }, activeProfile)
+        isSpanProtectedByProfile(text, { start, end }, activeProfile) ||
+        (this.currentDialect !== 'American' &&
+          (NON_US_HARPER_DICTIONARY_GAPS.has(lower) ||
+            (this.currentDialect === 'Canadian' && CANADIAN_STANDARD_OXFORD_WORDS.has(lower)) ||
+            isVerifiedAmericanVariantWord(lower)))
       ) {
         return true;
       }
@@ -1938,12 +2461,28 @@ export class AimLinter {
                 }
                 return false;
               })()));
-        const isDialectVariantDemote =
+        const isUsToNonUsVariantDemote =
           iss.ruleId === 'SpellCheck' &&
-          this.currentDialect === 'American' &&
+          this.currentDialect !== 'American' &&
           Boolean(topRep) &&
-          isBritishToAmericanVariant(iss.problemText, topRep);
-        if (isDialectVariantDemote) {
+          isAmericanToCommonwealthVariant(iss.problemText, topRep);
+        const isDialectVariantDemote =
+          (iss.ruleId === 'SpellCheck' &&
+            this.currentDialect === 'American' &&
+            Boolean(topRep) &&
+            isBritishToAmericanVariant(iss.problemText, topRep)) ||
+          isUsToNonUsVariantDemote;
+        if (isUsToNonUsVariantDemote && this.currentDialect !== 'American') {
+          iss.category = 'style';
+          iss.severity = 'suggestion';
+          iss.message = `American English spelling "${iss.problemText}" — ${this.currentDialect} English uses "${topRep}".`;
+          iss.lesson = buildNonUsDialectLesson(
+            iss.ruleId,
+            this.currentDialect,
+            iss.problemText,
+            topRep,
+          );
+        } else if (isDialectVariantDemote) {
           iss.category = 'style';
           iss.severity = 'suggestion';
           iss.message = `British English spelling "${iss.problemText}" — American English uses "${topRep}".`;

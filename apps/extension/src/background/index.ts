@@ -566,6 +566,7 @@ async function runConfiguredContextAI(
       enabledLexiconPacks: settings.enabledLexiconPacks,
       styleCartridges: settings.styleCartridges,
       disabledRules: settings.disabledRules,
+      dialect: settings.dialect,
       profileLayers,
     });
     return {
@@ -617,6 +618,7 @@ async function runConfiguredContextAI(
       enabledLexiconPacks: settings.enabledLexiconPacks,
       styleCartridges: settings.styleCartridges,
       disabledRules: settings.disabledRules,
+      dialect: settings.dialect,
       profileLayers,
     });
     return {
@@ -644,6 +646,7 @@ async function runConfiguredContextAI(
     enabledLexiconPacks: settings.enabledLexiconPacks,
     styleCartridges: settings.styleCartridges,
     disabledRules: settings.disabledRules,
+    dialect: settings.dialect,
     profileLayers,
   });
   return { issues: filtered, engineLabel: `${settings.ai.provider} (${settings.ai.model})` };
@@ -960,6 +963,7 @@ export async function handleExtensionRequest(
                 enabledLexiconPacks: settings.enabledLexiconPacks,
                 styleCartridges: settings.styleCartridges,
                 disabledRules: settings.disabledRules,
+                dialect: settings.dialect,
                 profileLayers: activeLayers,
               },
             );
@@ -1037,6 +1041,7 @@ export async function handleExtensionRequest(
               enabledLexiconPacks: settings.enabledLexiconPacks,
               styleCartridges: settings.styleCartridges,
               disabledRules: settings.disabledRules,
+              dialect: settings.dialect,
               profileLayers: activeLayers,
             });
             shouldRunSystem2 = s1Res.needsSystem2;

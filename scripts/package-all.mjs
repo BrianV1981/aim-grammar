@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -230,10 +231,16 @@ export async function packageAll(options = {}) {
   const firefoxXpiPath = resolve(releaseDir, firefoxXpiName);
   writeFileSync(firefoxXpiPath, buildZipBuffer(collectDirectoryEntries(firefoxDist)));
 
-  // 4. Bundle & package VS Code .vsix (self-contained CJS bundle with inlined @aim-grammar/core & harper WASM)
+  // 4. Bundle & package VS Code .vsix (self-contained CJS bundle with inlined @aim-grammar/core & harper WASM + lazy assets/profiles/*.json)
+  const profilesSrcDir = resolve(rootDir, 'packages/core/profiles');
   const vscodeDir = resolve(rootDir, 'apps/vscode');
   const vscodeDistDir = resolve(vscodeDir, 'dist');
   mkdirSync(vscodeDistDir, { recursive: true });
+  if (existsSync(profilesSrcDir)) {
+    const vscodeProfilesDest = resolve(vscodeDistDir, 'assets/profiles');
+    mkdirSync(vscodeProfilesDest, { recursive: true });
+    cpSync(profilesSrcDir, vscodeProfilesDest, { recursive: true });
+  }
   await build({
     entryPoints: [resolve(vscodeDir, 'src/extension.ts')],
     outfile: resolve(vscodeDistDir, 'extension.js'),
@@ -253,11 +260,15 @@ export async function packageAll(options = {}) {
   };
   const vsixName = `aim-grammar-vscode-v${version}.vsix`;
   const vsixPath = resolve(releaseDir, vsixName);
+  const vsixProfileEntries = existsSync(profilesSrcDir)
+    ? collectDirectoryEntries(profilesSrcDir, 'extension/assets/profiles')
+    : [];
   const vsixEntries = [
     { name: '[Content_Types].xml', data: buildContentTypesXml() },
     { name: 'extension.vsixmanifest', data: buildVsixManifest(vscodePkg) },
     { name: 'extension/package.json', data: `${JSON.stringify(packagedVsCodePkg, null, 2)}\n` },
     { name: 'extension/dist/extension.js', data: readFileSync(resolve(vscodeDistDir, 'extension.js')) },
+    ...vsixProfileEntries,
     { name: 'extension/README.md', data: readFileSync(resolve(vscodeDir, 'README.md')) },
     { name: 'extension/LICENSE', data: readFileSync(licensePath) },
     ...(existsSync(noticePath) ? [{ name: 'extension/NOTICE', data: readFileSync(noticePath) }] : []),
@@ -266,19 +277,27 @@ export async function packageAll(options = {}) {
   writeFileSync(vsixPath, buildZipBuffer(vsixEntries));
 
   // 5. Bundle & package Obsidian production bundle (main.js + manifest.json + styles.css + .zip)
+  const obsidianRawProfiles = {};
+  if (existsSync(profilesSrcDir)) {
+    for (const file of readdirSync(profilesSrcDir).sort()) {
+      if (!file.endsWith('.json')) continue;
+      const layerId = file.slice(0, -'.json'.length);
+      obsidianRawProfiles[layerId] = readFileSync(resolve(profilesSrcDir, file), 'utf8');
+    }
+  }
   const obsidianDir = resolve(rootDir, 'apps/obsidian');
   const obsidianDistDir = resolve(obsidianDir, 'dist');
   mkdirSync(obsidianDistDir, { recursive: true });
   const stubNodeBuiltinsPlugin = {
     name: 'stub-node-builtins',
     setup(b) {
-      b.onResolve({ filter: /^(fs|path|url|os)$/ }, (args) => ({
+      b.onResolve({ filter: /^(node:)?(fs|path|url|os)$/ }, (args) => ({
         path: args.path,
         namespace: 'stub-node',
       }));
       b.onLoad({ filter: /.*/, namespace: 'stub-node' }, () => ({
         contents:
-          'export default {}; export function readFile() { throw new Error("Node fs unavailable in browser"); } export const existsSync = () => false;',
+          'export default {}; export function readFile() { throw new Error("Node fs unavailable in browser"); } export function readFileSync() { throw new Error("Node fs unavailable in browser"); } export const existsSync = () => false; export const resolve = (...p) => p.join("/"); export const dirname = (p) => p;',
         loader: 'js',
       }));
     },
@@ -292,6 +311,9 @@ export async function packageAll(options = {}) {
     platform: 'browser',
     target: 'es2022',
     external: ['obsidian', '@codemirror/state', '@codemirror/view'],
+    define: {
+      __OBSIDIAN_BUILTIN_PROFILE_JSONS__: JSON.stringify(obsidianRawProfiles),
+    },
     plugins: [stubNodeBuiltinsPlugin],
     logLevel: 'silent',
   });

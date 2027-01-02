@@ -4,13 +4,19 @@ import {
   computeBulkFix,
   computeReadabilityStats,
   isLoopbackUrl,
+  parseEnglishProfileLayerJson,
   resolveOverlappingIssues,
+  resolveRequiredProfileLayerIds,
   runAiSlopRules,
   runContextGrammarRules,
   runStyleCartridges,
   type AimStyleCartridge,
   type BulkFixResult,
   type BulkFixScope,
+  type EnglishDialect,
+  type EnglishEra,
+  type EnglishGenre,
+  type EnglishProfileLayer,
   type GrammarIssue,
   type ReadabilityStats,
   type RewritePreset,
@@ -39,6 +45,54 @@ let sharedLinterPromise: Promise<AimLinter> | null = null;
 let prewarmPromise: Promise<number> | null = null;
 let desktopLinterReady = false;
 let desktopLinterWarmupMs: number | null = null;
+let desktopActiveDialect: EnglishDialect = 'American';
+const desktopProfileLayerCache = new Map<string, EnglishProfileLayer | null>();
+
+export interface DesktopProfileSelection {
+  dialect?: EnglishDialect;
+  era?: EnglishEra;
+  genres?: readonly EnglishGenre[];
+  profileLayers?: readonly EnglishProfileLayer[];
+}
+
+/**
+ * Lazily fetches `./assets/profiles/<layerId>.json` from Tauri's bundled `frontendDist` (`Guardrail 5`).
+ * Performs ZERO `fetch()` calls when on the default `Modern US` profile (`0 KB` cold-boot overhead).
+ */
+export async function loadDesktopProfileLayers(
+  profile: DesktopProfileSelection = {},
+  knownRuleIds?: ReadonlySet<string>,
+): Promise<EnglishProfileLayer[]> {
+  if (profile.profileLayers) return [...profile.profileLayers];
+  const requiredIds = resolveRequiredProfileLayerIds({
+    dialect: profile.dialect ?? 'American',
+    era: profile.era ?? 'modern',
+    genres: profile.genres ?? [],
+  });
+  if (requiredIds.length === 0) return [];
+
+  const loaded = await Promise.all(
+    requiredIds.map(async (id) => {
+      if (desktopProfileLayerCache.has(id)) {
+        return desktopProfileLayerCache.get(id) ?? null;
+      }
+      try {
+        const res = await fetch(`./assets/profiles/${id}.json`);
+        if (!res.ok) {
+          desktopProfileLayerCache.set(id, null);
+          return null;
+        }
+        const parsed = parseEnglishProfileLayerJson(await res.text(), { knownRuleIds });
+        desktopProfileLayerCache.set(id, parsed);
+        return parsed;
+      } catch {
+        desktopProfileLayerCache.set(id, null);
+        return null;
+      }
+    }),
+  );
+  return loaded.filter((l): l is EnglishProfileLayer => l !== null);
+}
 
 async function getDesktopLinter(): Promise<AimLinter> {
   if (!sharedLinterPromise) {
@@ -121,6 +175,7 @@ export function analyzeDesktopDraft(
 export async function analyzeDesktopDraftAsync(
   text: string,
   styleCartridges: readonly AimStyleCartridge[] = [],
+  profile: DesktopProfileSelection = {},
 ): Promise<DesktopHudAnalysis> {
   const t0 = performance.now();
   if (!text.trim()) {
@@ -133,9 +188,16 @@ export async function analyzeDesktopDraftAsync(
   }
   try {
     const linter = await getDesktopLinter();
+    const targetDialect = profile.dialect ?? 'American';
+    if (targetDialect !== desktopActiveDialect) {
+      await linter.setDialect(targetDialect);
+      desktopActiveDialect = targetDialect;
+    }
+    const profileLayers = await loadDesktopProfileLayers(profile, linter.getKnownRuleIds());
     const issues = await linter.lint(text, {
       antiAiSlop: true,
       styleCartridges: styleCartridges.length > 0 ? [...styleCartridges] : undefined,
+      profileLayers,
     });
     return {
       issues,

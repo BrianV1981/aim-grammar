@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "layerId": "dialect_en_ca",
+  "layerVersion": "1.0.0",
+  "axis": "dialect",
+  "bcp47": "en-CA",
+  "era": null,
+  "genre": null,
+  "title": "Canadian English (en-CA) Regional Tolerance Layer",
+  "protectWords": [
+    "allophones",
+    "anglophones",
+    "cegep",
+    "cegeps",
+    "depanneur",
+    "depanneurs",
+    "distill",
+    "distilled",
+    "distilling",
+    "distills",
+    "francophones",
+    "fulfilled",
+    "fulfilling",
+    "inukshuk",
+    "inukshuks",
+    "inuksuk",
+    "inuksuks",
+    "parkade",
+    "parkades",
+    "ridings",
+    "skeptic",
+    "skeptical",
+    "skepticism",
+    "skeptics",
+    "toonie",
+    "toonies",
+    "tuque",
+    "tuques",
+    "unfulfilled"
+  ],
+  "demoteEdits": [],
+  "suppressRules": [],
+  "provenance": {
+    "sources": [
+      {
+        "name": "Standard Ebooks Proofread Corpus (en-CA / Canadian Oxford subset, derived lexicon gaps only)",
+        "snapshot": "2027-01",
+        "license": "CC0-1.0"
+      },
+      {
+        "name": "Harper English Dialect Lexicon Differential Audit",
+        "snapshot": "1.4.0",
+        "license": "Apache-2.0"
+      }
+    ],
+    "build": {
+      "repo": "BrianV1981/aim-grammar-lab",
+      "script": "book-ingest/scripts/build-artifacts.mjs",
+      "labCommit": "44729bc",
+      "engineCommit": "4115701",
+      "thresholds": {
+        "minDistinctSources": 3,
+        "maxModernTypoCollision": 0
+      },
+      "candidateCount": 36,
+      "acceptedCount": 29,
+      "reviewedAt": "2027-01-02"
+    }
+  }
+}

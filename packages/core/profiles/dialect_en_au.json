@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "layerId": "dialect_en_au",
+  "layerVersion": "1.0.0",
+  "axis": "dialect",
+  "bcp47": "en-AU",
+  "era": null,
+  "genre": null,
+  "title": "Australian English (en-AU) Regional Tolerance Layer",
+  "protectWords": [
+    "arvo",
+    "arvos",
+    "banksia",
+    "banksias",
+    "billabong",
+    "billabongs",
+    "bottlebrush",
+    "bottleshop",
+    "bottleshops",
+    "brekkie",
+    "bushwalk",
+    "bushwalked",
+    "bushwalker",
+    "bushwalkers",
+    "bushwalking",
+    "bushwalks",
+    "corroboree",
+    "corroborees",
+    "dinkum",
+    "eucalypt",
+    "eucalypts",
+    "fairdinkum",
+    "fulfilled",
+    "fulfilling",
+    "jackaroo",
+    "jackaroos",
+    "jillaroo",
+    "jillaroos",
+    "kookaburra",
+    "kookaburras",
+    "lamington",
+    "lamingtons",
+    "larrikin",
+    "larrikins",
+    "milkbar",
+    "milkbars",
+    "naturestrip",
+    "naturestrips",
+    "smoko",
+    "tradie",
+    "tradies",
+    "unfulfilled",
+    "verandah",
+    "verandahs",
+    "waratah",
+    "waratahs",
+    "yakka"
+  ],
+  "demoteEdits": [],
+  "suppressRules": [],
+  "provenance": {
+    "sources": [
+      {
+        "name": "Standard Ebooks Proofread Corpus (en-AU / Macquarie subset, derived lexicon gaps only)",
+        "snapshot": "2027-01",
+        "license": "CC0-1.0"
+      },
+      {
+        "name": "Harper English Dialect Lexicon Differential Audit",
+        "snapshot": "1.4.0",
+        "license": "Apache-2.0"
+      }
+    ],
+    "build": {
+      "repo": "BrianV1981/aim-grammar-lab",
+      "script": "book-ingest/scripts/build-artifacts.mjs",
+      "labCommit": "44729bc",
+      "engineCommit": "4115701",
+      "thresholds": {
+        "minDistinctSources": 3,
+        "maxModernTypoCollision": 0
+      },
+      "candidateCount": 54,
+      "acceptedCount": 47,
+      "reviewedAt": "2027-01-02"
+    }
+  }
+}

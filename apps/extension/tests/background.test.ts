@@ -1503,6 +1503,66 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       )) as { result: { fixedText: string } };
 
       expect(smartRes.result.fixedText).toBe('We should preserve the connexion in this chapter.');
+
+      // 3. Phase I.2 (#129): Switching dialect to Canadian lazily loads shipped dialect_en_ca.json,
+      //    protects Canadian vocabulary ("ridings", "parkade"), demotes US "color" out of Fix Safe /
+      //    SMART_FIX_CONTEXT, and still fixes genuine typos ("shoudl" -> "should").
+      const realCaLayer = readFileSync(
+        resolve(process.cwd(), '../../packages/core/profiles/dialect_en_ca.json'),
+        'utf8',
+      );
+      fetchSpy.mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.endsWith('assets/profiles/dialect_en_ca.json')) {
+          return new Response(realCaLayer, { status: 200 });
+        }
+        return new Response('Not found', { status: 404 });
+      });
+
+      await handleExtensionRequest(
+        {
+          type: 'UPDATE_SETTINGS',
+          settings: {
+            dialect: 'Canadian',
+            siteProfiles: {},
+            ai: { ...DEFAULT_SETTINGS.ai, provider: 'none' },
+          },
+        },
+        DASHBOARD_SENDER,
+      );
+
+      const caText =
+        'Voters in federal ridings parked in the parkade to admire the color while we shoudl fix teh sign.';
+      const caLintRes = (await handleExtensionRequest(
+        {
+          type: 'LINT_TEXT',
+          text: caText,
+          hostname: 'news.example.ca',
+        },
+        PAGE_SENDER,
+      )) as { issues: GrammarIssue[] };
+
+      expect(
+        caLintRes.issues.filter((i) =>
+          ['ridings', 'parkade'].includes(i.problemText.toLowerCase()),
+        ),
+      ).toHaveLength(0);
+      const colorIssue = caLintRes.issues.find((i) => i.problemText.toLowerCase() === 'color');
+      expect(colorIssue?.safeForBulkFix).toBe(false);
+      expect(colorIssue?.safeForSpellingFix).toBe(false);
+      expect(colorIssue?.severity).toBe('suggestion');
+
+      const caSmartRes = (await handleExtensionRequest(
+        {
+          type: 'SMART_FIX_CONTEXT',
+          text: caText,
+          hostname: 'news.example.ca',
+        },
+        PAGE_SENDER,
+      )) as { result: { fixedText: string } };
+      expect(caSmartRes.result.fixedText).toBe(
+        'Voters in federal ridings parked in the parkade to admire the color while we should fix the sign.',
+      );
     } finally {
       fetchSpy.mockRestore();
     }

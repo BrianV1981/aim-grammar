@@ -72,6 +72,9 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(chromeEntries).toContain('content.js');
     expect(chromeEntries).toContain('offscreen.js');
     expect(chromeEntries).toContain('assets/harper.wasm');
+    expect(chromeEntries).toContain('assets/profiles/dialect_en_gb.json');
+    expect(chromeEntries).toContain('assets/profiles/dialect_en_ca.json');
+    expect(chromeEntries).toContain('assets/profiles/dialect_en_au.json');
 
     const chromeBuiltManifest = JSON.parse(
       readFileSync(resolve(repoRoot, 'apps/extension/dist/manifest.json'), 'utf8'),
@@ -87,13 +90,19 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(firefoxEntries).toContain('dashboard.html');
     expect(firefoxEntries).toContain('background.js');
     expect(firefoxEntries).toContain('assets/harper.wasm');
+    expect(firefoxEntries).toContain('assets/profiles/dialect_en_gb.json');
+    expect(firefoxEntries).toContain('assets/profiles/dialect_en_ca.json');
+    expect(firefoxEntries).toContain('assets/profiles/dialect_en_au.json');
 
-    // VS Code .vsix OPC structure
+    // VS Code .vsix OPC structure (incl. lazy extension/assets/profiles/*.json)
     const vsixEntries = listZipEntries(artifacts.vscodeVsix);
     expect(vsixEntries).toContain('[Content_Types].xml');
     expect(vsixEntries).toContain('extension.vsixmanifest');
     expect(vsixEntries).toContain('extension/package.json');
     expect(vsixEntries).toContain('extension/dist/extension.js');
+    expect(vsixEntries).toContain('extension/assets/profiles/dialect_en_gb.json');
+    expect(vsixEntries).toContain('extension/assets/profiles/dialect_en_ca.json');
+    expect(vsixEntries).toContain('extension/assets/profiles/dialect_en_au.json');
     expect(vsixEntries).toContain('extension/LICENSE');
     expect(vsixEntries).toContain('extension/NOTICE');
     expect(vsixEntries).toContain('extension/icon.png');
@@ -136,6 +145,23 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(fixed.fixedText).toContain('should have');
     expect(fixed.fixedText).toContain('[[WikiLink]]');
     await engine.dispose();
+
+    // Verify Obsidian bundle lazily applies non-US dialect layer + US-variant Tutor demotion (#129)
+    const caObsEngine = new obsidianBundle.AimGrammarObsidianEngine({
+      dialect: 'Canadian',
+      antiAiSlop: false,
+      enabledLexiconPacks: [],
+      personalDictionary: [],
+    });
+    await caObsEngine.init();
+    const caFixed = await caObsEngine.bulkFixNote(
+      'Voters across ridings parked in the parkade to check the color while we shoudl fix teh note.',
+      'safe',
+    );
+    expect(caFixed.fixedText).toBe(
+      'Voters across ridings parked in the parkade to check the color while we should fix the note.',
+    );
+    await caObsEngine.dispose();
 
     const vscodeBundle = req(resolve(repoRoot, 'apps/vscode/dist/extension.js')) as {
       activate: unknown;
@@ -213,6 +239,9 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(sourceEntries).toContain('NOTICE');
     expect(sourceEntries).toContain('BUILD_INSTRUCTIONS.txt');
     expect(sourceEntries).toContain('packages/core/src/linter.ts');
+    expect(sourceEntries).toContain('packages/core/profiles/dialect_en_gb.json');
+    expect(sourceEntries).toContain('packages/core/profiles/dialect_en_ca.json');
+    expect(sourceEntries).toContain('packages/core/profiles/dialect_en_au.json');
     expect(sourceEntries).toContain('apps/extension/public/manifest.json');
     expect(sourceEntries.some((e) => e.includes('node_modules/'))).toBe(false);
     expect(sourceEntries.some((e) => e.startsWith('apps/extension/dist/'))).toBe(false);
@@ -302,6 +331,8 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     const noticeText = readFileSync(resolve(repoRoot, 'NOTICE'), 'utf8');
     expect(noticeText).toContain('AIM Grammar (aim-grammar)');
     expect(noticeText).toContain('A.I.M. Ecosystem');
+    expect(noticeText).toContain('Standard Ebooks');
+    expect(noticeText).toContain('CC0 1.0');
     expect(noticeText).toContain('Section 6');
 
     const pkgManifests = [

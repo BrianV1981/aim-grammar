@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -233,6 +233,29 @@ describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs 
       const content = readFileSync(resolve(repoRoot, rel), 'utf8').toLowerCase();
       for (const token of forbidden) {
         expect(content, `Forbidden private-vertical token found in ${rel}`).not.toContain(token);
+      }
+    }
+
+    // Guardrail 3.3 (#127/#129): scan every shipped packages/core/profiles/*.json file for zero
+    // private-vertical tokens, zero workstation paths, and zero raw book sentences.
+    const profilesDir = resolve(repoRoot, 'packages/core/profiles');
+    if (existsSync(profilesDir)) {
+      const profileFiles = readdirSync(profilesDir).filter((f) => f.endsWith('.json'));
+      expect(profileFiles.length).toBeGreaterThanOrEqual(3);
+      const workstationLeakRe = /(?:\/home\/|\/mnt\/c\/users\/|c:\\users\\|~\/)/i;
+      for (const file of profileFiles) {
+        const raw = readFileSync(resolve(profilesDir, file), 'utf8');
+        const lower = raw.toLowerCase();
+        for (const token of forbidden) {
+          expect(lower, `Forbidden private-vertical token in profiles/${file}`).not.toContain(token);
+        }
+        expect(workstationLeakRe.test(raw), `Workstation path leak in profiles/${file}`).toBe(
+          false,
+        );
+        const parsed = JSON.parse(raw) as { protectWords?: string[] };
+        for (const w of parsed.protectWords ?? []) {
+          expect(w.includes(' '), `Multi-word excerpt in profiles/${file}: "${w}"`).toBe(false);
+        }
       }
     }
 

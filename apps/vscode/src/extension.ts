@@ -5,10 +5,15 @@ import {
   REPO_STYLE_CARTRIDGE_FILENAMES,
   computeBulkFix,
   mergeStyleCartridges,
+  parseEnglishProfileLayerJson,
   parseStyleCartridgeJson,
+  resolveRequiredProfileLayerIds,
   type AimStyleCartridge,
   type BulkFixScope,
   type EnglishDialect,
+  type EnglishEra,
+  type EnglishGenre,
+  type EnglishProfileLayer,
   type GrammarIssue,
   type LexiconPackId,
 } from '@aim-grammar/core';
@@ -75,6 +80,55 @@ export interface VsTextDocument {
 }
 
 const SUPPORTED_LANGUAGES = new Set(['markdown', 'plaintext', 'git-commit']);
+const vsCodeProfileLayerCache = new Map<string, EnglishProfileLayer | null>();
+
+/**
+ * Lazily loads built-in tolerance-only English Profile layers for VS Code (`Guardrail 5`).
+ * Performs ZERO filesystem reads or `JSON.parse` calls on default `Modern US`.
+ */
+export function loadVsCodeProfileLayers(
+  profile: { dialect: EnglishDialect; era?: EnglishEra; genres?: readonly EnglishGenre[] },
+  knownRuleIds?: ReadonlySet<string>,
+): EnglishProfileLayer[] {
+  const requiredIds = resolveRequiredProfileLayerIds({
+    dialect: profile.dialect,
+    era: profile.era ?? 'modern',
+    genres: profile.genres ?? [],
+  });
+  if (requiredIds.length === 0) return [];
+
+  const layers: EnglishProfileLayer[] = [];
+  for (const id of requiredIds) {
+    if (vsCodeProfileLayerCache.has(id)) {
+      const cached = vsCodeProfileLayerCache.get(id);
+      if (cached) layers.push(cached);
+      continue;
+    }
+    const baseDirs = typeof __dirname === 'string' ? [__dirname] : [];
+    const candidates = [
+      ...baseDirs.flatMap((d) => [
+        join(d, 'assets/profiles', `${id}.json`),
+        join(d, '../assets/profiles', `${id}.json`),
+        join(d, '../../../packages/core/profiles', `${id}.json`),
+      ]),
+      join(process.cwd(), 'packages/core/profiles', `${id}.json`),
+      join(process.cwd(), '../../packages/core/profiles', `${id}.json`),
+    ];
+    let parsed: EnglishProfileLayer | null = null;
+    for (const candidate of candidates) {
+      if (!existsSync(candidate)) continue;
+      try {
+        parsed = parseEnglishProfileLayerJson(readFileSync(candidate, 'utf8'), { knownRuleIds });
+        break;
+      } catch {
+        parsed = null;
+      }
+    }
+    vsCodeProfileLayerCache.set(id, parsed);
+    if (parsed) layers.push(parsed);
+  }
+  return layers;
+}
 
 /**
  * Zero-server team governance (#60): auto-discovers Git-committed `.aim-grammar.pack.json`
@@ -103,8 +157,8 @@ export function discoverRepoStyleCartridges(roots: readonly string[]): AimStyleC
 
 export async function createVsCodeGrammarController(vscode: VsCodeLike) {
   const cfg = vscode.workspace.getConfiguration('aimGrammar');
-  const dialect = cfg.get<EnglishDialect>('dialect', 'American');
-  const linter = new AimLinter({ binary, dialect });
+  let activeDialect = cfg.get<EnglishDialect>('dialect', 'American');
+  const linter = new AimLinter({ binary, dialect: activeDialect });
   await linter.setup();
 
   const diagnostics = vscode.languages.createDiagnosticCollection('aim-grammar');
@@ -133,6 +187,19 @@ export async function createVsCodeGrammarController(vscode: VsCodeLike) {
   async function lintDocument(doc: VsTextDocument): Promise<GrammarIssue[]> {
     if (!SUPPORTED_LANGUAGES.has(doc.languageId)) return [];
     const liveCfg = vscode.workspace.getConfiguration('aimGrammar');
+    const liveDialect = liveCfg.get<EnglishDialect>('dialect', activeDialect);
+    if (liveDialect !== activeDialect) {
+      await linter.setDialect(liveDialect);
+      activeDialect = liveDialect;
+    }
+    const profileLayers = loadVsCodeProfileLayers(
+      {
+        dialect: activeDialect,
+        era: liveCfg.get<EnglishEra>('englishEra', 'modern'),
+        genres: liveCfg.get<EnglishGenre[]>('englishGenres', []),
+      },
+      linter.getKnownRuleIds(),
+    );
     const styleCartridges = resolveWorkspaceCartridges(doc);
     const issues = await linter.lint(doc.getText(), {
       language: doc.languageId === 'markdown' ? 'markdown' : 'plaintext',
@@ -144,6 +211,7 @@ export async function createVsCodeGrammarController(vscode: VsCodeLike) {
       ]),
       personalDictionary: liveCfg.get<string[]>('personalDictionary', []),
       styleCartridges,
+      profileLayers,
     });
 
     issueCache.set(doc.uri.toString(), issues);

@@ -13,6 +13,14 @@ Third-Party Notices:
      https://huggingface.co/datasets/allenai/c4)
   2. Grammarly Research CoEdIT (train/dev target splits), Apache License 2.0
      (https://huggingface.co/datasets/grammarly/coedit)
+- Declarative tolerance-only English Profile layer JSON files in
+  packages/core/profiles/*.json (containing derived single-word/rule metadata
+  only, zero raw book excerpts) incorporate public-domain/CC0 corpus validation
+  from:
+  1. Standard Ebooks (https://standardebooks.org), CC0 1.0 Universal Public
+     Domain Dedication (https://creativecommons.org/publicdomain/zero/1.0/)
+  2. Harper Grammar Engine Lexicon (https://github.com/Automattic/harper),
+     Apache License 2.0
 
 Trademarks: "A.I.M.", "AIM Grammar", "A.I.M. Ecosystem", and associated brand
 icons/artwork are not licensed under the Apache License, Version 2.0 (see

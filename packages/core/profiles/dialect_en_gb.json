@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "layerId": "dialect_en_gb",
+  "layerVersion": "1.0.0",
+  "axis": "dialect",
+  "bcp47": "en-GB",
+  "era": null,
+  "genre": null,
+  "title": "British English (en-GB) Regional Tolerance Layer",
+  "protectWords": [
+    "backbencher",
+    "backbenchers",
+    "brexiteer",
+    "brexiteers",
+    "centreback",
+    "centrebacks",
+    "frontbencher",
+    "frontbenchers",
+    "fulfilled",
+    "fulfilling",
+    "kerbside",
+    "matchday",
+    "matchdays",
+    "metring",
+    "numberplate",
+    "numberplates",
+    "offlicence",
+    "offlicences",
+    "routeing",
+    "sliproad",
+    "sliproads",
+    "theatregoer",
+    "theatregoers",
+    "unfulfilled",
+    "verandah",
+    "verandahs",
+    "yoghurts"
+  ],
+  "demoteEdits": [],
+  "suppressRules": [],
+  "provenance": {
+    "sources": [
+      {
+        "name": "Standard Ebooks Proofread Corpus (en-GB subset, derived lexicon gaps only)",
+        "snapshot": "2027-01",
+        "license": "CC0-1.0"
+      },
+      {
+        "name": "Harper English Dialect Lexicon Differential Audit",
+        "snapshot": "1.4.0",
+        "license": "Apache-2.0"
+      }
+    ],
+    "build": {
+      "repo": "BrianV1981/aim-grammar-lab",
+      "script": "book-ingest/scripts/build-artifacts.mjs",
+      "labCommit": "44729bc",
+      "engineCommit": "4115701",
+      "thresholds": {
+        "minDistinctSources": 3,
+        "maxModernTypoCollision": 0
+      },
+      "candidateCount": 42,
+      "acceptedCount": 27,
+      "reviewedAt": "2027-01-02"
+    }
+  }
+}
