@@ -102,7 +102,7 @@ Separate from `schemas/aim-pack.schema.json` (`additionalProperties: false`, zer
     "build": {
       "repo": "BrianV1981/aim-grammar-lab",
       "script": "profiles/scripts/build-era-layer.mjs",
-      "labCommit": "44729bc",
+      "labCommit": "2e5b20f",
       "engineCommit": "4115701",
       "thresholds": { "minBooks": 25, "minEraRatio": 5.0, "maxModernTypoCollision": 0 },
       "candidateCount": 412,

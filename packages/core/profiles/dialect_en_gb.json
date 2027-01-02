@@ -54,7 +54,7 @@
     "build": {
       "repo": "BrianV1981/aim-grammar-lab",
       "script": "book-ingest/scripts/build-artifacts.mjs",
-      "labCommit": "44729bc",
+      "labCommit": "2e5b20f",
       "engineCommit": "4115701",
       "thresholds": {
         "minDistinctSources": 3,

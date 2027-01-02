@@ -1,4 +1,5 @@
 import {
+  CORE_TWO_CHAR_ENGLISH_WORDS,
   STANDARD_CONTRACTIONS,
   extractContextWindow,
   getHighFrequencyLexiconWords,
@@ -295,7 +296,7 @@ export function matchLeadingCapitalization(source: string, replacement: string):
 // Lazy length-indexed high-frequency English lexicon (~3,650 top unigrams + contractions)
 // for O(1)-bucket candidate augmentation (recovers dropped-vowel / 1-edit words like "trned" -> "turned").
 const TWO_CHAR_TIER1_LEXICON = [
-  'it', 'in', 'is', 'to', 'of', 'on', 'or', 'at', 'as', 'an',
+  'am', 'it', 'in', 'is', 'to', 'of', 'on', 'or', 'at', 'as', 'an',
   'be', 'by', 'do', 'go', 'he', 'if', 'me', 'my', 'no', 'so', 'up', 'us', 'we',
 ];
 
@@ -684,8 +685,6 @@ export function solveSpellingIssuesIteratively(
       const best = scored[0];
       const second = scored[1];
       const scoreGap = second ? second.score - best.score : 2.0;
-      const isAnchor =
-        best.score <= 0.95 && (scored.length === 1 || scoreGap >= 0.3 || best.contextDelta <= -0.45);
 
       // Architectural Fix Safe Do-No-Harm confidence gate (#111):
       // Keep uncertain or distant guesses underlined for manual hover review instead of
@@ -706,6 +705,16 @@ export function solveSpellingIssuesIteratively(
             Object.hasOwn(personalBoosts, probLower) &&
             Object.hasOwn(personalBoosts[probLower], repLower),
         );
+      // Guard #140: Never lock or bulk-autofix onto non-core 2-letter dictionary tokens ("ti", "mi", "fi", "xi")
+      const isNonCoreTwoCharTarget =
+        !isCurated &&
+        !repLower.includes(' ') &&
+        repLower.length === 2 &&
+        !CORE_TWO_CHAR_ENGLISH_WORDS.has(repLower);
+      const isAnchor =
+        !isNonCoreTwoCharTarget &&
+        best.score <= 0.95 &&
+        (scored.length === 1 || scoreGap >= 0.3 || best.contextDelta <= -0.45);
       const isPureTransposition =
         probLower.length === repLower.length &&
         !repLower.includes(' ') &&
@@ -746,6 +755,7 @@ export function solveSpellingIssuesIteratively(
         best.contextDelta >= 0;
 
       const safeForBulk =
+        !isNonCoreTwoCharTarget &&
         !isWeakCoinFlip &&
         !isDistantGuess &&
         !isRiskyShortUnknown &&

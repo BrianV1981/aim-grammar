@@ -226,4 +226,48 @@ describe('v1.9.8 Architectural Precision Overhaul (#111, #112, #113, #114)', () 
     expect(doTeIssues.filter((i) => i.ruleId === 'AccidentalWordSplit')).toHaveLength(0);
     expect(computeBulkFix(doTe, doTeIssues, 'safe').fixedText).toBe('Please do the next step.');
   });
+
+  it('#140: safelists lowercase "tui"/"tuis" (and peer UI/CLI acronyms) from SpellCheck ("ti"/"to"/"this") while preserving canonical uppercase acronym normalization and blocking non-core 2-letter SpellCheck auto-rewrites', async () => {
+    const acronymCases: Array<[string, string]> = [
+      ['tui', 'TUI'],
+      ['I built a tui for the terminal app.', 'I built a TUI for the terminal app.'],
+      [
+        'We tested several tuis and guis alongside our clis and sdks.',
+        'We tested several TUIs and GUIs alongside our CLIs and SDKs.',
+      ],
+      ['The TUI and GUI render smoothly.', 'The TUI and GUI render smoothly.'],
+    ];
+    for (const [sentence, expectedSafe] of acronymCases) {
+      const issues = await linter.lint(sentence, defaultOpts);
+      expect(
+        issues.filter((i) => i.category === 'spelling'),
+        `Unexpected spelling lint on: ${sentence}`,
+      ).toHaveLength(0);
+      expect(computeBulkFix(sentence, issues, 'spelling').fixedText).toBe(sentence);
+      expect(computeBulkFix(sentence, issues, 'safe').fixedText).toBe(expectedSafe);
+    }
+
+    // Non-core 2-letter Scrabble/solfege dictionary words ("ti", "mi", "fi") must never
+    // receive C4 web-abbreviation unigram boosts or auto-fix unknown words via Fix Safe / Fix Spelling.
+    for (const unknownToken of ['zui', 'tii', 'mii']) {
+      const draft = `Check ${unknownToken} now.`;
+      const issues = await linter.lint(draft, defaultOpts);
+      const spellIssue = issues.find((i) => i.problemText === unknownToken);
+      if (spellIssue && spellIssue.suggestions[0]?.replacementText.length === 2) {
+        const topTwoChar = spellIssue.suggestions[0].replacementText.toLowerCase();
+        if (!['to', 'it', 'in', 'is', 'on', 'or', 'at', 'as', 'an', 'am', 'be', 'by', 'do', 'go', 'he', 'hi', 'if', 'me', 'my', 'no', 'of', 'oh', 'ok', 'so', 'up', 'us', 'we'].includes(topTwoChar)) {
+          expect(spellIssue.safeForBulkFix).toBe(false);
+          expect(spellIssue.safeForSpellingFix).toBe(false);
+          expect(spellIssue.severity).toBe('suggestion');
+        }
+      }
+      expect(computeBulkFix(draft, issues, 'safe').fixedText).not.toContain(' ti ');
+      expect(computeBulkFix(draft, issues, 'spelling').fixedText).not.toContain(' ti ');
+    }
+
+    // Genuine typos targeting core 2-letter English words ("am", "it", "to") continue to auto-fix cleanly.
+    const amTypo = 'I amm ready to ship.';
+    const amIssues = await linter.lint(amTypo, defaultOpts);
+    expect(computeBulkFix(amTypo, amIssues, 'safe').fixedText).toBe('I am ready to ship.');
+  });
 });

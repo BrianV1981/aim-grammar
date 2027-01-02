@@ -14208,7 +14208,7 @@
     "build": {
       "repo": "BrianV1981/aim-grammar-lab",
       "script": "book-ingest/scripts/build-reading-companion.py",
-      "labCommit": "74601fa",
+      "labCommit": "a221cc4",
       "engineCommit": "cb7b8ec",
       "thresholds": {
         "minHistoricalBooks": 8,

@@ -45,13 +45,18 @@ export const STANDARD_CONTRACTIONS: ReadonlySet<string> = new Set([
   "there's", "there'll", "here's", "let's", "y'all", "o'clock",
 ]);
 
+export const CORE_TWO_CHAR_ENGLISH_WORDS: ReadonlySet<string> = new Set([
+  'am', 'an', 'as', 'at', 'be', 'by', 'do', 'go', 'he', 'hi', 'if', 'in', 'is',
+  'it', 'me', 'my', 'no', 'of', 'oh', 'ok', 'on', 'or', 'so', 'to', 'up', 'us', 'we',
+]);
+
 // Tier 1: ~140 highest-frequency English function & everyday core words (Zipf >= 6.0)
 const TIER1_WORDS =
   'the be to of and a in that have i it for not on with he as you do at this but his by from ' +
   'they we say her she or an will my one all would there their what so up out if about who get ' +
   'which go me when make can like time no just him know take people into year your good some ' +
   'could them see other than then now look only come its over think also back after use two how ' +
-  'our work first well way even new want because any these give day most us are is was were been ' +
+  'our work first well way even new want because any these give day most us am are is was were been ' +
   'being has had did does doing done should may might must here where why before still right very ' +
   'much more many such own same too down off again';
 
@@ -289,7 +294,11 @@ export function getUnigramBonus(word: string): number {
   const curatedBonus =
     curatedTier === 1 ? -0.56 : curatedTier === 2 ? -0.44 : curatedTier === 3 ? -0.3 : 0;
 
-  const rank = getWordFrequencyRank(lower);
+  // Guard #140: C4 web unigrams contain hundreds of 2-letter abbreviations, US state codes,
+  // foreign prepositions, and solfege/Scrabble tokens ("ti", "mi", "la", "de", "si", "bi")
+  // inside top-15k ranks. Only grant 2-letter unigram rank bonuses to genuine core English words.
+  const isNonCoreTwoChar = lower.length === 2 && !CORE_TWO_CHAR_ENGLISH_WORDS.has(lower);
+  const rank = isNonCoreTwoChar ? -1 : getWordFrequencyRank(lower);
   let rankBonus = 0;
   if (rank >= 0) {
     if (rank <= 166) rankBonus = -0.56;

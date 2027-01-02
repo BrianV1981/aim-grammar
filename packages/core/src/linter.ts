@@ -18,6 +18,7 @@ import {
   runContextGrammarRules,
 } from './contextRules.js';
 import {
+  CORE_TWO_CHAR_ENGLISH_WORDS,
   IDIOMATIC_TWO_WORD_SPLITS,
   getOfflineBigramStrength,
   getWordFrequencyRank,
@@ -982,7 +983,8 @@ function isLikelyMidSentenceProperNoun(text: string, span: TextSpan, problemText
 }
 
 export const TECH_ACRONYM_SAFELIST = new Set([
-  'md', 'cli', 'ui', 'ux', 'api', 'apis', 'sdk', 'wasm', 'onnx', 'llm', 'llms',
+  'md', 'cli', 'clis', 'tui', 'tuis', 'gui', 'guis', 'ui', 'ux', 'api', 'apis', 'sdk', 'sdks',
+  'wasm', 'onnx', 'llm', 'llms',
   'gpu', 'gpus', 'cpu', 'cpus', 'ts', 'js', 'tsx', 'jsx', 'json', 'jsonc', 'yaml', 'yml',
   'toml', 'html', 'css', 'repo', 'repos', 'cron', 'wsl', 'wsl2', 'tmux', 'oauth',
   'mcp', 'mv3', 'gec', 'http', 'https', 'url', 'urls', 'npm', 'npx', 'pnpm', 'git', 'ssh',
@@ -2603,6 +2605,10 @@ export class AimLinter {
           (() => {
             const rLower = topRep.toLowerCase();
             if (pLowerAll === rLower) return false;
+            // Guard #140: Never auto-rewrite words into non-core 2-letter Scrabble/solfege tokens ("ti", "mi", "fi", "xi")
+            if (rLower.length === 2 && !CORE_TWO_CHAR_ENGLISH_WORDS.has(rLower)) {
+              return true;
+            }
             const targetRank = getWordFrequencyRank(rLower);
             const targetTier = getWordFrequencyTier(rLower);
             const isOutOfCoreTarget = targetTier === 0 && (targetRank < 0 || targetRank > 15000);

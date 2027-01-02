@@ -1,17 +1,17 @@
-# AIM Grammar (`v1.9.9`)
+# AIM Grammar (`v1.9.10`)
 
 > **Own your stack. Don't rent a seat. Keep sovereignty over your mind and the words it produces.**
 >
 > Free, **Apache-2.0 licensed**, **Zero-Daemon-by-default**, 100% local-first writing, grammar, macro, and language-learning suite. Runs completely on your own machine out of the box — **zero accounts, zero sign-in, zero paywalls, zero cloud keylogging (`0 B` verified external egress via Chrome DevTools Protocol)**.
 
-![AIM Grammar v1.9.9 Live Interactive Walkthrough](./docs/assets/aim-grammar-demo.gif)
+![AIM Grammar v1.9.10 Live Interactive Walkthrough](./docs/assets/aim-grammar-demo.gif)
 
 > **Try the Offline Interactive Mockup (`0 B` Network):** Open **[`docs/demo/index.html`](./docs/demo/index.html)** locally in any browser (zero CDN, zero trackers, 6 live themes, clickable scenarios) — or open **Settings → User Guide & Docs** (or the book icon in the toolbar popup) inside the extension for the built-in Interactive Quick-Try Sandbox.
 >
 > **Documentation:** [Complete User Guide](./docs/USER_GUIDE.md) · [Interactive Browser Mockup](./docs/demo/index.html) · [Empirical Benchmark Study](./benchmarks/STUDY_REPORT.md) · [Full Benchmark Article](./docs/BENCHMARK_ARTICLE.md) · [Store Listing & Privacy Policy](./docs/STORE_LISTING.md) · [Desktop HUD Guide](./apps/desktop/README.md) · [Plugin Schema (`aim-pack.schema.json`)](./schemas/aim-pack.schema.json) · [License (Apache-2.0)](./LICENSE) · [Notice](./NOTICE)
 
 ### Install in 3 Steps (Chrome / Brave / Edge / Arc — Zero Build Required)
-1. Download **`aim-grammar-chrome-v1.9.9.zip`** from [GitHub Releases](https://github.com/BrianV1981/aim-grammar/releases) and unzip it anywhere on your computer.
+1. Download **`aim-grammar-chrome-v1.9.10.zip`** from [GitHub Releases](https://github.com/BrianV1981/aim-grammar/releases) and unzip it anywhere on your computer.
 2. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`), toggle **Developer mode** ON (top right), and click **Load unpacked** → select the unzipped folder.
 3. Refresh open tabs (`Ctrl+R` / `Cmd+R`) and start typing — **Firefox `.xpi`**, **VS Code `.vsix`**, **Obsidian**, and **Desktop Hotkey HUD** (`.exe`/`.msi`, `.deb`, `.dmg`) installers are on the same [Releases](https://github.com/BrianV1981/aim-grammar/releases) page.
 
@@ -30,7 +30,7 @@ Most writing assistants treat every keystroke you type — private emails, draft
 
 ---
 
-## Promotional Showcase & Live Screenshots (`v1.9.9`)
+## Promotional Showcase & Live Screenshots (`v1.9.10`)
 
 Every screenshot below is captured live at `@2x` Retina resolution directly from the running MV3 browser extension, the standalone offline Interactive Mockup, and the native Desktop Hotkey HUD (`0 B` external egress).
 
@@ -263,7 +263,7 @@ flowchart LR
 
 AIM Grammar is built **on top of Harper's Apache-2.0 Rust/WASM engine** — we openly credit Automattic's Harper team for creating the fastest local-first rule core in open source. Below is an honest, empirically grounded comparison across the main open-source writing tools, including where each tool genuinely wins today:
 
-| Capability | **AIM Grammar (`v1.9.9`)** | **Harper (Vanilla)** | **LanguageTool** | **Scramble** |
+| Capability | **AIM Grammar (`v1.9.10`)** | **Harper (Vanilla)** | **LanguageTool** | **Scramble** |
 |---|---|---|---|---|
 | **License & Pricing** | **Apache-2.0**, `$0` forever, zero paywalls, zero accounts | **Apache-2.0**, `$0`, zero accounts | Core LGPL (self-hosted Docker); Cloud freemium (`$60–$240/yr` Premium) | **MIT**, `$0` (BYO LLM / API cost) |
 | **English Precision & Code Safety (Measured)** | **Best overall:** Harper WASM + 30K/50K LM + Multi-Pass Solver + Keyboard Physics (`it';s`, `nee dto`, `comp;laints`) + Code/CLI masking + Do-No-Harm Shields (`51.79` GLEU+ / `54.51` F₀.₅ Tier 0; `0/10` code corruptions; `0.1%` edge FPs) | Fast Rust rules (`49.49` GLEU+ / `48.45` F₀.₅; `9/10` code prompts corrupted; raw `I.→IF`, `ill-natured→ill-nature`, `an honour→a honour`) | Strong rules (`50.57` GLEU+ / `51.42` F₀.₅ Free API; `5/10` code prompts corrupted; `206 ms` RTT + cloud upsells) | No deterministic inline rules — LLM prompt wrapper only |
@@ -273,7 +273,7 @@ AIM Grammar is built **on top of Harper's Apache-2.0 Rust/WASM engine** — we o
 | **Custom Macros & Portable Packs** | **Declarative zero-JS `.aim-pack.json`** (rules + dictionary + `/slash` macros) + Git repo auto-load | Custom word list only | Server-side XML rules | Custom prompt templates |
 | **Non-English Languages** | 5 English dialects + lightweight opt-in offline `es`/`fr`/`de` packs (`11.4 KB` total) | English only (4 dialects) | **Clear winner:** 30+ languages with deep morphology | Depends on underlying LLM (slower, token-costly) |
 | **Editor & Office Coverage** | Chrome/Brave/Edge, Firefox, VS Code, Obsidian, **compiled 3-OS Desktop Hotkey HUD (`Alt+Shift+G`)** | **Wins terminal/LSP editors:** Neovim, Zed, Helix, Emacs, `harper-ls` CLI/LSP, Chrome/VS Code/Obsidian | **Wins native Office/Safari:** Word, LibreOffice, Google Docs native, Safari, Chrome/Firefox | Chrome extension only |
-| **Project Maturity** | Solo-dev (`v1.9.9`), rapid iteration, `4,362`-job automated QA gate | **Backed by Automattic**; mature Rust core (our Tier 0 foundation) | **20+ years** of community rules & deployments | Lightweight MIT Chrome extension |
+| **Project Maturity** | Solo-dev (`v1.9.10`), rapid iteration, `4,362`-job automated QA gate | **Backed by Automattic**; mature Rust core (our Tier 0 foundation) | **20+ years** of community rules & deployments | Lightweight MIT Chrome extension |
 
 **Which Open-Source Tool Fits Best?**
 - **Choose AIM Grammar** if you want the strongest **local-first English grammar, education, and writing suite** across browsers, VS Code, Obsidian, and desktop apps — with code/CLI safety, keyboard-physics typo recovery, American-vs-British dialect coaching, `/slash` macros, Exam-Safe receipts, and optional Zero-Daemon / local hybrid AI.
@@ -285,7 +285,7 @@ AIM Grammar is built **on top of Harper's Apache-2.0 Rust/WASM engine** — we o
 
 ## Comparison: Local-First Sovereign Stack vs. Cloud SaaS vs. Browser Spellcheck
 
-| Capability | **AIM Grammar (`v1.9.9`, Apache-2.0)** | **Typical Cloud Grammar SaaS (`$120–$360/yr`)** | **Built-In Browser Spellcheck** |
+| Capability | **AIM Grammar (`v1.9.10`, Apache-2.0)** | **Typical Cloud Grammar SaaS (`$120–$360/yr`)** | **Built-In Browser Spellcheck** |
 |---|---|---|---|
 | **Price & Paywalls** | **`$0` forever** (100% open-source, zero gated rules) | Freemium (`$10–$30/mo` for tone, rewrites, style packs) | Free |
 | **Account / Sign-In Required** | **Never** (zero accounts, works instantly) | Required for full features & sync | None |
@@ -301,7 +301,7 @@ AIM Grammar is built **on top of Harper's Apache-2.0 Rust/WASM engine** — we o
 
 ---
 
-## Everything Built So Far (`v0.1` → `v1.9.9`) — Deep Breakdown
+## Everything Built So Far (`v0.1` → `v1.9.10`) — Deep Breakdown
 
 ### 1. Tier 0 Instant Offline Engine & Keyboard-Physics Solver (`packages/core`, `0 B` WAN)
 - **Harper Rust → WebAssembly (`harper.js`):** Sub-5 ms offline grammar and spellcheck across **5 English dialects** (American, British, Canadian, Australian, Indian) with zero background daemon required.
@@ -314,7 +314,7 @@ AIM Grammar is built **on top of Harper's Apache-2.0 Rust/WASM engine** — we o
   - **2-Char Drop, Contraction-Stem & Mobile Thumb-Typo Boosts:** Recovers `nd → and`, `th → the`, `tej → the`, `trned → turned`, `dnt → don't`, `gonan → gonna`, `maked → made`, and Shift-hold caps (`THis → This`).
 - **Precision Do-No-Harm Shields (`#66`, `#81`–`#83`):**
   - **Mid-Sentence Proper-Noun Shield** + **Mobile Everyday Safelist** (`mins`, `pavers`, `u`, `ur`, `rn`, `idk`, `pls`, `wks`, `bday`, `tmrw`, `prolly`, `you guys`).
-  - **Syntax-Aware Masking:** Protects fenced code blocks, inline `` `code` ``, URLs, emails, CLI `--flags`, file paths, version strings (`v1.9.9`), `camelCase`/`snake_case`/`AcronymPascalCase` (`CSVEditor`), and hotkey chords (`Ctrl+Z`) — `0/10` code corruptions and `40/40` technical drafts preserved.
+  - **Syntax-Aware Masking:** Protects fenced code blocks, inline `` `code` ``, URLs, emails, CLI `--flags`, file paths, version strings (`v1.9.10`), `camelCase`/`snake_case`/`AcronymPascalCase` (`CSVEditor`), and hotkey chords (`Ctrl+Z`) — `0/10` code corruptions and `40/40` technical drafts preserved.
 - **29.4× Faster Incremental Paragraph-Level Linting (`#70`):** Blank-line paragraph chunking with a bounded 512-entry LRU cache and mutation-safe span rebasing drops 5,000-word document edits from `225.52 ms` to **`7.68 ms`** (`15/15` exact parity).
 
 ### 2. Smart-Shrink Floating HUD, Active Learning & Framework-Safe Editing (`apps/extension`)
@@ -458,15 +458,15 @@ Every published metric below is measured live and reproducible directly from thi
 
 ---
 
-## Workspaces (`v1.9.9`)
+## Workspaces (`v1.9.10`)
 
 | Workspace | Path | Status |
 |---|---|---|
-| **Core Engine** | `packages/core` | Production (`v1.9.9`, tolerance-only English Profiles + pooled `AimLinterDialectPool`, offline Historical Literature Reading & Learning Companion (`Webster 1913 PD` + `OEWN 2024 CC BY 4.0`), 30K/50K quantized offline LM, Wheel-of-Fortune multi-pass solver, `±1` Space-Shift & Contraction Semicolon healer, Proper-Noun, Dialect Tutor & Mobile SMS Shields, incremental paragraph linting, `.aim-pack.json` macro/dictionary plugin engine, deterministic Zero-PII typo scrubber, 147 unit tests) |
-| **Chromium & Firefox MV3 Extension** | `apps/extension` | Production (`v1.9.9`, Inside Bottom-Right Smart-Shrink HUD + 7 drag-to-dock snap zones, opt-in `CSS.highlights` zero-DOM-mutation Webpage Reading Companion + local Vocabulary Bank, Active Editor Lifecycle Watchdog + iframe composer support, Framework-Safe Draft.js/Lexical/Slate/ProseMirror bridge, Active Learning + `⚑ Report Issue` queue, Data Sovereignty Zero-PII contributor, `.aim-pack.json` macro/dictionary export, 101 unit tests + Playwright smoke, 5-engine matrix & 5-round Chaos Torture E2E) |
-| **VS Code Extension** | `apps/vscode` | Packagable `.vsix` (`v1.9.9`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
-| **Obsidian Plugin** | `apps/obsidian` | Packagable production bundle (`v1.9.9`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
-| **Tauri v2 Desktop Hotkey HUD** | `apps/desktop` | Compiled native tray app (`v1.9.9`, pre-warmed offline Harper WASM `17–39 ms`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
+| **Core Engine** | `packages/core` | Production (`v1.9.10`, tolerance-only English Profiles + pooled `AimLinterDialectPool`, offline Historical Literature Reading & Learning Companion (`Webster 1913 PD` + `OEWN 2024 CC BY 4.0`), 30K/50K quantized offline LM, Wheel-of-Fortune multi-pass solver, `±1` Space-Shift & Contraction Semicolon healer, Proper-Noun, Dialect Tutor & Mobile SMS Shields, incremental paragraph linting, `.aim-pack.json` macro/dictionary plugin engine, deterministic Zero-PII typo scrubber, 147 unit tests) |
+| **Chromium & Firefox MV3 Extension** | `apps/extension` | Production (`v1.9.10`, Inside Bottom-Right Smart-Shrink HUD + 7 drag-to-dock snap zones, opt-in `CSS.highlights` zero-DOM-mutation Webpage Reading Companion + local Vocabulary Bank, Active Editor Lifecycle Watchdog + iframe composer support, Framework-Safe Draft.js/Lexical/Slate/ProseMirror bridge, Active Learning + `⚑ Report Issue` queue, Data Sovereignty Zero-PII contributor, `.aim-pack.json` macro/dictionary export, 101 unit tests + Playwright smoke, 5-engine matrix & 5-round Chaos Torture E2E) |
+| **VS Code Extension** | `apps/vscode` | Packagable `.vsix` (`v1.9.10`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
+| **Obsidian Plugin** | `apps/obsidian` | Packagable production bundle (`v1.9.10`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
+| **Tauri v2 Desktop Hotkey HUD** | `apps/desktop` | Compiled native tray app (`v1.9.10`, pre-warmed offline Harper WASM `17–39 ms`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
 
 ---
 
@@ -477,7 +477,7 @@ Every published metric below is measured live and reproducible directly from thi
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 248 Vitest unit tests (147 core + 101 extension/desktop) + 6 Worker tests
+npm test                      # Runs all 249 Vitest unit tests (148 core + 101 extension/desktop) + 6 Worker tests
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core, Chromium MV3 extension (apps/extension/dist), & Desktop HUD bundle
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)
@@ -497,7 +497,7 @@ npm run benchmark:perf        # Reproduces Incremental Paragraph Linting (29.4x 
 - **Built-In User Guide & Mockup:** Open the toolbar popup and click the **book icon** (or **Settings → User Guide & Docs**), open [`docs/demo/index.html`](./docs/demo/index.html), or read [`docs/USER_GUIDE.md`](./docs/USER_GUIDE.md).
 
 ## Honest Limitations (Roadmap Transparency)
-- **Broad non-English grammar coverage:** AIM Grammar (`v1.9.9`) ships English (5 dialects) plus opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs covering accents, contractions, common typos, and core grammar rules with `0 B` network egress; mature cloud suites and LanguageTool (30+ languages) still offer deeper non-English morphology and wider language breadth.
+- **Broad non-English grammar coverage:** AIM Grammar (`v1.9.10`) ships English (5 dialects) plus opt-in lazy-loaded offline **Spanish (`es`), French (`fr`), and German (`de`)** packs covering accents, contractions, common typos, and core grammar rules with `0 B` network egress; mature cloud suites and LanguageTool (30+ languages) still offer deeper non-English morphology and wider language breadth.
 - **Mobile keyboards & native Office add-ins:** Dedicated mobile IME keyboards and deep native MS Word/Scrivener add-ins are not yet built; today AIM Grammar covers Chromium/Firefox browsers, VS Code, Obsidian, and system-wide desktop editing via the compiled Tauri v2 Desktop Hotkey HUD (`Alt+Shift+G`).
 
 <!-- AIM_COFFEE_START -->
