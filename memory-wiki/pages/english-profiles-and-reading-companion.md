@@ -85,13 +85,13 @@ To keep the public `aim-grammar` repository strictly **Apache-2.0** and free of 
   3. Switching `en-US` → non-US adds `0` `Fix Safe` rewrites on valid US spellings.
   4. Cumulative era monotonicity + modern typo fix rate non-regression + zero raw book text or workstation paths in shipped layer JSONs.
 
-### Proposed Phased Rollout (`Phase I` Roadmap)
-| Phase | Scope | Status |
-|---|---|---|
-| **I.0** | `aim-auditor` v2 spec review + Operator sign-off | Pending |
-| **I.1** | Layer schema, lazy loader/merger, TS post-pass + `filterIssuesByContext` + `buildOptionsFingerprint`, `UserSettings` + `siteProfiles` (`era`/`genres`) | Blocked on I.0 |
-| **I.2** | Symmetric non-US dialect support (`en-GB`/`en-CA`/`en-AU`/`en-IN`) + `UNIVERSAL_VARIANT_SAFELIST` reconciliation + dialect layers | Blocked on I.1 |
-| **I.3** | Cumulative era layers (`19th`, `18th`, `early_modern`) from `aim-grammar-lab` Phase 2 runs | Blocked on I.1 + Phase 2 corpus |
-| **I.4** | Genre extras (`verse`, `dialect_fiction`, `technical`), 5 presets, 4-host Settings UI (incl. `apps/desktop` parity), cartridge `profileLayers` | Blocked on I.1–I.3 |
-| **I.4b** | Pooled `AimLinter` per `EnglishDialect` for per-site/doc dialect overrides + VS Code `settings.json` / Obsidian frontmatter | Later |
-| **I.5** | **Historical Literature Reading Companion** (Webster 1913 + WordNet/OEWN glosses, `off/few/medium/many` density, era notes, opt-in read-only page highlighter, local saved words) | Post-profiles |
+### Tracked GitHub Roadmap (`Phase I`, Label `phase-i`, Master Tracker `#55`)
+| Issue | Phase | Scope | Status |
+|---|---|---|---|
+| `#127` | **I.0** | `aim-auditor` v2 spec review + finalized `docs/specs/ENGLISH_PROFILES_SPEC.md` + Operator sign-off | Open (Pending `aim-auditor`) |
+| `#128` | **I.1** | Layer schema, lazy loader/merger, TS post-pass + `filterIssuesByContext` + `buildOptionsFingerprint`, `UserSettings` + `siteProfiles` (`era`/`genres`) | Open (Blocked on `#127`) |
+| `#129` | **I.2** | Symmetric non-US dialect support (`en-GB`/`en-CA`/`en-AU`/`en-IN`) + `UNIVERSAL_VARIANT_SAFELIST` reconciliation + dialect layers | Open (Blocked on `#127`, `#128`) |
+| `#130` | **I.3** | Cumulative era layers (`19th`, `18th`, `early_modern`) from `aim-grammar-lab` Phase 2 PG-19 runs | Open (Blocked on `#127`, `#128` + Phase 2 corpus) |
+| `#131` | **I.4** | Genre extras (`verse`, `dialect_fiction`, `technical`), 5 presets, 4-host Settings UI (incl. `apps/desktop` parity), cartridge `profileLayers` | Open (Blocked on `#128`–`#130`) |
+| `#132` | **I.4b** | Pooled `AimLinter` per `EnglishDialect` for per-site/doc dialect overrides + VS Code `settings.json` / Obsidian frontmatter | Open (Later) |
+| `#133` | **I.5** | **Historical Literature Reading & Learning Companion** (Webster 1913 + WordNet/OEWN glosses, `off/few/medium/many` density, era notes, opt-in read-only page highlighter, local saved words) | Open (Post-profiles) |
