@@ -1018,6 +1018,10 @@ export const TECH_ACRONYM_SAFELIST = new Set([
   'tabbar', 'tabbars', 'searchbar', 'searchbars', 'subbar', 'subbars',
 ]);
 
+const SAFELIST_AUGMENT_WORDS: readonly string[] = [...TECH_ACRONYM_SAFELIST].filter((w) =>
+  /^[a-z]{5,24}$/.test(w),
+);
+
 export function toHarperDialect(dialect: EnglishDialect): Dialect {
   switch (dialect) {
     case 'British':
@@ -2423,12 +2427,17 @@ export class AimLinter {
         problemText: issues[idx].problemText,
         suggestions: issues[idx].suggestions,
       }));
+      const extraAugmentWords =
+        options.personalDictionary && options.personalDictionary.length > 0
+          ? [...SAFELIST_AUGMENT_WORDS, ...options.personalDictionary]
+          : SAFELIST_AUGMENT_WORDS;
       const solved = solveSpellingIssuesIteratively(
         text,
         spellingItems,
         wave0Anchors,
         3,
         options.suggestionBoosts,
+        extraAugmentWords,
       );
       for (let k = 0; k < pendingSpellingIssueIndices.length; k++) {
         const idx = pendingSpellingIssueIndices[k];

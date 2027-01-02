@@ -436,6 +436,7 @@ export function augmentSpellingCandidates(
   problemText: string,
   existingSuggestions: IssueSuggestion[],
   maxAdded = 4,
+  extraWords?: readonly string[],
 ): IssueSuggestion[] {
   const clean = problemText.trim();
   if (!/^[A-Za-z']{2,18}$/.test(clean)) return existingSuggestions;
@@ -481,7 +482,8 @@ export function augmentSpellingCandidates(
     }
   }
 
-  const extras: Array<{ word: string; dist: number }> = [];
+  const extras: Array<{ word: string; canonical?: string; dist: number }> = [];
+  const addedLower = new Set<string>();
   const byLen = getLexiconByLength();
 
   for (let len = Math.max(2, lower.length - 1); len <= lower.length + 2; len++) {
@@ -489,7 +491,7 @@ export function augmentSpellingCandidates(
     const bucket = byLen.get(len);
     if (!bucket) continue;
     for (const candidate of bucket) {
-      if (candidate === lower || seen.has(candidate)) continue;
+      if (candidate === lower || seen.has(candidate) || addedLower.has(candidate)) continue;
       if (!sharesStartingCharacterOrTransposition(lower, candidate)) continue;
       const compareTarget = STANDARD_CONTRACTIONS.has(candidate)
         ? candidate.replace(/'/g, '')
@@ -497,6 +499,33 @@ export function augmentSpellingCandidates(
       const dist = keyboardWeightedDistance(lower, compareTarget);
       if (dist <= 1.12) {
         extras.push({ word: candidate, dist });
+        addedLower.add(candidate);
+      }
+    }
+  }
+
+  if (extraWords && extraWords.length > 0) {
+    const minExtraLen = Math.max(5, lower.length - 1);
+    const maxExtraLen = lower.length + 2;
+    for (const rawWord of extraWords) {
+      const trimmed = rawWord.trim();
+      const candLower = trimmed.toLowerCase();
+      if (
+        candLower.length < minExtraLen ||
+        candLower.length > maxExtraLen ||
+        candLower === lower ||
+        seen.has(candLower) ||
+        addedLower.has(candLower) ||
+        !/^[a-z]+$/.test(candLower)
+      ) {
+        continue;
+      }
+      if (!sharesStartingCharacterOrTransposition(lower, candLower)) continue;
+      const dist = keyboardWeightedDistance(lower, candLower);
+      if (dist <= 1.12) {
+        const canonical = /[A-Z]/.test(trimmed) ? trimmed : undefined;
+        extras.push({ word: candLower, canonical, dist });
+        addedLower.add(candLower);
       }
     }
   }
@@ -505,7 +534,7 @@ export function augmentSpellingCandidates(
   extras.sort((a, b) => a.dist - b.dist || getUnigramBonus(a.word) - getUnigramBonus(b.word));
 
   for (const item of extras.slice(0, maxAdded)) {
-    const cased = matchLeadingCapitalization(clean, item.word);
+    const cased = item.canonical ?? matchLeadingCapitalization(clean, item.word);
     augmented.push({ kind: 'replace', replacementText: cased, label: cased });
   }
   return augmented;
@@ -594,6 +623,7 @@ export function solveSpellingIssuesIteratively(
   structuralAnchors: readonly GrammarIssue[] = [],
   maxWaves = 3,
   personalBoosts?: Readonly<Record<string, Readonly<Record<string, number>>>>,
+  extraWords?: readonly string[],
 ): IterativeSpellingSolution[] {
   if (items.length === 0) return [];
 
@@ -605,8 +635,12 @@ export function solveSpellingIssuesIteratively(
     }
   }
 
+  const extraLowerSet =
+    extraWords && extraWords.length > 0
+      ? new Set(extraWords.map((w) => w.trim().toLowerCase()).filter((w) => w.length >= 5))
+      : null;
   const augmentedPools = items.map((item) =>
-    augmentSpellingCandidates(item.problemText, item.suggestions),
+    augmentSpellingCandidates(item.problemText, item.suggestions, 4, extraWords),
   );
   const locked = new Map<number, AnchorEdit>();
   const solutions: IterativeSpellingSolution[] = items.map((_, i) => ({
@@ -637,7 +671,7 @@ export function solveSpellingIssuesIteratively(
 
       const scored = pool.map((sug, origIdx) => {
         const rep =
-          sug.kind === 'replace'
+          sug.kind === 'replace' && !/[A-Z]/.test(sug.replacementText.slice(1))
             ? matchLeadingCapitalization(item.problemText, sug.replacementText)
             : sug.replacementText;
         const normalizedSug: IssueSuggestion =
@@ -671,6 +705,16 @@ export function solveSpellingIssuesIteratively(
           : undefined;
         if (thumbTargets && thumbTargets.includes(repKey)) {
           score -= 1.35;
+        }
+        // Grant Tier-3-equivalent prior (-0.28) to 1-edit matches in safelisted domain vocabulary
+        // or the user's personalDictionary (#142: "statusba"->"statusbar" over 2-deletion "status",
+        // "cloudledgr"->"CloudLedger") when absent from the 30k C4 frequency table.
+        if (
+          extraLowerSet?.has(repKey) &&
+          getUnigramBonus(repKey) === 0 &&
+          keyboardWeightedDistance(probKey, repKey) <= 1.05
+        ) {
+          score -= 0.28;
         }
         const contextDelta = scoreContextualCandidate(
           rep.toLowerCase(),

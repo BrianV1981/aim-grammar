@@ -269,8 +269,26 @@ export function getHighFrequencyLexiconWords(): readonly string[] {
   if (!cachedHighFreqLexicon) {
     ensureOfflineLmLoaded();
     const topAugment = unigramList.slice(0, 3500);
+    // Include 9+ char pure-alphabetic vocabulary across the full 30k offline LM (#142)
+    // so long domain words ("surfactant", "biodegradable", "thermodynamics") are recoverable
+    // when Harper's WASM prefix/beam search prunes 1-edit candidates, while keeping 3..8-char
+    // augmentation restricted to top-3,500 core vocabulary (preventing British C4 variants like
+    // "licence" at rank >3,500 from outranking American "license" on "lisence").
+    const longVocabulary = unigramList
+      .slice(3500)
+      .filter(
+        (w) =>
+          w.length >= 9 &&
+          /^[a-z]+$/.test(w) &&
+          !/(?:isation|isations|ising|ised|amme|ammes|ogue|ogues)$/.test(w),
+      );
     cachedHighFreqLexicon = Array.from(
-      new Set([...WORD_TIER_MAP.keys(), ...STANDARD_CONTRACTIONS, ...topAugment]),
+      new Set([
+        ...WORD_TIER_MAP.keys(),
+        ...STANDARD_CONTRACTIONS,
+        ...topAugment,
+        ...longVocabulary,
+      ]),
     );
   }
   return cachedHighFreqLexicon;

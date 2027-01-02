@@ -310,4 +310,42 @@ describe('v1.9.8 Architectural Precision Overhaul (#111, #112, #113, #114)', () 
       expect(computeBulkFix(input, issues, 'safe').fixedText).toBe(expected);
     }
   });
+
+  it('#142: augments and ranks 1-edit typos of 7+ char 30k-LM words, safelisted domain terms ("surfactan"->"surfactant"), and personalDictionary entries #1', async () => {
+    const surfactanText = 'Apply a biodegradable surfactan to the panel.';
+    const surfactanIssues = await linter.lint(surfactanText, defaultOpts);
+    const surfactanIssue = surfactanIssues.find((i) => i.problemText === 'surfactan');
+    expect(surfactanIssue).toBeTruthy();
+    expect(surfactanIssue?.suggestions[0]?.replacementText).toBe('surfactant');
+    expect(computeBulkFix(surfactanText, surfactanIssues, 'safe').fixedText).toBe(
+      'Apply a biodegradable surfactant to the panel.',
+    );
+
+    const pluralTypo = 'Nonionic surfactans reduce surface tension.';
+    const pluralIssues = await linter.lint(pluralTypo, defaultOpts);
+    expect(
+      pluralIssues.find((i) => i.problemText === 'surfactans')?.suggestions[0]?.replacementText,
+    ).toBe('surfactants');
+    expect(computeBulkFix(pluralTypo, pluralIssues, 'safe').fixedText).toBe(
+      'Nonionic surfactants reduce surface tension.',
+    );
+
+    //Safelisted UI/clinical terms & user personalDictionary entries also surface #1 on 1-edit drops
+    const uiTypo = 'Pin the statusba and check parenterl dosing.';
+    const uiIssues = await linter.lint(uiTypo, defaultOpts);
+    expect(
+      uiIssues.find((i) => i.problemText === 'statusba')?.suggestions[0]?.replacementText,
+    ).toBe('statusbar');
+    expect(
+      uiIssues.find((i) => i.problemText === 'parenterl')?.suggestions[0]?.replacementText,
+    ).toBe('parenteral');
+
+    const customDictIssues = await linter.lint('Open cloudledgr dashboard.', {
+      ...defaultOpts,
+      personalDictionary: ['CloudLedger'],
+    });
+    expect(
+      customDictIssues.find((i) => i.problemText === 'cloudledgr')?.suggestions[0]?.replacementText,
+    ).toBe('CloudLedger');
+  });
 });
