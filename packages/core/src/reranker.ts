@@ -3,6 +3,7 @@ import {
   extractContextWindow,
   getHighFrequencyLexiconWords,
   getUnigramBonus,
+  getWordFrequencyRank,
   getWordFrequencyTier,
   scoreContextualCandidate,
   type ContextWindow,
@@ -716,9 +717,24 @@ export function solveSpellingIssuesIteratively(
         !STANDARD_CONTRACTIONS.has(repLower);
       const isWeakCoinFlip =
         best.score > 1.25 && scored.length > 1 && scoreGap < 0.2 && best.contextDelta >= 0;
+      const targetRank = getWordFrequencyRank(repLower);
+      const isAnchoredLongWordKeyStutter =
+        probLower.length >= 8 &&
+        repLower.length >= 6 &&
+        probLower.length > repLower.length &&
+        probLower.length - repLower.length <= 3 &&
+        probLower.slice(0, 3) === repLower.slice(0, 3) &&
+        probLower.slice(-2) === repLower.slice(-2) &&
+        !/(?:olone|oid|ae|ate|ite|ose|ase|mab|nib|pril|sartan|statin|olol|prazole|mycin|cillin|cycline)$/i.test(
+          probLower,
+        ) &&
+        (getWordFrequencyTier(repLower) > 0 || (targetRank >= 0 && targetRank <= 10_000)) &&
+        (scored.length === 1 || scoreGap >= 0.85) &&
+        rawDist <= 1.85;
       const isDistantGuess =
         !isCurated &&
         !isPureTransposition &&
+        !isAnchoredLongWordKeyStutter &&
         (rawDist > 1.38 ||
           best.score > 1.45 ||
           (rawDist > 1.05 && best.contextDelta >= 0 && getWordFrequencyTier(repLower) === 0));

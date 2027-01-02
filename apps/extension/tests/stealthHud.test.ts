@@ -304,4 +304,90 @@ describe('#61: Stealth HUD, Quiet Mode, Eyeball Hide Toggle & Compact-Form Auto-
       document.getElementById('aim-grammar-root')?.remove();
     }
   });
+
+  it('#139: styles non-auto spelling suggestions distinctly, steps through review-only popovers on pill/Review clicks, and exposes Smart Fix All in the ✨ menu', async () => {
+    const ce = document.createElement('div');
+    ce.setAttribute('contenteditable', 'true');
+    ce.textContent = 'Check FooBarBaz and QuxQuux.';
+    vi.spyOn(ce, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 40, 420, 90));
+    const origGetClientRects = Range.prototype.getClientRects;
+    Range.prototype.getClientRects = () =>
+      [new DOMRect(40, 55, 64, 18)] as unknown as DOMRectList;
+    document.body.appendChild(ce);
+
+    const reviewIssue1: GrammarIssue = {
+      id: 'SpellCheck:6:15',
+      ruleId: 'SpellCheck',
+      lintKind: 'Spelling',
+      category: 'spelling',
+      severity: 'suggestion',
+      span: { start: 6, end: 15 },
+      problemText: 'FooBarBaz',
+      message: 'Possible proper noun or typo.',
+      suggestions: [{ kind: 'replace', replacementText: 'Foobar', label: 'Foobar' }],
+      safeForSpellingFix: false,
+      safeForBulkFix: false,
+      lesson: buildGrammarLesson('SpellCheck', 'Spelling', 'Review suggestion.'),
+    };
+    const reviewIssue2: GrammarIssue = {
+      ...reviewIssue1,
+      id: 'SpellCheck:20:27',
+      span: { start: 20, end: 27 },
+      problemText: 'QuxQuux',
+      suggestions: [{ kind: 'replace', replacementText: 'Quux', label: 'Quux' }],
+    };
+
+    const onBulkFix = vi.fn();
+    const onSmartFix = vi.fn(async () => {});
+    const overlay = new ShadowOverlay({
+      ...makeCallbacks(vi.fn()),
+      onBulkFix,
+      onSmartFix,
+    });
+
+    try {
+      const badgeSettings = toContentScriptSettings(mergeSettings(DEFAULT_SETTINGS));
+      overlay.render(ce, [reviewIssue1, reviewIssue2], badgeSettings, { overlayHidden: false });
+      const shadow = document.getElementById('aim-grammar-root')?.shadowRoot;
+
+      // 1. Review-only spelling suggestions render dashed amber .ag-underline.spelling.suggestion
+      const marks = Array.from(shadow?.querySelectorAll('.ag-underline') ?? []);
+      expect(marks.length).toBeGreaterThanOrEqual(2);
+      expect(marks[0].classList.contains('spelling')).toBe(true);
+      expect(marks[0].classList.contains('suggestion')).toBe(true);
+
+      // 2. Clicking countPill when safeCount === 0 opens & cycles through review popovers
+      const pill = shadow?.querySelector('.ag-count-pill') as HTMLButtonElement;
+      expect(pill.classList.contains('has-warnings')).toBe(true);
+      pill.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(shadow?.querySelector('.ag-problem')?.textContent).toBe('FooBarBaz');
+
+      pill.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(shadow?.querySelector('.ag-problem')?.textContent).toBe('QuxQuux');
+      expect(onBulkFix).not.toHaveBeenCalled();
+
+      // 3. Standard mode renders actionable Review (2) button when safeCount === 0
+      const stdSettings = toContentScriptSettings(
+        mergeSettings({ ...DEFAULT_SETTINGS, hudDensity: 'standard' }),
+      );
+      overlay.render(ce, [reviewIssue1, reviewIssue2], stdSettings, { overlayHidden: false });
+      const reviewBtn = shadow?.querySelector('.ag-review-btn') as HTMLButtonElement;
+      expect(reviewBtn).toBeTruthy();
+      expect(reviewBtn.textContent).toBe('Review (2)');
+
+      // 4. ✨ menu exposes 1-click Smart Fix All at top
+      overlay.render(ce, [reviewIssue1], badgeSettings, { overlayHidden: false });
+      const sparkBtn = shadow?.querySelector('.aim-spark') as HTMLButtonElement;
+      sparkBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      const smartItem = shadow?.querySelector('.ag-ai-smart-fix') as HTMLButtonElement;
+      expect(smartItem).toBeTruthy();
+      smartItem.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      await Promise.resolve();
+      expect(onSmartFix).toHaveBeenCalledTimes(1);
+    } finally {
+      Range.prototype.getClientRects = origGetClientRects;
+      ce.remove();
+      document.getElementById('aim-grammar-root')?.remove();
+    }
+  });
 });

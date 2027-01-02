@@ -175,6 +175,12 @@ export const SHADOW_STYLES = `
 .ag-underline.spelling:hover {
   background: var(--ag-danger-soft);
 }
+.ag-underline.spelling.suggestion {
+  border-bottom: 2px dashed var(--ag-warn);
+}
+.ag-underline.spelling.suggestion:hover {
+  background: rgba(var(--ag-accent-rgb), 0.14);
+}
 .ag-underline.grammar,
 .ag-underline.punctuation {
   border-bottom: 2px solid var(--ag-warn);

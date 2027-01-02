@@ -1,15 +1,19 @@
 import {
   getOfflineBigramStrength,
+  getWordFrequencyRank,
   getWordFrequencyTier,
   isCommonEnglishBigram,
 } from './contextualLm.js';
 import {
   CURATED_THUMB_TYPO_TARGETS,
   TWO_CHAR_DROP_TARGETS,
+  augmentSpellingCandidates,
+  extractContextWindow,
   keyboardWeightedDistance,
+  rerankSpellingSuggestions,
 } from './reranker.js';
 import { buildGrammarLesson } from './tutor.js';
-import type { GrammarIssue, GrammarLesson, IssueCategory, TextSpan } from './types.js';
+import type { GrammarIssue, GrammarLesson, IssueCategory, IssueSuggestion, TextSpan } from './types.js';
 
 interface PatternRule {
   ruleId: string;
@@ -1355,11 +1359,21 @@ const SENTENCE_STARTER_AFTER_DOT = new Set([
  * 5. Missing space around stray semicolon between two valid words ("the;morning" -> "the morning")
  * 6. Missing space after comma ("rules,proceduers" -> "rules, proceduers") or period ("out.Depending" -> "out. Depending")
  */
+function isOrderedSubsequence(shorter: string, longer: string): boolean {
+  if (shorter.length >= longer.length) return false;
+  let si = 0;
+  for (let li = 0; li < longer.length && si < shorter.length; li++) {
+    if (shorter[si] === longer[li]) si++;
+  }
+  return si === shorter.length;
+}
+
 export async function detectStrayPunctuationWords(
   originalText: string,
   maskedText: string,
   isValidWord: (candidate: string) => Promise<boolean>,
   disabledRules: Set<string>,
+  getWordSuggestions?: (candidate: string) => Promise<IssueSuggestion[]>,
 ): Promise<GrammarIssue[]> {
   if (disabledRules.has('StrayInWordPunctuation')) return [];
   const issues: GrammarIssue[] = [];
@@ -1452,6 +1466,8 @@ export async function detectStrayPunctuationWords(
     const healedLower = healed.toLowerCase();
 
     let replacement: string | null = null;
+    let extraSuggestions: IssueSuggestion[] | null = null;
+    let allowSafeAutoFix = true;
     let message = '';
     let lessonTitle = '';
 
@@ -1521,23 +1537,126 @@ export async function detectStrayPunctuationWords(
         replacement = healed;
         message = `Stray semicolon inside "${problemText}": did you mean "${healed}"?`;
         lessonTitle = `Remove the accidental semicolon inside "${healed}".`;
-      } else if (left.length >= 2 && right.length >= 2) {
-        // 3. QWERTY ";" substituted for adjacent key ("p", "l", "o") e.g. "com;letely" -> "completely"
-        for (const sub of ['p', 'l', 'o']) {
-          const cand = left + sub + right;
-          const candLower = cand.toLowerCase();
-          if ((await isValidWord(candLower)) && (cand.length >= 5 || getWordFrequencyTier(candLower) > 0)) {
-            replacement = cand;
-            message = `Semicolon typed instead of "${sub}" in "${problemText}": did you mean "${cand}"?`;
-            lessonTitle = `Replace ";" with "${sub}": "${problemText}" → "${cand}".`;
-            break;
+      } else {
+        // 3. QWERTY ";" substituted for adjacent key ("p", "l", "o") e.g. "com;letely" -> "completely", "o;en" -> "open"
+        if (
+          (left.length >= 2 && right.length >= 1) ||
+          (left.length === 1 && right.length >= 2)
+        ) {
+          for (const sub of ['p', 'l', 'o']) {
+            const cand = left + sub + right;
+            const candLower = cand.toLowerCase();
+            if (
+              (await isValidWord(candLower)) &&
+              (cand.length >= 5 || getWordFrequencyTier(candLower) > 0)
+            ) {
+              replacement = cand;
+              message = `Semicolon typed instead of "${sub}" in "${problemText}": did you mean "${cand}"?`;
+              lessonTitle = `Replace ";" with "${sub}": "${problemText}" → "${cand}".`;
+              break;
+            }
           }
         }
         // 4. Missing space around stray semicolon between two valid words ("the;morning" -> "the morning")
-        if (!replacement && (await isValidWord(left.toLowerCase())) && (await isValidWord(right.toLowerCase()))) {
-          replacement = `${left} ${right}`;
-          message = `Stray semicolon between "${left}" and "${right}": did you mean "${replacement}"?`;
+        const leftLower = left.toLowerCase();
+        const rightLower = right.toLowerCase();
+        const leftStandaloneValid =
+          (left.length >= 2 && (await isValidWord(leftLower))) ||
+          leftLower === 'a' ||
+          leftLower === 'i';
+        const rightStandaloneValid = right.length >= 2 && (await isValidWord(rightLower));
+        if (!replacement && leftStandaloneValid && rightStandaloneValid) {
+          const fixedLeft = leftLower === 'i' ? 'I' : left;
+          replacement = `${fixedLeft} ${right}`;
+          message = `Stray semicolon between "${fixedLeft}" and "${right}": did you mean "${replacement}"?`;
           lessonTitle = `Replace the stray semicolon with a space: "${problemText}" → "${replacement}".`;
+        }
+        // 5. In-word stray semicolon + residual 1-edit typo cascade (#139):
+        //    e.g. "an l;age blank area" -> "large" (pinky brushed ";" after "l" and dropped "r"),
+        //    or "rework;ied" -> "reworked". Never leaves broken semicolon words with 0 underlines.
+        if (!replacement && healed.length >= 4 && healed.length <= 16) {
+          const seeded = getWordSuggestions ? await getWordSuggestions(healed) : [];
+          const pool = augmentSpellingCandidates(healed, seeded, 8).filter((s) => {
+            const r = s.replacementText.trim().toLowerCase();
+            return Boolean(r) && !r.includes(' ') && r[0] === healedLower[0];
+          });
+          if (pool.length > 0) {
+            const rawCtx = extractContextWindow(originalText, start, end);
+            const effectiveCtx =
+              rawCtx.prev1 === 'an' && !/^[aeiouh]/i.test(healedLower)
+                ? { ...rawCtx, prev1: 'a', prevWord: 'a' }
+                : rawCtx;
+            const reranked = rerankSpellingSuggestions(healed, pool, effectiveCtx);
+            const validRanked: Array<{
+              sug: IssueSuggestion;
+              dist: number;
+              composite: number;
+              isSubseq: boolean;
+            }> = [];
+            for (let idx = 0; idx < reranked.length; idx++) {
+              const sug = reranked[idx];
+              const candLower = sug.replacementText.toLowerCase();
+              if (!(await isValidWord(candLower))) continue;
+              const dist = keyboardWeightedDistance(healedLower, candLower);
+              if (dist > 1.38) continue;
+              const isDroppedOne =
+                candLower.length === healedLower.length + 1 &&
+                isOrderedSubsequence(healedLower, candLower);
+              const isInsertedOne =
+                healedLower.length === candLower.length + 1 &&
+                dist <= 0.65 &&
+                isOrderedSubsequence(candLower, healedLower);
+              const prevBigram = effectiveCtx.prevWord
+                ? getOfflineBigramStrength(effectiveCtx.prevWord.toLowerCase(), candLower)
+                : 0;
+              const nextBigram = effectiveCtx.nextWord
+                ? getOfflineBigramStrength(candLower, effectiveCtx.nextWord.toLowerCase())
+                : 0;
+              const rank = getWordFrequencyRank(candLower);
+              const freqBonus =
+                rank >= 0 && rank <= 500
+                  ? 0.22
+                  : rank >= 0 && rank <= 3000
+                    ? 0.12
+                    : getWordFrequencyTier(candLower) > 0
+                      ? 0.08
+                      : 0;
+              const composite =
+                dist +
+                idx * 0.06 -
+                (isDroppedOne ? 0.55 : 0) -
+                (isInsertedOne ? 0.45 : 0) -
+                (prevBigram + nextBigram) * 0.09 -
+                freqBonus;
+              validRanked.push({
+                sug,
+                dist,
+                composite,
+                isSubseq: isDroppedOne || isInsertedOne,
+              });
+            }
+            if (validRanked.length > 0) {
+              validRanked.sort((a, b) => a.composite - b.composite);
+              const top = validRanked[0];
+              const runnerUp = validRanked[1];
+              const gap = runnerUp ? runnerUp.composite - top.composite : 1.0;
+              const topLower = top.sug.replacementText.toLowerCase();
+              const topRank = getWordFrequencyRank(topLower);
+              const isKnownCommon =
+                getWordFrequencyTier(topLower) > 0 || (topRank >= 0 && topRank <= 10_000);
+              replacement = preserveCase(problemText, top.sug.replacementText);
+              extraSuggestions = validRanked.slice(0, 3).map((entry) => {
+                const cased = preserveCase(problemText, entry.sug.replacementText);
+                return { kind: 'replace', replacementText: cased, label: cased };
+              });
+              allowSafeAutoFix =
+                top.dist <= 1.08 &&
+                isKnownCommon &&
+                (validRanked.length === 1 || gap >= 0.22 || top.isSubseq);
+              message = `Stray semicolon and typo in "${problemText}": did you mean "${replacement}"?`;
+              lessonTitle = `Fix "${problemText}" → "${replacement}".`;
+            }
+          }
         }
       }
     }
@@ -1548,13 +1667,15 @@ export async function detectStrayPunctuationWords(
         ruleId: 'StrayInWordPunctuation',
         lintKind: 'Typo',
         category: 'spelling',
-        severity: 'error',
+        severity: allowSafeAutoFix ? 'error' : 'suggestion',
         span: { start, end },
         problemText,
         message,
-        suggestions: [{ kind: 'replace', replacementText: replacement, label: replacement }],
-        safeForSpellingFix: true,
-        safeForBulkFix: true,
+        suggestions: extraSuggestions ?? [
+          { kind: 'replace', replacementText: replacement, label: replacement },
+        ],
+        safeForSpellingFix: allowSafeAutoFix,
+        safeForBulkFix: allowSafeAutoFix,
         lesson: buildGrammarLesson(
           'StrayInWordPunctuation',
           'Typo',

@@ -1002,6 +1002,10 @@ export const TECH_ACRONYM_SAFELIST = new Set([
   'github', 'tiktok', 'youtube',
   // Chemistry / cleaning / clinical domain terms (#136)
   'surfactant', 'surfactants',
+  // UI / mobile / browser layout bar compounds (#139)
+  'infobar', 'infobars', 'topbar', 'topbars', 'bottombar', 'bottombars',
+  'statusbar', 'statusbars', 'menubar', 'menubars', 'titlebar', 'titlebars',
+  'tabbar', 'tabbars', 'searchbar', 'searchbars', 'subbar', 'subbars',
 ]);
 
 export function toHarperDialect(dialect: EnglishDialect): Dialect {
@@ -2264,6 +2268,12 @@ export class AimLinter {
       maskedText,
       async (word) => (await this.inspectWordLocked(word)).valid,
       disabledRules,
+      async (word) => {
+        const res = await this.inspectWordLocked(word);
+        return res.topSuggestion
+          ? [{ kind: 'replace', replacementText: res.topSuggestion, label: res.topSuggestion }]
+          : [];
+      },
     );
     const spaceShiftIssues = await detectSpaceShiftWords(
       text,
@@ -2280,6 +2290,79 @@ export class AimLinter {
       isSpanValidInDoc,
     );
     const wave0Anchors = [...strayIssues, ...spaceShiftIssues, ...accidentalSplitIssues];
+
+    // Cascade "a" vs. "an" article check against Wave-0 healed replacements (#139):
+    // e.g. "there is an l;age blank area" -> Wave 0 heals "l;age" -> "large", so "an" -> "a"
+    // fires in the same pass instead of requiring a second re-lint after fixing "l;age".
+    const wave0ArticleIssues: GrammarIssue[] = [];
+    if (!disabledRules.has('AnA')) {
+      for (const anchor of wave0Anchors) {
+        if (!anchor.safeForBulkFix) continue;
+        const healedFirst = anchor.suggestions[0]?.replacementText.trim().split(/\s+/)[0] ?? '';
+        if (healedFirst.length < 3 || !/^[A-Za-z]+$/.test(healedFirst)) continue;
+        if (healedFirst === healedFirst.toUpperCase()) continue;
+        const prefixSlice = maskedText.slice(Math.max(0, anchor.span.start - 10), anchor.span.start);
+        const artMatch = /(?:^|[^A-Za-z0-9_'-])(an|a)([ \t]+)$/i.exec(prefixSlice);
+        if (!artMatch) continue;
+        const rawArticle = artMatch[1];
+        const wsAfter = artMatch[2];
+        const artEnd = anchor.span.start - wsAfter.length;
+        const artStart = artEnd - rawArticle.length;
+        if (useMasking && overlapsMaskedRange({ start: artStart, end: artEnd }, maskedRanges)) {
+          continue;
+        }
+        const artLower = rawArticle.toLowerCase();
+        const healedLower = healedFirst.toLowerCase();
+        const clearlyNeedsA =
+          /^[bcdfgjklmnpqrstvwxz][a-z]{2,}$/.test(healedLower) ||
+          /^(?:uni(?:versit|form|on|que|t)|use(?:r|rs|ful|less)|euro|one|once)/.test(healedLower);
+        const clearlyNeedsAn =
+          (/^[aeio][a-z]{2,}$/.test(healedLower) &&
+            !/^(?:one|once|euro)/.test(healedLower)) ||
+          /^(?:hour|hours|honest|honor|honour|heir)\b/.test(healedLower);
+        if (artLower === 'an' && clearlyNeedsA) {
+          const rep = rawArticle[0] === 'A' ? 'A' : 'a';
+          wave0ArticleIssues.push({
+            id: `AnA:${artStart}:${artEnd}`,
+            ruleId: 'AnA',
+            lintKind: 'Miscellaneous',
+            category: 'grammar',
+            severity: 'warning',
+            span: { start: artStart, end: artEnd },
+            problemText: text.slice(artStart, artEnd),
+            message: `Use "${rep}" before "${healedFirst}".`,
+            suggestions: [{ kind: 'replace', replacementText: rep, label: rep }],
+            safeForSpellingFix: false,
+            safeForBulkFix: true,
+            lesson: buildGrammarLesson(
+              'AnA',
+              'Miscellaneous',
+              `Use "${rep}" before consonant-sound words like "${healedFirst}".`,
+            ),
+          });
+        } else if (artLower === 'a' && clearlyNeedsAn) {
+          const rep = rawArticle === 'A' ? 'An' : 'an';
+          wave0ArticleIssues.push({
+            id: `AnA:${artStart}:${artEnd}`,
+            ruleId: 'AnA',
+            lintKind: 'Miscellaneous',
+            category: 'grammar',
+            severity: 'warning',
+            span: { start: artStart, end: artEnd },
+            problemText: text.slice(artStart, artEnd),
+            message: `Use "${rep}" before "${healedFirst}".`,
+            suggestions: [{ kind: 'replace', replacementText: rep, label: rep }],
+            safeForSpellingFix: false,
+            safeForBulkFix: true,
+            lesson: buildGrammarLesson(
+              'AnA',
+              'Miscellaneous',
+              `Use "${rep}" before vowel-sound words like "${healedFirst}".`,
+            ),
+          });
+        }
+      }
+    }
 
     // Personal Typo Memory rules taught explicitly via Active-Learning popup or Personal Profile import
     if (options.personalReplacements && Object.keys(options.personalReplacements).length > 0) {
@@ -2596,6 +2679,36 @@ export class AimLinter {
                 return diffs === 1 && keyboardWeightedDistance(pLowerAll, rLower) <= 0.65;
               })();
 
+            const isInternalSingleAdjacentInsertedLetter =
+              !isAllCapsToken &&
+              pLowerAll.length >= 4 &&
+              pLowerAll.length === rLower.length + 1 &&
+              pLowerAll[0] === rLower[0] &&
+              keyboardWeightedDistance(pLowerAll, rLower) <= 0.65 &&
+              (() => {
+                let pi = 0;
+                let ri = 0;
+                let removedIdx = -1;
+                while (pi < pLowerAll.length && ri < rLower.length) {
+                  if (pLowerAll[pi] === rLower[ri]) {
+                    pi++;
+                    ri++;
+                  } else {
+                    if (removedIdx !== -1) return false;
+                    removedIdx = pi;
+                    pi++;
+                  }
+                }
+                if (removedIdx === -1) removedIdx = pLowerAll.length - 1;
+                if (
+                  removedIdx === pLowerAll.length - 1 &&
+                  (pLowerAll[removedIdx] === 's' || pLowerAll[removedIdx] === 'd')
+                ) {
+                  return false;
+                }
+                return ri === rLower.length;
+              })();
+
             const isPureTransposition =
               pLowerAll.length === rLower.length &&
               pLowerAll.split('').sort().join('') === rLower.split('').sort().join('');
@@ -2604,6 +2717,7 @@ export class AimLinter {
               isPureTransposition ||
               isDoubleLetterSlip ||
               isInternalSingleDroppedLetter ||
+              isInternalSingleAdjacentInsertedLetter ||
               isInternalAdjacentKeySub
             ) {
               return false;
@@ -2632,6 +2746,9 @@ export class AimLinter {
           sol.safeForBulk;
         iss.safeForSpellingFix = allowBulk;
         iss.safeForBulkFix = allowBulk;
+        if (!allowBulk && iss.severity === 'error') {
+          iss.severity = 'suggestion';
+        }
 
         if (iss.ruleId === 'SpellCheck' || iss.lintKind === 'Spelling') {
           misspelledSpans.push({
@@ -2643,7 +2760,7 @@ export class AimLinter {
       }
     }
 
-    issues.push(...wave0Anchors);
+    issues.push(...wave0Anchors, ...wave0ArticleIssues);
 
     // Only inspect tokens Harper already flagged as misspelled (O(misspelled) instead of O(words))
     const mergedIssues = await detectMergedWords(
@@ -2715,7 +2832,7 @@ export class AimLinter {
       if (
         (iss.ruleId === 'ModalBeAdjective' ||
           iss.ruleId === 'PronounVerbAgreement' ||
-          iss.ruleId === 'AnA' ||
+          (iss.ruleId === 'AnA' && !wave0ArticleIssues.includes(iss)) ||
           iss.ruleId === 'InflectedVerbAfterTo') &&
         wave0Anchors.some(
           (a) =>
@@ -2774,6 +2891,9 @@ export class AimLinter {
       ) {
         iss.safeForSpellingFix = false;
         iss.safeForBulkFix = false;
+        if (iss.severity === 'error') {
+          iss.severity = 'suggestion';
+        }
       }
       return true;
     });

@@ -870,9 +870,16 @@ async function runBulkFix(scope: BulkFixScope): Promise<void> {
     }
 
     if (result.applied.length === 0) {
-      overlay.showToast(
-        scope === 'spelling' ? 'No misspellings to bulk fix.' : 'No safe bulk fixes found.',
-      );
+      if (issues.length > 0) {
+        overlay.focusNextIssue();
+        overlay.showToast(
+          `${issues.length} suggestion${issues.length === 1 ? '' : 's'} need manual review — pick a fix or click Keep my word.`,
+        );
+      } else {
+        overlay.showToast(
+          scope === 'spelling' ? 'No misspellings to bulk fix.' : 'No safe bulk fixes found.',
+        );
+      }
       return;
     }
 
@@ -944,7 +951,13 @@ async function runSmartFix(): Promise<void> {
     const aiLabel = usedSystemOne ? 'System-1 AI' : usedAI ? 'Context AI' : '';
 
     if (result.applied.length === 0) {
-      if (aiError) {
+      if (activeIssues.length > 0) {
+        overlay.focusNextIssue();
+        const suffix = aiError ? ` (AI unreachable: ${aiError.slice(0, 56)})` : '';
+        overlay.showToast(
+          `${activeIssues.length} suggestion${activeIssues.length === 1 ? '' : 's'} need manual review — pick a fix or click Keep my word.${suffix}`,
+        );
+      } else if (aiError) {
         overlay.showToast(`Offline check clean (AI unreachable: ${aiError.slice(0, 70)})`);
       } else {
         overlay.showToast(

@@ -477,7 +477,7 @@ Every published metric below is measured live and reproducible directly from thi
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 237 Vitest unit tests (141 core + 96 extension/desktop) + 6 Worker tests
+npm test                      # Runs all 239 Vitest unit tests (142 core + 97 extension/desktop) + 6 Worker tests
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core, Chromium MV3 extension (apps/extension/dist), & Desktop HUD bundle
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)

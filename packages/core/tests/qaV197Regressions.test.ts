@@ -141,4 +141,30 @@ describe('v1.9.7 External QA Regressions (#100, #102, #104, #105)', () => {
     expect(compareSemver('1.9.6', 'v1.9.7')).toBe(-1);
     expect(compareSemver('v1.9.7-beta.1', '1.9.7')).toBe(0);
   });
+
+  it('#139: heals adjacent-key insertions (reworkied), anchored key-stutters (graphghoic), in-word semicolon+typo cascades (an l;age -> a large), preserves UI bar compounds (infobar), and never leaves non-bulk spelling holds at error severity', async () => {
+    const sample =
+      'I feel like the vertical phone version needs to be reworkied. The bottom infobar needs to be moved up, there is an l;age blank area that should be used for the bottom UI graphghoic ';
+    const issues = await linter.lint(sample);
+
+    // UI compound "infobar" must not be flagged
+    expect(issues.filter((i) => i.problemText.toLowerCase() === 'infobar')).toHaveLength(0);
+
+    // All 3 typos + cascaded article fix are auto-fixable in 1 click
+    const fixed = computeBulkFix(sample, issues, 'safe');
+    expect(fixed.fixedText).toBe(
+      'I feel like the vertical phone version needs to be reworked. The bottom infobar needs to be moved up, there is a large blank area that should be used for the bottom UI graphic ',
+    );
+
+    // Clinical Do-No-Harm targets remain held from bulk rewrite AND demote severity to 'suggestion'
+    const clinicalSample =
+      'Administer prednisolone with isotonic saline and check the axillae for anaphylactoid reaction.';
+    const clinicalIssues = await linter.lint(clinicalSample);
+    expect(computeBulkFix(clinicalSample, clinicalIssues, 'safe').fixedText).toBe(clinicalSample);
+    for (const ci of clinicalIssues) {
+      if (!ci.safeForBulkFix && ci.category === 'spelling') {
+        expect(ci.severity).toBe('suggestion');
+      }
+    }
+  });
 });

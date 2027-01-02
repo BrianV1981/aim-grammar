@@ -872,13 +872,17 @@ export class ShadowOverlay {
     );
     issues.forEach((issue, idx) => {
       const rects = allRects[idx] ?? [];
+      const isSpellingSuggestion =
+        issue.category === 'spelling' && issue.severity === 'suggestion' && !issue.safeForSpellingFix;
       for (const rect of rects) {
         const railHeight =
-          issue.category === 'spelling'
+          issue.category === 'spelling' && !isSpellingSuggestion
             ? Math.min(10, Math.max(7, rect.height))
             : Math.min(7, Math.max(5, rect.height));
         const mark = document.createElement('div');
-        mark.className = `ag-underline ${issue.category}`;
+        mark.className = isSpellingSuggestion
+          ? 'ag-underline spelling suggestion'
+          : `ag-underline ${issue.category}`;
         mark.style.top = `${rect.top + rect.height - railHeight + 2}px`;
         mark.style.left = `${rect.left}px`;
         mark.style.width = `${rect.width}px`;
@@ -1123,14 +1127,16 @@ export class ShadowOverlay {
       countPill.title =
         safeCount > 0
           ? `Fix ${safeCount} grammar/style issue${safeCount === 1 ? '' : 's'} in 1 click (Alt+Shift+F)`
-          : `${issues.length} suggestion${issues.length === 1 ? '' : 's'} — hover underlines to inspect`;
+          : `Review ${issues.length} suggestion${issues.length === 1 ? '' : 's'} — click to step through`;
       countPill.addEventListener('mousedown', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        this.closePopover();
         this.closePowerMenu();
         if (safeCount > 0) {
+          this.closePopover();
           this.callbacks.onBulkFix('safe');
+        } else {
+          this.focusNextIssue();
         }
       });
     } else {
@@ -1168,6 +1174,8 @@ export class ShadowOverlay {
       counts.textContent = `${spellingCount} typo${spellingCount === 1 ? '' : 's'} · ${grammarCount} grammar`;
     } else if (spellingCount > 0) {
       counts.textContent = `${spellingCount} typo${spellingCount === 1 ? '' : 's'}`;
+    } else if (safeCount === 0) {
+      counts.textContent = `${issues.length} suggestion${issues.length === 1 ? '' : 's'}`;
     } else {
       counts.textContent = `${grammarCount} grammar`;
     }
@@ -1276,6 +1284,17 @@ export class ShadowOverlay {
         this.callbacks.onBulkFix('safe');
       });
       this.barEl.appendChild(fixSafeBtn);
+    } else if (spellingCount === 0 && safeCount === 0 && issues.length > 0) {
+      const reviewBtn = document.createElement('button');
+      reviewBtn.className = 'ag-btn ag-std-ctrl ag-primary-ctrl ag-review-btn';
+      reviewBtn.textContent = `Review (${issues.length})`;
+      reviewBtn.title = 'Step through underlined suggestions one by one';
+      reviewBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.focusNextIssue();
+      });
+      this.barEl.appendChild(reviewBtn);
     }
 
     const modeBtn = document.createElement('button');
@@ -2000,11 +2019,66 @@ export class ShadowOverlay {
     this.popoverEl.style.left = `${left}px`;
   }
 
+  /**
+   * Opens (or cycles to the next) pinned suggestion popover for remaining underlined issues (#139),
+   * ensuring users always have a 1-click button path when only review-required suggestions remain.
+   */
+  focusNextIssue(): boolean {
+    const editor = this.lastEditor;
+    const issues = this.lastIssues;
+    const settings = this.lastSettings;
+    if (!editor || !editor.isConnected || !settings || issues.length === 0) {
+      return false;
+    }
+    const currentIdx = this.activeIssue
+      ? issues.findIndex((i) => i.id === this.activeIssue?.id)
+      : -1;
+    const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % issues.length : 0;
+    const targetIssue = issues[nextIdx];
+    const [rects] = getAllSpanClientRects(editor, [targetIssue.span]);
+    const fallbackRect = this.barEl.getBoundingClientRect();
+    const anchorRect =
+      rects && rects.length > 0 && rects[0].width > 0
+        ? rects[0]
+        : {
+            top: fallbackRect.top,
+            left: fallbackRect.left,
+            width: Math.max(24, fallbackRect.width),
+            height: Math.max(18, fallbackRect.height),
+          };
+    this.popoverPinned = true;
+    this.openPopover(targetIssue, anchorRect, settings);
+    return true;
+  }
+
   private openAiMenu(settings: ContentScriptSettings): void {
     this.closePopover();
     this.aiMenuOpen = true;
     this.barEl.setAttribute('data-menu-open', 'true');
     this.aiMenuEl.innerHTML = '';
+
+    // 1-click Smart Fix All always available at top of ✨ menu (runs deterministic Stage-1 anchor
+    // fixes offline immediately + optional Stage-2 AI when cached/configured, Alt+Shift+A) (#139).
+    const smartFixBtn = document.createElement('button');
+    smartFixBtn.className = 'ag-ai-item ag-ai-smart-fix';
+    smartFixBtn.disabled = this.aiRewriteBusy;
+    const sfTitle = document.createTextNode('✨ Smart Fix All (Alt+Shift+A)');
+    const sfSub = document.createElement('small');
+    sfSub.textContent = 'Fixes all safe typos & grammar in 1 click';
+    smartFixBtn.append(sfTitle, sfSub);
+    smartFixBtn.addEventListener('mousedown', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.aiRewriteBusy) return;
+      this.closeAiMenu();
+      this.setBusy(true);
+      try {
+        await this.callbacks.onSmartFix();
+      } finally {
+        this.setBusy(false);
+      }
+    });
+    this.aiMenuEl.appendChild(smartFixBtn);
 
     const caps = settings.ai.capabilities;
     const presets: Array<{
