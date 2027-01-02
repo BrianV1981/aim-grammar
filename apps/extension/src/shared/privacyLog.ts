@@ -2,7 +2,13 @@ export interface PrivacyAuditEvent {
   id: string;
   timestamp: number;
   host: string;
-  action: 'cloud_ai' | 'local_server_ai' | 'model_download' | 'live_slang' | 'update_check';
+  action:
+    | 'cloud_ai'
+    | 'local_server_ai'
+    | 'model_download'
+    | 'live_slang'
+    | 'update_check'
+    | 'external_glossary_fetch';
   bytesSent: number;
   summary: string;
 }

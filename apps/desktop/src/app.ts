@@ -6,10 +6,12 @@ import {
   DesktopUndoStack,
   prewarmDesktopLinter,
   runDesktopLocalOllamaPolish,
+  scanDesktopReadingCompanion,
   type DesktopHudAnalysis,
 } from './hud.js';
 import {
   VALID_ENGLISH_ERAS,
+  VALID_READING_COMPANION_DENSITIES,
   applyEnglishProfilePreset,
   applySingleSuggestion,
   inferEnglishProfilePreset,
@@ -24,6 +26,7 @@ import {
   type EnglishProfilePresetId,
   type GrammarIssue,
   type IssueSuggestion,
+  type ReadingCompanionDensity,
 } from '@aim-grammar/core';
 
 interface TauriCoreApi {
@@ -79,6 +82,8 @@ function initHudApp(): void {
   const genreVerseInput = document.getElementById('hud-genre-verse') as HTMLInputElement | null;
   const genreFictionInput = document.getElementById('hud-genre-fiction') as HTMLInputElement | null;
   const genreTechInput = document.getElementById('hud-genre-technical') as HTMLInputElement | null;
+  const companionSelect = document.getElementById('hud-companion') as HTMLSelectElement | null;
+  const companionMatchesEl = document.getElementById('hud-companion-matches');
   const restoreToggle = document.getElementById('chk-restore-clip') as HTMLInputElement | null;
   const btnFixSafe = document.getElementById('btn-fix-safe') as HTMLButtonElement | null;
   const btnFixTypos = document.getElementById('btn-fix-typos') as HTMLButtonElement | null;
@@ -118,11 +123,13 @@ function initHudApp(): void {
     englishEra: EnglishEra;
     englishGenres: EnglishGenre[];
     englishPreset: EnglishProfilePresetId;
+    readingCompanionDensity: ReadingCompanionDensity;
   } = {
     dialect: 'American',
     englishEra: 'modern',
     englishGenres: [],
     englishPreset: 'modern_us',
+    readingCompanionDensity: 'off',
   };
   try {
     const rawProf = localStorage.getItem('aim-grammar-hud-profile');
@@ -133,11 +140,17 @@ function initHudApp(): void {
       const englishEra: EnglishEra =
         p.englishEra && VALID_ENGLISH_ERAS.has(p.englishEra) ? p.englishEra : 'modern';
       const englishGenres = normalizeEnglishGenres(p.englishGenres);
+      const readingCompanionDensity: ReadingCompanionDensity =
+        p.readingCompanionDensity &&
+        VALID_READING_COMPANION_DENSITIES.has(p.readingCompanionDensity)
+          ? p.readingCompanionDensity
+          : 'off';
       profileState = {
         dialect,
         englishEra,
         englishGenres,
         englishPreset: inferEnglishProfilePreset(dialect, englishEra, englishGenres),
+        readingCompanionDensity,
       };
     }
   } catch {
@@ -153,6 +166,7 @@ function initHudApp(): void {
     if (presetSelect) presetSelect.value = profileState.englishPreset;
     if (dialectSelect) dialectSelect.value = profileState.dialect;
     if (eraSelect) eraSelect.value = profileState.englishEra;
+    if (companionSelect) companionSelect.value = profileState.readingCompanionDensity;
     const gSet = new Set(profileState.englishGenres);
     if (genreVerseInput) genreVerseInput.checked = gSet.has('verse');
     if (genreFictionInput) genreFictionInput.checked = gSet.has('dialect_fiction');
@@ -174,8 +188,19 @@ function initHudApp(): void {
   presetSelect?.addEventListener('change', () => {
     const nextPreset = presetSelect.value as EnglishProfilePresetId;
     if (nextPreset === 'custom') return;
-    profileState = applyEnglishProfilePreset(profileState, nextPreset);
+    profileState = {
+      ...profileState,
+      ...applyEnglishProfilePreset(profileState, nextPreset),
+    };
     persistProfileAndAnalyze();
+  });
+
+  companionSelect?.addEventListener('change', () => {
+    const nextDensity = companionSelect.value as ReadingCompanionDensity;
+    if (VALID_READING_COMPANION_DENSITIES.has(nextDensity)) {
+      profileState.readingCompanionDensity = nextDensity;
+      persistProfileAndAnalyze();
+    }
   });
 
   dialectSelect?.addEventListener('change', () => {
@@ -307,6 +332,36 @@ function initHudApp(): void {
     });
     if (seq === analyzeSeq) {
       renderAnalysis(full);
+      if (companionMatchesEl) {
+        if (profileState.readingCompanionDensity === 'off') {
+          companionMatchesEl.style.display = 'none';
+          companionMatchesEl.innerHTML = '';
+        } else {
+          const matches = await scanDesktopReadingCompanion(text, {
+            density: profileState.readingCompanionDensity,
+            era: profileState.englishEra,
+            issues: full.issues,
+          });
+          if (seq === analyzeSeq) {
+            if (matches.length === 0) {
+              companionMatchesEl.style.display = 'none';
+              companionMatchesEl.innerHTML = '';
+            } else {
+              companionMatchesEl.style.display = 'flex';
+              companionMatchesEl.innerHTML = '';
+              for (const match of matches.slice(0, 6)) {
+                const chip = document.createElement('span');
+                chip.className = 'issue-chip';
+                chip.title = `${match.entry.gloss}\n${match.eraNote}`;
+                const synTag =
+                  match.entry.synonyms.length > 0 ? ` ≈ ${match.entry.synonyms[0]}` : '';
+                chip.textContent = `📚 ${match.surfaceText} (${match.entry.pos}${synTag})`;
+                companionMatchesEl.appendChild(chip);
+              }
+            }
+          }
+        }
+      }
     }
   }
 

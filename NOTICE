@@ -21,6 +21,17 @@ Third-Party Notices:
      Domain Dedication (https://creativecommons.org/publicdomain/zero/1.0/)
   2. Harper Grammar Engine Lexicon (https://github.com/Automattic/harper),
      Apache License 2.0
+- Offline Historical Literature Reading & Learning Companion glossary files in
+  packages/core/reading-companion/*.json and Micro-Thesaurus senses in
+  packages/core/src/dictionary.ts incorporate concise derived glosses, modern
+  synonyms, and corpus frequency ratios (zero raw book excerpts) from:
+  1. Webster's Revised Unabridged Dictionary (1913), edited by Noah Porter,
+     G. & C. Merriam Co. — US Public Domain (unwrapped plain-text edition with
+     distribution headers/footers stripped and literary quotations omitted)
+  2. Open English WordNet (2024 Edition) by the Open English WordNet Community
+     / Global WordNet Association (https://en-word.net, derived from Princeton
+     WordNet) — Creative Commons Attribution 4.0 International (CC BY 4.0,
+     https://creativecommons.org/licenses/by/4.0/)
 
 Trademarks: "A.I.M.", "AIM Grammar", "A.I.M. Ecosystem", and associated brand
 icons/artwork are not licensed under the Apache License, Version 2.0 (see

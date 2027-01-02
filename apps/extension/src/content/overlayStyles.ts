@@ -189,6 +189,12 @@ export const SHADOW_STYLES = `
 .ag-underline.clarity {
   border-bottom: 2px dashed var(--ag-secondary);
 }
+.ag-underline.reading-companion {
+  border-bottom: 2px dotted rgba(var(--ag-secondary-rgb), 0.78);
+}
+.ag-underline.reading-companion:hover {
+  background: rgba(var(--ag-secondary-rgb), 0.14);
+}
 
 .ag-bar-shell {
   position: fixed;

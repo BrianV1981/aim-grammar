@@ -153,6 +153,13 @@ if (existsSync(profileLayersSrc)) {
   cpSync(profileLayersSrc, profileLayersDest, { recursive: true });
 }
 
+// Copy lazy Historical Literature Reading & Learning Companion glossary (#133, 0 KB cold-boot overhead)
+const readingCompanionSrc = resolve(rootDir, '../../packages/core/reading-companion');
+const readingCompanionDest = resolve(assetsDir, 'reading-companion');
+if (existsSync(readingCompanionSrc)) {
+  cpSync(readingCompanionSrc, readingCompanionDest, { recursive: true });
+}
+
 // Copy single required ONNX Runtime WebGPU/SIMD WASM asset (jsep supports both WebGPU and SIMD WASM)
 const ortDistCandidates = [
   resolve(rootDir, '../../node_modules/onnxruntime-web/dist'),

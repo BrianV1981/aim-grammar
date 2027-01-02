@@ -5,12 +5,14 @@ import {
   isDomainEnabled,
   isLocalOnlyAIProvider,
   isLocalOnlySystemOneProvider,
+  isReadingCompanionPageEnabled,
   normalizeDomain,
   resolveSiteEnglishProfile,
   resolveSiteRegister,
   type ColorTheme,
   type EnglishProfilePresetId,
   type MistakeLedger,
+  type ReadingCompanionDensity,
   type SiteEnglishProfileOverride,
   type UserSettings,
   type WritingRegister,
@@ -128,6 +130,28 @@ function render(settings: UserSettings, ledger: MistakeLedger): void {
     settings.englishGenres.length > 0 ? ` + ${settings.englishGenres.join(', ')}` : '';
   el<HTMLElement>('profile-preset-hint').textContent =
     `${dialectToBcp47(settings.dialect)} · ${settings.englishEra}${genreBadge}`;
+
+  const rcSelect = el<HTMLSelectElement>('select-reading-companion');
+  const rcHint = el<HTMLElement>('reading-companion-hint');
+  const rcPageBtn = el<HTMLButtonElement>('btn-toggle-page-companion');
+  rcSelect.value = settings.readingCompanionDensity;
+  rcSelect.disabled = settings.examSafeMode;
+  if (settings.examSafeMode) {
+    rcHint.textContent = 'Locked off in Exam-Safe';
+    rcPageBtn.style.display = 'none';
+  } else if (settings.readingCompanionDensity === 'off') {
+    rcHint.textContent = 'Off · 0 KB cold-boot';
+    rcPageBtn.style.display = 'none';
+  } else {
+    const pageOn = currentHost ? isReadingCompanionPageEnabled(settings, currentHost) : settings.readingCompanionPageHighlighter;
+    rcHint.textContent = `${settings.readingCompanionDensity} · ${settings.vocabularyBank.length} saved`;
+    if (currentHost) {
+      rcPageBtn.style.display = 'inline-flex';
+      rcPageBtn.textContent = pageOn ? 'PAGE ON' : 'PAGE OFF';
+    } else {
+      rcPageBtn.style.display = 'none';
+    }
+  }
 
   if (!currentHost) {
     siteRow.style.display = 'none';
@@ -297,6 +321,27 @@ async function init(): Promise<void> {
     if (preset === 'custom') return;
     const patch = applyEnglishProfilePreset(currentSettings, preset);
     void applySettingsPatch(patch);
+  });
+
+  el<HTMLSelectElement>('select-reading-companion').addEventListener('change', (e) => {
+    const readingCompanionDensity = (e.target as HTMLSelectElement)
+      .value as ReadingCompanionDensity;
+    void applySettingsPatch({ readingCompanionDensity });
+  });
+
+  el<HTMLButtonElement>('btn-toggle-page-companion').addEventListener('click', async () => {
+    if (!currentHost || !currentSettings) return;
+    const currentlyOn = isReadingCompanionPageEnabled(currentSettings, currentHost);
+    try {
+      const next = await sendRuntimeMessage({
+        type: 'SET_READING_COMPANION_SITE',
+        hostname: currentHost,
+        enabled: !currentlyOn,
+      });
+      render(next.settings, next.ledger);
+    } catch {
+      if (currentSettings && currentLedger) render(currentSettings, currentLedger);
+    }
   });
 
   el<HTMLSelectElement>('select-site-profile').addEventListener('change', async (e) => {

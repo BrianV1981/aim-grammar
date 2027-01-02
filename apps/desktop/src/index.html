@@ -155,10 +155,17 @@
       <label class="genre-pill"><input type="checkbox" id="hud-genre-verse" />Verse</label>
       <label class="genre-pill"><input type="checkbox" id="hud-genre-fiction" />Fiction</label>
       <label class="genre-pill"><input type="checkbox" id="hud-genre-technical" />Tech</label>
+      <select id="hud-companion" aria-label="Historical Reading Companion Density" title="Offline Historical Literature Reading Companion (0 KB when Off)">
+        <option value="off">Gloss: Off</option>
+        <option value="few">Gloss: Few</option>
+        <option value="medium">Gloss: Med</option>
+        <option value="many">Gloss: Many</option>
+      </select>
     </div>
     <div class="meta" id="hud-stats">Alt+Shift+G · 100% Local · 0 B WAN</div>
     <textarea id="hud-input" placeholder="Highlight text in any native app (Slack, Word, Discord, IDE), copy or press Alt+Shift+G…"></textarea>
     <div class="issues" id="hud-issues"></div>
+    <div class="issues" id="hud-companion-matches" style="display:none;"></div>
     <div class="diff-box" id="hud-diff" aria-label="Diff preview"></div>
     <div class="actions">
       <button class="primary" id="btn-fix-safe" title="Ctrl+Enter">FIX ALL SAFE</button>

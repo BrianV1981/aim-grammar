@@ -10,8 +10,10 @@ import {
   createDefaultVoiceDna,
   exportStyleCartridgeJson,
   exportUserData,
+  exportVocabularyBankJson,
   formatAnonymousContributionMarkdown,
   formatIssueReportsMarkdown,
+  formatVocabularyBankMarkdown,
   getDefaultProviderConfig,
   getDefaultSystemOneConfig,
   getLocalBrowserModelSpec,
@@ -34,6 +36,7 @@ import {
   type MistakeLedger,
   type MultilingualOptInId,
   type PracticeDrillQuestion,
+  type ReadingCompanionDensity,
   type SiteFilterMode,
   type SnippetEntry,
   type SystemOneProviderType,
@@ -101,6 +104,13 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     keywords: 'wrapped weekly mastery graduated streak progress tutor',
   },
   {
+    id: 'vocabularyBank',
+    tab: 'tutor',
+    title: 'Historical Vocabulary Bank (Saved Period Words)',
+    keywords:
+      'vocabulary bank saved words historical reading companion literature study list webster wordnet export markdown json',
+  },
+  {
     id: 'privacyAi',
     tab: 'ai',
     title: 'Offline-Only Privacy & Auto Context AI',
@@ -136,6 +146,13 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
     title: 'English Profiles, Dialect, Historical Era & Syntax Masking',
     keywords:
       'english profiles preset dialect american british canadian australian indian era 19th 18th early modern shakespeare classic texts verse poetry fiction dialogue technical masking code blocks urls handles',
+  },
+  {
+    id: 'readingCompanion',
+    tab: 'prefs',
+    title: 'Historical Literature Reading & Learning Companion',
+    keywords:
+      'reading companion historical literature shakespeare victorian 18th 19th archaic definitions webster 1913 wordnet density few medium many css highlights webpage glossary',
   },
   {
     id: 'multilingualPacks',
@@ -993,6 +1010,156 @@ function renderSettings(settings: UserSettings): void {
         });
         chip.appendChild(delBtn);
         siteProfilesList.appendChild(chip);
+      }
+    }
+  }
+
+  // Historical Literature Reading & Learning Companion (#133) + Saved Vocabulary Bank
+  const rcDensityEl = document.getElementById('pref-reading-density') as HTMLSelectElement | null;
+  const rcPageToggle = document.getElementById(
+    'pref-reading-page-highlighter',
+  ) as HTMLInputElement | null;
+  const rcStatusPill = document.getElementById('reading-companion-status-pill');
+  if (rcDensityEl) {
+    rcDensityEl.value = settings.readingCompanionDensity || 'off';
+    rcDensityEl.disabled = settings.examSafeMode;
+  }
+  if (rcPageToggle) {
+    rcPageToggle.checked = Boolean(settings.readingCompanionPageHighlighter) && !settings.examSafeMode;
+    rcPageToggle.disabled = settings.examSafeMode;
+  }
+  if (rcStatusPill) {
+    if (settings.examSafeMode) {
+      rcStatusPill.className = 'pill amber';
+      rcStatusPill.textContent = 'EXAM-SAFE LOCKED';
+    } else if (settings.readingCompanionDensity === 'off') {
+      rcStatusPill.className = 'pill sky';
+      rcStatusPill.textContent = 'OFF · 0 KB';
+    } else {
+      rcStatusPill.className = 'pill emerald';
+      rcStatusPill.textContent = `${settings.readingCompanionDensity.toUpperCase()} · 0 B WAN`;
+    }
+  }
+
+  const rcSitesList = document.getElementById('reading-sites-list');
+  if (rcSitesList) {
+    rcSitesList.innerHTML = '';
+    const entries = Object.entries(settings.readingCompanionSites || {}).sort((a, b) =>
+      a[0].localeCompare(b[0]),
+    );
+    if (entries.length === 0) {
+      const empty = document.createElement('span');
+      empty.className = 'muted';
+      empty.style.fontSize = '11px';
+      empty.textContent = 'No per-site Reading Companion overrides configured.';
+      rcSitesList.appendChild(empty);
+    } else {
+      for (const [domain, enabledOnDomain] of entries) {
+        const chip = document.createElement('span');
+        chip.className = enabledOnDomain ? 'pill emerald' : 'pill amber';
+        chip.style.display = 'inline-flex';
+        chip.style.alignItems = 'center';
+        chip.style.gap = '6px';
+        chip.textContent = `${domain}: ${enabledOnDomain ? 'PAGE ON' : 'PAGE OFF'}`;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = '✕';
+        delBtn.title = `Remove Reading Companion override for ${domain}`;
+        delBtn.style.cssText =
+          'border:none;background:transparent;color:inherit;cursor:pointer;padding:0 2px;font-weight:700;';
+        delBtn.addEventListener('click', async () => {
+          try {
+            const res = await sendRuntimeMessage({
+              type: 'SET_READING_COMPANION_SITE',
+              hostname: domain,
+              enabled: 'default',
+            });
+            stateSettings = res.settings;
+            renderSettings(stateSettings);
+            showStickyToast(`CLEARED READING SITE: ${domain.toUpperCase()} ✓`);
+          } catch {
+            // ignore
+          }
+        });
+        chip.appendChild(delBtn);
+        rcSitesList.appendChild(chip);
+      }
+    }
+  }
+
+  const vocabBank = settings.vocabularyBank || [];
+  const vocabCountEl = document.getElementById('vocab-bank-count');
+  if (vocabCountEl) {
+    vocabCountEl.textContent = `${vocabBank.length} SAVED`;
+  }
+  const vocabListEl = document.getElementById('vocab-bank-list');
+  if (vocabListEl) {
+    vocabListEl.innerHTML = '';
+    if (vocabBank.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'muted';
+      empty.textContent =
+        'No historical words saved yet. Turn on Reading Companion and click "★ Save to Vocabulary Bank" on any period word card.';
+      vocabListEl.appendChild(empty);
+    } else {
+      for (const item of vocabBank) {
+        const row = document.createElement('div');
+        row.className = 'ledger-row';
+
+        const top = document.createElement('div');
+        top.className = 'row';
+        const title = document.createElement('strong');
+        title.style.fontFamily = 'var(--font-mono)';
+        title.textContent = `${item.surfaceWord || item.word} (${item.pos})`;
+
+        const rightWrap = document.createElement('div');
+        rightWrap.className = 'row';
+        rightWrap.style.gap = '6px';
+        const eraChip = document.createElement('span');
+        eraChip.className = 'pill sky';
+        eraChip.textContent =
+          item.era === 'early_modern'
+            ? 'EARLY MODERN'
+            : item.era === '18th'
+              ? '18TH C.'
+              : '19TH C.';
+
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'subbar-util-btn';
+        rmBtn.style.height = '24px';
+        rmBtn.textContent = '×';
+        rmBtn.title = `Remove "${item.word}" from Vocabulary Bank`;
+        rmBtn.addEventListener('click', async () => {
+          try {
+            const res = await sendRuntimeMessage({
+              type: 'REMOVE_VOCABULARY_WORD',
+              word: item.word,
+            });
+            stateSettings = res.settings;
+            renderSettings(stateSettings);
+            showStickyToast(`REMOVED ${item.word.toUpperCase()} ✓`);
+          } catch {
+            // ignore
+          }
+        });
+        rightWrap.append(eraChip, rmBtn);
+        top.append(title, rightWrap);
+
+        const glossDiv = document.createElement('div');
+        glossDiv.style.marginTop = '4px';
+        glossDiv.textContent = item.gloss;
+
+        const metaDiv = document.createElement('div');
+        metaDiv.className = 'muted';
+        metaDiv.style.fontSize = '11px';
+        metaDiv.style.marginTop = '3px';
+        const synPart =
+          item.synonyms.length > 0 ? `Modern synonyms: ${item.synonyms.join(', ')} · ` : '';
+        metaDiv.textContent = `${synPart}${item.eraNote}`;
+
+        row.append(top, glossDiv, metaDiv);
+        vocabListEl.appendChild(row);
       }
     }
   }
@@ -2590,6 +2757,132 @@ async function init(): Promise<void> {
       hostInput.value = '';
       renderSettings(stateSettings);
       showStickyToast(`PINNED SITE PROFILE: ${hostname.toUpperCase()} ✓`);
+    } catch {
+      // ignore
+    }
+  });
+
+  document.getElementById('pref-reading-density')?.addEventListener('change', async (e) => {
+    try {
+      const readingCompanionDensity = (e.target as HTMLSelectElement)
+        .value as ReadingCompanionDensity;
+      const res = await sendRuntimeMessage({
+        type: 'UPDATE_SETTINGS',
+        settings: { readingCompanionDensity },
+      });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(`READING COMPANION: ${readingCompanionDensity.toUpperCase()} ✓`);
+    } catch {
+      // ignore
+    }
+  });
+
+  document
+    .getElementById('pref-reading-page-highlighter')
+    ?.addEventListener('change', async (e) => {
+      try {
+        const readingCompanionPageHighlighter = (e.target as HTMLInputElement).checked;
+        const res = await sendRuntimeMessage({
+          type: 'UPDATE_SETTINGS',
+          settings: { readingCompanionPageHighlighter },
+        });
+        stateSettings = res.settings;
+        renderSettings(stateSettings);
+        showStickyToast(
+          readingCompanionPageHighlighter
+            ? 'WEBPAGE HIGHLIGHTER ON ✓'
+            : 'WEBPAGE HIGHLIGHTER OFF ✓',
+        );
+      } catch {
+        // ignore
+      }
+    });
+
+  document.getElementById('btn-add-reading-site')?.addEventListener('click', async () => {
+    const hostInput = document.getElementById('reading-site-host-input') as HTMLInputElement | null;
+    const modeSelect = document.getElementById(
+      'reading-site-mode-select',
+    ) as HTMLSelectElement | null;
+    if (!hostInput) return;
+    const hostname = normalizeDomain(hostInput.value);
+    if (!hostname) return;
+    const enabled = (modeSelect?.value ?? 'enable') !== 'disable';
+    try {
+      const res = await sendRuntimeMessage({
+        type: 'SET_READING_COMPANION_SITE',
+        hostname,
+        enabled,
+      });
+      stateSettings = res.settings;
+      hostInput.value = '';
+      renderSettings(stateSettings);
+      showStickyToast(`READING SITE: ${hostname.toUpperCase()} ✓`);
+    } catch {
+      // ignore
+    }
+  });
+
+  document
+    .getElementById('btn-fetch-external-glossary')
+    ?.addEventListener('click', async () => {
+      const urlInput = document.getElementById(
+        'reading-external-url-input',
+      ) as HTMLInputElement | null;
+      const statusBox = document.getElementById('reading-external-status') as HTMLDivElement | null;
+      const url = urlInput?.value.trim() ?? '';
+      if (!url || !statusBox) return;
+      statusBox.className = 'status-banner ok';
+      statusBox.textContent = 'Checking Privacy Firewall & downloading external glossary pack…';
+      try {
+        if (!stateSettings?.offlineOnly && !stateSettings?.examSafeMode) {
+          await ensureCustomOriginPermission(url);
+        }
+        const res = await sendRuntimeMessage({ type: 'FETCH_EXTERNAL_GLOSSARY_PACK', url });
+        statusBox.className = 'status-banner ok';
+        statusBox.textContent = `Loaded external glossary "${res.packId}" (${res.entryCount} words · ${formatBytes(res.bytesFetched)}).`;
+        const auditRes = await sendRuntimeMessage({ type: 'GET_PRIVACY_AUDIT' });
+        renderPrivacyAudit(auditRes.audit);
+        showStickyToast(`LOADED ${res.entryCount} GLOSSARY WORDS ✓`);
+      } catch (err) {
+        statusBox.className = 'status-banner err';
+        statusBox.textContent =
+          err instanceof Error ? err.message : 'External glossary pack blocked.';
+        showStickyToast('EXTERNAL PACK BLOCKED');
+      }
+    });
+
+  document.getElementById('btn-export-vocab-md')?.addEventListener('click', () => {
+    const bank = stateSettings?.vocabularyBank ?? [];
+    const blob = new Blob([formatVocabularyBankMarkdown(bank)], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `aim-grammar-vocabulary-bank-${new Date().toISOString().slice(0, 10)}.md`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showStickyToast('EXPORTED VOCABULARY (.MD) ✓');
+  });
+
+  document.getElementById('btn-export-vocab-json')?.addEventListener('click', () => {
+    const bank = stateSettings?.vocabularyBank ?? [];
+    const blob = new Blob([exportVocabularyBankJson(bank)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `aim-grammar-vocabulary-bank-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showStickyToast('EXPORTED VOCABULARY (.JSON) ✓');
+  });
+
+  document.getElementById('btn-clear-vocab-bank')?.addEventListener('click', async () => {
+    if ((stateSettings?.vocabularyBank ?? []).length === 0) return;
+    try {
+      const res = await sendRuntimeMessage({ type: 'CLEAR_VOCABULARY_BANK' });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast('VOCABULARY BANK CLEARED ✓');
     } catch {
       // ignore
     }

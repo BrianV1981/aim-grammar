@@ -47,6 +47,10 @@
       {
         "command": "aimGrammar.addWord",
         "title": "AIM Grammar: Add Word to Personal Dictionary"
+      },
+      {
+        "command": "aimGrammar.scanHistoricalVocabulary",
+        "title": "AIM Grammar: Scan Document for Historical Vocabulary (Reading Companion)"
       }
     ],
     "configuration": {
@@ -104,6 +108,24 @@
           },
           "default": [],
           "description": "Optional additive genre tolerance layers (verse, dialect_fiction, technical)."
+        },
+        "aimGrammar.readingCompanionDensity": {
+          "type": "string",
+          "scope": "resource",
+          "enum": [
+            "off",
+            "few",
+            "medium",
+            "many"
+          ],
+          "default": "off",
+          "description": "Offline Historical Literature Reading & Learning Companion vocabulary highlight density (0 KB cold-boot when off; auto-disabled under examSafeMode)."
+        },
+        "aimGrammar.examSafeMode": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": false,
+          "description": "Hard-locks AIM Grammar to deterministic Tier 0 rules and automatically disables Reading Companion."
         },
         "aimGrammar.antiAiSlop": {
           "type": "boolean",

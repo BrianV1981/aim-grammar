@@ -231,8 +231,9 @@ export async function packageAll(options = {}) {
   const firefoxXpiPath = resolve(releaseDir, firefoxXpiName);
   writeFileSync(firefoxXpiPath, buildZipBuffer(collectDirectoryEntries(firefoxDist)));
 
-  // 4. Bundle & package VS Code .vsix (self-contained CJS bundle with inlined @aim-grammar/core & harper WASM + lazy assets/profiles/*.json)
+  // 4. Bundle & package VS Code .vsix (self-contained CJS bundle with inlined @aim-grammar/core & harper WASM + lazy assets/profiles/*.json & assets/reading-companion/*.json)
   const profilesSrcDir = resolve(rootDir, 'packages/core/profiles');
+  const readingCompanionSrcDir = resolve(rootDir, 'packages/core/reading-companion');
   const vscodeDir = resolve(rootDir, 'apps/vscode');
   const vscodeDistDir = resolve(vscodeDir, 'dist');
   mkdirSync(vscodeDistDir, { recursive: true });
@@ -240,6 +241,11 @@ export async function packageAll(options = {}) {
     const vscodeProfilesDest = resolve(vscodeDistDir, 'assets/profiles');
     mkdirSync(vscodeProfilesDest, { recursive: true });
     cpSync(profilesSrcDir, vscodeProfilesDest, { recursive: true });
+  }
+  if (existsSync(readingCompanionSrcDir)) {
+    const vscodeRcDest = resolve(vscodeDistDir, 'assets/reading-companion');
+    mkdirSync(vscodeRcDest, { recursive: true });
+    cpSync(readingCompanionSrcDir, vscodeRcDest, { recursive: true });
   }
   await build({
     entryPoints: [resolve(vscodeDir, 'src/extension.ts')],
@@ -263,12 +269,16 @@ export async function packageAll(options = {}) {
   const vsixProfileEntries = existsSync(profilesSrcDir)
     ? collectDirectoryEntries(profilesSrcDir, 'extension/assets/profiles')
     : [];
+  const vsixReadingCompanionEntries = existsSync(readingCompanionSrcDir)
+    ? collectDirectoryEntries(readingCompanionSrcDir, 'extension/assets/reading-companion')
+    : [];
   const vsixEntries = [
     { name: '[Content_Types].xml', data: buildContentTypesXml() },
     { name: 'extension.vsixmanifest', data: buildVsixManifest(vscodePkg) },
     { name: 'extension/package.json', data: `${JSON.stringify(packagedVsCodePkg, null, 2)}\n` },
     { name: 'extension/dist/extension.js', data: readFileSync(resolve(vscodeDistDir, 'extension.js')) },
     ...vsixProfileEntries,
+    ...vsixReadingCompanionEntries,
     { name: 'extension/README.md', data: readFileSync(resolve(vscodeDir, 'README.md')) },
     { name: 'extension/LICENSE', data: readFileSync(licensePath) },
     ...(existsSync(noticePath) ? [{ name: 'extension/NOTICE', data: readFileSync(noticePath) }] : []),
@@ -285,6 +295,10 @@ export async function packageAll(options = {}) {
       obsidianRawProfiles[layerId] = readFileSync(resolve(profilesSrcDir, file), 'utf8');
     }
   }
+  const obsidianGlossaryPath = resolve(readingCompanionSrcDir, 'historical_glossary_v1.json');
+  const obsidianRawGlossary = existsSync(obsidianGlossaryPath)
+    ? readFileSync(obsidianGlossaryPath, 'utf8')
+    : '';
   const obsidianDir = resolve(rootDir, 'apps/obsidian');
   const obsidianDistDir = resolve(obsidianDir, 'dist');
   mkdirSync(obsidianDistDir, { recursive: true });
@@ -313,6 +327,7 @@ export async function packageAll(options = {}) {
     external: ['obsidian', '@codemirror/state', '@codemirror/view'],
     define: {
       __OBSIDIAN_BUILTIN_PROFILE_JSONS__: JSON.stringify(obsidianRawProfiles),
+      __OBSIDIAN_BUILTIN_GLOSSARY_JSON__: JSON.stringify(obsidianRawGlossary),
     },
     plugins: [stubNodeBuiltinsPlugin],
     logLevel: 'silent',

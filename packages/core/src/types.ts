@@ -205,6 +205,59 @@ export interface MergedEnglishProfile {
   suppressByRule: ReadonlyMap<string, readonly EnglishProfileSuppressRule[]>;
 }
 
+export type ReadingCompanionDensity = 'off' | 'few' | 'medium' | 'many';
+export type HistoricalGlossaryEra = '19th' | '18th' | 'early_modern';
+export type HistoricalGlossaryPos =
+  | 'noun'
+  | 'verb'
+  | 'adj'
+  | 'adv'
+  | 'prep'
+  | 'conj'
+  | 'pron'
+  | 'interj';
+
+export interface HistoricalGlossaryEntry {
+  word: string;
+  pos: HistoricalGlossaryPos;
+  gloss: string;
+  synonyms: string[];
+  era: HistoricalGlossaryEra;
+  ratio: number;
+  tier: Exclude<ReadingCompanionDensity, 'off'>;
+}
+
+export interface HistoricalGlossaryPack {
+  schemaVersion: 1;
+  packId: string;
+  packVersion: string;
+  title: string;
+  entries: HistoricalGlossaryEntry[];
+  provenance: EnglishProfileProvenance;
+}
+
+export interface ReadingCompanionMatch {
+  span: TextSpan;
+  surfaceText: string;
+  normalizedWord: string;
+  entry: HistoricalGlossaryEntry;
+  eraNote: string;
+}
+
+export interface SavedVocabularyEntry {
+  word: string;
+  surfaceWord?: string;
+  pos: HistoricalGlossaryPos;
+  gloss: string;
+  synonyms: string[];
+  era: HistoricalGlossaryEra;
+  eraNote: string;
+  contextSnippet?: string;
+  sourceHost?: string;
+  savedAt: number;
+  reviewCount: number;
+}
+
 export type MultilingualOptInId = 'es' | 'fr' | 'de';
 export type SiteLanguagePreference = 'auto' | 'en' | MultilingualOptInId;
 
@@ -346,9 +399,10 @@ export interface ContentScriptAIConfig {
 }
 
 export interface ContentScriptSettings
-  extends Omit<UserSettings, 'ai' | 'systemOne' | 'issueReports'> {
+  extends Omit<UserSettings, 'ai' | 'systemOne' | 'issueReports' | 'vocabularyBank'> {
   ai: ContentScriptAIConfig;
   systemOne: ContentScriptSystemOneConfig;
+  savedVocabularyWords: string[];
 }
 
 export type RewritePreset =
@@ -421,6 +475,10 @@ export interface UserSettings {
   englishGenres: EnglishGenre[];
   englishPreset: EnglishProfilePresetId;
   siteProfiles: Record<string, SiteEnglishProfileOverride>;
+  readingCompanionDensity: ReadingCompanionDensity;
+  readingCompanionPageHighlighter: boolean;
+  readingCompanionSites: Record<string, boolean>;
+  vocabularyBank: SavedVocabularyEntry[];
   enabledLanguages: MultilingualOptInId[];
   siteLanguages: Record<string, SiteLanguagePreference>;
   offlineOnly: boolean;

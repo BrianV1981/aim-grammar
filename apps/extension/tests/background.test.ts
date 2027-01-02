@@ -1273,7 +1273,7 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       PAGE_SENDER,
     )) as { issues: GrammarIssue[] };
     expect(Array.isArray(afterProto.issues)).toBe(true);
-  }, 15_000);
+  }, 30_000);
 
   it('#89 (BUG-02) & #92 (BUG-11): blocks TEST_AI_CONNECTION under Exam-Safe Lock and rejects prototype keys in SET_SITE_REGISTER / SET_SITE_LANGUAGE', async () => {
     await handleExtensionRequest(

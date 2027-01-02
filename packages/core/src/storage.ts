@@ -29,6 +29,8 @@ import type {
   MultilingualOptInId,
   PersonalMissEntry,
   PersonalTypoProfile,
+  ReadingCompanionDensity,
+  SavedVocabularyEntry,
   SiteEnglishProfileOverride,
   SiteFilterMode,
   SiteLanguagePreference,
@@ -150,6 +152,18 @@ const VALID_DIALECTS = new Set<EnglishDialect>([
   'Indian',
 ]);
 const VALID_OPT_IN_LANGS = new Set<MultilingualOptInId>(['es', 'fr', 'de']);
+const VALID_READING_DENSITIES = new Set<ReadingCompanionDensity>(['off', 'few', 'medium', 'many']);
+const VALID_VOCAB_ERAS = new Set<SavedVocabularyEntry['era']>(['19th', '18th', 'early_modern']);
+const VALID_VOCAB_POS = new Set<SavedVocabularyEntry['pos']>([
+  'noun',
+  'verb',
+  'adj',
+  'adv',
+  'prep',
+  'conj',
+  'pron',
+  'interj',
+]);
 const VALID_SITE_LANGS = new Set<SiteLanguagePreference>(['auto', 'en', 'es', 'fr', 'de']);
 const VALID_SITE_MODES = new Set<SiteFilterMode>(['blocklist', 'allowlist']);
 const VALID_PROVIDERS = new Set<AIProviderType>([
@@ -181,6 +195,10 @@ export const DEFAULT_SETTINGS: UserSettings = {
   englishGenres: [],
   englishPreset: 'modern_us',
   siteProfiles: {},
+  readingCompanionDensity: 'off',
+  readingCompanionPageHighlighter: false,
+  readingCompanionSites: {},
+  vocabularyBank: [],
   enabledLanguages: [],
   siteLanguages: {},
   offlineOnly: false,
@@ -478,6 +496,82 @@ function sanitizeSiteProfiles(val: unknown): Record<string, SiteEnglishProfileOv
   return out;
 }
 
+function sanitizeReadingCompanionSites(val: unknown): Record<string, boolean> {
+  if (!val || typeof val !== 'object') return {};
+  const out: Record<string, boolean> = {};
+  let count = 0;
+  for (const [key, enabled] of Object.entries(val as Record<string, unknown>)) {
+    if (count >= 500) break;
+    if (isUnsafePrototypeKey(key) || typeof enabled !== 'boolean') continue;
+    const domain = normalizeDomain(key);
+    if (!domain || isUnsafePrototypeKey(domain)) continue;
+    out[domain] = enabled;
+    count++;
+  }
+  return out;
+}
+
+function sanitizeVocabularyBank(val: unknown): SavedVocabularyEntry[] {
+  if (!Array.isArray(val)) return [];
+  const out: SavedVocabularyEntry[] = [];
+  const seen = new Set<string>();
+  for (const item of val) {
+    if (out.length >= 2000) break;
+    if (!item || typeof item !== 'object') continue;
+    const v = item as Partial<SavedVocabularyEntry>;
+    const word =
+      typeof v.word === 'string' ? v.word.trim().toLowerCase().replace(/\u2019/g, "'") : '';
+    if (!word || word.length > 40 || !/^[a-z'-]+$/.test(word) || isUnsafePrototypeKey(word)) {
+      continue;
+    }
+    if (seen.has(word)) continue;
+    const gloss = typeof v.gloss === 'string' ? v.gloss.replace(/[\r\n]+/g, ' ').trim() : '';
+    if (gloss.length < 2) continue;
+    seen.add(word);
+    const pos: SavedVocabularyEntry['pos'] =
+      typeof v.pos === 'string' && VALID_VOCAB_POS.has(v.pos as SavedVocabularyEntry['pos'])
+        ? (v.pos as SavedVocabularyEntry['pos'])
+        : 'noun';
+    const era: SavedVocabularyEntry['era'] =
+      typeof v.era === 'string' && VALID_VOCAB_ERAS.has(v.era as SavedVocabularyEntry['era'])
+        ? (v.era as SavedVocabularyEntry['era'])
+        : '18th';
+    out.push({
+      word,
+      ...(typeof v.surfaceWord === 'string' && v.surfaceWord.trim()
+        ? { surfaceWord: v.surfaceWord.trim().slice(0, 48) }
+        : {}),
+      pos,
+      gloss: gloss.slice(0, 220),
+      synonyms: Array.isArray(v.synonyms)
+        ? v.synonyms
+            .filter((s): s is string => typeof s === 'string')
+            .map((s) => s.trim().slice(0, 40))
+            .filter(Boolean)
+            .slice(0, 6)
+        : [],
+      era,
+      eraNote:
+        typeof v.eraNote === 'string' && v.eraNote.trim()
+          ? v.eraNote.replace(/[\r\n]+/g, ' ').trim().slice(0, 140)
+          : `Common in ${era} literature`,
+      ...(typeof v.contextSnippet === 'string' && v.contextSnippet.trim()
+        ? { contextSnippet: v.contextSnippet.replace(/[\r\n]+/g, ' ').trim().slice(0, 200) }
+        : {}),
+      ...(typeof v.sourceHost === 'string' && v.sourceHost.trim()
+        ? { sourceHost: normalizeDomain(v.sourceHost).slice(0, 120) }
+        : {}),
+      savedAt:
+        typeof v.savedAt === 'number' && Number.isFinite(v.savedAt) ? v.savedAt : Date.now(),
+      reviewCount:
+        typeof v.reviewCount === 'number' && Number.isFinite(v.reviewCount) && v.reviewCount >= 1
+          ? Math.floor(v.reviewCount)
+          : 1,
+    });
+  }
+  return out;
+}
+
 function sanitizeSiteLanguages(val: unknown): Record<string, SiteLanguagePreference> {
   if (!val || typeof val !== 'object') return {};
   const out: Record<string, SiteLanguagePreference> = {};
@@ -735,6 +829,17 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
     englishGenres: resolvedGenres,
     englishPreset: resolvedPreset,
     siteProfiles: sanitizeSiteProfiles(partial.siteProfiles),
+    readingCompanionDensity:
+      partial.readingCompanionDensity &&
+      VALID_READING_DENSITIES.has(partial.readingCompanionDensity)
+        ? partial.readingCompanionDensity
+        : DEFAULT_SETTINGS.readingCompanionDensity,
+    readingCompanionPageHighlighter:
+      typeof partial.readingCompanionPageHighlighter === 'boolean'
+        ? partial.readingCompanionPageHighlighter
+        : DEFAULT_SETTINGS.readingCompanionPageHighlighter,
+    readingCompanionSites: sanitizeReadingCompanionSites(partial.readingCompanionSites),
+    vocabularyBank: sanitizeVocabularyBank(partial.vocabularyBank),
     enabledLanguages: sanitizeEnabledLanguages(partial.enabledLanguages),
     siteLanguages: sanitizeSiteLanguages(partial.siteLanguages),
     offlineOnly:
@@ -899,6 +1004,10 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
           : { era: v.era, genres: [...v.genres] },
       ]),
     ),
+    readingCompanionDensity: settings.readingCompanionDensity,
+    readingCompanionPageHighlighter: settings.readingCompanionPageHighlighter,
+    readingCompanionSites: { ...settings.readingCompanionSites },
+    savedVocabularyWords: settings.vocabularyBank.map((v) => v.word),
     enabledLanguages: [...settings.enabledLanguages],
     siteLanguages: { ...settings.siteLanguages },
     offlineOnly: settings.offlineOnly,

@@ -1,21 +1,27 @@
 import {
   DEFAULT_SETTINGS,
+  compileReadingCompanionGlossary,
   findSnippetExpansion,
   formatIssueReportsMarkdown,
   getCartridgeSnippets,
   isDomainEnabled,
+  isReadingCompanionActive,
   issueMatchesText,
   lookupOfflineDictionary,
   normalizeDomain,
   resolveOverlappingIssues,
+  resolveSiteEnglishProfile,
+  scanTextForReadingCompanion,
   toContentScriptSettings,
   type BulkFixScope,
   type CheckMode,
+  type CompiledReadingCompanionGlossary,
   type ContentScriptSettings,
   type FloatingBarPosition,
   type GrammarIssue,
   type IssueSuggestion,
   type LocalModelStatus,
+  type ReadingCompanionMatch,
   type RewritePreset,
   type SiteLanguagePreference,
 } from '@aim-grammar/core';
@@ -37,6 +43,7 @@ import {
 } from './editorAdapter.js';
 import { BAR_POSITION_LABELS } from './overlayPosition.js';
 import { ShadowOverlay, isEditorVisuallyAccessible } from './overlay.js';
+import { ReadingCompanionPageHighlighter } from './readingCompanionHighlighter.js';
 
 let settings: ContentScriptSettings = toContentScriptSettings(DEFAULT_SETTINGS);
 let localStatus: LocalModelStatus = {
@@ -49,6 +56,8 @@ let localStatus: LocalModelStatus = {
 
 let activeEditor: EditableElement | null = null;
 let activeIssues: GrammarIssue[] = [];
+let cachedReadingGlossary: CompiledReadingCompanionGlossary | null = null;
+let readingGlossaryPromise: Promise<CompiledReadingCompanionGlossary | null> | null = null;
 let lastObservedEditorText = '';
 let lastObservedUrl = window.location.href;
 let lastObservedVisible = false;
@@ -326,6 +335,26 @@ function renderOverlayForActive(): void {
     (host ? settings.siteLanguages?.[host] : undefined) ?? 'auto';
   const activeBarPosition: FloatingBarPosition =
     (host ? settings.siteBarPositions?.[host] : undefined) ?? settings.floatingBarPosition;
+
+  let readingCompanionMatches: ReadingCompanionMatch[] = [];
+  if (activeEditor && isReadingCompanionActive(settings)) {
+    if (cachedReadingGlossary) {
+      const editorText = getEditorText(activeEditor);
+      const siteEra = resolveSiteEnglishProfile(host, settings).era;
+      readingCompanionMatches = scanTextForReadingCompanion(editorText, cachedReadingGlossary, {
+        density: settings.readingCompanionDensity,
+        era: siteEra,
+        examSafeMode: settings.examSafeMode,
+        syntaxMasking: settings.syntaxMasking,
+        excludeSpans: activeIssues.map((i) => i.span),
+      });
+    } else {
+      void ensureReadingCompanionGlossaryLoaded().then((g) => {
+        if (g && activeEditor) renderOverlayForActive();
+      });
+    }
+  }
+
   overlay.render(activeEditor, activeIssues, settings, {
     ...selMeta,
     localStatus,
@@ -333,7 +362,28 @@ function renderOverlayForActive(): void {
     overlayHidden,
     activeLanguage,
     activeBarPosition,
+    readingCompanionMatches,
   });
+}
+
+async function ensureReadingCompanionGlossaryLoaded(): Promise<CompiledReadingCompanionGlossary | null> {
+  if (!isReadingCompanionActive(settings)) return null;
+  if (cachedReadingGlossary) return cachedReadingGlossary;
+  if (!readingGlossaryPromise) {
+    readingGlossaryPromise = sendRuntimeMessage({ type: 'GET_READING_COMPANION_GLOSSARY' })
+      .then((res) => {
+        if (res.pack) {
+          cachedReadingGlossary = compileReadingCompanionGlossary(res.pack);
+          return cachedReadingGlossary;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        readingGlossaryPromise = null;
+      });
+  }
+  return readingGlossaryPromise;
 }
 
 function getDeepActiveEditable(): EditableElement | null {
@@ -728,6 +778,26 @@ const overlay = new ShadowOverlay({
     sendRuntimeMessage({ type: 'OPEN_DASHBOARD', tab }).catch((err) => {
       if (isContextInvalidatedError(err)) overlay.showReloadNotice();
     });
+  },
+
+  onSaveVocabularyWord: async ({ surfaceText, entry, eraNote, contextSnippet }) => {
+    const res = await sendRuntimeMessage({
+      type: 'SAVE_VOCABULARY_WORD',
+      entry: {
+        word: entry.word,
+        surfaceWord: surfaceText,
+        pos: entry.pos,
+        gloss: entry.gloss,
+        synonyms: entry.synonyms,
+        era: entry.era,
+        eraNote,
+        contextSnippet,
+        sourceHost: getEffectiveHostname(),
+      },
+    });
+    settings = res.settings;
+    localStatus = res.localStatus;
+    overlay.showToast(`Saved "${surfaceText}" to your local Vocabulary Bank (0 B WAN).`);
   },
 
   onRequestRewrite: async (preset: RewritePreset) => {
@@ -1393,11 +1463,33 @@ if (document.body) {
   removalObserver.observe(document.body, { childList: true, subtree: true });
 }
 
+const pageReadingHighlighter = new ReadingCompanionPageHighlighter({
+  loadGlossary: () => ensureReadingCompanionGlossaryLoaded(),
+  onOpenGloss: (hit, rect, pinned) => {
+    overlay.showReadingCompanionGloss(
+      {
+        surfaceText: hit.surfaceText,
+        entry: hit.entry,
+        eraNote: hit.eraNote,
+        contextSnippet: hit.contextSnippet,
+      },
+      rect,
+      settings,
+      { pinned },
+    );
+  },
+  onCloseUnpinnedGloss: () => {
+    overlay.scheduleUnpinnedLookupClose();
+  },
+  isOverlayEvent: (target, path) => overlay.containsEventTarget(target, path),
+});
+
 chrome.runtime.onMessage.addListener((msg: TabCommandMessage) => {
   if (msg.type === 'SETTINGS_UPDATED') {
     settings = msg.settings;
     localStatus = msg.localStatus;
     overlay.setTheme(settings.theme);
+    void pageReadingHighlighter.sync(settings, getEffectiveHostname());
     if (!isEnabledOnCurrentSite()) {
       activeIssues = [];
       overlay.hideAll();
@@ -1441,6 +1533,7 @@ if (!isTinySubframe) {
       settings = state.settings;
       localStatus = state.localStatus;
       overlay.setTheme(settings.theme);
+      void pageReadingHighlighter.sync(settings, getEffectiveHostname());
       const focused = getDeepActiveEditable();
       if (focused && isEnabledOnCurrentSite() && !isEditorAutoSkipped(focused)) {
         setActiveEditor(focused);

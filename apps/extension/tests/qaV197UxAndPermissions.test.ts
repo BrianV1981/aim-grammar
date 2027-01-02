@@ -267,6 +267,37 @@ describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs 
       }
     }
 
+    // Guardrail 3.3 (#133): scan every shipped packages/core/reading-companion/*.json file for
+    // zero private-vertical tokens, zero workstation paths, zero unwrapped PG trademark leaks,
+    // and zero CC BY-SA / Wiktionary share-alike data.
+    const readingCompanionDir = resolve(repoRoot, 'packages/core/reading-companion');
+    if (existsSync(readingCompanionDir)) {
+      const glossaryFiles = readdirSync(readingCompanionDir).filter((f) => f.endsWith('.json'));
+      expect(glossaryFiles.length).toBeGreaterThanOrEqual(1);
+      const workstationLeakRe = /(?:\/home\/|\/mnt\/c\/users\/|c:\\users\\|~\/)/i;
+      for (const file of glossaryFiles) {
+        const raw = readFileSync(resolve(readingCompanionDir, file), 'utf8');
+        const lower = raw.toLowerCase();
+        for (const token of forbidden) {
+          expect(lower, `Forbidden private-vertical token in reading-companion/${file}`).not.toContain(
+            token,
+          );
+        }
+        expect(lower, `PG trademark leak in reading-companion/${file}`).not.toContain(
+          'project gutenberg',
+        );
+        expect(lower, `Copyleft Wiktionary leak in reading-companion/${file}`).not.toContain(
+          'wiktionary',
+        );
+        expect(lower, `CC BY-SA leak in reading-companion/${file}`).not.toContain('cc by-sa');
+        expect(lower, `CC-BY-SA leak in reading-companion/${file}`).not.toContain('cc-by-sa');
+        expect(
+          workstationLeakRe.test(raw),
+          `Workstation path leak in reading-companion/${file}`,
+        ).toBe(false);
+      }
+    }
+
     const rootPkg = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')) as {
       scripts?: Record<string, string>;
     };
@@ -578,6 +609,147 @@ describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs 
         expect(obsEngine.getDialectPoolStats().evictions).toBe(0);
         expect(obsEngine.getDialectCacheStats('American')?.hits).toBeGreaterThanOrEqual(2);
         expect(obsEngine.getDialectCacheStats('British')?.hits).toBeGreaterThanOrEqual(2);
+      } finally {
+        await obsEngine.dispose();
+      }
+    },
+    20_000,
+  );
+
+  it(
+    '#133 (Phase I.5): supports 4-host lazy Reading Companion across Extension UI, VS Code, Obsidian (YAML frontmatter + WikiLink masking), and Desktop HUD with 0 Fix Safe delta',
+    async () => {
+      const dashHtml = readFileSync(
+        resolve(repoRoot, 'apps/extension/public/dashboard.html'),
+        'utf8',
+      );
+      expect(dashHtml).toContain('data-setting-card="readingCompanion"');
+      expect(dashHtml).toContain('data-setting-card="vocabularyBank"');
+      expect(dashHtml).toContain('id="pref-reading-density"');
+      expect(dashHtml).toContain('id="pref-reading-page-highlighter"');
+
+      const popupHtml = readFileSync(resolve(repoRoot, 'apps/extension/public/popup.html'), 'utf8');
+      expect(popupHtml).toContain('id="select-reading-companion"');
+      expect(popupHtml).toContain('id="btn-toggle-page-companion"');
+
+      const desktopHtml = readFileSync(
+        resolve(repoRoot, 'apps/desktop/src/index.html'),
+        'utf8',
+      );
+      expect(desktopHtml).toContain('id="hud-companion"');
+
+      const { getVsCodeReadingGlossaryLoadCalls } = await import('../../vscode/src/extension.js');
+      const { AimGrammarObsidianEngine, getObsidianReadingGlossaryParseCalls } = await import(
+        '../../obsidian/src/main.js'
+      );
+
+      let vsDensity = 'off';
+      let vsExamSafe = false;
+      const vsMock: VsCodeLike = {
+        DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2 },
+        CodeActionKind: { QuickFix: 'quickfix' },
+        Range: class {
+          constructor(
+            public start: unknown,
+            public end: unknown,
+          ) {}
+        },
+        Diagnostic: class {
+          source?: string;
+          code?: string;
+          constructor(
+            public range: unknown,
+            public message: string,
+            public severity: number,
+          ) {}
+        },
+        CodeAction: class {
+          edit?: unknown;
+          diagnostics?: unknown[];
+          isPreferred?: boolean;
+          constructor(
+            public title: string,
+            public kind: unknown,
+          ) {}
+        },
+        WorkspaceEdit: class {
+          replace() {}
+        },
+        languages: {
+          createDiagnosticCollection: () => ({ set() {}, delete() {}, dispose() {} }),
+          registerCodeActionsProvider: () => ({ dispose() {} }),
+        },
+        workspace: {
+          getConfiguration: () => ({
+            get: <T>(key: string, fallback: T): T => {
+              if (key === 'readingCompanionDensity') return vsDensity as unknown as T;
+              if (key === 'examSafeMode') return vsExamSafe as unknown as T;
+              return fallback;
+            },
+          }),
+          onDidChangeTextDocument: () => ({ dispose() {} }),
+          onDidOpenTextDocument: () => ({ dispose() {} }),
+          applyEdit: async () => true,
+        },
+        window: { showInformationMessage() {} },
+        commands: { registerCommand: () => ({ dispose() {} }) },
+      };
+
+      const vsCallsBefore = getVsCodeReadingGlossaryLoadCalls();
+      const vsCtrl = await createVsCodeGrammarController(vsMock);
+      try {
+        const doc: VsTextDocument = {
+          uri: { toString: () => 'file:///classic.md' },
+          languageId: 'markdown',
+          getText: () => 'Forsooth, methinks the apothecary tarried betimes.',
+          positionAt: (n: number) => n,
+        };
+        expect(vsCtrl.scanDocumentVocabulary(doc)).toEqual([]);
+        expect(getVsCodeReadingGlossaryLoadCalls()).toBe(vsCallsBefore);
+
+        vsDensity = 'many';
+        const vsMatches = vsCtrl.scanDocumentVocabulary(doc);
+        expect(vsMatches.map((m) => m.normalizedWord)).toEqual(
+          expect.arrayContaining(['forsooth', 'methinks', 'apothecary', 'betimes']),
+        );
+
+        vsExamSafe = true;
+        expect(vsCtrl.scanDocumentVocabulary(doc)).toEqual([]);
+      } finally {
+        await vsCtrl.dispose();
+      }
+
+      const obsCallsBefore = getObsidianReadingGlossaryParseCalls();
+      const obsEngine = new AimGrammarObsidianEngine({
+        dialect: 'American',
+        antiAiSlop: true,
+        enabledLexiconPacks: [],
+        personalDictionary: [],
+      });
+      await obsEngine.init();
+      try {
+        const rawNote = 'Forsooth, [[forsooth]] we shoudl check teh apothecary.';
+        expect(obsEngine.scanNoteVocabulary(rawNote)).toEqual([]);
+        expect(getObsidianReadingGlossaryParseCalls()).toBe(obsCallsBefore);
+
+        const fmNote = [
+          '---',
+          'aim-grammar-companion: many',
+          '---',
+          '',
+          'Forsooth, [[forsooth]] we shoudl check teh apothecary.',
+        ].join('\n');
+        const obsMatches = obsEngine.scanNoteVocabulary(fmNote);
+        expect(obsMatches.map((m) => m.normalizedWord)).toEqual(['forsooth', 'apothecary']);
+
+        const fixed = await obsEngine.bulkFixNote(fmNote, 'safe');
+        expect(fixed.fixedText).toContain(
+          'Forsooth, [[forsooth]] we should check the apothecary.',
+        );
+
+        const saved = obsEngine.saveVocabularyWord(obsMatches[0]);
+        expect(saved).toHaveLength(1);
+        expect(obsEngine.exportVocabularyMarkdown()).toContain('Forsooth');
       } finally {
         await obsEngine.dispose();
       }

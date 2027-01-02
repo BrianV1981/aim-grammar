@@ -319,6 +319,25 @@
         <div class="row">
           <div>
             <span class="label-with-info">
+              <strong>Reading Companion</strong>
+              <span class="info-bubble align-left" tabindex="0" data-tip="100% offline Historical Literature Reading &amp; Learning Companion (Webster's 1913 + Open English WordNet). Marks unfamiliar period words with concise modern glosses, synonyms, and era notes without changing Fix Safe. Locked off in Exam-Safe Mode.">?</span>
+            </span>
+            <div class="muted" id="reading-companion-hint">Off · 0 KB cold-boot</div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 5px;">
+            <select id="select-reading-companion" style="width: 84px; height: 28px; font-size: 10.5px;">
+              <option value="off">Off</option>
+              <option value="few">Few</option>
+              <option value="medium">Medium</option>
+              <option value="many">Many</option>
+            </select>
+            <button type="button" class="subbar-util-btn" id="btn-toggle-page-companion" title="Toggle opt-in read-only webpage highlighting (CSS.highlights, 0 DOM mutation) on this site" style="display: none; height: 28px; padding: 0 7px; font-size: 9.5px;">PAGE OFF</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <span class="label-with-info">
               <strong>Offline-Only Privacy</strong>
               <span class="info-bubble align-left" tabindex="0" data-tip="Hard kill switch blocking all outbound cloud or server AI requests. Local Harper and cached Built-In Browser Neural models still work offline.">?</span>
             </span>

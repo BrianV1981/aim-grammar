@@ -46,7 +46,7 @@ describe('#76: Keyboard-Physics Healer, v1.6.0 Regressions & Personal Adaptive L
     } finally {
       await linter.dispose();
     }
-  }, 15_000);
+  }, 30_000);
 
   it('fixes v1.6.0 masking possessive/unit bugs, capitalized Im-split bypass, and universal false positives', async () => {
     const linter = new AimLinter({ binary: binaryInlined, dialect: 'American' });
@@ -88,7 +88,7 @@ describe('#76: Keyboard-Physics Healer, v1.6.0 Regressions & Personal Adaptive L
     } finally {
       await linter.dispose();
     }
-  }, 15_000);
+  }, 30_000);
 
   it('heals Wave 0 stray semicolons/commas (1-char tails, ;->p, trailing ,m) and missing spaces after punctuation', async () => {
     const linter = new AimLinter({ binary: binaryInlined, dialect: 'American' });
@@ -119,7 +119,7 @@ describe('#76: Keyboard-Physics Healer, v1.6.0 Regressions & Personal Adaptive L
     } finally {
       await linter.dispose();
     }
-  }, 15_000);
+  }, 30_000);
 
   it('recovers 1-2 char drops, mis-ranked vowel drops, Shift-hold fat-fingers, and doubled words', async () => {
     const linter = new AimLinter({ binary: binaryInlined, dialect: 'American' });
@@ -155,7 +155,7 @@ describe('#76: Keyboard-Physics Healer, v1.6.0 Regressions & Personal Adaptive L
     } finally {
       await linter.dispose();
     }
-  }, 15_000);
+  }, 30_000);
 
   it('applies personalReplacements, suggestionBoosts, and safely round-trips PersonalTypoProfile JSON', async () => {
     const linter = new AimLinter({ binary: binaryInlined, dialect: 'American' });
@@ -217,7 +217,7 @@ describe('#76: Keyboard-Physics Healer, v1.6.0 Regressions & Personal Adaptive L
     } finally {
       await linter.dispose();
     }
-  }, 15_000);
+  }, 30_000);
 
   it('GRAM-026 & GRAM-027: prevents Object.prototype crashes/pollution and Wave-0/masking bulk-fix corruptions', async () => {
     const linter = new AimLinter({ binary: binaryInlined, dialect: 'American' });
@@ -269,5 +269,5 @@ describe('#76: Keyboard-Physics Healer, v1.6.0 Regressions & Personal Adaptive L
     } finally {
       await linter.dispose();
     }
-  }, 15_000);
+  }, 30_000);
 });

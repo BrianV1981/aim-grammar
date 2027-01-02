@@ -6,6 +6,7 @@ import type {
   ExamSafeSessionLog,
   FloatingBarPosition,
   GrammarIssue,
+  HistoricalGlossaryPack,
   HumanAuthorshipReceipt,
   IssueReportEntry,
   LocalModelStatus,
@@ -14,6 +15,7 @@ import type {
   PracticeDrillQuestion,
   RewritePreset,
   RewriteResult,
+  SavedVocabularyEntry,
   SiteEnglishProfileOverride,
   SiteLanguagePreference,
   SlangLookupResult,
@@ -38,6 +40,15 @@ export type ExtensionRequest =
   | { type: 'DISABLE_CURRENT_SITE'; hostname?: string }
   | { type: 'SET_SITE_REGISTER'; hostname: string; register: WritingRegister | 'auto' }
   | { type: 'SET_SITE_PROFILE'; hostname: string; profile: SiteEnglishProfileOverride | 'default' }
+  | { type: 'SET_READING_COMPANION_SITE'; hostname: string; enabled: boolean | 'default' }
+  | { type: 'GET_READING_COMPANION_GLOSSARY' }
+  | {
+      type: 'SAVE_VOCABULARY_WORD';
+      entry: Omit<SavedVocabularyEntry, 'savedAt' | 'reviewCount'>;
+    }
+  | { type: 'REMOVE_VOCABULARY_WORD'; word: string }
+  | { type: 'CLEAR_VOCABULARY_BANK' }
+  | { type: 'FETCH_EXTERNAL_GLOSSARY_PACK'; url: string }
   | { type: 'SET_SITE_LANGUAGE'; hostname: string; language: SiteLanguagePreference }
   | { type: 'SET_SITE_BAR_POSITION'; hostname: string; position: FloatingBarPosition | 'default' }
   | {
@@ -150,6 +161,12 @@ export interface ExtensionResponseMap {
   DISABLE_CURRENT_SITE: ContentStateResponse;
   SET_SITE_REGISTER: StateResponse;
   SET_SITE_PROFILE: StateResponse;
+  SET_READING_COMPANION_SITE: StateResponse;
+  GET_READING_COMPANION_GLOSSARY: { pack: HistoricalGlossaryPack | null };
+  SAVE_VOCABULARY_WORD: ContentStateResponse;
+  REMOVE_VOCABULARY_WORD: StateResponse;
+  CLEAR_VOCABULARY_BANK: StateResponse;
+  FETCH_EXTERNAL_GLOSSARY_PACK: { packId: string; entryCount: number; bytesFetched: number };
   SET_SITE_LANGUAGE: ContentStateResponse;
   SET_SITE_BAR_POSITION: ContentStateResponse;
   SAVE_ISSUE_REPORT: { report: IssueReportEntry; totalReports: number };

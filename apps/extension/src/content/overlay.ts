@@ -9,8 +9,10 @@ import {
   type DictionaryLookupResult,
   type FloatingBarPosition,
   type GrammarIssue,
+  type HistoricalGlossaryEntry,
   type IssueSuggestion,
   type LocalModelStatus,
+  type ReadingCompanionMatch,
   type RewritePreset,
   type SiteLanguagePreference,
   type SlangLookupResult,
@@ -50,6 +52,12 @@ export interface OverlayCallbacks {
   onDisableSite?: () => Promise<void>;
   onChangeLanguage?: (lang: SiteLanguagePreference) => void;
   onOpenSettings: (tab?: 'appearance' | 'tutor' | 'ai' | 'prefs') => void;
+  onSaveVocabularyWord?: (payload: {
+    surfaceText: string;
+    entry: HistoricalGlossaryEntry;
+    eraNote: string;
+    contextSnippet?: string;
+  }) => Promise<void>;
   onRequestRewrite: (preset: RewritePreset) => Promise<void>;
   onRequestAiExplain: (issue: GrammarIssue) => Promise<TutorExplanationResult>;
 }
@@ -63,6 +71,7 @@ export interface OverlayRenderOptions {
   overlayHidden?: boolean;
   activeLanguage?: SiteLanguagePreference;
   activeBarPosition?: FloatingBarPosition;
+  readingCompanionMatches?: ReadingCompanionMatch[];
 }
 
 export class ShadowOverlay {
@@ -104,6 +113,9 @@ export class ShadowOverlay {
   private toastHasUndo = false;
   private hoverOpenTimer: number | null = null;
   private hoverCloseTimer: number | null = null;
+  private lookupHoverCloseTimer: number | null = null;
+  private lookupPinned = false;
+  private activeGlossWordKey = '';
   private popoverPinned = false;
   private contextInvalidated = false;
 
@@ -180,6 +192,22 @@ export class ShadowOverlay {
     this.lookupEl = document.createElement('div');
     this.lookupEl.className = 'ag-popover';
     this.lookupEl.style.display = 'none';
+    for (const evName of ['mousedown', 'pointerdown', 'click', 'focusin'] as const) {
+      this.lookupEl.addEventListener(evName, (e) => {
+        e.stopPropagation();
+      });
+    }
+    this.lookupEl.addEventListener('mouseenter', () => {
+      if (this.lookupHoverCloseTimer !== null) {
+        window.clearTimeout(this.lookupHoverCloseTimer);
+        this.lookupHoverCloseTimer = null;
+      }
+    });
+    this.lookupEl.addEventListener('mouseleave', () => {
+      if (!this.lookupPinned) {
+        this.scheduleUnpinnedLookupClose();
+      }
+    });
 
     this.toastEl = document.createElement('div');
     this.toastEl.className = 'ag-toast';
@@ -305,7 +333,175 @@ export class ShadowOverlay {
   }
 
   closeLookup(): void {
+    if (this.lookupHoverCloseTimer !== null) {
+      window.clearTimeout(this.lookupHoverCloseTimer);
+      this.lookupHoverCloseTimer = null;
+    }
+    this.lookupPinned = false;
+    this.activeGlossWordKey = '';
     this.lookupEl.style.display = 'none';
+  }
+
+  scheduleUnpinnedLookupClose(): void {
+    if (this.lookupPinned || this.lookupEl.style.display === 'none') return;
+    if (this.lookupHoverCloseTimer !== null) {
+      window.clearTimeout(this.lookupHoverCloseTimer);
+    }
+    this.lookupHoverCloseTimer = window.setTimeout(() => {
+      this.lookupHoverCloseTimer = null;
+      if (!this.lookupPinned) {
+        this.closeLookup();
+      }
+    }, 240);
+  }
+
+  containsEventTarget(target: EventTarget | null, path?: EventTarget[]): boolean {
+    if (path && (path.includes(this.host) || path.includes(this.lookupEl) || path.includes(this.popoverEl))) {
+      return true;
+    }
+    if (target instanceof Node) {
+      if (target === this.host) return true;
+      const root = target.getRootNode?.();
+      if (root === this.shadow) return true;
+    }
+    return false;
+  }
+
+  showReadingCompanionGloss(
+    payload: {
+      surfaceText: string;
+      entry: HistoricalGlossaryEntry;
+      eraNote: string;
+      contextSnippet?: string;
+    },
+    anchorRect: { top: number; left: number; width: number; height: number },
+    settings: ContentScriptSettings,
+    options: { pinned?: boolean } = {},
+  ): void {
+    this.setTheme(settings.theme);
+    this.closePopover();
+    this.closeAiMenu();
+    this.closePowerMenu();
+    if (this.lookupHoverCloseTimer !== null) {
+      window.clearTimeout(this.lookupHoverCloseTimer);
+      this.lookupHoverCloseTimer = null;
+    }
+
+    const nextPinned = Boolean(options.pinned);
+    const wordKey = `${payload.entry.word}:${payload.surfaceText}`;
+    if (
+      this.lookupEl.style.display !== 'none' &&
+      this.activeGlossWordKey === wordKey &&
+      !nextPinned
+    ) {
+      return;
+    }
+    this.lookupPinned = this.lookupPinned || nextPinned;
+    this.activeGlossWordKey = wordKey;
+    this.lookupEl.innerHTML = '';
+
+    const head = document.createElement('div');
+    head.className = 'ag-pop-head';
+    const badge = document.createElement('span');
+    badge.className = 'ag-badge clarity';
+    const eraTag =
+      payload.entry.era === 'early_modern'
+        ? 'EARLY MODERN'
+        : payload.entry.era === '18th'
+          ? '18TH C.'
+          : '19TH C.';
+    badge.textContent = `${payload.entry.pos.toUpperCase()} · ${eraTag} COMPANION`;
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'ag-close';
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => this.closeLookup());
+    head.append(badge, closeBtn);
+
+    const heading = document.createElement('div');
+    heading.style.fontFamily = 'var(--ag-font-mono)';
+    heading.style.fontWeight = '800';
+    heading.style.fontSize = '14px';
+    heading.style.color = 'var(--ag-secondary)';
+    heading.style.marginBottom = '5px';
+    const normLower = payload.surfaceText.toLowerCase().replace(/\u2019/g, "'");
+    heading.textContent =
+      normLower !== payload.entry.word
+        ? `${payload.surfaceText} (${payload.entry.word})`
+        : payload.surfaceText;
+
+    const def = document.createElement('p');
+    def.className = 'ag-msg';
+    def.textContent = payload.entry.gloss;
+
+    this.lookupEl.append(head, heading, def);
+
+    if (payload.entry.synonyms.length > 0) {
+      const synLabel = document.createElement('div');
+      synLabel.style.fontFamily = 'var(--ag-font-mono)';
+      synLabel.style.fontSize = '10px';
+      synLabel.style.color = 'var(--ag-muted)';
+      synLabel.style.marginBottom = '4px';
+      synLabel.textContent = 'MODERN SYNONYMS:';
+      this.lookupEl.appendChild(synLabel);
+
+      const chips = document.createElement('div');
+      chips.className = 'ag-chips';
+      for (const syn of payload.entry.synonyms) {
+        const chip = document.createElement('span');
+        chip.className = 'ag-engine-tag';
+        chip.textContent = syn;
+        chips.appendChild(chip);
+      }
+      this.lookupEl.appendChild(chips);
+    }
+
+    const eraBox = document.createElement('div');
+    eraBox.className = 'ag-example';
+    eraBox.style.marginBottom = '8px';
+    eraBox.style.fontSize = '11.5px';
+    eraBox.textContent = payload.eraNote;
+    this.lookupEl.appendChild(eraBox);
+
+    const footer = document.createElement('div');
+    footer.className = 'ag-pop-footer';
+
+    const alreadySaved = (settings.savedVocabularyWords ?? []).includes(payload.entry.word);
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'ag-link tutor';
+    saveBtn.textContent = alreadySaved ? '✓ Saved in Vocab Bank' : '★ Save to Vocabulary Bank';
+    saveBtn.addEventListener('click', async () => {
+      if (!this.callbacks.onSaveVocabularyWord) return;
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving…';
+      try {
+        await this.callbacks.onSaveVocabularyWord(payload);
+        saveBtn.textContent = '✓ Saved in Vocab Bank';
+      } catch {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '★ Save to Vocabulary Bank';
+      }
+    });
+
+    const attr = document.createElement('span');
+    attr.style.fontSize = '9.5px';
+    attr.style.color = 'var(--ag-muted)';
+    attr.textContent = "Webster's 1913 (PD) + OEWN (CC BY 4.0) · 0 B";
+    footer.append(saveBtn, attr);
+    this.lookupEl.appendChild(footer);
+
+    this.lookupEl.style.display = 'block';
+    const popRect = this.lookupEl.getBoundingClientRect();
+    let top = anchorRect.top + anchorRect.height + 8;
+    if (top + popRect.height > window.innerHeight - 12) {
+      top = Math.max(12, anchorRect.top - popRect.height - 8);
+    }
+    const left = Math.max(
+      12,
+      Math.min(window.innerWidth - popRect.width - 12, anchorRect.left),
+    );
+    this.lookupEl.style.top = `${top}px`;
+    this.lookupEl.style.left = `${left}px`;
   }
 
   showDictionaryLookup(
@@ -920,6 +1116,65 @@ export class ShadowOverlay {
         this.underlinesLayer.appendChild(mark);
       }
     });
+
+    // 1b. Optional non-error Historical Reading Companion marks inside active editors (#133):
+    // visually distinct dotted sky underline; changes 0 GrammarIssue counts and 0 Fix Safe edits.
+    const companionMatches = options.readingCompanionMatches ?? [];
+    if (companionMatches.length > 0 && !settings.examSafeMode) {
+      const editorVal = getEditorText(editor);
+      const compRects = getAllSpanClientRects(
+        editor,
+        companionMatches.map((m) => m.span),
+      );
+      companionMatches.forEach((match, mIdx) => {
+        const rects = compRects[mIdx] ?? [];
+        const leftCtx = Math.max(0, match.span.start - 50);
+        const rightCtx = Math.min(editorVal.length, match.span.end + 50);
+        const contextSnippet = editorVal.slice(leftCtx, rightCtx).replace(/\s+/g, ' ').trim();
+        for (const rect of rects) {
+          const railHeight = Math.min(6, Math.max(5, rect.height));
+          const mark = document.createElement('div');
+          mark.className = 'ag-underline reading-companion';
+          mark.style.top = `${rect.top + rect.height - railHeight + 2}px`;
+          mark.style.left = `${rect.left}px`;
+          mark.style.width = `${rect.width}px`;
+          mark.style.height = `${railHeight}px`;
+          mark.title = `Reading Companion (${match.entry.pos}): ${match.entry.gloss}`;
+          mark.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.showReadingCompanionGloss(
+              {
+                surfaceText: match.surfaceText,
+                entry: match.entry,
+                eraNote: match.eraNote,
+                contextSnippet,
+              },
+              rect,
+              settings,
+              { pinned: true },
+            );
+          });
+          mark.addEventListener('mouseenter', () => {
+            this.showReadingCompanionGloss(
+              {
+                surfaceText: match.surfaceText,
+                entry: match.entry,
+                eraNote: match.eraNote,
+                contextSnippet,
+              },
+              rect,
+              settings,
+              { pinned: false },
+            );
+          });
+          mark.addEventListener('mouseleave', () => {
+            this.scheduleUnpinnedLookupClose();
+          });
+          this.underlinesLayer.appendChild(mark);
+        }
+      });
+    }
 
     // 2. Render Floating Action Pill
     if (!settings.showFloatingBadge) {

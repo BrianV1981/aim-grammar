@@ -1,24 +1,32 @@
 import {
   AimAIClient,
   AimLinter,
+  BUILTIN_READING_COMPANION_PACK_ID,
+  VALID_READING_COMPANION_DENSITIES,
+  compileReadingCompanionGlossary,
   computeBulkFix,
   computeReadabilityStats,
   isLoopbackUrl,
   parseEnglishProfileLayerJson,
+  parseReadingCompanionGlossaryJson,
   resolveOverlappingIssues,
   resolveRequiredProfileLayerIds,
   runAiSlopRules,
   runContextGrammarRules,
   runStyleCartridges,
+  scanTextForReadingCompanion,
   type AimStyleCartridge,
   type BulkFixResult,
   type BulkFixScope,
+  type CompiledReadingCompanionGlossary,
   type EnglishDialect,
   type EnglishEra,
   type EnglishGenre,
   type EnglishProfileLayer,
   type GrammarIssue,
   type ReadabilityStats,
+  type ReadingCompanionDensity,
+  type ReadingCompanionMatch,
   type RewritePreset,
 } from '@aim-grammar/core';
 import { binaryInlined as binary } from 'harper.js/binaryInlined';
@@ -47,6 +55,56 @@ let desktopLinterReady = false;
 let desktopLinterWarmupMs: number | null = null;
 let desktopActiveDialect: EnglishDialect = 'American';
 const desktopProfileLayerCache = new Map<string, EnglishProfileLayer | null>();
+let desktopReadingGlossaryCache: CompiledReadingCompanionGlossary | null | undefined;
+
+export async function loadDesktopReadingCompanionGlossary(
+  density: ReadingCompanionDensity,
+  examSafeMode = false,
+): Promise<CompiledReadingCompanionGlossary | null> {
+  if (examSafeMode || density === 'off' || !VALID_READING_COMPANION_DENSITIES.has(density)) {
+    return null;
+  }
+  if (desktopReadingGlossaryCache !== undefined) {
+    return desktopReadingGlossaryCache;
+  }
+  try {
+    const res = await fetch(`./assets/reading-companion/${BUILTIN_READING_COMPANION_PACK_ID}.json`);
+    if (!res.ok) {
+      desktopReadingGlossaryCache = null;
+      return null;
+    }
+    const pack = parseReadingCompanionGlossaryJson(await res.text());
+    desktopReadingGlossaryCache = compileReadingCompanionGlossary(pack);
+    return desktopReadingGlossaryCache;
+  } catch {
+    desktopReadingGlossaryCache = null;
+    return null;
+  }
+}
+
+export async function scanDesktopReadingCompanion(
+  text: string,
+  options: {
+    density: ReadingCompanionDensity;
+    era?: EnglishEra;
+    examSafeMode?: boolean;
+    issues?: readonly GrammarIssue[];
+  },
+): Promise<ReadingCompanionMatch[]> {
+  if (!text.trim() || options.examSafeMode || options.density === 'off') return [];
+  const glossary = await loadDesktopReadingCompanionGlossary(
+    options.density,
+    options.examSafeMode,
+  );
+  if (!glossary) return [];
+  return scanTextForReadingCompanion(text, glossary, {
+    density: options.density,
+    era: options.era ?? 'modern',
+    examSafeMode: options.examSafeMode,
+    syntaxMasking: true,
+    excludeSpans: (options.issues ?? []).map((i) => i.span),
+  });
+}
 
 export interface DesktopProfileSelection {
   dialect?: EnglishDialect;

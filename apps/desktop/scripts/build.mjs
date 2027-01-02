@@ -158,13 +158,19 @@ writeFileSync(
 );
 writeFileSync(resolve(iconsDir, 'icon.icns'), createIcnsFromPngs(png128, png256));
 
-// 2. Copy HUD HTML and lazy English Profile JSON assets to dist/ (0 KB cold-boot overhead in app.js)
+// 2. Copy HUD HTML, lazy English Profile JSONs, and lazy Reading Companion glossary to dist/ (0 KB cold-boot overhead in app.js)
 copyFileSync(resolve(desktopDir, 'src/index.html'), resolve(distDir, 'index.html'));
 const profilesSrc = resolve(desktopDir, '../../packages/core/profiles');
 if (existsSync(profilesSrc)) {
   const profilesDest = resolve(distDir, 'assets/profiles');
   mkdirSync(profilesDest, { recursive: true });
   cpSync(profilesSrc, profilesDest, { recursive: true });
+}
+const readingCompanionSrc = resolve(desktopDir, '../../packages/core/reading-companion');
+if (existsSync(readingCompanionSrc)) {
+  const rcDest = resolve(distDir, 'assets/reading-companion');
+  mkdirSync(rcDest, { recursive: true });
+  cpSync(readingCompanionSrc, rcDest, { recursive: true });
 }
 
 // 3. Bundle self-contained browser HUD app (reusing @aim-grammar/core + inlined Harper WASM)

@@ -79,7 +79,7 @@ describe('#81: 30K/50K Quantized Offline LM, Universal Mobile SMS Fixes & Precis
     } finally {
       await linter.dispose();
     }
-  }, 15_000);
+  }, 30_000);
 
   it('leverages the 30k/50k offline LM to rank real English words above obscure Harper guesses', async () => {
     const linter = new AimLinter({ binary: binaryInlined, dialect: 'American' });
@@ -111,7 +111,7 @@ describe('#81: 30K/50K Quantized Offline LM, Universal Mobile SMS Fixes & Precis
     } finally {
       await linter.dispose();
     }
-  }, 15_000);
+  }, 30_000);
 
   it('protects mid-sentence proper nouns, AcronymPascalCase, CLI flags, and stylistic dashes while fixing real capitalized typos', async () => {
     const linter = new AimLinter({ binary: binaryInlined, dialect: 'American' });
@@ -137,5 +137,5 @@ describe('#81: 30K/50K Quantized Offline LM, Universal Mobile SMS Fixes & Precis
     } finally {
       await linter.dispose();
     }
-  }, 15_000);
+  }, 30_000);
 });

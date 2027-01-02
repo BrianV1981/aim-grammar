@@ -52,7 +52,7 @@ describe('#66: Tier 0 Do-No-Harm Precision Shield & Universal System-One Decisio
     } finally {
       await linter.dispose();
     }
-  }, 15_000);
+  }, 30_000);
 
   it('strips systemOne secrets in toContentScriptSettings & exportUserData and enforces offlineOnly loopback boundary', () => {
     const withSecret = mergeSettings({

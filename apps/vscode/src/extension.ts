@@ -2,10 +2,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import {
   AimLinterDialectPool,
+  BUILTIN_READING_COMPANION_PACK_ID,
   REPO_STYLE_CARTRIDGE_FILENAMES,
   VALID_ENGLISH_ERAS,
   VALID_ENGLISH_PRESETS,
+  VALID_READING_COMPANION_DENSITIES,
   applyEnglishProfilePreset,
+  compileReadingCompanionGlossary,
   computeBulkFix,
   inferEnglishProfilePreset,
   isUnsafePrototypeKey,
@@ -13,12 +16,15 @@ import {
   normalizeEnglishGenres,
   parseEnglishDialectOrBcp47,
   parseEnglishProfileLayerJson,
+  parseReadingCompanionGlossaryJson,
   parseStyleCartridgeJson,
   resolveRequiredProfileLayerIds,
+  scanTextForReadingCompanion,
   type AimLinterCacheStats,
   type AimLinterDialectPoolStats,
   type AimStyleCartridge,
   type BulkFixScope,
+  type CompiledReadingCompanionGlossary,
   type EnglishDialect,
   type EnglishEra,
   type EnglishGenre,
@@ -26,6 +32,8 @@ import {
   type EnglishProfilePresetId,
   type GrammarIssue,
   type LexiconPackId,
+  type ReadingCompanionDensity,
+  type ReadingCompanionMatch,
 } from '@aim-grammar/core';
 import { binaryInlined as binary } from 'harper.js/binaryInlined';
 
@@ -95,6 +103,52 @@ export interface VsTextDocument {
 
 const SUPPORTED_LANGUAGES = new Set(['markdown', 'plaintext', 'git-commit']);
 const vsCodeProfileLayerCache = new Map<string, EnglishProfileLayer | null>();
+let vsCodeReadingGlossaryCache: CompiledReadingCompanionGlossary | null | undefined;
+let vsCodeReadingGlossaryLoadCalls = 0;
+
+export function getVsCodeReadingGlossaryLoadCalls(): number {
+  return vsCodeReadingGlossaryLoadCalls;
+}
+
+/**
+ * Lazily loads the offline Historical Literature Reading Companion glossary for VS Code (`Guardrail 5`).
+ * Performs ZERO filesystem reads or `JSON.parse` calls when `density === 'off'` or `examSafeMode === true`.
+ */
+export function loadVsCodeReadingCompanionGlossary(
+  density: ReadingCompanionDensity,
+  examSafeMode = false,
+): CompiledReadingCompanionGlossary | null {
+  if (examSafeMode || density === 'off' || !VALID_READING_COMPANION_DENSITIES.has(density)) {
+    return null;
+  }
+  if (vsCodeReadingGlossaryCache !== undefined) {
+    return vsCodeReadingGlossaryCache;
+  }
+  vsCodeReadingGlossaryLoadCalls++;
+  const fileName = `${BUILTIN_READING_COMPANION_PACK_ID}.json`;
+  const baseDirs = typeof __dirname === 'string' ? [__dirname] : [];
+  const candidates = [
+    ...baseDirs.flatMap((d) => [
+      join(d, 'assets/reading-companion', fileName),
+      join(d, '../assets/reading-companion', fileName),
+      join(d, '../../../packages/core/reading-companion', fileName),
+    ]),
+    join(process.cwd(), 'packages/core/reading-companion', fileName),
+    join(process.cwd(), '../../packages/core/reading-companion', fileName),
+  ];
+  for (const candidate of candidates) {
+    if (!existsSync(candidate)) continue;
+    try {
+      const pack = parseReadingCompanionGlossaryJson(readFileSync(candidate, 'utf8'));
+      vsCodeReadingGlossaryCache = compileReadingCompanionGlossary(pack);
+      return vsCodeReadingGlossaryCache;
+    } catch {
+      // continue to next candidate
+    }
+  }
+  vsCodeReadingGlossaryCache = null;
+  return null;
+}
 
 /**
  * Lazily loads built-in tolerance-only English Profile layers for VS Code (`Guardrail 5`).
@@ -478,8 +532,31 @@ export async function createVsCodeGrammarController(vscode: VsCodeLike) {
     vscode.window.showInformationMessage(`AIM Grammar: ${res.summary}`);
   }
 
+  function scanDocumentVocabulary(doc: VsTextDocument): ReadingCompanionMatch[] {
+    if (!SUPPORTED_LANGUAGES.has(doc.languageId)) return [];
+    const { settingsRootsOuterToInner } = collectRootsForDoc(doc);
+    const liveCfg = resolveScopedConfig(doc, settingsRootsOuterToInner);
+    const examSafeMode = Boolean(liveCfg.get<boolean>('examSafeMode', false));
+    const rawDensity = liveCfg.get<ReadingCompanionDensity>('readingCompanionDensity', 'off');
+    const density: ReadingCompanionDensity = VALID_READING_COMPANION_DENSITIES.has(rawDensity)
+      ? rawDensity
+      : 'off';
+    const glossary = loadVsCodeReadingCompanionGlossary(density, examSafeMode);
+    if (!glossary) return [];
+    const resolvedProf = resolveVsCodeEffectiveProfile(liveCfg);
+    const cachedIssues = issueCache.get(doc.uri.toString()) ?? [];
+    return scanTextForReadingCompanion(doc.getText(), glossary, {
+      density,
+      era: resolvedProf.era,
+      examSafeMode,
+      syntaxMasking: true,
+      excludeSpans: cachedIssues.map((i) => i.span),
+    });
+  }
+
   return {
     lintDocument,
+    scanDocumentVocabulary,
     runBulk,
     getCachedIssues: (uri: string) => issueCache.get(uri) ?? [],
     getDialectPoolStats: (): AimLinterDialectPoolStats => linterPool.getStats(),
@@ -526,6 +603,24 @@ export async function activate(
     vscode.workspace.onDidChangeTextDocument((e) => scheduleLint(e.document)),
     vscode.commands.registerCommand('aimGrammar.fixTypos', () => controller.runBulk('spelling')),
     vscode.commands.registerCommand('aimGrammar.fixAllSafe', () => controller.runBulk('safe')),
+    vscode.commands.registerCommand('aimGrammar.scanHistoricalVocabulary', () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) return;
+      const matches = controller.scanDocumentVocabulary(editor.document);
+      if (matches.length === 0) {
+        vscode.window.showInformationMessage(
+          'AIM Grammar Reading Companion: 0 unfamiliar historical words found (enable aimGrammar.readingCompanionDensity: few/medium/many).',
+        );
+        return;
+      }
+      const preview = matches
+        .slice(0, 5)
+        .map((m) => `${m.surfaceText} (${m.entry.pos}: ${m.entry.gloss})`)
+        .join(' · ');
+      vscode.window.showInformationMessage(
+        `AIM Grammar Reading Companion (${matches.length} period word${matches.length === 1 ? '' : 's'}): ${preview}`,
+      );
+    }),
     vscode.commands.registerCommand('aimGrammar.addWord', async () => {
       const editor = vscode.window.activeTextEditor;
       const selected =

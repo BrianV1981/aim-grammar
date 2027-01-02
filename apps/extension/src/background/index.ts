@@ -2,9 +2,11 @@ import {
   AimAIClient,
   AimLinter,
   AimLinterDialectPool,
+  BUILTIN_READING_COMPANION_PACK_ID,
   GITHUB_LATEST_RELEASE_API,
   GITHUB_RELEASES_PAGE,
   SystemOneDecisionClient,
+  assertExternalGlossaryFetchAllowed,
   buildHumanAuthorshipReceipt,
   compareSemver,
   composeStagedBulkFix,
@@ -27,11 +29,13 @@ import {
   normalizeDomain,
   parseEnglishProfileLayerJson,
   parseMultilingualPackJson,
+  parseReadingCompanionGlossaryJson,
   recordDrillOutcome,
   recordExamSafeEdit,
   recordFixInLedger,
   recordGenerativeRewriteEvent,
   recordIssueFixInLedger,
+  removeVocabularyBankEntry,
   resolveEffectiveLanguage,
   resolveOverlappingIssues,
   resolveRequiredProfileLayerIds,
@@ -41,10 +45,12 @@ import {
   signHumanAuthorshipReceipt,
   toContentScriptSettings,
   updateVoiceDna,
+  upsertVocabularyBankEntry,
   type EnglishDialect,
   type EnglishProfileLayer,
   type FloatingBarPosition,
   type GrammarIssue,
+  type HistoricalGlossaryPack,
   type IssueReportEntry,
   type LocalModelStatus,
   type MultilingualPack,
@@ -163,6 +169,10 @@ export const ADMIN_ONLY_REQUEST_TYPES = new Set<ExtensionRequest['type']>([
   'TOGGLE_SITE',
   'SET_SITE_REGISTER',
   'SET_SITE_PROFILE',
+  'SET_READING_COMPANION_SITE',
+  'REMOVE_VOCABULARY_WORD',
+  'CLEAR_VOCABULARY_BANK',
+  'FETCH_EXTERNAL_GLOSSARY_PACK',
   'REMOVE_FROM_DICTIONARY',
   'REMOVE_PERSONAL_REPLACEMENT',
   'IMPORT_PERSONAL_PROFILE',
@@ -207,9 +217,16 @@ const aiClient = new AimAIClient();
 const systemOneClient = new SystemOneDecisionClient();
 const loadedLanguagePacks = new Map<OptInLanguageId, MultilingualPack>();
 const loadedProfileLayers = new Map<string, EnglishProfileLayer | null>();
+let loadedReadingCompanionGlossary: HistoricalGlossaryPack | null = null;
+let externalGlossaryOverlayPack: HistoricalGlossaryPack | null = null;
+let readingCompanionGlossaryFetchCount = 0;
 
 export function getLinterPoolStats() {
   return linterPool.getStats();
+}
+
+export function getReadingCompanionGlossaryFetchCount(): number {
+  return readingCompanionGlossaryFetchCount;
 }
 
 const GENERATIVE_ISSUE_RULE_IDS = new Set(['NeuralGEC', 'ContextAI', 'ChromeBuiltinAI']);
@@ -349,6 +366,44 @@ async function loadActiveProfileLayersForHost(
     requiredIds.map((id) => loadLazyProfileLayer(id, knownRuleIds)),
   );
   return loaded.filter((l): l is EnglishProfileLayer => l !== null);
+}
+
+/**
+ * Lazily loads `assets/reading-companion/historical_glossary_v1.json` ONLY when
+ * Reading Companion is active and Exam-Safe Lock is OFF (`Guardrail 5` `0 KB` cold-boot gate).
+ */
+async function loadLazyReadingCompanionGlossary(
+  settings: Pick<UserSettings, 'enabled' | 'examSafeMode' | 'readingCompanionDensity'>,
+): Promise<HistoricalGlossaryPack | null> {
+  if (!settings.enabled || settings.examSafeMode || settings.readingCompanionDensity === 'off') {
+    return null;
+  }
+  if (!loadedReadingCompanionGlossary) {
+    try {
+      readingCompanionGlossaryFetchCount++;
+      const url = chrome.runtime.getURL(
+        `assets/reading-companion/${BUILTIN_READING_COMPANION_PACK_ID}.json`,
+      );
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      loadedReadingCompanionGlossary = parseReadingCompanionGlossaryJson(await res.text());
+    } catch {
+      return null;
+    }
+  }
+  if (!externalGlossaryOverlayPack) {
+    return loadedReadingCompanionGlossary;
+  }
+  const byWord = new Map(loadedReadingCompanionGlossary.entries.map((e) => [e.word, e]));
+  for (const extEntry of externalGlossaryOverlayPack.entries) {
+    if (!byWord.has(extEntry.word)) {
+      byWord.set(extEntry.word, extEntry);
+    }
+  }
+  return {
+    ...loadedReadingCompanionGlossary,
+    entries: Array.from(byWord.values()),
+  };
 }
 
 let offscreenCreating: Promise<void> | null = null;
@@ -774,6 +829,93 @@ export async function handleExtensionRequest(
       });
       await broadcastSettings(next);
       return { settings: next, ledger: await loadLedger() };
+    }
+
+    case 'SET_READING_COMPANION_SITE': {
+      const host = normalizeDomain(request.hostname);
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        if (!host || isUnsafePrototypeKey(host)) return current;
+        const nextSites = { ...current.readingCompanionSites };
+        if (request.enabled === 'default') {
+          if (Object.hasOwn(nextSites, host)) delete nextSites[host];
+        } else {
+          nextSites[host] = Boolean(request.enabled);
+        }
+        return saveSettings(mergeSettings({ ...current, readingCompanionSites: nextSites }));
+      });
+      await broadcastSettings(next);
+      return { settings: next, ledger: await loadLedger() };
+    }
+
+    case 'GET_READING_COMPANION_GLOSSARY': {
+      const settings = await loadSettings();
+      const pack = await loadLazyReadingCompanionGlossary(settings);
+      return { pack };
+    }
+
+    case 'SAVE_VOCABULARY_WORD': {
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        const updatedBank = upsertVocabularyBankEntry(current.vocabularyBank, request.entry);
+        return saveSettings(mergeSettings({ ...current, vocabularyBank: updatedBank }));
+      });
+      await broadcastSettings(next);
+      const localStatus = await getHydratedLocalStatus(next.ai.model);
+      return { settings: toContentScriptSettings(next), localStatus };
+    }
+
+    case 'REMOVE_VOCABULARY_WORD': {
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        const updatedBank = removeVocabularyBankEntry(current.vocabularyBank, request.word);
+        return saveSettings(mergeSettings({ ...current, vocabularyBank: updatedBank }));
+      });
+      await broadcastSettings(next);
+      return { settings: next, ledger: await loadLedger() };
+    }
+
+    case 'CLEAR_VOCABULARY_BANK': {
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        return saveSettings(mergeSettings({ ...current, vocabularyBank: [] }));
+      });
+      await broadcastSettings(next);
+      return { settings: next, ledger: await loadLedger() };
+    }
+
+    case 'FETCH_EXTERNAL_GLOSSARY_PACK': {
+      const settings = await loadSettings();
+      const targetUrl = assertExternalGlossaryFetchAllowed(request.url, settings);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10_000);
+      try {
+        await recordPrivacyAuditEvent({
+          urlOrHost: targetUrl.toString(),
+          action: 'external_glossary_fetch',
+          bytesSent: utf8ByteLength(targetUrl.toString()),
+          summary: `Opt-in external glossary fetch (${targetUrl.hostname})`,
+        });
+        const res = await fetch(targetUrl.toString(), {
+          headers: { Accept: 'application/json' },
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          throw new Error(`External glossary pack download returned HTTP ${res.status}`);
+        }
+        const rawText = await res.text();
+        const parsed = parseReadingCompanionGlossaryJson(rawText, {
+          allowExternalShareAlike: true,
+        });
+        externalGlossaryOverlayPack = parsed;
+        return {
+          packId: parsed.packId,
+          entryCount: parsed.entries.length,
+          bytesFetched: utf8ByteLength(rawText),
+        };
+      } finally {
+        clearTimeout(timeout);
+      }
     }
 
     case 'SET_SITE_LANGUAGE': {

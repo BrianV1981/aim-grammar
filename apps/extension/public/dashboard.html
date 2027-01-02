@@ -1503,6 +1503,25 @@
               </div>
               <div id="ledger-list"></div>
             </div>
+
+            <div class="settings-group-card" data-setting-card="vocabularyBank">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>HISTORICAL VOCABULARY BANK (SAVED PERIOD WORDS)</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Your 100% local study list of historical and literary words saved from the Reading Companion Gloss Card. Export anytime as a Markdown study guide or portable JSON.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 2px;">Saved 100% locally from Reading Companion cards · 0 B WAN</div>
+                </div>
+                <div class="row" style="gap: 6px; flex-wrap: wrap;">
+                  <span class="pill sky" id="vocab-bank-count">0 SAVED</span>
+                  <button type="button" class="subbar-util-btn" id="btn-export-vocab-md" style="height: 28px;">EXPORT (.MD)</button>
+                  <button type="button" class="subbar-util-btn" id="btn-export-vocab-json" style="height: 28px;">EXPORT (.JSON)</button>
+                  <button type="button" class="danger-btn" id="btn-clear-vocab-bank">CLEAR BANK</button>
+                </div>
+              </div>
+              <div id="vocab-bank-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+            </div>
           </section>
 
           <!-- TAB 2: LOCAL & CLOUD AI -->
@@ -2043,6 +2062,80 @@
                 </div>
                 <div id="site-profiles-list" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
               </div>
+            </div>
+
+            <div class="settings-group-card" data-setting-card="readingCompanion">
+              <div class="row">
+                <div>
+                  <div class="settings-group-title">
+                    <span>HISTORICAL LITERATURE READING &amp; LEARNING COMPANION</span>
+                    <span class="info-bubble align-left below" tabindex="0" data-tip="100% offline vocabulary companion for Shakespeare, 18th-century prose, and 19th-century classics. Combines unwrapped Webster's 1913 (US Public Domain) + Open English WordNet 2024 (CC BY 4.0) + empirical era unfamiliarity ratios. Never treats valid historical words as grammar errors, changes 0 Fix Safe edits, loads 0 KB when Off, and locks off automatically under Exam-Safe Mode.">?</span>
+                  </div>
+                  <div class="muted" style="margin-top: 2px;">
+                    Built-in offline definitions, modern synonyms &amp; empirical era notes · 0 KB cold-boot when Off · 0 B WAN.
+                  </div>
+                </div>
+                <span class="pill sky" id="reading-companion-status-pill">OFF · 0 KB</span>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="pref-reading-density" class="label-with-info">
+                    <span>Vocabulary Highlight Density</span>
+                    <span class="info-bubble align-left" tabindex="0" data-tip="Ranked by empirical corpus unfamiliarity ratio (era frequency / modern US frequency). Few marks only the rarest archaic terms; Medium balances classic literary vocabulary; Many widens coverage for active historical vocabulary study. Follows your Historical Era Tolerance axis.">?</span>
+                  </label>
+                  <select id="pref-reading-density">
+                    <option value="off">Off (Default · 0 KB Cold-Boot)</option>
+                    <option value="few">Few (Rarest Archaic Vocabulary Only)</option>
+                    <option value="medium">Medium (Balanced Classic Literature)</option>
+                    <option value="many">Many (Broad Historical &amp; Victorian Study)</option>
+                  </select>
+                </div>
+
+                <div class="setting-row" style="align-self: end;">
+                  <div>
+                    <span class="label-with-info">
+                      <strong>Read-Only Webpage Highlighter (Opt-In)</strong>
+                      <span class="info-bubble align-left" tabindex="0" data-tip="Off by default so normal web browsing is untouched. Uses native CSS.highlights + StaticRange with zero DOM text-node mutations and &lt;25 ms idle slices. You can also opt in individual book libraries below while keeping global highlighting Off.">?</span>
+                    </span>
+                    <div class="muted">Zero DOM mutation (<code>CSS.highlights</code>) · skips code &amp; forms</div>
+                  </div>
+                  <label class="toggle">
+                    <input type="checkbox" id="pref-reading-page-highlighter" />
+                    <span></span>
+                  </label>
+                </div>
+              </div>
+
+              <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-hairline); display: flex; flex-direction: column; gap: 8px;">
+                <div class="label-with-info">
+                  <strong style="font-size: 12px;">Per-Site Webpage Reading Companion Opt-In / Opt-Out</strong>
+                  <span class="info-bubble align-left" tabindex="0" data-tip="Enable read-only webpage vocabulary highlighting strictly on specific classic book libraries (such as standardebooks.org or en.wikisource.org) while leaving global webpage highlighting Off.">?</span>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 7px; align-items: center;">
+                  <input type="text" id="reading-site-host-input" placeholder="e.g. standardebooks.org or en.wikisource.org" style="flex: 1 1 200px; min-width: 160px; height: 32px;" />
+                  <select id="reading-site-mode-select" style="width: 170px; height: 32px;">
+                    <option value="enable">Enable on Site</option>
+                    <option value="disable">Disable on Site</option>
+                  </select>
+                  <button type="button" class="subbar-util-btn" id="btn-add-reading-site" style="height: 32px;">PIN READING SITE</button>
+                </div>
+                <div id="reading-sites-list" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+              </div>
+
+              <details class="advanced-ref-details" style="margin-top: 6px;">
+                <summary>Optional External Glossary JSON Pack Loader (Blocked in Offline-Only &amp; Exam-Safe)</summary>
+                <div style="padding-top: 8px; display: flex; flex-direction: column; gap: 7px;">
+                  <div class="muted">
+                    Bundled definitions come strictly from unwrapped 1913 US Public-Domain Webster + Open English WordNet 2024 (CC BY 4.0) with zero share-alike data. Advanced users may optionally fetch a schema-validated HTTPS glossary JSON pack (hard-blocked under Offline-Only &amp; Exam-Safe Lock and logged in the Privacy Firewall).
+                  </div>
+                  <div style="display: flex; flex-wrap: wrap; gap: 7px; align-items: center;">
+                    <input type="url" id="reading-external-url-input" placeholder="https://example.org/custom-glossary-pack.json" style="flex: 1 1 240px; height: 32px;" />
+                    <button type="button" class="subbar-util-btn" id="btn-fetch-external-glossary" style="height: 32px;">LOAD EXTERNAL PACK</button>
+                  </div>
+                  <div id="reading-external-status" class="status-banner"></div>
+                </div>
+              </details>
             </div>
 
             <div class="settings-group-card" data-setting-card="multilingualPacks">

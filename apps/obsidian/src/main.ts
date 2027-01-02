@@ -2,26 +2,34 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import {
   AimLinterDialectPool,
+  BUILTIN_READING_COMPANION_PACK_ID,
   ENGLISH_PROFILE_PRESETS,
   REPO_STYLE_CARTRIDGE_FILENAMES,
   VALID_ENGLISH_ERAS,
   VALID_ENGLISH_GENRES,
   VALID_ENGLISH_PRESETS,
+  VALID_READING_COMPANION_DENSITIES,
   applyEnglishProfilePreset,
+  compileReadingCompanionGlossary,
   computeBulkFix,
   dialectToBcp47,
+  formatVocabularyBankMarkdown,
   inferEnglishProfilePreset,
   mergeStyleCartridges,
   normalizeEnglishGenres,
   parseEnglishDialectOrBcp47,
   parseEnglishProfileLayerJson,
+  parseReadingCompanionGlossaryJson,
   parseStyleCartridgeJson,
   resolveRequiredProfileLayerIds,
+  scanTextForReadingCompanion,
+  upsertVocabularyBankEntry,
   type AimLinterCacheStats,
   type AimLinterDialectPoolStats,
   type AimStyleCartridge,
   type BulkFixResult,
   type BulkFixScope,
+  type CompiledReadingCompanionGlossary,
   type EnglishDialect,
   type EnglishEra,
   type EnglishGenre,
@@ -29,13 +37,77 @@ import {
   type EnglishProfilePresetId,
   type GrammarIssue,
   type LexiconPackId,
+  type ReadingCompanionDensity,
+  type ReadingCompanionMatch,
+  type SavedVocabularyEntry,
 } from '@aim-grammar/core';
 import { binaryInlined as binary } from 'harper.js/binaryInlined';
-import { filterObsidianIssues } from './maskObsidian.js';
+import { filterObsidianIssues, findObsidianMaskedRanges } from './maskObsidian.js';
 
 declare const __OBSIDIAN_BUILTIN_PROFILE_JSONS__: Record<string, string> | undefined;
+declare const __OBSIDIAN_BUILTIN_GLOSSARY_JSON__: string | undefined;
 
 const obsidianProfileCache = new Map<string, EnglishProfileLayer | null>();
+let obsidianReadingGlossaryCache: CompiledReadingCompanionGlossary | null | undefined;
+let obsidianReadingGlossaryParseCalls = 0;
+
+export function getObsidianReadingGlossaryParseCalls(): number {
+  return obsidianReadingGlossaryParseCalls;
+}
+
+/**
+ * Lazily parses the built-in Historical Reading Companion glossary for Obsidian (`Guardrail 5`).
+ * Performs ZERO `JSON.parse` or filesystem reads when `density === 'off'` or `examSafeMode === true`.
+ */
+export function loadObsidianReadingCompanionGlossary(
+  density: ReadingCompanionDensity,
+  examSafeMode = false,
+): CompiledReadingCompanionGlossary | null {
+  if (examSafeMode || density === 'off' || !VALID_READING_COMPANION_DENSITIES.has(density)) {
+    return null;
+  }
+  if (obsidianReadingGlossaryCache !== undefined) {
+    return obsidianReadingGlossaryCache;
+  }
+  obsidianReadingGlossaryParseCalls++;
+  let rawJson: string | undefined =
+    typeof __OBSIDIAN_BUILTIN_GLOSSARY_JSON__ === 'string' && __OBSIDIAN_BUILTIN_GLOSSARY_JSON__
+      ? __OBSIDIAN_BUILTIN_GLOSSARY_JSON__
+      : undefined;
+  if (!rawJson) {
+    try {
+      const fileName = `${BUILTIN_READING_COMPANION_PACK_ID}.json`;
+      const candidates = [
+        ...(typeof __filename === 'string'
+          ? [resolve(dirname(__filename), '../../../packages/core/reading-companion', fileName)]
+          : []),
+        resolve(process.cwd(), 'packages/core/reading-companion', fileName),
+        resolve(process.cwd(), '../../packages/core/reading-companion', fileName),
+      ];
+      for (const candidate of candidates) {
+        if (existsSync(candidate)) {
+          rawJson = readFileSync(candidate, 'utf8');
+          break;
+        }
+      }
+    } catch {
+      rawJson = undefined;
+    }
+  }
+  if (rawJson) {
+    try {
+      obsidianReadingGlossaryCache = compileReadingCompanionGlossary(
+        parseReadingCompanionGlossaryJson(rawJson),
+      );
+      return obsidianReadingGlossaryCache;
+    } catch {
+      obsidianReadingGlossaryCache = null;
+      return null;
+    }
+  }
+  obsidianReadingGlossaryCache = null;
+  return null;
+}
 
 /**
  * Lazily parses built-in English Profile layers for Obsidian (`Guardrail 5`).
@@ -110,6 +182,9 @@ export interface ObsidianPluginConfig {
   englishPreset?: EnglishProfilePresetId;
   englishEra?: EnglishEra;
   englishGenres?: EnglishGenre[];
+  readingCompanionDensity?: ReadingCompanionDensity;
+  examSafeMode?: boolean;
+  vocabularyBank?: SavedVocabularyEntry[];
   antiAiSlop: boolean;
   enabledLexiconPacks: LexiconPackId[];
   personalDictionary: string[];
@@ -158,17 +233,20 @@ export function resolveObsidianNoteProfile(
     dialect: EnglishDialect;
     englishEra: EnglishEra;
     englishGenres: readonly EnglishGenre[];
+    readingCompanionDensity?: ReadingCompanionDensity;
   },
 ): {
   dialect: EnglishDialect;
   englishEra: EnglishEra;
   englishGenres: EnglishGenre[];
   englishPreset: EnglishProfilePresetId;
+  readingCompanionDensity?: ReadingCompanionDensity;
   hasFrontmatterOverride: boolean;
 } {
   let dialect = baseProfile.dialect;
   let englishEra = baseProfile.englishEra;
   let englishGenres = normalizeEnglishGenres(baseProfile.englishGenres);
+  let readingCompanionDensity = baseProfile.readingCompanionDensity;
   let hasFrontmatterOverride = false;
 
   if (!markdown.startsWith('---\n') && !markdown.startsWith('---\r\n')) {
@@ -177,6 +255,7 @@ export function resolveObsidianNoteProfile(
       englishEra,
       englishGenres,
       englishPreset: inferEnglishProfilePreset(dialect, englishEra, englishGenres),
+      ...(readingCompanionDensity !== undefined ? { readingCompanionDensity } : {}),
       hasFrontmatterOverride: false,
     };
   }
@@ -196,6 +275,7 @@ export function resolveObsidianNoteProfile(
       englishEra,
       englishGenres,
       englishPreset: inferEnglishProfilePreset(dialect, englishEra, englishGenres),
+      ...(readingCompanionDensity !== undefined ? { readingCompanionDensity } : {}),
       hasFrontmatterOverride: false,
     };
   }
@@ -294,11 +374,21 @@ export function resolveObsidianNoteProfile(
     hasFrontmatterOverride = true;
   }
 
+  const rawCompanion = scalars['aim-grammar-companion'];
+  if (rawCompanion) {
+    const normComp = rawCompanion.trim().toLowerCase();
+    if (VALID_READING_COMPANION_DENSITIES.has(normComp as ReadingCompanionDensity)) {
+      readingCompanionDensity = normComp as ReadingCompanionDensity;
+      hasFrontmatterOverride = true;
+    }
+  }
+
   return {
     dialect,
     englishEra,
     englishGenres,
     englishPreset: inferEnglishProfilePreset(dialect, englishEra, englishGenres),
+    ...(readingCompanionDensity !== undefined ? { readingCompanionDensity } : {}),
     hasFrontmatterOverride,
   };
 }
@@ -410,6 +500,51 @@ export class AimGrammarObsidianEngine {
     return computeBulkFix(markdown, issues, scope);
   }
 
+  setReadingCompanionDensity(density: ReadingCompanionDensity): void {
+    this.config = {
+      ...this.config,
+      readingCompanionDensity: VALID_READING_COMPANION_DENSITIES.has(density) ? density : 'off',
+    };
+  }
+
+  scanNoteVocabulary(markdown: string): ReadingCompanionMatch[] {
+    const examSafeMode = Boolean(this.config.examSafeMode);
+    const effective = resolveObsidianNoteProfile(markdown, {
+      ...this.getProfileState(),
+      readingCompanionDensity: this.config.readingCompanionDensity ?? 'off',
+    });
+    const density = effective.readingCompanionDensity ?? 'off';
+    const glossary = loadObsidianReadingCompanionGlossary(density, examSafeMode);
+    if (!glossary) return [];
+    const obsidianMasks = findObsidianMaskedRanges(markdown);
+    return scanTextForReadingCompanion(markdown, glossary, {
+      density,
+      era: effective.englishEra,
+      examSafeMode,
+      syntaxMasking: true,
+      excludeSpans: obsidianMasks,
+    });
+  }
+
+  saveVocabularyWord(match: ReadingCompanionMatch, contextSnippet?: string): SavedVocabularyEntry[] {
+    const updated = upsertVocabularyBankEntry(this.config.vocabularyBank ?? [], {
+      word: match.entry.word,
+      surfaceWord: match.surfaceText,
+      pos: match.entry.pos,
+      gloss: match.entry.gloss,
+      synonyms: match.entry.synonyms,
+      era: match.entry.era,
+      eraNote: match.eraNote,
+      contextSnippet,
+    });
+    this.config = { ...this.config, vocabularyBank: updated };
+    return updated;
+  }
+
+  exportVocabularyMarkdown(): string {
+    return formatVocabularyBankMarkdown(this.config.vocabularyBank ?? []);
+  }
+
   async dispose(): Promise<void> {
     await this.linterPool.dispose();
   }
@@ -449,6 +584,9 @@ const DEFAULT_OBSIDIAN_CONFIG: ObsidianPluginConfig = {
   englishPreset: 'modern_us',
   englishEra: 'modern',
   englishGenres: [],
+  readingCompanionDensity: 'off',
+  examSafeMode: false,
+  vocabularyBank: [],
   antiAiSlop: true,
   enabledLexiconPacks: ['internet_slang', 'dev_ai'],
   personalDictionary: [],
@@ -550,6 +688,22 @@ export async function registerObsidianGrammarPlugin(
       },
     });
   }
+
+  plugin.addCommand({
+    id: 'aim-grammar-reading-companion-scan',
+    name: 'Reading Companion: Scan Current Note for Historical Vocabulary',
+    editorCallback: async (editor) => {
+      const matches = engine.scanNoteVocabulary(editor.getValue());
+      notify(
+        matches.length === 0
+          ? 'AIM Grammar Reading Companion: 0 unfamiliar period words found.'
+          : `AIM Grammar Reading Companion: ${matches.length} period word${matches.length === 1 ? '' : 's'} (${matches
+              .slice(0, 4)
+              .map((m) => m.surfaceText)
+              .join(', ')}).`,
+      );
+    },
+  });
 
   return engine;
 }

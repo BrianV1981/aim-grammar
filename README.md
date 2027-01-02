@@ -462,8 +462,8 @@ Every published metric below is measured live and reproducible directly from thi
 
 | Workspace | Path | Status |
 |---|---|---|
-| **Core Engine** | `packages/core` | Production (`v1.9.9`, 30K/50K quantized offline LM, Wheel-of-Fortune multi-pass solver, `±1` Space-Shift & Contraction Semicolon healer, Proper-Noun, Dialect Tutor & Mobile SMS Shields, incremental paragraph linting, `.aim-pack.json` macro/dictionary plugin engine, deterministic Zero-PII typo scrubber, 121 unit tests) |
-| **Chromium & Firefox MV3 Extension** | `apps/extension` | Production (`v1.9.9`, Inside Bottom-Right Smart-Shrink HUD + 7 drag-to-dock snap zones, Active Editor Lifecycle Watchdog + iframe composer support, Framework-Safe Draft.js/Lexical/Slate/ProseMirror bridge, Active Learning + `⚑ Report Issue` queue, Data Sovereignty Zero-PII contributor, `.aim-pack.json` macro/dictionary export, 90 unit tests + Playwright smoke, 5-engine matrix & 5-round Chaos Torture E2E) |
+| **Core Engine** | `packages/core` | Production (`v1.9.9`, tolerance-only English Profiles + pooled `AimLinterDialectPool`, offline Historical Literature Reading & Learning Companion (`Webster 1913 PD` + `OEWN 2024 CC BY 4.0`), 30K/50K quantized offline LM, Wheel-of-Fortune multi-pass solver, `±1` Space-Shift & Contraction Semicolon healer, Proper-Noun, Dialect Tutor & Mobile SMS Shields, incremental paragraph linting, `.aim-pack.json` macro/dictionary plugin engine, deterministic Zero-PII typo scrubber, 147 unit tests) |
+| **Chromium & Firefox MV3 Extension** | `apps/extension` | Production (`v1.9.9`, Inside Bottom-Right Smart-Shrink HUD + 7 drag-to-dock snap zones, opt-in `CSS.highlights` zero-DOM-mutation Webpage Reading Companion + local Vocabulary Bank, Active Editor Lifecycle Watchdog + iframe composer support, Framework-Safe Draft.js/Lexical/Slate/ProseMirror bridge, Active Learning + `⚑ Report Issue` queue, Data Sovereignty Zero-PII contributor, `.aim-pack.json` macro/dictionary export, 101 unit tests + Playwright smoke, 5-engine matrix & 5-round Chaos Torture E2E) |
 | **VS Code Extension** | `apps/vscode` | Packagable `.vsix` (`v1.9.9`, self-contained `esbuild` + `harper.js/binaryInlined` + `.aim-grammar.pack.json` auto-discovery) |
 | **Obsidian Plugin** | `apps/obsidian` | Packagable production bundle (`v1.9.9`, `main.js` + `manifest.json` + `styles.css` + `versions.json` + `.zip` + `.aim-grammar.pack.json` auto-discovery) |
 | **Tauri v2 Desktop Hotkey HUD** | `apps/desktop` | Compiled native tray app (`v1.9.9`, pre-warmed offline Harper WASM `17–39 ms`, Linux `.deb`, Windows `.exe`/`.msi`, macOS `.dmg` via `.github/workflows/desktop.yml`; 6 Rust `hud-core` unit tests + live HUD E2E `0 B` WAN) |
@@ -477,7 +477,7 @@ Every published metric below is measured live and reproducible directly from thi
 ```bash
 npm install
 npm run typecheck             # Typechecks all 5 workspaces
-npm test                      # Runs all 239 Vitest unit tests (142 core + 97 extension/desktop) + 6 Worker tests
+npm test                      # Runs all 248 Vitest unit tests (147 core + 101 extension/desktop) + 6 Worker tests
 cargo test --manifest-path apps/desktop/src-tauri/hud-core/Cargo.toml  # Runs 6 Rust HUD core tests
 npm run build                 # Builds core, Chromium MV3 extension (apps/extension/dist), & Desktop HUD bundle
 npm run build:firefox         # Builds Firefox MV3 extension (apps/extension/dist-firefox)

@@ -113,6 +113,7 @@ function buildFirefoxSourceZip(rootDir, version, buildInstructions) {
     'packages/core/src',
     'packages/core/packs',
     'packages/core/profiles',
+    'packages/core/reading-companion',
     'apps/extension/public',
     'apps/extension/scripts',
     'apps/extension/src',

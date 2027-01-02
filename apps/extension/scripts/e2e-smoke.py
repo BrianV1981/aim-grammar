@@ -16,7 +16,8 @@ class TestPageHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html")
         self.end_headers()
         self.wfile.write(
-            b"""<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;justify-content:flex-end;background:#111;">
+            b"""<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;justify-content:flex-end;background:#111;color:#eee;">
+            <p id="classic-prose" style="padding:16px;font-size:16px;">Forsooth, methinks the apothecary tarried betimes near the wainscot.</p>
             <div style="padding:12px;display:flex;gap:8px;align-items:center;">
               <input id="zip" name="zip" type="text" placeholder="ZIP" style="width:80px;font-size:14px;" />
               <textarea id="t" rows="3" style="width:90%;font-size:15px;"></textarea>
@@ -438,6 +439,86 @@ def main():
                     timeout_ms=6000,
                 )
                 assert summoned_bar == "flex", f"Alt+Shift+H failed to summon on compact input: {summoned_bar}"
+
+                # 8. #133 Live CSS.highlights Read-Only Webpage Reading Companion + Gloss Card + Vocab Bank + Exam-Safe Lock
+                prose_html_before = page.evaluate("document.getElementById('classic-prose').outerHTML")
+                assert page.evaluate("CSS.highlights.has('aim-reading-companion')") is False, (
+                    "Expected CSS.highlights('aim-reading-companion') off by default"
+                )
+                dash.evaluate(
+                    """() => {
+                      document.querySelector('[data-tab="prefs"]').click();
+                      const d = document.getElementById('pref-reading-density');
+                      d.value = 'many';
+                      d.dispatchEvent(new Event('change', { bubbles: true }));
+                      const h = document.getElementById('pref-reading-page-highlighter');
+                      h.checked = true;
+                      h.dispatchEvent(new Event('change', { bubbles: true }));
+                    }"""
+                )
+                hl_size = wait_for_eval(
+                    page,
+                    "() => CSS.highlights.get('aim-reading-companion')?.size || 0",
+                    lambda n: n >= 4,
+                    "Expected live CSS.highlights('aim-reading-companion') ranges on classic-prose",
+                    timeout_ms=8000,
+                )
+                assert hl_size >= 4, f"Expected >=4 historical highlights, got {hl_size}"
+                assert page.evaluate("document.getElementById('classic-prose').outerHTML") == prose_html_before, (
+                    "Reading Companion mutated host webpage DOM!"
+                )
+
+                # Click highlighted word 'Forsooth' -> opens Gloss Card -> Save to Vocabulary Bank
+                forsooth_pt = page.evaluate(
+                    """() => {
+                      const p = document.getElementById('classic-prose');
+                      const r = document.createRange();
+                      r.setStart(p.firstChild, 0);
+                      r.setEnd(p.firstChild, 8);
+                      const b = r.getBoundingClientRect();
+                      return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+                    }"""
+                )
+                page.mouse.click(forsooth_pt["x"], forsooth_pt["y"])
+                gloss_text = wait_for_eval(
+                    page,
+                    "() => { const pops = document.getElementById('aim-grammar-root')?.shadowRoot?.querySelectorAll('.ag-popover') || []; return pops[1]?.style.display === 'block' ? (pops[1].textContent || '') : ''; }",
+                    lambda t: "forsooth" in t.lower() and "save to vocabulary bank" in t.lower(),
+                    "Expected Reading Companion Gloss Card on click",
+                    timeout_ms=5000,
+                )
+                assert "companion" in gloss_text.lower(), f"Missing Companion badge in Gloss Card: {gloss_text}"
+                page.evaluate(
+                    """() => {
+                      const pops = document.getElementById('aim-grammar-root').shadowRoot.querySelectorAll('.ag-popover');
+                      const btn = Array.from(pops[1].querySelectorAll('button')).find(b => b.textContent.includes('Save to Vocabulary Bank'));
+                      btn.click();
+                    }"""
+                )
+                wait_for_eval(
+                    page,
+                    "() => { const pops = document.getElementById('aim-grammar-root')?.shadowRoot?.querySelectorAll('.ag-popover') || []; return pops[1]?.textContent || ''; }",
+                    lambda t: "saved in vocab bank" in t.lower(),
+                    "Expected Save to Vocabulary Bank confirmation",
+                    timeout_ms=5000,
+                )
+
+                # Flipping Academic Exam-Safe Lock ON immediately clears CSS.highlights
+                dash.evaluate(
+                    """() => {
+                      document.querySelector('[data-tab="ai"]').click();
+                      const ex = document.getElementById('ai-exam-safe');
+                      ex.checked = true;
+                      ex.dispatchEvent(new Event('change', { bubbles: true }));
+                    }"""
+                )
+                wait_for_eval(
+                    page,
+                    "() => CSS.highlights.has('aim-reading-companion')",
+                    lambda has_hl: has_hl is False,
+                    "Expected Exam-Safe Lock to clear CSS.highlights('aim-reading-companion')",
+                    timeout_ms=5000,
+                )
                 assert not page_errors, f"Page errors: {page_errors}"
 
                 with open(os.path.join(os.path.dirname(__file__), "..", "package.json"), "r", encoding="utf-8") as vf:
