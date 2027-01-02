@@ -54,6 +54,7 @@
       "properties": {
         "aimGrammar.dialect": {
           "type": "string",
+          "scope": "resource",
           "enum": [
             "American",
             "British",
@@ -66,6 +67,7 @@
         },
         "aimGrammar.englishPreset": {
           "type": "string",
+          "scope": "resource",
           "enum": [
             "modern_us",
             "uk_writer",
@@ -79,6 +81,7 @@
         },
         "aimGrammar.englishEra": {
           "type": "string",
+          "scope": "resource",
           "enum": [
             "modern",
             "19th",
@@ -90,6 +93,7 @@
         },
         "aimGrammar.englishGenres": {
           "type": "array",
+          "scope": "resource",
           "items": {
             "type": "string",
             "enum": [
@@ -103,10 +107,12 @@
         },
         "aimGrammar.antiAiSlop": {
           "type": "boolean",
+          "scope": "resource",
           "default": true
         },
         "aimGrammar.enabledLexiconPacks": {
           "type": "array",
+          "scope": "resource",
           "items": {
             "type": "string"
           },
@@ -117,6 +123,7 @@
         },
         "aimGrammar.personalDictionary": {
           "type": "array",
+          "scope": "resource",
           "items": {
             "type": "string"
           },

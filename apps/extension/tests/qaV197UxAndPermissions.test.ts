@@ -1,11 +1,19 @@
 // @vitest-environment node
 import { execFile } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { activate, deactivate, type VsCodeLike } from '../../vscode/src/extension.js';
+import {
+  activate,
+  createVsCodeGrammarController,
+  deactivate,
+  parseJsoncObject,
+  type VsCodeLike,
+  type VsTextDocument,
+} from '../../vscode/src/extension.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -344,4 +352,236 @@ describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs 
     );
     await obsEngine.dispose();
   });
+
+  it(
+    '#132 (Phase I.4b): supports per-site dialect UI, VS Code .vscode/settings.json workspace overrides, and Obsidian YAML frontmatter overrides with pooled zero-reset paragraph cache hits',
+    async () => {
+      // 1. Extension Dashboard & Popup per-site dialect controls
+      const dashHtml = readFileSync(
+        resolve(repoRoot, 'apps/extension/public/dashboard.html'),
+        'utf8',
+      );
+      expect(dashHtml).toContain('id="site-profile-dialect-select"');
+      const popupHtml = readFileSync(resolve(repoRoot, 'apps/extension/public/popup.html'), 'utf8');
+      expect(popupHtml).toContain('value="uk_writer"');
+      expect(popupHtml).toContain('value="us_modern"');
+
+      const vscodePkg = JSON.parse(
+        readFileSync(resolve(repoRoot, 'apps/vscode/package.json'), 'utf8'),
+      ) as {
+        contributes?: {
+          configuration?: { properties?: Record<string, { scope?: string }> };
+        };
+      };
+      expect(vscodePkg.contributes?.configuration?.properties?.['aimGrammar.dialect']?.scope).toBe(
+        'resource',
+      );
+
+      // 2. VS Code JSONC .vscode/settings.json workspace/folder overrides + pooled cache retention
+      expect(
+        parseJsoncObject(`{
+          // Folder-scoped British profile with trailing comma and URL string
+          "aimGrammar.homepage": "https://example.org/docs",
+          /* Block comment */
+          "aimGrammar.dialect": "British",
+        }`),
+      ).toEqual({
+        'aimGrammar.homepage': 'https://example.org/docs',
+        'aimGrammar.dialect': 'British',
+      });
+
+      const tmpRoot = mkdtempSync(join(tmpdir(), 'aim-vscode-i4b-'));
+      try {
+        const usFolder = join(tmpRoot, 'repo-us');
+        const ukFolder = join(tmpRoot, 'repo-uk');
+        mkdirSync(usFolder, { recursive: true });
+        mkdirSync(join(ukFolder, '.vscode'), { recursive: true });
+        writeFileSync(
+          join(ukFolder, '.vscode', 'settings.json'),
+          `{
+            // Per-workspace British override
+            "aimGrammar.dialect": "British",
+          }`,
+          'utf8',
+        );
+
+        const vsMock: VsCodeLike = {
+          DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2 },
+          CodeActionKind: { QuickFix: 'quickfix' },
+          Range: class {
+            constructor(
+              public start: unknown,
+              public end: unknown,
+            ) {}
+          },
+          Diagnostic: class {
+            source?: string;
+            code?: string;
+            constructor(
+              public range: unknown,
+              public message: string,
+              public severity: number,
+            ) {}
+          },
+          CodeAction: class {
+            edit?: unknown;
+            diagnostics?: unknown[];
+            isPreferred?: boolean;
+            constructor(
+              public title: string,
+              public kind: unknown,
+            ) {}
+          },
+          WorkspaceEdit: class {
+            replace() {}
+          },
+          languages: {
+            createDiagnosticCollection: () => ({
+              set() {},
+              delete() {},
+              dispose() {},
+            }),
+            registerCodeActionsProvider: () => ({ dispose: () => {} }),
+          },
+          workspace: {
+            workspaceFolders: [
+              { uri: { fsPath: usFolder, toString: () => `file://${usFolder}` } },
+              { uri: { fsPath: ukFolder, toString: () => `file://${ukFolder}` } },
+            ],
+            getConfiguration: () => ({
+              get: <T>(_key: string, fallback: T) => fallback,
+            }),
+            onDidChangeTextDocument: () => ({ dispose: () => {} }),
+            onDidOpenTextDocument: () => ({ dispose: () => {} }),
+            applyEdit: async () => true,
+          },
+          window: {
+            showInformationMessage() {},
+          },
+          commands: {
+            registerCommand: () => ({ dispose: () => {} }),
+          },
+        };
+
+        const controller = await createVsCodeGrammarController(vsMock);
+        try {
+          const docText =
+            'Pedestrians on the kerb admired the color palette.\n\nWe shoudl ship teh release notes.';
+          const makeDoc = (filePath: string): VsTextDocument => ({
+            uri: { fsPath: filePath, toString: () => `file://${filePath}` },
+            languageId: 'markdown',
+            getText: () => docText,
+            positionAt: (offset: number) => offset,
+          });
+          const usDoc = makeDoc(join(usFolder, 'README.md'));
+          const ukDoc = makeDoc(join(ukFolder, 'README.md'));
+
+          const usIssues1 = await controller.lintDocument(usDoc);
+          expect(usIssues1.filter((i) => i.problemText.toLowerCase() === 'color')).toHaveLength(0);
+
+          const ukIssues1 = await controller.lintDocument(ukDoc);
+          expect(ukIssues1.filter((i) => i.problemText.toLowerCase() === 'kerb')).toHaveLength(0);
+          const ukColor = ukIssues1.find((i) => i.problemText.toLowerCase() === 'color');
+          expect(ukColor?.safeForBulkFix).toBe(false);
+          expect(ukColor?.safeForSpellingFix).toBe(false);
+
+          // Ping-pong back to US then UK: zero evictions and paragraph cache hits preserved on both
+          await controller.lintDocument(usDoc);
+          await controller.lintDocument(ukDoc);
+
+          const vsPool = controller.getDialectPoolStats();
+          expect(vsPool.activeDialects).toEqual(['American', 'British']);
+          expect(vsPool.evictions).toBe(0);
+          expect(controller.getDialectCacheStats('American')?.hits).toBe(2);
+          expect(controller.getDialectCacheStats('British')?.hits).toBe(2);
+        } finally {
+          await controller.dispose();
+        }
+      } finally {
+        rmSync(tmpRoot, { recursive: true, force: true });
+      }
+
+      // 3. Obsidian per-note YAML frontmatter overrides + pooled cache retention
+      const { AimGrammarObsidianEngine, resolveObsidianNoteProfile } = await import(
+        '../../obsidian/src/main.js'
+      );
+      const baseState = {
+        dialect: 'American' as const,
+        englishEra: 'modern' as const,
+        englishGenres: [],
+      };
+      expect(
+        resolveObsidianNoteProfile(
+          '---\naim-grammar-profile: uk_writer\n---\nBody text.',
+          baseState,
+        ),
+      ).toEqual({
+        dialect: 'British',
+        englishEra: 'modern',
+        englishGenres: [],
+        englishPreset: 'uk_writer',
+        hasFrontmatterOverride: true,
+      });
+      expect(
+        resolveObsidianNoteProfile(
+          '---\nlang: en-GB\naim-grammar-era: 18th\naim-grammar-genres:\n  - verse\n  - dialect-fiction\n---\nVerse.',
+          baseState,
+        ),
+      ).toEqual({
+        dialect: 'British',
+        englishEra: '18th',
+        englishGenres: ['verse', 'dialect_fiction'],
+        englishPreset: 'custom',
+        hasFrontmatterOverride: true,
+      });
+      // Non-English lang tag does not corrupt EnglishDialect
+      expect(
+        resolveObsidianNoteProfile('---\nlang: fr\n---\nBonjour.', baseState).dialect,
+      ).toBe('American');
+
+      const obsEngine = new AimGrammarObsidianEngine({
+        dialect: 'American',
+        antiAiSlop: true,
+        enabledLexiconPacks: ['dev_ai'],
+        personalDictionary: [],
+      });
+      await obsEngine.init();
+      try {
+        const usNote =
+          'Our team organized the color catalog carefully.\n\nWe shoudl fix teh note.';
+        const ukNote = [
+          '---',
+          'aim-grammar-profile: uk_writer',
+          '---',
+          '',
+          'Pedestrians stepped onto the kerb to admire the color.',
+          '',
+          'We shoudl fix teh note.',
+        ].join('\n');
+
+        await obsEngine.lintNote(usNote);
+        const ukIssues = await obsEngine.lintNote(ukNote);
+        expect(ukIssues.filter((i) => i.problemText.toLowerCase() === 'kerb')).toHaveLength(0);
+        const obsColor = ukIssues.find((i) => i.problemText.toLowerCase() === 'color');
+        expect(obsColor?.safeForBulkFix).toBe(false);
+        expect(obsColor?.safeForSpellingFix).toBe(false);
+
+        // Ping-pong US -> UK again: paragraph caches stay warm on both pooled linters
+        await obsEngine.lintNote(usNote);
+        const ukFixed = await obsEngine.bulkFixNote(ukNote, 'safe');
+        expect(ukFixed.fixedText).toContain(
+          'Pedestrians stepped onto the kerb to admire the color.',
+        );
+        expect(ukFixed.fixedText).toContain('We should fix the note.');
+
+        expect(obsEngine.getDialectPoolStats().activeDialects).toEqual(['American', 'British']);
+        expect(obsEngine.getDialectPoolStats().evictions).toBe(0);
+        expect(obsEngine.getDialectCacheStats('American')?.hits).toBeGreaterThanOrEqual(2);
+        expect(obsEngine.getDialectCacheStats('British')?.hits).toBeGreaterThanOrEqual(2);
+      } finally {
+        await obsEngine.dispose();
+      }
+    },
+    20_000,
+  );
 });

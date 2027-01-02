@@ -1,19 +1,24 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import {
-  AimLinter,
+  AimLinterDialectPool,
   ENGLISH_PROFILE_PRESETS,
   REPO_STYLE_CARTRIDGE_FILENAMES,
   VALID_ENGLISH_ERAS,
+  VALID_ENGLISH_GENRES,
+  VALID_ENGLISH_PRESETS,
   applyEnglishProfilePreset,
   computeBulkFix,
   dialectToBcp47,
   inferEnglishProfilePreset,
   mergeStyleCartridges,
   normalizeEnglishGenres,
+  parseEnglishDialectOrBcp47,
   parseEnglishProfileLayerJson,
   parseStyleCartridgeJson,
   resolveRequiredProfileLayerIds,
+  type AimLinterCacheStats,
+  type AimLinterDialectPoolStats,
   type AimStyleCartridge,
   type BulkFixResult,
   type BulkFixScope,
@@ -112,17 +117,209 @@ export interface ObsidianPluginConfig {
   profileLayers?: EnglishProfileLayer[];
 }
 
+function stripYamlScalarValue(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length >= 2)
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  const hashIdx = trimmed.indexOf(' #');
+  return (hashIdx >= 0 ? trimmed.slice(0, hashIdx) : trimmed).trim();
+}
+
+function parseFrontmatterGenres(items: readonly string[]): EnglishGenre[] {
+  const out: EnglishGenre[] = [];
+  for (const rawItem of items) {
+    const cleaned = stripYamlScalarValue(rawItem).toLowerCase().replace(/-/g, '_');
+    if (!cleaned || cleaned === 'none' || cleaned === '[]') continue;
+    if (VALID_ENGLISH_GENRES.has(cleaned as EnglishGenre)) {
+      out.push(cleaned as EnglishGenre);
+    }
+  }
+  return normalizeEnglishGenres(out);
+}
+
+/**
+ * ReDoS-free YAML frontmatter profile resolver for Obsidian Markdown notes (`#132` Phase I.4b).
+ *
+ * Supported frontmatter keys:
+ * - `aim-grammar-profile` (`modern_us`, `uk_writer`, `classic_texts`, `fiction`, `technical`, or BCP-47/dialect)
+ * - `aim-grammar-dialect` (`American`, `British`, `Canadian`, `Australian`, `Indian`, or `en-US`..`en-IN`)
+ * - `lang` / `language` (English BCP-47 or dialect name; non-English tags are ignored)
+ * - `aim-grammar-era` (`modern`, `19th`, `18th`, `early_modern`)
+ * - `aim-grammar-genres` (`[verse, dialect_fiction]`, comma-separated scalar, or YAML `- item` list)
+ */
+export function resolveObsidianNoteProfile(
+  markdown: string,
+  baseProfile: {
+    dialect: EnglishDialect;
+    englishEra: EnglishEra;
+    englishGenres: readonly EnglishGenre[];
+  },
+): {
+  dialect: EnglishDialect;
+  englishEra: EnglishEra;
+  englishGenres: EnglishGenre[];
+  englishPreset: EnglishProfilePresetId;
+  hasFrontmatterOverride: boolean;
+} {
+  let dialect = baseProfile.dialect;
+  let englishEra = baseProfile.englishEra;
+  let englishGenres = normalizeEnglishGenres(baseProfile.englishGenres);
+  let hasFrontmatterOverride = false;
+
+  if (!markdown.startsWith('---\n') && !markdown.startsWith('---\r\n')) {
+    return {
+      dialect,
+      englishEra,
+      englishGenres,
+      englishPreset: inferEnglishProfilePreset(dialect, englishEra, englishGenres),
+      hasFrontmatterOverride: false,
+    };
+  }
+
+  const head = markdown.slice(0, 8192);
+  const lines = head.split(/\r?\n/);
+  let closeLineIdx = -1;
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i].trim() === '---' || lines[i].trim() === '...') {
+      closeLineIdx = i;
+      break;
+    }
+  }
+  if (closeLineIdx === -1) {
+    return {
+      dialect,
+      englishEra,
+      englishGenres,
+      englishPreset: inferEnglishProfilePreset(dialect, englishEra, englishGenres),
+      hasFrontmatterOverride: false,
+    };
+  }
+
+  const scalars: Record<string, string> = Object.create(null);
+  const lists: Record<string, string[]> = Object.create(null);
+  let activeListKey: string | null = null;
+
+  for (let i = 1; i < closeLineIdx; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+
+    if (activeListKey && /^\s*-\s+/.test(line)) {
+      const itemVal = line.replace(/^\s*-\s+/, '');
+      lists[activeListKey].push(itemVal);
+      continue;
+    }
+    activeListKey = null;
+
+    const colonIdx = line.indexOf(':');
+    if (colonIdx <= 0 || /^\s/.test(line)) continue;
+    const rawKey = line.slice(0, colonIdx).trim().toLowerCase().replace(/_/g, '-');
+    const rest = line.slice(colonIdx + 1).trim();
+
+    if (!rest) {
+      lists[rawKey] = [];
+      activeListKey = rawKey;
+    } else if (rest.startsWith('[') && rest.endsWith(']')) {
+      const inner = rest.slice(1, -1).trim();
+      lists[rawKey] = inner ? inner.split(',') : [];
+    } else {
+      scalars[rawKey] = stripYamlScalarValue(rest);
+    }
+  }
+
+  const rawLang = scalars.lang ?? scalars.language;
+  if (rawLang) {
+    const parsedLang = parseEnglishDialectOrBcp47(rawLang);
+    if (parsedLang) {
+      dialect = parsedLang;
+      hasFrontmatterOverride = true;
+    }
+  }
+
+  const rawPreset = scalars['aim-grammar-profile'];
+  if (rawPreset) {
+    const normPreset = rawPreset.trim().toLowerCase().replace(/-/g, '_');
+    if (VALID_ENGLISH_PRESETS.has(normPreset as EnglishProfilePresetId) && normPreset !== 'custom') {
+      const applied = applyEnglishProfilePreset(
+        {
+          dialect,
+          englishEra,
+          englishGenres,
+          englishPreset: 'modern_us',
+        },
+        normPreset as Exclude<EnglishProfilePresetId, 'custom'>,
+      );
+      dialect = applied.dialect;
+      englishEra = applied.englishEra;
+      englishGenres = applied.englishGenres;
+      hasFrontmatterOverride = true;
+    } else {
+      const parsedDialect = parseEnglishDialectOrBcp47(rawPreset);
+      if (parsedDialect) {
+        dialect = parsedDialect;
+        hasFrontmatterOverride = true;
+      }
+    }
+  }
+
+  const rawDialect = scalars['aim-grammar-dialect'];
+  if (rawDialect) {
+    const parsedDialect = parseEnglishDialectOrBcp47(rawDialect);
+    if (parsedDialect) {
+      dialect = parsedDialect;
+      hasFrontmatterOverride = true;
+    }
+  }
+
+  const rawEra = scalars['aim-grammar-era'];
+  if (rawEra) {
+    const normEra = rawEra.trim().toLowerCase().replace(/-/g, '_');
+    if (VALID_ENGLISH_ERAS.has(normEra as EnglishEra)) {
+      englishEra = normEra as EnglishEra;
+      hasFrontmatterOverride = true;
+    }
+  }
+
+  if ('aim-grammar-genres' in lists) {
+    englishGenres = parseFrontmatterGenres(lists['aim-grammar-genres']);
+    hasFrontmatterOverride = true;
+  } else if ('aim-grammar-genres' in scalars) {
+    const rawGenres = scalars['aim-grammar-genres'];
+    englishGenres = parseFrontmatterGenres(rawGenres.split(','));
+    hasFrontmatterOverride = true;
+  }
+
+  return {
+    dialect,
+    englishEra,
+    englishGenres,
+    englishPreset: inferEnglishProfilePreset(dialect, englishEra, englishGenres),
+    hasFrontmatterOverride,
+  };
+}
+
 export class AimGrammarObsidianEngine {
-  private readonly linter: AimLinter;
-  private activeDialect: EnglishDialect;
+  private readonly linterPool: AimLinterDialectPool;
 
   constructor(private config: ObsidianPluginConfig) {
-    this.activeDialect = config.dialect;
-    this.linter = new AimLinter({ binary, dialect: config.dialect });
+    this.linterPool = new AimLinterDialectPool({ binary, maxDialects: 3 });
   }
 
   async init(): Promise<void> {
-    await this.linter.setup();
+    await this.linterPool.getLinter(this.config.dialect);
+  }
+
+  getDialectPoolStats(): AimLinterDialectPoolStats {
+    return this.linterPool.getStats();
+  }
+
+  getDialectCacheStats(dialect: EnglishDialect): AimLinterCacheStats | undefined {
+    return this.linterPool.peekLoadedLinter(dialect)?.getCacheStats();
   }
 
   getProfileState(): {
@@ -175,10 +372,7 @@ export class AimGrammarObsidianEngine {
       englishGenres: nextGenres,
       englishPreset: inferEnglishProfilePreset(nextDialect, nextEra, nextGenres),
     };
-    if (nextDialect !== this.activeDialect) {
-      await this.linter.setDialect(nextDialect);
-      this.activeDialect = nextDialect;
-    }
+    await this.linterPool.getLinter(nextDialect);
   }
 
   getConfig(): ObsidianPluginConfig {
@@ -186,22 +380,20 @@ export class AimGrammarObsidianEngine {
   }
 
   async lintNote(markdown: string): Promise<GrammarIssue[]> {
-    if (this.config.dialect !== this.activeDialect) {
-      await this.linter.setDialect(this.config.dialect);
-      this.activeDialect = this.config.dialect;
-    }
+    const effective = resolveObsidianNoteProfile(markdown, this.getProfileState());
+    const linter = await this.linterPool.getLinter(effective.dialect);
     const profileLayers =
       this.config.profileLayers ??
       loadObsidianProfileLayers(
         {
-          dialect: this.config.dialect,
-          era: this.config.englishEra,
-          genres: this.config.englishGenres,
+          dialect: effective.dialect,
+          era: effective.englishEra,
+          genres: effective.englishGenres,
           styleCartridges: this.config.styleCartridges,
         },
-        this.linter.getKnownRuleIds(),
+        linter.getKnownRuleIds(),
       );
-    const raw = await this.linter.lint(markdown, {
+    const raw = await linter.lint(markdown, {
       language: 'markdown',
       syntaxMasking: true,
       antiAiSlop: this.config.antiAiSlop,
@@ -219,7 +411,7 @@ export class AimGrammarObsidianEngine {
   }
 
   async dispose(): Promise<void> {
-    await this.linter.dispose();
+    await this.linterPool.dispose();
   }
 }
 

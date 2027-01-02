@@ -152,23 +152,39 @@ function render(settings: UserSettings, ledger: MistakeLedger): void {
       : `Auto (${resolved.register})`;
 
     const siteProf = resolveSiteEnglishProfile(currentHost, settings);
+    const siteOverride = Object.hasOwn(settings.siteProfiles, currentHost)
+      ? settings.siteProfiles[currentHost]
+      : undefined;
     const siteProfSelect = el<HTMLSelectElement>('select-site-profile');
     if (!siteProf.isSiteOverride) {
       siteProfSelect.value = 'default';
       el<HTMLElement>('site-profile-hint').textContent = 'Using global profile';
     } else {
       const gKey = siteProf.genres.join(',');
-      if (siteProf.era === '18th' && gKey === '') siteProfSelect.value = 'classic_18th';
-      else if (siteProf.era === '18th' && gKey === 'verse') siteProfSelect.value = 'classic_verse';
-      else if (siteProf.era === 'early_modern' && gKey === 'verse')
+      if (siteOverride?.dialect === 'British' && siteProf.era === 'modern' && gKey === '') {
+        siteProfSelect.value = 'uk_writer';
+      } else if (
+        siteOverride?.dialect === 'American' &&
+        siteProf.era === 'modern' &&
+        gKey === ''
+      ) {
+        siteProfSelect.value = 'us_modern';
+      } else if (!siteOverride?.dialect && siteProf.era === '18th' && gKey === '') {
+        siteProfSelect.value = 'classic_18th';
+      } else if (!siteOverride?.dialect && siteProf.era === '18th' && gKey === 'verse') {
+        siteProfSelect.value = 'classic_verse';
+      } else if (!siteOverride?.dialect && siteProf.era === 'early_modern' && gKey === 'verse') {
         siteProfSelect.value = 'early_modern_verse';
-      else if (siteProf.era === 'modern' && gKey === 'dialect_fiction')
+      } else if (!siteOverride?.dialect && siteProf.era === 'modern' && gKey === 'dialect_fiction') {
         siteProfSelect.value = 'fiction';
-      else if (siteProf.era === 'modern' && gKey === 'technical')
+      } else if (!siteOverride?.dialect && siteProf.era === 'modern' && gKey === 'technical') {
         siteProfSelect.value = 'technical';
-      else siteProfSelect.value = 'custom';
+      } else {
+        siteProfSelect.value = 'custom';
+      }
+      const dialectTag = siteOverride?.dialect ? `${dialectToBcp47(siteProf.dialect)} · ` : '';
       el<HTMLElement>('site-profile-hint').textContent =
-        `Site: ${siteProf.era}${siteProf.genres.length ? ` + ${siteProf.genres.join(', ')}` : ''}`;
+        `Site: ${dialectTag}${siteProf.era}${siteProf.genres.length ? ` + ${siteProf.genres.join(', ')}` : ''}`;
     }
   }
 
@@ -287,7 +303,9 @@ async function init(): Promise<void> {
     if (!currentHost) return;
     const choice = (e.target as HTMLSelectElement).value;
     let profile: SiteEnglishProfileOverride | 'default' = 'default';
-    if (choice === 'classic_18th') profile = { era: '18th', genres: [] };
+    if (choice === 'us_modern') profile = { dialect: 'American', era: 'modern', genres: [] };
+    else if (choice === 'uk_writer') profile = { dialect: 'British', era: 'modern', genres: [] };
+    else if (choice === 'classic_18th') profile = { era: '18th', genres: [] };
     else if (choice === 'classic_verse') profile = { era: '18th', genres: ['verse'] };
     else if (choice === 'early_modern_verse') profile = { era: 'early_modern', genres: ['verse'] };
     else if (choice === 'fiction') profile = { era: 'modern', genres: ['dialect_fiction'] };

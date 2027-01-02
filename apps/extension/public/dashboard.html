@@ -2011,12 +2011,20 @@
 
               <div style="margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--border-hairline); display: flex; flex-direction: column; gap: 8px;">
                 <div class="label-with-info">
-                  <strong style="font-size: 12px;">Per-Site Historical &amp; Genre Overrides</strong>
-                  <span class="info-bubble align-left" tabindex="0" data-tip="Pin specific websites (such as gutenberg.org, standardebooks.org, or wikisource.org) to historical eras or genres while keeping work email and chat on Modern US.">?</span>
+                  <strong style="font-size: 12px;">Per-Site Dialect, Historical &amp; Genre Overrides</strong>
+                  <span class="info-bubble align-left" tabindex="0" data-tip="Pin specific websites (such as bbc.co.uk, gov.uk, gutenberg.org, or standardebooks.org) to a regional dialect, historical era, or genre while keeping other tabs on your global profile with zero WASM reset overhead.">?</span>
                 </div>
                 <div style="display: flex; flex-wrap: wrap; gap: 7px; align-items: center;">
-                  <input type="text" id="site-profile-host-input" placeholder="e.g. gutenberg.org" style="flex: 1 1 150px; min-width: 140px; height: 32px;" />
-                  <select id="site-profile-era-select" style="width: 156px; height: 32px;">
+                  <input type="text" id="site-profile-host-input" placeholder="e.g. gutenberg.org or gov.uk" style="flex: 1 1 150px; min-width: 140px; height: 32px;" />
+                  <select id="site-profile-dialect-select" style="width: 148px; height: 32px;">
+                    <option value="">Global Dialect</option>
+                    <option value="American">American (en-US)</option>
+                    <option value="British">British (en-GB)</option>
+                    <option value="Canadian">Canadian (en-CA)</option>
+                    <option value="Australian">Australian (en-AU)</option>
+                    <option value="Indian">Indian (en-IN)</option>
+                  </select>
+                  <select id="site-profile-era-select" style="width: 152px; height: 32px;">
                     <option value="modern">Modern Era</option>
                     <option value="19th">19th Century</option>
                     <option value="18th">18th Century</option>

@@ -967,9 +967,10 @@ function renderSettings(settings: UserSettings): void {
         chip.style.display = 'inline-flex';
         chip.style.alignItems = 'center';
         chip.style.gap = '6px';
+        const dialectPrefix = override.dialect ? `${override.dialect} · ` : '';
         const genreSuffix =
           override.genres && override.genres.length > 0 ? ` + ${override.genres.join(', ')}` : '';
-        chip.textContent = `${domain}: ${override.era}${genreSuffix}`;
+        chip.textContent = `${domain}: ${dialectPrefix}${override.era}${genreSuffix}`;
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.textContent = '✕';
@@ -2568,16 +2569,22 @@ async function init(): Promise<void> {
     const hostInput = el<HTMLInputElement>('site-profile-host-input');
     const hostname = normalizeDomain(hostInput.value);
     if (!hostname) return;
+    const rawDialect =
+      (document.getElementById('site-profile-dialect-select') as HTMLSelectElement | null)?.value ??
+      '';
     const era = el<HTMLSelectElement>('site-profile-era-select').value as EnglishEra;
     const genres: EnglishGenre[] = [];
     if (el<HTMLInputElement>('site-profile-genre-verse').checked) genres.push('verse');
     if (el<HTMLInputElement>('site-profile-genre-fiction').checked) genres.push('dialect_fiction');
     if (el<HTMLInputElement>('site-profile-genre-technical').checked) genres.push('technical');
+    const profile = rawDialect
+      ? { dialect: rawDialect as EnglishDialect, era, genres }
+      : { era, genres };
     try {
       const res = await sendRuntimeMessage({
         type: 'SET_SITE_PROFILE',
         hostname,
-        profile: { era, genres },
+        profile,
       });
       stateSettings = res.settings;
       hostInput.value = '';

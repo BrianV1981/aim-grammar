@@ -55,7 +55,7 @@ const chromeMock = {
 
 (globalThis as unknown as { chrome: typeof chromeMock }).chrome = chromeMock;
 
-const { handleExtensionRequest } = await import('../src/background/index.js');
+const { getLinterPoolStats, handleExtensionRequest } = await import('../src/background/index.js');
 
 const PAGE_SENDER = {
   tab: { id: 42 } as chrome.tabs.Tab,
@@ -1626,6 +1626,109 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       expect(ficSmart.result.fixedText).toBe(
         '"Where wuz yer feller?" she asked \'em while we should fix the draft.',
       );
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('#132 (Phase I.4b): isolates per-site dialect overrides across concurrent en-US and en-GB tabs via AimLinterDialectPool with zero WASM resets', async () => {
+    const wasmBytes = readFileSync(
+      resolve(process.cwd(), '../../node_modules/harper.js/dist/harper_wasm_bg.wasm'),
+    );
+    const realGbLayer = readFileSync(
+      resolve(process.cwd(), '../../packages/core/profiles/dialect_en_gb.json'),
+      'utf8',
+    );
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('assets/harper.wasm')) {
+        return new Response(wasmBytes, {
+          status: 200,
+          headers: { 'content-type': 'application/wasm' },
+        });
+      }
+      if (url.endsWith('assets/profiles/dialect_en_gb.json')) {
+        return new Response(realGbLayer, { status: 200 });
+      }
+      return new Response('Not found', { status: 404 });
+    });
+
+    try {
+      await handleExtensionRequest(
+        {
+          type: 'UPDATE_SETTINGS',
+          settings: {
+            dialect: 'American',
+            englishEra: 'modern',
+            englishGenres: [],
+            siteProfiles: {},
+            ai: { ...DEFAULT_SETTINGS.ai, provider: 'none' },
+            systemOne: { ...DEFAULT_SETTINGS.systemOne, provider: 'none' },
+          },
+        },
+        DASHBOARD_SENDER,
+      );
+
+      // Pin bbc.co.uk to British (en-GB) while keeping global default on American (en-US)
+      const pinRes = (await handleExtensionRequest(
+        {
+          type: 'SET_SITE_PROFILE',
+          hostname: 'www.bbc.co.uk',
+          profile: { dialect: 'British', era: 'modern', genres: [] },
+        },
+        DASHBOARD_SENDER,
+      )) as { settings: typeof DEFAULT_SETTINGS };
+      expect(pinRes.settings.siteProfiles['bbc.co.uk']).toEqual({
+        dialect: 'British',
+        era: 'modern',
+        genres: [],
+      });
+
+      const sharedDraft =
+        'Pedestrians on the kerb admired the color while we shoudl fix teh headline.';
+
+      // Tab A: gmail.com uses global American (en-US) -> "color" is clean (0 issues)
+      const usTab1 = (await handleExtensionRequest(
+        { type: 'LINT_TEXT', text: sharedDraft, hostname: 'mail.google.com' },
+        PAGE_SENDER,
+      )) as { issues: GrammarIssue[] };
+      expect(usTab1.issues.filter((i) => i.problemText.toLowerCase() === 'color')).toHaveLength(0);
+
+      // Tab B: bbc.co.uk uses per-site British (en-GB) -> "kerb" protected, US "color" Tutor-demoted
+      const ukTab1 = (await handleExtensionRequest(
+        { type: 'LINT_TEXT', text: sharedDraft, hostname: 'www.bbc.co.uk' },
+        PAGE_SENDER,
+      )) as { issues: GrammarIssue[] };
+      expect(ukTab1.issues.filter((i) => i.problemText.toLowerCase() === 'kerb')).toHaveLength(0);
+      const ukColor = ukTab1.issues.find((i) => i.problemText.toLowerCase() === 'color');
+      expect(ukColor?.safeForBulkFix).toBe(false);
+      expect(ukColor?.safeForSpellingFix).toBe(false);
+      expect(ukColor?.severity).toBe('suggestion');
+
+      const poolBeforePingPong = getLinterPoolStats();
+      expect(poolBeforePingPong.activeDialects).toContain('American');
+      expect(poolBeforePingPong.activeDialects).toContain('British');
+
+      // Ping-pong back to Tab A (en-US) and Tab B (en-GB): pool hits increment with 0 evictions
+      const usSmart = (await handleExtensionRequest(
+        { type: 'SMART_FIX_CONTEXT', text: sharedDraft, hostname: 'mail.google.com' },
+        PAGE_SENDER,
+      )) as { result: { fixedText: string } };
+      const ukSmart = (await handleExtensionRequest(
+        { type: 'SMART_FIX_CONTEXT', text: sharedDraft, hostname: 'www.bbc.co.uk' },
+        PAGE_SENDER,
+      )) as { result: { fixedText: string } };
+
+      expect(usSmart.result.fixedText).toBe(
+        'Pedestrians on the kerb admired the color while we should fix the headline.',
+      );
+      expect(ukSmart.result.fixedText).toBe(
+        'Pedestrians on the kerb admired the color while we should fix the headline.',
+      );
+
+      const poolAfterPingPong = getLinterPoolStats();
+      expect(poolAfterPingPong.hits).toBeGreaterThanOrEqual(poolBeforePingPong.hits + 2);
+      expect(poolAfterPingPong.evictions).toBe(poolBeforePingPong.evictions);
     } finally {
       fetchSpy.mockRestore();
     }

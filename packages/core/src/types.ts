@@ -137,6 +137,7 @@ export interface EnglishProfilePresetSpec {
 }
 
 export interface SiteEnglishProfileOverride {
+  dialect?: EnglishDialect;
   era: EnglishEra;
   genres: EnglishGenre[];
 }

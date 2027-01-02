@@ -31,6 +31,14 @@ export const VALID_PROFILE_AXES: ReadonlySet<EnglishProfileLayerAxis> = new Set(
   'genre',
 ]);
 
+export const VALID_ENGLISH_DIALECTS: ReadonlySet<EnglishDialect> = new Set([
+  'American',
+  'British',
+  'Australian',
+  'Canadian',
+  'Indian',
+]);
+
 export const VALID_ENGLISH_ERAS: ReadonlySet<EnglishEra> = new Set([
   'modern',
   '19th',
@@ -249,6 +257,41 @@ export function bcp47ToDialect(bcp47: EnglishBcp47): EnglishDialect {
 }
 
 /**
+ * Parses an English dialect name ("British", "American", ...) or English BCP-47 tag
+ * ("en-GB", "en_GB", "en-CA", "en-AU", "en-IN", "en-US") into a canonical `EnglishDialect`.
+ * Returns `null` for non-English language tags (e.g. "fr", "es") or unknown values.
+ */
+export function parseEnglishDialectOrBcp47(raw: unknown): EnglishDialect | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (VALID_ENGLISH_DIALECTS.has(trimmed as EnglishDialect)) {
+    return trimmed as EnglishDialect;
+  }
+  const lower = trimmed.toLowerCase().replace(/_/g, '-');
+  switch (lower) {
+    case 'american':
+    case 'en-us':
+      return 'American';
+    case 'british':
+    case 'en-gb':
+    case 'en-uk':
+      return 'British';
+    case 'canadian':
+    case 'en-ca':
+      return 'Canadian';
+    case 'australian':
+    case 'en-au':
+      return 'Australian';
+    case 'indian':
+    case 'en-in':
+      return 'Indian';
+    default:
+      return null;
+  }
+}
+
+/**
  * Five deterministic presets agreed in English Profiles Plan v2 (`Q5`).
  * Note `classic_texts` leaves `verse` OFF by default so ~70-column hard-wrapped
  * Project Gutenberg prose never accidentally suppresses sentence capitalization.
@@ -346,9 +389,22 @@ export function applyEnglishProfilePreset(
   };
 }
 
+const UNSAFE_HOSTNAME_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'tostring',
+  'valueof',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  'tolocalestring',
+]);
+
 /**
- * Resolves the active `(era, genres)` for a given hostname (`Q6` — `siteProfiles` overrides
- * only `era` and `genres` for O(1) tab switching with zero Harper WASM teardown).
+ * Resolves the active `(dialect, era, genres)` for a given hostname (`Q6` / Phase I.4b `#132`).
+ * Supports optional per-site `dialect` overrides backed by `AimLinterDialectPool` for O(1)
+ * zero-teardown tab switching while remaining `Object.hasOwn` prototype-safe.
  */
 export function resolveSiteEnglishProfile(
   hostname: string | undefined,
@@ -357,12 +413,17 @@ export function resolveSiteEnglishProfile(
   const rawHost = (hostname ?? '').trim().toLowerCase().replace(/^www\./, '');
   if (
     rawHost &&
+    !UNSAFE_HOSTNAME_KEYS.has(rawHost) &&
     settings.siteProfiles &&
     Object.hasOwn(settings.siteProfiles, rawHost)
   ) {
     const override: SiteEnglishProfileOverride = settings.siteProfiles[rawHost];
+    const dialect =
+      override.dialect && VALID_ENGLISH_DIALECTS.has(override.dialect)
+        ? override.dialect
+        : settings.dialect;
     return {
-      dialect: settings.dialect,
+      dialect,
       era: VALID_ENGLISH_ERAS.has(override.era) ? override.era : settings.englishEra,
       genres: normalizeEnglishGenres(override.genres),
       isSiteOverride: true,

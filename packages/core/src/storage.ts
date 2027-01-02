@@ -463,12 +463,16 @@ function sanitizeSiteProfiles(val: unknown): Record<string, SiteEnglishProfileOv
     const domain = normalizeDomain(key);
     if (!domain || isUnsafePrototypeKey(domain) || !raw || typeof raw !== 'object') continue;
     const entry = raw as Partial<SiteEnglishProfileOverride>;
+    const dialect =
+      typeof entry.dialect === 'string' && VALID_DIALECTS.has(entry.dialect as EnglishDialect)
+        ? (entry.dialect as EnglishDialect)
+        : undefined;
     const era: EnglishEra =
       typeof entry.era === 'string' && VALID_ENGLISH_ERAS.has(entry.era as EnglishEra)
         ? (entry.era as EnglishEra)
         : 'modern';
     const genres = sanitizeEnglishGenres(entry.genres);
-    out[domain] = { era, genres };
+    out[domain] = dialect ? { dialect, era, genres } : { era, genres };
     count++;
   }
   return out;
@@ -890,7 +894,9 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
     siteProfiles: Object.fromEntries(
       Object.entries(settings.siteProfiles).map(([k, v]) => [
         k,
-        { era: v.era, genres: [...v.genres] },
+        v.dialect
+          ? { dialect: v.dialect, era: v.era, genres: [...v.genres] }
+          : { era: v.era, genres: [...v.genres] },
       ]),
     ),
     enabledLanguages: [...settings.enabledLanguages],

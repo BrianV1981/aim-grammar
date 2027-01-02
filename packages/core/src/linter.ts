@@ -1516,6 +1516,10 @@ export class AimLinter {
     };
   }
 
+  getDialect(): EnglishDialect {
+    return this.currentDialect;
+  }
+
   clearCache(): void {
     this.paragraphCache.clear();
     this.cacheHits = 0;
@@ -2890,5 +2894,159 @@ export class AimLinter {
     } catch {
       // ignore already freed WASM objects
     }
+  }
+}
+
+export const DEFAULT_MAX_POOLED_DIALECTS = 3;
+
+export interface AimLinterDialectPoolOptions {
+  binary?: BinaryModule;
+  wasmUrl?: string;
+  wasmUrlResolver?: () => string;
+  /** Maximum dialect instances retained simultaneously in LRU order (default 3, clamped 1..5). */
+  maxDialects?: number;
+  maxParagraphCacheEntries?: number;
+  /** Optional factory override for deterministic unit testing of lifecycle and LRU eviction. */
+  linterFactory?: (dialect: EnglishDialect) => AimLinter;
+}
+
+export interface AimLinterDialectPoolStats {
+  activeDialects: EnglishDialect[];
+  maxDialects: number;
+  hits: number;
+  misses: number;
+  evictions: number;
+}
+
+/**
+ * Bounded LRU pool of `AimLinter` instances keyed by `EnglishDialect` (`#132` Phase I.4b).
+ *
+ * Switching tabs or documents between `en-US` and `en-GB` (or `en-CA`/`en-AU`/`en-IN`)
+ * reuses each dialect's warm `AimLinter` in O(1) without calling `setDialect()` or clearing
+ * `wordCache` / `paragraphCache`, while sharing a single compiled Harper `BinaryModule` and
+ * bounding live WASM instances via deterministic `.dispose()` LRU eviction.
+ */
+export class AimLinterDialectPool {
+  private readonly maxDialects: number;
+  private readonly entries = new Map<EnglishDialect, AimLinter>();
+  private readonly inflight = new Map<EnglishDialect, Promise<AimLinter>>();
+  private sharedBinary?: BinaryModule;
+  private hits = 0;
+  private misses = 0;
+  private evictions = 0;
+
+  constructor(private readonly options: AimLinterDialectPoolOptions = {}) {
+    const requested = options.maxDialects ?? DEFAULT_MAX_POOLED_DIALECTS;
+    const finite = Number.isFinite(requested) ? Math.floor(requested) : DEFAULT_MAX_POOLED_DIALECTS;
+    this.maxDialects = Math.min(5, Math.max(1, finite));
+  }
+
+  private resolveBinary(): BinaryModule | undefined {
+    if (this.sharedBinary) return this.sharedBinary;
+    if (this.options.binary) {
+      this.sharedBinary = this.options.binary;
+      return this.sharedBinary;
+    }
+    const url = this.options.wasmUrl ?? this.options.wasmUrlResolver?.();
+    if (url) {
+      this.sharedBinary = createBinaryModuleFromUrl(url, 'full');
+      return this.sharedBinary;
+    }
+    return undefined;
+  }
+
+  async getLinter(dialect: EnglishDialect = 'American'): Promise<AimLinter> {
+    const cached = this.entries.get(dialect);
+    if (cached) {
+      // Refresh LRU ordering (Map iteration order is oldest -> newest)
+      this.entries.delete(dialect);
+      this.entries.set(dialect, cached);
+      this.hits++;
+      return cached;
+    }
+
+    const pending = this.inflight.get(dialect);
+    if (pending) {
+      return pending;
+    }
+
+    this.misses++;
+    const initPromise = (async () => {
+      const instance = this.options.linterFactory
+        ? this.options.linterFactory(dialect)
+        : new AimLinter({
+            binary: this.resolveBinary(),
+            dialect,
+            maxParagraphCacheEntries: this.options.maxParagraphCacheEntries,
+          });
+      await instance.setup();
+
+      if (!this.entries.has(dialect)) {
+        while (this.entries.size >= this.maxDialects) {
+          const oldestKey = this.entries.keys().next().value as EnglishDialect | undefined;
+          if (oldestKey === undefined) break;
+          const victim = this.entries.get(oldestKey);
+          this.entries.delete(oldestKey);
+          this.evictions++;
+          if (victim) {
+            try {
+              await victim.dispose();
+            } catch {
+              // ignore disposal errors on evicted instance
+            }
+          }
+        }
+      }
+
+      this.entries.set(dialect, instance);
+      return instance;
+    })();
+
+    this.inflight.set(dialect, initPromise);
+    try {
+      return await initPromise;
+    } finally {
+      this.inflight.delete(dialect);
+    }
+  }
+
+  peekLoadedLinter(preferredDialect?: EnglishDialect): AimLinter | undefined {
+    if (preferredDialect && this.entries.has(preferredDialect)) {
+      return this.entries.get(preferredDialect);
+    }
+    let last: AimLinter | undefined;
+    for (const inst of this.entries.values()) {
+      last = inst;
+    }
+    return last;
+  }
+
+  async evictDialect(dialect: EnglishDialect): Promise<void> {
+    this.inflight.delete(dialect);
+    const existing = this.entries.get(dialect);
+    if (!existing) return;
+    this.entries.delete(dialect);
+    try {
+      await existing.dispose();
+    } catch {
+      // ignore
+    }
+  }
+
+  getStats(): AimLinterDialectPoolStats {
+    return {
+      activeDialects: Array.from(this.entries.keys()),
+      maxDialects: this.maxDialects,
+      hits: this.hits,
+      misses: this.misses,
+      evictions: this.evictions,
+    };
+  }
+
+  async dispose(): Promise<void> {
+    const instances = Array.from(this.entries.values());
+    this.entries.clear();
+    this.inflight.clear();
+    await Promise.allSettled(instances.map((inst) => inst.dispose()));
   }
 }

@@ -1,6 +1,7 @@
 import {
   AimAIClient,
   AimLinter,
+  AimLinterDialectPool,
   GITHUB_LATEST_RELEASE_API,
   GITHUB_RELEASES_PAGE,
   SystemOneDecisionClient,
@@ -198,13 +199,18 @@ export function isPrivilegedExtensionSender(
   return !sender.tab;
 }
 
-let linterInstance: AimLinter | null = null;
-let linterInitPromise: Promise<AimLinter> | null = null;
-let currentDialect: EnglishDialect = 'American';
+const linterPool = new AimLinterDialectPool({
+  maxDialects: 3,
+  wasmUrlResolver: () => chrome.runtime.getURL('assets/harper.wasm'),
+});
 const aiClient = new AimAIClient();
 const systemOneClient = new SystemOneDecisionClient();
 const loadedLanguagePacks = new Map<OptInLanguageId, MultilingualPack>();
 const loadedProfileLayers = new Map<string, EnglishProfileLayer | null>();
+
+export function getLinterPoolStats() {
+  return linterPool.getStats();
+}
 
 const GENERATIVE_ISSUE_RULE_IDS = new Set(['NeuralGEC', 'ContextAI', 'ChromeBuiltinAI']);
 
@@ -250,7 +256,8 @@ async function runOfflineLint(
     }
   }
 
-  const linter = await getLinter(settings.dialect);
+  const activeProfile = resolveSiteEnglishProfile(options.hostname, settings);
+  const linter = await getLinter(activeProfile.dialect);
   const { register } = resolveSiteRegister(options.hostname, settings.siteRegisters);
   const profileLayers = await loadActiveProfileLayersForHost(
     settings,
@@ -276,9 +283,8 @@ async function runOfflineLint(
   } catch (err) {
     const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
     if (/RuntimeError|unreachable|recursive use of an object|capacity overflow|wasm/i.test(msg)) {
-      linterInstance = null;
-      linterInitPromise = null;
-      const fresh = await getLinter(settings.dialect);
+      await linterPool.evictDialect(activeProfile.dialect);
+      const fresh = await getLinter(activeProfile.dialect);
       return await fresh.lint(text, lintOpts);
     }
     throw err;
@@ -500,32 +506,7 @@ async function getHydratedLocalStatus(activeModelId?: string): Promise<LocalMode
 }
 
 async function getLinter(dialect: EnglishDialect): Promise<AimLinter> {
-  if (linterInstance) {
-    if (dialect !== currentDialect) {
-      await linterInstance.setDialect(dialect);
-      currentDialect = dialect;
-    }
-    return linterInstance;
-  }
-  if (!linterInitPromise) {
-    linterInitPromise = (async () => {
-      const wasmUrl = chrome.runtime.getURL('assets/harper.wasm');
-      const instance = new AimLinter({ wasmUrl, dialect });
-      await instance.setup();
-      currentDialect = dialect;
-      linterInstance = instance;
-      return instance;
-    })().catch((err) => {
-      linterInitPromise = null;
-      throw err;
-    });
-  }
-  const linter = await linterInitPromise;
-  if (dialect !== currentDialect) {
-    await linter.setDialect(dialect);
-    currentDialect = dialect;
-  }
-  return linter;
+  return linterPool.getLinter(dialect);
 }
 
 async function broadcastSettings(settings: UserSettings): Promise<void> {
@@ -553,10 +534,11 @@ async function runConfiguredContextAI(
   mode: 'grammar' | 'simplify' = 'grammar',
   hostname?: string,
 ): Promise<{ issues: GrammarIssue[]; correctedText?: string; engineLabel: string }> {
+  const activeProfile = resolveSiteEnglishProfile(hostname, settings);
   const profileLayers = await loadActiveProfileLayersForHost(
     settings,
     hostname,
-    linterInstance?.getKnownRuleIds(),
+    linterPool.peekLoadedLinter(activeProfile.dialect)?.getKnownRuleIds(),
   );
   if (settings.ai.provider === 'chrome_builtin') {
     const data = await callOffscreen<{ correctedText: string; issues: GrammarIssue[] }>({
@@ -570,7 +552,7 @@ async function runConfiguredContextAI(
       enabledLexiconPacks: settings.enabledLexiconPacks,
       styleCartridges: settings.styleCartridges,
       disabledRules: settings.disabledRules,
-      dialect: settings.dialect,
+      dialect: activeProfile.dialect,
       profileLayers,
     });
     return {
@@ -622,7 +604,7 @@ async function runConfiguredContextAI(
       enabledLexiconPacks: settings.enabledLexiconPacks,
       styleCartridges: settings.styleCartridges,
       disabledRules: settings.disabledRules,
-      dialect: settings.dialect,
+      dialect: activeProfile.dialect,
       profileLayers,
     });
     return {
@@ -650,7 +632,7 @@ async function runConfiguredContextAI(
     enabledLexiconPacks: settings.enabledLexiconPacks,
     styleCartridges: settings.styleCartridges,
     disabledRules: settings.disabledRules,
-    dialect: settings.dialect,
+    dialect: activeProfile.dialect,
     profileLayers,
   });
   return { issues: filtered, engineLabel: `${settings.ai.provider} (${settings.ai.model})` };
@@ -970,10 +952,11 @@ export async function handleExtensionRequest(
               bytesSent: utf8ByteLength(request.text),
               summary: `System-1 pause-check (${settings.systemOne.model})`,
             });
+            const activeProfile = resolveSiteEnglishProfile(request.hostname, settings);
             const activeLayers = await loadActiveProfileLayersForHost(
               settings,
               request.hostname,
-              linterInstance?.getKnownRuleIds(),
+              linterPool.peekLoadedLinter(activeProfile.dialect)?.getKnownRuleIds(),
             );
             s1Issues = filterIssuesByContext(
               s1Res.approvedIssues.filter((i) => i.ruleId === 'SystemOneConfusion'),
@@ -984,7 +967,7 @@ export async function handleExtensionRequest(
                 enabledLexiconPacks: settings.enabledLexiconPacks,
                 styleCartridges: settings.styleCartridges,
                 disabledRules: settings.disabledRules,
-                dialect: settings.dialect,
+                dialect: activeProfile.dialect,
                 profileLayers: activeLayers,
               },
             );
@@ -1051,10 +1034,11 @@ export async function handleExtensionRequest(
               bytesSent: utf8ByteLength(request.text),
               summary: `System-1 (${settings.systemOne.model}) · 0 output tokens`,
             });
+            const activeProfile = resolveSiteEnglishProfile(request.hostname, settings);
             const activeLayers = await loadActiveProfileLayersForHost(
               settings,
               request.hostname,
-              linterInstance?.getKnownRuleIds(),
+              linterPool.peekLoadedLinter(activeProfile.dialect)?.getKnownRuleIds(),
             );
             offlineIssues = filterIssuesByContext(s1Res.approvedIssues, request.text, {
               syntaxMasking: settings.syntaxMasking,
@@ -1062,7 +1046,7 @@ export async function handleExtensionRequest(
               enabledLexiconPacks: settings.enabledLexiconPacks,
               styleCartridges: settings.styleCartridges,
               disabledRules: settings.disabledRules,
-              dialect: settings.dialect,
+              dialect: activeProfile.dialect,
               profileLayers: activeLayers,
             });
             shouldRunSystem2 = s1Res.needsSystem2;

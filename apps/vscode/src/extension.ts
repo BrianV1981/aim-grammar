@@ -1,18 +1,22 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import {
-  AimLinter,
+  AimLinterDialectPool,
   REPO_STYLE_CARTRIDGE_FILENAMES,
   VALID_ENGLISH_ERAS,
   VALID_ENGLISH_PRESETS,
   applyEnglishProfilePreset,
   computeBulkFix,
   inferEnglishProfilePreset,
+  isUnsafePrototypeKey,
   mergeStyleCartridges,
   normalizeEnglishGenres,
+  parseEnglishDialectOrBcp47,
   parseEnglishProfileLayerJson,
   parseStyleCartridgeJson,
   resolveRequiredProfileLayerIds,
+  type AimLinterCacheStats,
+  type AimLinterDialectPoolStats,
   type AimStyleCartridge,
   type BulkFixScope,
   type EnglishDialect,
@@ -53,8 +57,12 @@ export interface VsCodeLike {
   };
   workspace: {
     workspaceFolders?: ReadonlyArray<{ uri: { fsPath?: string; toString(): string } }>;
-    getConfiguration: (section: string) => {
+    getConfiguration: (
+      section: string,
+      scope?: unknown,
+    ) => {
       get: <T>(key: string, fallback: T) => T;
+      inspect?: (key: string) => unknown;
       update?: (key: string, value: unknown, global?: boolean) => Promise<void>;
     };
     onDidChangeTextDocument: (cb: (e: { document: VsTextDocument }) => void) => { dispose: () => void };
@@ -167,6 +175,118 @@ export function discoverRepoStyleCartridges(roots: readonly string[]): AimStyleC
   return mergeStyleCartridges(discovered);
 }
 
+/**
+ * ReDoS-free character scanner parsing JSONC (`.vscode/settings.json` with `//`, `/* ... *\/`,
+ * and trailing commas) into a plain object. Returns `null` if invalid or non-object.
+ */
+export function parseJsoncObject(raw: string): Record<string, unknown> | null {
+  if (!raw || raw.length > 512_000) return null;
+  let noComments = '';
+  let inString = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (inString) {
+      noComments += ch;
+      if (ch === '\\' && i + 1 < raw.length) {
+        noComments += raw[i + 1];
+        i++;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      noComments += ch;
+    } else if (ch === '/' && raw[i + 1] === '/') {
+      i += 2;
+      while (i < raw.length && raw[i] !== '\n') i++;
+      if (i < raw.length) noComments += '\n';
+    } else if (ch === '/' && raw[i + 1] === '*') {
+      i += 2;
+      while (i + 1 < raw.length && !(raw[i] === '*' && raw[i + 1] === '/')) i++;
+      i++;
+    } else {
+      noComments += ch;
+    }
+  }
+
+  let cleaned = '';
+  inString = false;
+  for (let i = 0; i < noComments.length; i++) {
+    const ch = noComments[i];
+    if (inString) {
+      cleaned += ch;
+      if (ch === '\\' && i + 1 < noComments.length) {
+        cleaned += noComments[i + 1];
+        i++;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      cleaned += ch;
+      continue;
+    }
+    if (ch === ',') {
+      let j = i + 1;
+      while (j < noComments.length && /\s/.test(noComments[j])) j++;
+      if (noComments[j] === '}' || noComments[j] === ']') {
+        continue;
+      }
+    }
+    cleaned += ch;
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(cleaned);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads `aimGrammar.*` overrides from `<root>/.vscode/settings.json` files ordered from
+ * outermost workspace root to innermost folder (`#132` Phase I.4b).
+ */
+export function discoverVsCodeWorkspaceSettings(
+  rootsOuterToInner: readonly string[],
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = {};
+  const visited = new Set<string>();
+  for (const root of rootsOuterToInner) {
+    if (!root) continue;
+    const settingsPath = join(root, '.vscode', 'settings.json');
+    if (visited.has(settingsPath) || !existsSync(settingsPath)) continue;
+    visited.add(settingsPath);
+    try {
+      const obj = parseJsoncObject(readFileSync(settingsPath, 'utf8'));
+      if (!obj) continue;
+      const nested = obj.aimGrammar;
+      if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+        for (const [k, v] of Object.entries(nested as Record<string, unknown>)) {
+          if (!isUnsafePrototypeKey(k)) merged[k] = v;
+        }
+      }
+      for (const [k, v] of Object.entries(obj)) {
+        if (k.startsWith('aimGrammar.')) {
+          const subKey = k.slice('aimGrammar.'.length);
+          if (subKey && !isUnsafePrototypeKey(subKey)) {
+            merged[subKey] = v;
+          }
+        }
+      }
+    } catch {
+      // Ignore unreadable or malformed workspace settings.json
+    }
+  }
+  return merged;
+}
+
 export function resolveVsCodeEffectiveProfile(cfg: {
   get: <T>(key: string, fallback: T) => T;
 }): {
@@ -175,7 +295,8 @@ export function resolveVsCodeEffectiveProfile(cfg: {
   genres: EnglishGenre[];
   preset: EnglishProfilePresetId;
 } {
-  const rawDialect = cfg.get<EnglishDialect>('dialect', 'American');
+  const rawDialect =
+    parseEnglishDialectOrBcp47(cfg.get<unknown>('dialect', 'American')) ?? 'American';
   const rawEra = cfg.get<EnglishEra>('englishEra', 'modern');
   const rawGenres = normalizeEnglishGenres(cfg.get<EnglishGenre[]>('englishGenres', []));
   const rawPreset = cfg.get<EnglishProfilePresetId>('englishPreset', 'modern_us');
@@ -215,45 +336,91 @@ export function resolveVsCodeEffectiveProfile(cfg: {
 
 export async function createVsCodeGrammarController(vscode: VsCodeLike) {
   const cfg = vscode.workspace.getConfiguration('aimGrammar');
-  let activeDialect = resolveVsCodeEffectiveProfile(cfg).dialect;
-  const linter = new AimLinter({ binary, dialect: activeDialect });
-  await linter.setup();
+  const initialDialect = resolveVsCodeEffectiveProfile(cfg).dialect;
+  const linterPool = new AimLinterDialectPool({ binary, maxDialects: 3 });
+  await linterPool.getLinter(initialDialect);
 
   const diagnostics = vscode.languages.createDiagnosticCollection('aim-grammar');
   const issueCache = new Map<string, GrammarIssue[]>();
 
-  function resolveWorkspaceCartridges(doc: VsTextDocument): AimStyleCartridge[] {
-    const roots: string[] = [];
+  function isPathWithinRoot(targetPath: string, rootPath: string): boolean {
+    const normTarget = resolve(targetPath);
+    const normRoot = resolve(rootPath);
+    if (normTarget === normRoot) return true;
+    const prefix = normRoot.endsWith(sep) ? normRoot : `${normRoot}${sep}`;
+    return normTarget.startsWith(prefix);
+  }
+
+  function collectRootsForDoc(doc: VsTextDocument): {
+    cartridgeRoots: string[];
+    settingsRootsOuterToInner: string[];
+  } {
+    const allFolders: string[] = [];
     for (const folder of vscode.workspace.workspaceFolders ?? []) {
-      if (folder.uri.fsPath) roots.push(folder.uri.fsPath);
+      if (folder.uri.fsPath) allFolders.push(folder.uri.fsPath);
     }
-    if (doc.uri.fsPath) {
-      let cur = dirname(doc.uri.fsPath);
-      for (let depth = 0; depth < 6; depth++) {
-        roots.push(cur);
-        const parent = dirname(cur);
-        if (parent === cur) break;
-        cur = parent;
+
+    if (!doc.uri.fsPath) {
+      return {
+        cartridgeRoots: allFolders,
+        settingsRootsOuterToInner: allFolders,
+      };
+    }
+
+    const matchingFolders = allFolders.filter((root) => isPathWithinRoot(doc.uri.fsPath!, root));
+    const docAncestorsInnerToOuter: string[] = [];
+    let cur = dirname(doc.uri.fsPath);
+    for (let depth = 0; depth < 6; depth++) {
+      docAncestorsInnerToOuter.push(cur);
+      if (matchingFolders.some((root) => resolve(cur) === resolve(root))) {
+        break;
       }
+      const parent = dirname(cur);
+      if (parent === cur) break;
+      cur = parent;
     }
-    const configured = vscode.workspace
-      .getConfiguration('aimGrammar')
-      .get<AimStyleCartridge[]>('styleCartridges', []);
-    return mergeStyleCartridges(configured, discoverRepoStyleCartridges(roots));
+
+    return {
+      cartridgeRoots: [...matchingFolders, ...docAncestorsInnerToOuter],
+      settingsRootsOuterToInner: [...matchingFolders, ...[...docAncestorsInnerToOuter].reverse()],
+    };
+  }
+
+  function resolveScopedConfig(doc: VsTextDocument, settingsRootsOuterToInner: readonly string[]) {
+    const scopedCfg = vscode.workspace.getConfiguration('aimGrammar', doc.uri);
+    if (typeof scopedCfg.inspect === 'function') {
+      return scopedCfg;
+    }
+    const diskOverrides = discoverVsCodeWorkspaceSettings(settingsRootsOuterToInner);
+    if (Object.keys(diskOverrides).length === 0) {
+      return scopedCfg;
+    }
+    return {
+      get: <T>(key: string, fallback: T): T =>
+        Object.hasOwn(diskOverrides, key)
+          ? (diskOverrides[key] as T)
+          : scopedCfg.get<T>(key, fallback),
+    };
+  }
+
+  function resolveWorkspaceCartridges(
+    cartridgeRoots: readonly string[],
+    liveCfg: { get: <T>(key: string, fallback: T) => T },
+  ): AimStyleCartridge[] {
+    const configured = liveCfg.get<AimStyleCartridge[]>('styleCartridges', []);
+    return mergeStyleCartridges(configured, discoverRepoStyleCartridges(cartridgeRoots));
   }
 
   async function lintDocument(doc: VsTextDocument): Promise<GrammarIssue[]> {
     if (!SUPPORTED_LANGUAGES.has(doc.languageId)) return [];
-    const liveCfg = vscode.workspace.getConfiguration('aimGrammar');
+    const { cartridgeRoots, settingsRootsOuterToInner } = collectRootsForDoc(doc);
+    const liveCfg = resolveScopedConfig(doc, settingsRootsOuterToInner);
     const resolvedProf = resolveVsCodeEffectiveProfile(liveCfg);
-    if (resolvedProf.dialect !== activeDialect) {
-      await linter.setDialect(resolvedProf.dialect);
-      activeDialect = resolvedProf.dialect;
-    }
-    const styleCartridges = resolveWorkspaceCartridges(doc);
+    const linter = await linterPool.getLinter(resolvedProf.dialect);
+    const styleCartridges = resolveWorkspaceCartridges(cartridgeRoots, liveCfg);
     const profileLayers = loadVsCodeProfileLayers(
       {
-        dialect: activeDialect,
+        dialect: resolvedProf.dialect,
         era: resolvedProf.era,
         genres: resolvedProf.genres,
         styleCartridges,
@@ -315,9 +482,12 @@ export async function createVsCodeGrammarController(vscode: VsCodeLike) {
     lintDocument,
     runBulk,
     getCachedIssues: (uri: string) => issueCache.get(uri) ?? [],
+    getDialectPoolStats: (): AimLinterDialectPoolStats => linterPool.getStats(),
+    getDialectCacheStats: (dialect: EnglishDialect): AimLinterCacheStats | undefined =>
+      linterPool.peekLoadedLinter(dialect)?.getCacheStats(),
     dispose: async () => {
       diagnostics.dispose();
-      await linter.dispose();
+      await linterPool.dispose();
     },
   };
 }
