@@ -26,6 +26,13 @@ import {
 import { getEnabledLexiconWords } from './lexicons.js';
 import { maskTechnicalSyntax, overlapsMaskedRange } from './masking.js';
 import { detectTextLanguage } from './multilingual.js';
+import {
+  CORE_KNOWN_PROFILE_RULE_IDS,
+  EMPTY_MERGED_ENGLISH_PROFILE,
+  applyEnglishProfileToIssues,
+  isSpanProtectedByProfile,
+  mergeEnglishProfileLayers,
+} from './profiles.js';
 import { runCodeSwitchingShield } from './registerShield.js';
 import {
   CURATED_THUMB_TYPO_TARGETS,
@@ -39,9 +46,11 @@ import { buildGrammarLesson, mapLintKindToCategory } from './tutor.js';
 import type {
   AimStyleCartridge,
   EnglishDialect,
+  EnglishProfileLayer,
   GrammarIssue,
   IssueSuggestion,
   LexiconPackId,
+  MergedEnglishProfile,
   SuggestionActionKind,
   TextSpan,
   WritingRegister,
@@ -698,6 +707,8 @@ export function filterIssuesByContext(
     enabledLexiconPacks?: LexiconPackId[];
     styleCartridges?: AimStyleCartridge[];
     disabledRules?: string[];
+    profileLayers?: readonly EnglishProfileLayer[];
+    mergedProfile?: MergedEnglishProfile;
   } = {},
 ): GrammarIssue[] {
   const useMasking = options.syntaxMasking ?? true;
@@ -712,8 +723,10 @@ export function filterIssuesByContext(
       .map((w) => w.trim().toLowerCase())
       .filter(Boolean),
   );
+  const mergedProfile =
+    options.mergedProfile ?? mergeEnglishProfileLayers(options.profileLayers);
 
-  return issues.filter((issue) => {
+  const baseFiltered = issues.filter((issue) => {
     if (disabled.has(issue.ruleId)) return false;
     if (useMasking && overlapsMaskedRange(issue.span, maskedRanges)) return false;
     const trimmedLower = issue.problemText.trim().toLowerCase();
@@ -728,6 +741,8 @@ export function filterIssuesByContext(
     }
     return true;
   });
+
+  return applyEnglishProfileToIssues(baseFiltered, originalText, mergedProfile);
 }
 
 export interface ParagraphSlice {
@@ -882,6 +897,7 @@ function buildOptionsFingerprint(
   useMasking: boolean,
   disabledRules: Set<string>,
   dictionaryLower: Set<string>,
+  mergedProfile: MergedEnglishProfile = EMPTY_MERGED_ENGLISH_PROFILE,
 ): string {
   const lang = options.language ?? 'plaintext';
   const register = options.siteRegister ?? '';
@@ -929,6 +945,7 @@ function buildOptionsFingerprint(
     dict,
     cartridgesSig,
     personalSig,
+    mergedProfile.fingerprint,
   ].join('\x1f');
 }
 
@@ -953,6 +970,10 @@ export interface LintRequestOptions {
   antiAiSlop?: boolean;
   disabledRules?: string[];
   language?: 'plaintext' | 'markdown';
+  /** Active tolerance-only English profile layers (applied in TS post-pass; never mutates Harper WASM). */
+  profileLayers?: readonly EnglishProfileLayer[];
+  /** Pre-merged English profile (optional optimization when reusing across paragraphs/calls). */
+  mergedProfile?: MergedEnglishProfile;
   /** Enable incremental per-paragraph caching (default true). Set false to force a single full-document pass. */
   useParagraphCache?: boolean;
 }
@@ -1051,6 +1072,17 @@ export class AimLinter {
     this.paragraphCache.clear();
     this.cacheHits = 0;
     this.cacheMisses = 0;
+  }
+
+  /**
+   * Returns the complete set of known rule IDs combining live Harper WASM lint descriptions
+   * and all AIM Grammar TypeScript rules (used for fail-closed profile layer validation).
+   */
+  getKnownRuleIds(): ReadonlySet<string> {
+    return new Set<string>([
+      ...CORE_KNOWN_PROFILE_RULE_IDS,
+      ...Object.keys(this.ruleDescriptions),
+    ]);
   }
 
   private enqueue<T>(fn: () => Promise<T>): Promise<T> {
@@ -1677,6 +1709,9 @@ export class AimLinter {
     }
 
     // O(1) in-document token validity predicate backed by Harper's primary organizedLints pass
+    // + Guardrail 2: active English Profile `protectWords` (incl. hyphenated/apostrophe tokens like "to-day", "'tis")
+    const activeProfile =
+      options.mergedProfile ?? mergeEnglishProfileLayers(options.profileLayers);
     const isSpanValidInDoc = (start: number, end: number): boolean => {
       const lower = text.slice(start, end).trim().toLowerCase();
       if (!lower) return true;
@@ -1684,7 +1719,8 @@ export class AimLinter {
         dictionaryLower.has(lower) ||
         TECH_ACRONYM_SAFELIST.has(lower) ||
         MOBILE_EVERYDAY_SAFELIST.has(lower) ||
-        UNIVERSAL_VARIANT_SAFELIST.has(lower)
+        UNIVERSAL_VARIANT_SAFELIST.has(lower) ||
+        isSpanProtectedByProfile(text, { start, end }, activeProfile)
       ) {
         return true;
       }
@@ -2199,7 +2235,10 @@ export class AimLinter {
       return true;
     });
 
-    return resolveOverlappingIssues(finalIssues);
+    const resolved = resolveOverlappingIssues(finalIssues);
+    // Guardrail 2: Evaluate English Profile tolerance layers AFTER Harper WASM, Wave-0 TS healers,
+    // Waves 1-3 spelling solver, detectMergedWords, and runContextGrammarRules.
+    return applyEnglishProfileToIssues(resolved, text, activeProfile);
   }
 
   async lint(text: string, options: LintRequestOptions = {}): Promise<GrammarIssue[]> {
@@ -2211,6 +2250,10 @@ export class AimLinter {
       const useParagraphCache =
         (options.useParagraphCache ?? true) && this.maxParagraphCacheEntries > 0;
       const disabledRules = new Set(options.disabledRules ?? []);
+      const mergedProfile =
+        options.mergedProfile ?? mergeEnglishProfileLayers(options.profileLayers);
+      const effectiveOptions: LintRequestOptions =
+        mergedProfile.layerIds.length > 0 ? { ...options, mergedProfile } : options;
       const combinedDictionary = [
         ...(options.personalDictionary ?? []),
         ...getEnabledLexiconWords(options.enabledLexiconPacks),
@@ -2236,7 +2279,7 @@ export class AimLinter {
           useMasking,
           disabledRules,
           dictionaryLower,
-          options,
+          effectiveOptions,
         );
       }
 
@@ -2244,10 +2287,11 @@ export class AimLinter {
       const optionsFingerprint = buildOptionsFingerprint(
         this.dialectVersion,
         this.dictionaryVersion,
-        options,
+        effectiveOptions,
         useMasking,
         disabledRules,
         dictionaryLower,
+        mergedProfile,
       );
 
       const results: GrammarIssue[] = [];
@@ -2273,7 +2317,7 @@ export class AimLinter {
           useMasking,
           disabledRules,
           dictionaryLower,
-          options,
+          effectiveOptions,
         );
 
         if (this.paragraphCache.size >= this.maxParagraphCacheEntries) {

@@ -146,6 +146,13 @@ if (existsSync(langPacksSrc)) {
   cpSync(langPacksSrc, langPacksDest, { recursive: true });
 }
 
+// Copy modular tolerance-only English Profile JSON layers as lazy runtime assets (0 KB cold-boot overhead)
+const profileLayersSrc = resolve(rootDir, '../../packages/core/profiles');
+const profileLayersDest = resolve(assetsDir, 'profiles');
+if (existsSync(profileLayersSrc)) {
+  cpSync(profileLayersSrc, profileLayersDest, { recursive: true });
+}
+
 // Copy single required ONNX Runtime WebGPU/SIMD WASM asset (jsep supports both WebGPU and SIMD WASM)
 const ortDistCandidates = [
   resolve(rootDir, '../../node_modules/onnxruntime-web/dist'),

@@ -24,6 +24,7 @@ import {
   lookupOfflineSlang,
   mergeSettings,
   normalizeDomain,
+  parseEnglishProfileLayerJson,
   parseMultilingualPackJson,
   recordDrillOutcome,
   recordExamSafeEdit,
@@ -32,12 +33,15 @@ import {
   recordIssueFixInLedger,
   resolveEffectiveLanguage,
   resolveOverlappingIssues,
+  resolveRequiredProfileLayerIds,
+  resolveSiteEnglishProfile,
   resolveSiteRegister,
   runStyleCartridges,
   signHumanAuthorshipReceipt,
   toContentScriptSettings,
   updateVoiceDna,
   type EnglishDialect,
+  type EnglishProfileLayer,
   type FloatingBarPosition,
   type GrammarIssue,
   type IssueReportEntry,
@@ -199,6 +203,7 @@ let currentDialect: EnglishDialect = 'American';
 const aiClient = new AimAIClient();
 const systemOneClient = new SystemOneDecisionClient();
 const loadedLanguagePacks = new Map<OptInLanguageId, MultilingualPack>();
+const loadedProfileLayers = new Map<string, EnglishProfileLayer | null>();
 
 const GENERATIVE_ISSUE_RULE_IDS = new Set(['NeuralGEC', 'ContextAI', 'ChromeBuiltinAI']);
 
@@ -246,6 +251,11 @@ async function runOfflineLint(
 
   const linter = await getLinter(settings.dialect);
   const { register } = resolveSiteRegister(options.hostname, settings.siteRegisters);
+  const profileLayers = await loadActiveProfileLayersForHost(
+    settings,
+    options.hostname,
+    linter.getKnownRuleIds(),
+  );
   const lintOpts = {
     syntaxMasking: settings.syntaxMasking,
     personalDictionary: settings.personalDictionary,
@@ -258,6 +268,7 @@ async function runOfflineLint(
     antiAiSlop: settings.antiAiSlop,
     disabledRules: settings.disabledRules,
     language: options.language ?? 'plaintext',
+    profileLayers,
   };
   try {
     return await linter.lint(text, lintOpts);
@@ -286,6 +297,48 @@ async function loadLazyLanguagePack(code: OptInLanguageId): Promise<Multilingual
   } catch {
     return null;
   }
+}
+
+async function loadLazyProfileLayer(
+  layerId: string,
+  knownRuleIds?: ReadonlySet<string>,
+): Promise<EnglishProfileLayer | null> {
+  if (loadedProfileLayers.has(layerId)) {
+    return loadedProfileLayers.get(layerId) ?? null;
+  }
+  try {
+    const url = chrome.runtime.getURL(`assets/profiles/${layerId}.json`);
+    const res = await fetch(url);
+    if (!res.ok) {
+      loadedProfileLayers.set(layerId, null);
+      return null;
+    }
+    const layer = parseEnglishProfileLayerJson(await res.text(), { knownRuleIds });
+    loadedProfileLayers.set(layerId, layer);
+    return layer;
+  } catch {
+    loadedProfileLayers.set(layerId, null);
+    return null;
+  }
+}
+
+/**
+ * Resolves and lazily loads active tolerance-only English profile layers for a hostname.
+ * Guardrail 5 (`0 KB` cold-boot gate): returns `[]` immediately with ZERO `fetch()` calls
+ * when on the default `Modern US` profile (`dialect === 'American'`, `era === 'modern'`, `genres === []`).
+ */
+async function loadActiveProfileLayersForHost(
+  settings: UserSettings,
+  hostname?: string,
+  knownRuleIds?: ReadonlySet<string>,
+): Promise<EnglishProfileLayer[]> {
+  const active = resolveSiteEnglishProfile(hostname, settings);
+  const requiredIds = resolveRequiredProfileLayerIds(active);
+  if (requiredIds.length === 0) return [];
+  const loaded = await Promise.all(
+    requiredIds.map((id) => loadLazyProfileLayer(id, knownRuleIds)),
+  );
+  return loaded.filter((l): l is EnglishProfileLayer => l !== null);
 }
 
 let offscreenCreating: Promise<void> | null = null;
@@ -494,7 +547,13 @@ async function runConfiguredContextAI(
   text: string,
   settings: UserSettings,
   mode: 'grammar' | 'simplify' = 'grammar',
+  hostname?: string,
 ): Promise<{ issues: GrammarIssue[]; correctedText?: string; engineLabel: string }> {
+  const profileLayers = await loadActiveProfileLayersForHost(
+    settings,
+    hostname,
+    linterInstance?.getKnownRuleIds(),
+  );
   if (settings.ai.provider === 'chrome_builtin') {
     const data = await callOffscreen<{ correctedText: string; issues: GrammarIssue[] }>({
       type: 'OFFSCREEN_CHROME_BUILTIN_PROOFREAD',
@@ -507,6 +566,7 @@ async function runConfiguredContextAI(
       enabledLexiconPacks: settings.enabledLexiconPacks,
       styleCartridges: settings.styleCartridges,
       disabledRules: settings.disabledRules,
+      profileLayers,
     });
     return {
       issues: filtered,
@@ -557,6 +617,7 @@ async function runConfiguredContextAI(
       enabledLexiconPacks: settings.enabledLexiconPacks,
       styleCartridges: settings.styleCartridges,
       disabledRules: settings.disabledRules,
+      profileLayers,
     });
     return {
       issues: filtered,
@@ -583,6 +644,7 @@ async function runConfiguredContextAI(
     enabledLexiconPacks: settings.enabledLexiconPacks,
     styleCartridges: settings.styleCartridges,
     disabledRules: settings.disabledRules,
+    profileLayers,
   });
   return { issues: filtered, engineLabel: `${settings.ai.provider} (${settings.ai.model})` };
 }
@@ -884,7 +946,23 @@ export async function handleExtensionRequest(
               bytesSent: utf8ByteLength(request.text),
               summary: `System-1 pause-check (${settings.systemOne.model})`,
             });
-            s1Issues = s1Res.approvedIssues.filter((i) => i.ruleId === 'SystemOneConfusion');
+            const activeLayers = await loadActiveProfileLayersForHost(
+              settings,
+              request.hostname,
+              linterInstance?.getKnownRuleIds(),
+            );
+            s1Issues = filterIssuesByContext(
+              s1Res.approvedIssues.filter((i) => i.ruleId === 'SystemOneConfusion'),
+              request.text,
+              {
+                syntaxMasking: settings.syntaxMasking,
+                personalDictionary: settings.personalDictionary,
+                enabledLexiconPacks: settings.enabledLexiconPacks,
+                styleCartridges: settings.styleCartridges,
+                disabledRules: settings.disabledRules,
+                profileLayers: activeLayers,
+              },
+            );
             shouldRunSystem2 = canUseSystem2 && s1Res.needsSystem2;
           }
         } catch {
@@ -894,7 +972,12 @@ export async function handleExtensionRequest(
 
       let aiIssues: GrammarIssue[] = [];
       if (shouldRunSystem2) {
-        const aiRes = await runConfiguredContextAI(request.text, settings, 'grammar');
+        const aiRes = await runConfiguredContextAI(
+          request.text,
+          settings,
+          'grammar',
+          request.hostname,
+        );
         aiIssues = aiRes.issues;
       }
 
@@ -943,7 +1026,19 @@ export async function handleExtensionRequest(
               bytesSent: utf8ByteLength(request.text),
               summary: `System-1 (${settings.systemOne.model}) · 0 output tokens`,
             });
-            offlineIssues = s1Res.approvedIssues;
+            const activeLayers = await loadActiveProfileLayersForHost(
+              settings,
+              request.hostname,
+              linterInstance?.getKnownRuleIds(),
+            );
+            offlineIssues = filterIssuesByContext(s1Res.approvedIssues, request.text, {
+              syntaxMasking: settings.syntaxMasking,
+              personalDictionary: settings.personalDictionary,
+              enabledLexiconPacks: settings.enabledLexiconPacks,
+              styleCartridges: settings.styleCartridges,
+              disabledRules: settings.disabledRules,
+              profileLayers: activeLayers,
+            });
             shouldRunSystem2 = s1Res.needsSystem2;
             usedSystemOne = true;
             usedAI = true;
@@ -971,7 +1066,12 @@ export async function handleExtensionRequest(
 
       if (shouldRunSystem2 && (canUseOnDevice || canUseConfiguredHttp)) {
         try {
-          const aiRes = await runConfiguredContextAI(stage1Text, settings, 'grammar');
+          const aiRes = await runConfiguredContextAI(
+            stage1Text,
+            settings,
+            'grammar',
+            request.hostname,
+          );
           aiIssues = aiRes.issues;
           usedSystem2 = true;
           usedAI = true;

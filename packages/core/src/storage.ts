@@ -1,4 +1,10 @@
 import { getDefaultProviderConfig, getEngineCapabilities, isLocalOnlyAIProvider } from './ai.js';
+import {
+  VALID_ENGLISH_ERAS,
+  VALID_ENGLISH_PRESETS,
+  inferEnglishProfilePreset,
+  normalizeEnglishGenres,
+} from './profiles.js';
 import { getDefaultSystemOneConfig, isLocalOnlySystemOneProvider } from './systemOne.js';
 import type {
   AIProviderType,
@@ -8,6 +14,9 @@ import type {
   ColorThemeSpec,
   ContentScriptSettings,
   EnglishDialect,
+  EnglishEra,
+  EnglishGenre,
+  EnglishProfilePresetId,
   FloatingBarPosition,
   HudDensity,
   IssueCategory,
@@ -17,6 +26,7 @@ import type {
   MultilingualOptInId,
   PersonalMissEntry,
   PersonalTypoProfile,
+  SiteEnglishProfileOverride,
   SiteFilterMode,
   SiteLanguagePreference,
   SnippetEntry,
@@ -164,6 +174,10 @@ export const DEFAULT_SETTINGS: UserSettings = {
   mode: 'fast',
   theme: 'emerald',
   dialect: 'American',
+  englishEra: 'modern',
+  englishGenres: [],
+  englishPreset: 'modern_us',
+  siteProfiles: {},
   enabledLanguages: [],
   siteLanguages: {},
   offlineOnly: false,
@@ -414,6 +428,32 @@ function sanitizeEnabledLanguages(val: unknown): MultilingualOptInId[] {
   return Array.from(seen);
 }
 
+function sanitizeEnglishGenres(val: unknown): EnglishGenre[] {
+  if (!Array.isArray(val)) return [];
+  return normalizeEnglishGenres(val.filter((g): g is EnglishGenre => typeof g === 'string'));
+}
+
+function sanitizeSiteProfiles(val: unknown): Record<string, SiteEnglishProfileOverride> {
+  if (!val || typeof val !== 'object') return {};
+  const out: Record<string, SiteEnglishProfileOverride> = {};
+  let count = 0;
+  for (const [key, raw] of Object.entries(val as Record<string, unknown>)) {
+    if (count >= 500) break;
+    if (isUnsafePrototypeKey(key)) continue;
+    const domain = normalizeDomain(key);
+    if (!domain || isUnsafePrototypeKey(domain) || !raw || typeof raw !== 'object') continue;
+    const entry = raw as Partial<SiteEnglishProfileOverride>;
+    const era: EnglishEra =
+      typeof entry.era === 'string' && VALID_ENGLISH_ERAS.has(entry.era as EnglishEra)
+        ? (entry.era as EnglishEra)
+        : 'modern';
+    const genres = sanitizeEnglishGenres(entry.genres);
+    out[domain] = { era, genres };
+    count++;
+  }
+  return out;
+}
+
 function sanitizeSiteLanguages(val: unknown): Record<string, SiteLanguagePreference> {
   if (!val || typeof val !== 'object') return {};
   const out: Record<string, SiteLanguagePreference> = {};
@@ -644,15 +684,33 @@ export function mergeSettings(partial?: Partial<UserSettings> | null): UserSetti
       ? partial.ai.provider
       : DEFAULT_SETTINGS.ai.provider;
 
+  const resolvedDialect =
+    partial.dialect && VALID_DIALECTS.has(partial.dialect)
+      ? partial.dialect
+      : DEFAULT_SETTINGS.dialect;
+  const resolvedEra =
+    partial.englishEra && VALID_ENGLISH_ERAS.has(partial.englishEra)
+      ? partial.englishEra
+      : DEFAULT_SETTINGS.englishEra;
+  const resolvedGenres = sanitizeEnglishGenres(partial.englishGenres);
+  const inferredPreset = inferEnglishProfilePreset(resolvedDialect, resolvedEra, resolvedGenres);
+  const resolvedPreset: EnglishProfilePresetId =
+    partial.englishPreset &&
+    VALID_ENGLISH_PRESETS.has(partial.englishPreset) &&
+    partial.englishPreset === inferredPreset
+      ? partial.englishPreset
+      : inferredPreset;
+
   return {
     enabled: typeof partial.enabled === 'boolean' ? partial.enabled : DEFAULT_SETTINGS.enabled,
     mode: partial.mode && VALID_MODES.has(partial.mode) ? partial.mode : DEFAULT_SETTINGS.mode,
     theme:
       partial.theme && VALID_THEMES.has(partial.theme) ? partial.theme : DEFAULT_SETTINGS.theme,
-    dialect:
-      partial.dialect && VALID_DIALECTS.has(partial.dialect)
-        ? partial.dialect
-        : DEFAULT_SETTINGS.dialect,
+    dialect: resolvedDialect,
+    englishEra: resolvedEra,
+    englishGenres: resolvedGenres,
+    englishPreset: resolvedPreset,
+    siteProfiles: sanitizeSiteProfiles(partial.siteProfiles),
     enabledLanguages: sanitizeEnabledLanguages(partial.enabledLanguages),
     siteLanguages: sanitizeSiteLanguages(partial.siteLanguages),
     offlineOnly:
@@ -806,6 +864,15 @@ export function toContentScriptSettings(settings: UserSettings): ContentScriptSe
     mode: settings.mode,
     theme: settings.theme,
     dialect: settings.dialect,
+    englishEra: settings.englishEra,
+    englishGenres: [...settings.englishGenres],
+    englishPreset: settings.englishPreset,
+    siteProfiles: Object.fromEntries(
+      Object.entries(settings.siteProfiles).map(([k, v]) => [
+        k,
+        { era: v.era, genres: [...v.genres] },
+      ]),
+    ),
     enabledLanguages: [...settings.enabledLanguages],
     siteLanguages: { ...settings.siteLanguages },
     offlineOnly: settings.offlineOnly,

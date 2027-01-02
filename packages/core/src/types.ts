@@ -102,6 +102,96 @@ export interface ColorThemeSpec {
 
 export type EnglishDialect = 'American' | 'British' | 'Australian' | 'Canadian' | 'Indian';
 
+export type EnglishBcp47 = 'en-US' | 'en-GB' | 'en-CA' | 'en-AU' | 'en-IN';
+export type EnglishEra = 'modern' | '19th' | '18th' | 'early_modern';
+export type EnglishGenre = 'verse' | 'dialect_fiction' | 'technical';
+export type EnglishProfileLayerAxis = 'dialect' | 'era' | 'genre';
+export type EnglishProfilePresetId =
+  | 'modern_us'
+  | 'uk_writer'
+  | 'classic_texts'
+  | 'fiction'
+  | 'technical'
+  | 'custom';
+
+export interface EnglishProfilePresetSpec {
+  id: Exclude<EnglishProfilePresetId, 'custom'>;
+  label: string;
+  description: string;
+  /** Null preserves the user's currently selected `dialect` (`Q5`). */
+  dialect: EnglishDialect | null;
+  era: EnglishEra;
+  genres: EnglishGenre[];
+}
+
+export interface SiteEnglishProfileOverride {
+  era: EnglishEra;
+  genres: EnglishGenre[];
+}
+
+export type ProfileSuppressPredicate =
+  | 'always_in_layer'
+  | 'after_semicolon_or_colon'
+  | 'dialogue_tag_after_quote'
+  | 'verse_line_break'
+  | 'discourse_marker_no_comma';
+
+export interface EnglishProfileDemoteEdit {
+  kind: SuggestionActionKind;
+  from: string;
+  to: string;
+  rules: string[];
+  note?: string;
+}
+
+export interface EnglishProfileSuppressRule {
+  ruleId: string;
+  when: ProfileSuppressPredicate;
+  action?: 'suppress' | 'demote';
+  note?: string;
+}
+
+export interface EnglishProfileProvenance {
+  sources: Array<{
+    name: string;
+    snapshot?: string;
+    license: string;
+  }>;
+  build: {
+    repo: string;
+    script: string;
+    labCommit: string;
+    engineCommit: string;
+    thresholds: Record<string, number | string | boolean>;
+    candidateCount: number;
+    acceptedCount: number;
+    reviewedAt: string;
+  };
+}
+
+export interface EnglishProfileLayer {
+  schemaVersion: 1;
+  layerId: string;
+  layerVersion: string;
+  axis: EnglishProfileLayerAxis;
+  bcp47: EnglishBcp47 | null;
+  era: EnglishEra | null;
+  genre: EnglishGenre | null;
+  title: string;
+  protectWords: string[];
+  demoteEdits: EnglishProfileDemoteEdit[];
+  suppressRules: EnglishProfileSuppressRule[];
+  provenance: EnglishProfileProvenance;
+}
+
+export interface MergedEnglishProfile {
+  layerIds: string[];
+  fingerprint: string;
+  protectWords: ReadonlySet<string>;
+  demoteByRule: ReadonlyMap<string, readonly EnglishProfileDemoteEdit[]>;
+  suppressByRule: ReadonlyMap<string, readonly EnglishProfileSuppressRule[]>;
+}
+
 export type MultilingualOptInId = 'es' | 'fr' | 'de';
 export type SiteLanguagePreference = 'auto' | 'en' | MultilingualOptInId;
 
@@ -314,6 +404,10 @@ export interface UserSettings {
   mode: CheckMode;
   theme: ColorTheme;
   dialect: EnglishDialect;
+  englishEra: EnglishEra;
+  englishGenres: EnglishGenre[];
+  englishPreset: EnglishProfilePresetId;
+  siteProfiles: Record<string, SiteEnglishProfileOverride>;
   enabledLanguages: MultilingualOptInId[];
   siteLanguages: Record<string, SiteLanguagePreference>;
   offlineOnly: boolean;

@@ -19,5 +19,6 @@ export * from './ai.js';
 export * from './systemOne.js';
 export * from './examReceipt.js';
 export * from './multilingual.js';
+export * from './profiles.js';
 export * from './anonymousContrib.js';
 export * from './storage.js';

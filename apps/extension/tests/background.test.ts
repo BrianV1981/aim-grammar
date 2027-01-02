@@ -1409,4 +1409,102 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       fetchSpy.mockRestore();
     }
   });
+
+  it('#128 (Guardrail 1 & 5): triggers 0 profile asset fetches on default Modern US and lazily applies assets/profiles/*.json across LINT_TEXT and SMART_FIX_CONTEXT', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    try {
+      // 1. Default Modern US -> 0 profile asset fetches (0 KB cold-boot overhead)
+      await handleExtensionRequest(
+        {
+          type: 'LINT_TEXT',
+          text: 'We noted the connexion in the manuscript.',
+          hostname: 'docs.example.test',
+        },
+        PAGE_SENDER,
+      );
+      const profileFetchesDefault = fetchSpy.mock.calls.filter((c) =>
+        String(c[0]).includes('assets/profiles/'),
+      );
+      expect(profileFetchesDefault).toHaveLength(0);
+
+      // 2. Enable siteProfiles override (`era: '19th'`) for gutenberg.org -> lazily fetches `era_19th.json`
+      //    and protects "connexion" across BOTH LINT_TEXT and staged SMART_FIX_CONTEXT
+      const syntheticEra19Layer = JSON.stringify({
+        schemaVersion: 1,
+        layerId: 'era_19th',
+        layerVersion: '1.0.0',
+        axis: 'era',
+        bcp47: null,
+        era: '19th',
+        genre: null,
+        title: '19th-Century Prose',
+        protectWords: ['connexion', 'waggon'],
+        demoteEdits: [],
+        suppressRules: [],
+        provenance: {
+          sources: [{ name: 'Standard Ebooks', license: 'CC0-1.0' }],
+          build: {
+            repo: 'BrianV1981/aim-grammar-lab',
+            script: 'profiles/scripts/build-era-layer.mjs',
+            labCommit: '44729bc',
+            engineCommit: '4115701',
+            thresholds: { minBooks: 25 },
+            candidateCount: 10,
+            acceptedCount: 2,
+            reviewedAt: '2027-01-02',
+          },
+        },
+      });
+
+      fetchSpy.mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.endsWith('assets/profiles/era_19th.json')) {
+          return new Response(syntheticEra19Layer, { status: 200 });
+        }
+        return new Response('Not found', { status: 404 });
+      });
+
+      await handleExtensionRequest(
+        {
+          type: 'UPDATE_SETTINGS',
+          settings: {
+            siteProfiles: {
+              'gutenberg.org': { era: '19th', genres: [] },
+            },
+            ai: { ...DEFAULT_SETTINGS.ai, provider: 'none' },
+          },
+        },
+        DASHBOARD_SENDER,
+      );
+
+      const lintRes = (await handleExtensionRequest(
+        {
+          type: 'LINT_TEXT',
+          text: 'We shoudl preserve the connexion in this chapter.',
+          hostname: 'www.gutenberg.org',
+        },
+        PAGE_SENDER,
+      )) as { issues: GrammarIssue[] };
+
+      expect(
+        lintRes.issues.filter((i) => i.problemText.toLowerCase() === 'connexion'),
+      ).toHaveLength(0);
+      expect(
+        lintRes.issues.some((i) => i.problemText.toLowerCase() === 'shoudl'),
+      ).toBe(true);
+
+      const smartRes = (await handleExtensionRequest(
+        {
+          type: 'SMART_FIX_CONTEXT',
+          text: 'We shoudl preserve the connexion in this chapter.',
+          hostname: 'www.gutenberg.org',
+        },
+        PAGE_SENDER,
+      )) as { result: { fixedText: string } };
+
+      expect(smartRes.result.fixedText).toBe('We should preserve the connexion in this chapter.');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

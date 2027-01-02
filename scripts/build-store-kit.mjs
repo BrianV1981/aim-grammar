@@ -109,8 +109,10 @@ function buildFirefoxSourceZip(rootDir, version, buildInstructions) {
     }
   }
   for (const dir of [
+    'schemas',
     'packages/core/src',
     'packages/core/packs',
+    'packages/core/profiles',
     'apps/extension/public',
     'apps/extension/scripts',
     'apps/extension/src',

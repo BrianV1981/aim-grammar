@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/BrianV1981/aim-grammar/schemas/aim-english-profile-layer.schema.json",
+  "title": "AIM Grammar Tolerance-Only English Profile Layer",
+  "description": "Declarative, zero-regex, tolerance-only English profile layer (dialect, historical era, or genre). Can only protect words, demote automatic fixes to hover suggestions, or suppress narrow rules — never adds edits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "layerId",
+    "layerVersion",
+    "axis",
+    "title",
+    "protectWords",
+    "demoteEdits",
+    "suppressRules",
+    "provenance"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema reference."
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1,
+      "description": "Profile layer schema version (must be 1)."
+    },
+    "layerId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,47}$",
+      "description": "Stable snake_case layer identifier (e.g. dialect_en_gb, era_19th, genre_verse)."
+    },
+    "layerVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Semantic version of this layer for deterministic paragraph-cache invalidation."
+    },
+    "axis": {
+      "type": "string",
+      "enum": ["dialect", "era", "genre"],
+      "description": "Orthogonal tolerance axis to which this layer belongs."
+    },
+    "bcp47": {
+      "type": ["string", "null"],
+      "enum": ["en-US", "en-GB", "en-CA", "en-AU", "en-IN", null],
+      "description": "BCP-47 tag when axis is 'dialect' (1:1 with UserSettings.dialect)."
+    },
+    "era": {
+      "type": ["string", "null"],
+      "enum": ["modern", "19th", "18th", "early_modern", null],
+      "description": "Era identifier when axis is 'era'."
+    },
+    "genre": {
+      "type": ["string", "null"],
+      "enum": ["verse", "dialect_fiction", "technical", null],
+      "description": "Genre identifier when axis is 'genre'."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 100,
+      "description": "Human-readable layer title."
+    },
+    "protectWords": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 48,
+        "pattern": "^[a-z0-9'\\u2019-]+$"
+      },
+      "description": "Explicit build-time-expanded lowercase surface forms protected in TypeScript post-pass, isSpanValidInDoc, and filterIssuesByContext (never unexpanded lemmas or wildcards)."
+    },
+    "demoteEdits": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "from", "to", "rules"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["replace", "insert_after", "remove"]
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Literal flagged source word or multi-word phrase (case-insensitive match)."
+          },
+          "to": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80,
+            "description": "Literal top suggestion replacementText matched against suggestions[0] (case-insensitive)."
+          },
+          "rules": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Za-z0-9]{1,63}$"
+            },
+            "description": "Explicit engine ruleIds eligible for demotion (no '*' wildcard, no singular 'rule')."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 280,
+            "description": "Educational dialect/era context displayed on the demoted Tutor card."
+          }
+        }
+      },
+      "description": "Automatic edits demoted to advisory hover suggestions (clearing BOTH safeForBulkFix and safeForSpellingFix without reordering suggestions[1])."
+    },
+    "suppressRules": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ruleId", "when"],
+        "properties": {
+          "ruleId": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]{1,63}$"
+          },
+          "when": {
+            "type": "string",
+            "enum": [
+              "always_in_layer",
+              "after_semicolon_or_colon",
+              "dialogue_tag_after_quote",
+              "verse_line_break",
+              "discourse_marker_no_comma"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "enum": ["suppress", "demote"],
+            "default": "suppress"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 280
+          }
+        }
+      },
+      "description": "Narrow context-predicated rule suppressions or demotions."
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sources", "build"],
+      "properties": {
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "license"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 120
+              },
+              "snapshot": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "license": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 120
+              }
+            }
+          }
+        },
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "repo",
+            "script",
+            "labCommit",
+            "engineCommit",
+            "thresholds",
+            "candidateCount",
+            "acceptedCount",
+            "reviewedAt"
+          ],
+          "properties": {
+            "repo": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 120
+            },
+            "script": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+$",
+              "description": "Repo-relative POSIX script path only (never workstation paths)."
+            },
+            "labCommit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{7,40}$"
+            },
+            "engineCommit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{7,40}$"
+            },
+            "thresholds": {
+              "type": "object",
+              "additionalProperties": {
+                "type": ["number", "string", "boolean"]
+              }
+            },
+            "candidateCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "acceptedCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "reviewedAt": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+            }
+          }
+        }
+      }
+    }
+  }
+}
