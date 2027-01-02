@@ -293,10 +293,16 @@ export function matchLeadingCapitalization(source: string, replacement: string):
 
 // Lazy length-indexed high-frequency English lexicon (~3,650 top unigrams + contractions)
 // for O(1)-bucket candidate augmentation (recovers dropped-vowel / 1-edit words like "trned" -> "turned").
+const TWO_CHAR_TIER1_LEXICON = [
+  'it', 'in', 'is', 'to', 'of', 'on', 'or', 'at', 'as', 'an',
+  'be', 'by', 'do', 'go', 'he', 'if', 'me', 'my', 'no', 'so', 'up', 'us', 'we',
+];
+
 let lexiconByLength: Map<number, string[]> | null = null;
 function getLexiconByLength(): Map<number, string[]> {
   if (!lexiconByLength) {
     lexiconByLength = new Map<number, string[]>();
+    lexiconByLength.set(2, [...TWO_CHAR_TIER1_LEXICON]);
     for (const word of getHighFrequencyLexiconWords()) {
       if (word.length < 3 || word.includes(' ')) continue;
       const bucket = lexiconByLength.get(word.length);
@@ -312,17 +318,19 @@ function sharesStartingCharacterOrTransposition(a: string, b: string): boolean {
   if (a[0] === b[0]) return true;
   // Adjacent first-two transposition (e.g. "htat" -> "that", "ot" -> "to")
   if (a.length >= 2 && b.length >= 2 && a[0] === b[1] && a[1] === b[0]) return true;
-  // Dropped initial vowel / extra fat-finger prefix key
-  if (a.length >= 3 && b.length >= 3 && (a.slice(1) === b || b.slice(1) === a)) return true;
+  // Dropped initial vowel / extra fat-finger prefix key (including 3-char -> 2-char like "oit" -> "it")
+  if (a.length >= 2 && b.length >= 2 && (a.slice(1) === b || b.slice(1) === a)) return true;
   return false;
 }
 
-// Curated 2-character dropped-letter recovery map (Wave 1): recovers top-frequency 3-char English
-// targets that Harper otherwise ranks behind acronyms or unrelated words (e.g. "nd" -> "and" not "no",
-// "th" -> "the", "fr" -> "for", "yu" -> "you", "cn" -> "can", "bt" -> "but", "ws" -> "was").
-const TWO_CHAR_DROP_TARGETS: Readonly<Record<string, readonly string[]>> = {
+// Curated 2-character dropped-letter / adjacent-key recovery map (Wave 1): recovers top-frequency
+// English targets that Harper otherwise ranks behind acronyms or unrelated words (e.g. "nd" -> "and",
+// "th"/"te" -> "the", "ot" -> "to"/"it", "fr" -> "for", "yu" -> "you", "cn" -> "can").
+export const TWO_CHAR_DROP_TARGETS: Readonly<Record<string, readonly string[]>> = {
   nd: ['and'],
   th: ['the'],
+  te: ['the'],
+  ot: ['to', 'it'],
   fr: ['for'],
   yu: ['you'],
   cn: ['can'],
@@ -339,8 +347,9 @@ const TWO_CHAR_DROP_TARGETS: Readonly<Record<string, readonly string[]>> = {
 };
 
 // High-frequency mobile thumb-typing & transposition slips that Harper omits or ranks behind
-// unrelated dictionary words (e.g. "tej" -> "the" instead of "tea", "maked" -> "made" not "make").
+// unrelated dictionary words (e.g. "tej" -> "the" instead of "tea", "iot" -> "it", "maked" -> "made").
 export const CURATED_THUMB_TYPO_TARGETS: Readonly<Record<string, readonly string[]>> = {
+  iot: ['it'],
   tej: ['the'],
   miniscule: ['minuscule'],
   ingeneous: ['ingenious'],
@@ -473,7 +482,8 @@ export function augmentSpellingCandidates(
   const extras: Array<{ word: string; dist: number }> = [];
   const byLen = getLexiconByLength();
 
-  for (let len = Math.max(3, lower.length - 1); len <= lower.length + 2; len++) {
+  for (let len = Math.max(2, lower.length - 1); len <= lower.length + 2; len++) {
+    if (len === 2 && lower.length !== 3) continue;
     const bucket = byLen.get(len);
     if (!bucket) continue;
     for (const candidate of bucket) {

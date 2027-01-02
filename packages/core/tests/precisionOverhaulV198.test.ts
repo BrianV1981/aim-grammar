@@ -183,4 +183,47 @@ describe('v1.9.8 Architectural Precision Overhaul (#111, #112, #113, #114)', () 
       );
     }
   });
+
+  it('#135, #136, #138: suggests/fixes "iot"->"it" (preserving IoT/IOT), accepts "surfactant(s)", and heals "do te"->"do the" instead of "dote"', async () => {
+    // #135: lowercase "iot" augments and ranks "it" #1 while preserving mixed-case IoT & ALL-CAPS IOT
+    const iotProse = 'I thought iot was working.';
+    const iotIssues = await linter.lint(iotProse, defaultOpts);
+    const iotIssue = iotIssues.find((i) => i.problemText === 'iot');
+    expect(iotIssue).toBeTruthy();
+    expect(iotIssue?.suggestions[0]?.replacementText).toBe('it');
+    expect(computeBulkFix(iotProse, iotIssues, 'safe').fixedText).toBe(
+      'I thought it was working.',
+    );
+
+    const iotTech = 'Connect IoT sensors and IOT gateways.';
+    const iotTechIssues = await linter.lint(iotTech, defaultOpts);
+    expect(iotTechIssues).toHaveLength(0);
+
+    // Contextual 2-char "ot" recovery ("ot should" -> "it should", "want ot go" -> "want to go")
+    const otIt = 'ot shoudl give me an option.';
+    const otItIssues = await linter.lint(otIt, defaultOpts);
+    expect(
+      otItIssues
+        .find((i) => i.problemText === 'ot')
+        ?.suggestions.map((s) => s.replacementText.toLowerCase()),
+    ).toContain('it');
+
+    const otTo = 'We want ot go home.';
+    const otToIssues = await linter.lint(otTo, defaultOpts);
+    expect(computeBulkFix(otTo, otToIssues, 'safe').fixedText).toBe('We want to go home.');
+
+    // #136: legitimate word "surfactant" / "surfactants" emits 0 false-positive SpellCheck lints
+    const surfText = 'Apply a biodegradable surfactant; nonionic surfactants reduce surface tension.';
+    const surfIssues = await linter.lint(surfText, defaultOpts);
+    expect(
+      surfIssues.filter((i) => i.problemText.toLowerCase().startsWith('surfactant')),
+    ).toHaveLength(0);
+    expect(computeBulkFix(surfText, surfIssues, 'safe').fixedText).toBe(surfText);
+
+    // #138: "do te" must NOT collapse into "dote" via AccidentalWordSplit — "te" heals to "the"
+    const doTe = 'Please do te next step.';
+    const doTeIssues = await linter.lint(doTe, defaultOpts);
+    expect(doTeIssues.filter((i) => i.ruleId === 'AccidentalWordSplit')).toHaveLength(0);
+    expect(computeBulkFix(doTe, doTeIssues, 'safe').fixedText).toBe('Please do the next step.');
+  });
 });

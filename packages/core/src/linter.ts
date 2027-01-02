@@ -572,6 +572,8 @@ export const TECH_ACRONYM_SAFELIST = new Set([
   'b2b', 'b2c', 'crm', 'crms', 'sms', 'rclone', 'os', 'gh', 'wp', 'gb', 'mb', 'kb',
   'tb', 'px', 'qa', 'ack', 'mmo', 'mmos', 'qwen', 'deepseek', 'openai', 'anthropic',
   'github', 'tiktok', 'youtube',
+  // Chemistry / cleaning / clinical domain terms (#136)
+  'surfactant', 'surfactants',
 ]);
 
 function toHarperDialect(dialect: EnglishDialect): Dialect {

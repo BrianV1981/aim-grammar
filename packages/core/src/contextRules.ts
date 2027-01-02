@@ -3,7 +3,11 @@ import {
   getWordFrequencyTier,
   isCommonEnglishBigram,
 } from './contextualLm.js';
-import { CURATED_THUMB_TYPO_TARGETS, keyboardWeightedDistance } from './reranker.js';
+import {
+  CURATED_THUMB_TYPO_TARGETS,
+  TWO_CHAR_DROP_TARGETS,
+  keyboardWeightedDistance,
+} from './reranker.js';
 import { buildGrammarLesson } from './tutor.js';
 import type { GrammarIssue, GrammarLesson, IssueCategory, TextSpan } from './types.js';
 
@@ -1978,10 +1982,15 @@ export async function detectAccidentalSplitWords(
 
     // Skip capitalized proper nouns / Title Case (e.g. "New York", "Mac Book")
     if (right[0] >= 'A' && right[0] <= 'Z') continue;
-    // Never glue dropped-apostrophe contractions onto the next word ("Im assuming" -> "I'm assuming", NOT "Imassuming")
+    // Never glue dropped-apostrophe contractions onto the next word ("Im assuming" -> "I'm assuming", NOT "Imassuming"),
+    // never glue standalone 2-letter function words ("do te" -> "do the", NOT "dote"; "no te" -> "no the", NOT "note"),
+    // never glue known 2-char dropped-letter typos ("te", "th", "nd", "ot"),
     // and never glue common 1-transposition words onto neighbors ("can nto" -> "can not", NOT "canto")
     if (
       DROPPED_APOSTROPHE_LEFT_WORDS.has(leftLower) ||
+      SHORT_FUNCTION_LEFT_WORDS.has(leftLower) ||
+      Object.hasOwn(TWO_CHAR_DROP_TARGETS, leftLower) ||
+      Object.hasOwn(TWO_CHAR_DROP_TARGETS, rightLower) ||
       SPACE_SHIFT_SINGLE_WORD_SKIP.has(leftLower) ||
       SPACE_SHIFT_SINGLE_WORD_SKIP.has(rightLower)
     ) {
