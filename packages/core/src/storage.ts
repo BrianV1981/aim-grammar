@@ -583,6 +583,7 @@ function scrubReportGithubMentions(text: string): string {
 
 function formatReportInlineCodeSpan(text: string): string {
   const cleaned = scrubReportGithubMentions(text).replace(/[\r\n]+/g, ' ').trim();
+  if (!cleaned) return '';
   let maxRun = 0;
   for (const m of cleaned.matchAll(/`+/g)) {
     if (m[0].length > maxRun) maxRun = m[0].length;
@@ -605,19 +606,28 @@ export function formatIssueReportsMarkdown(reports: readonly IssueReportEntry[])
   ];
   reports.forEach((r, idx) => {
     const dt = new Date(r.timestamp).toISOString();
-    const sugg =
-      r.suggestionsShown.length > 0
-        ? scrubReportGithubMentions(r.suggestionsShown.join(', '))
-        : '(none)';
-    const safeRule = scrubReportGithubMentions(r.ruleId).replace(/[\r\n]+/g, ' ');
-    const safeHost = r.hostname ? scrubReportGithubMentions(r.hostname).replace(/[\r\n]+/g, ' ') : '';
+    const suggRaw = r.suggestionsShown
+      .map((s) => scrubReportGithubMentions(s).replace(/[\r\n]+/g, ' ').trim())
+      .filter(Boolean)
+      .join(', ');
+    const sugg = suggRaw || '(none)';
+    const safeRule = scrubReportGithubMentions(r.ruleId).replace(/[\r\n]+/g, ' ').trim();
+    const safeHost = r.hostname
+      ? scrubReportGithubMentions(r.hostname).replace(/[\r\n]+/g, ' ').trim()
+      : '';
+    const safeProblem = formatReportInlineCodeSpan(r.problemText) || '(empty)';
+    const safeContext = formatReportInlineCodeSpan(r.contextSentence) || '(empty)';
+    const safeExpected = r.expectedFix ? formatReportInlineCodeSpan(r.expectedFix) : '';
+    const safeNote = r.note
+      ? scrubReportGithubMentions(r.note).replace(/[\r\n]+/g, ' ').trim()
+      : '';
     lines.push(
-      `## ${idx + 1}. ${formatReportInlineCodeSpan(r.problemText)} (${safeRule} · ${r.category}${r.version ? ` · v${r.version}` : ''})`,
+      `## ${idx + 1}. ${safeProblem} (${safeRule} · ${r.category}${r.version ? ` · v${r.version}` : ''})`,
     );
-    lines.push(`- **Context:** ${formatReportInlineCodeSpan(r.contextSentence)}`);
+    lines.push(`- **Context:** ${safeContext}`);
     lines.push(`- **Flagged Span:** \`[${r.span.start}..${r.span.end}]\` · **Suggestions shown:** ${sugg}`);
-    if (r.expectedFix) lines.push(`- **Expected Fix:** ${formatReportInlineCodeSpan(r.expectedFix)}`);
-    if (r.note) lines.push(`- **Note:** ${scrubReportGithubMentions(r.note)}`);
+    if (safeExpected) lines.push(`- **Expected Fix:** ${safeExpected}`);
+    if (safeNote) lines.push(`- **Note:** ${safeNote}`);
     lines.push(`- **Logged:** ${dt}${safeHost ? ` · ${safeHost}` : ''}`);
     lines.push('');
   });

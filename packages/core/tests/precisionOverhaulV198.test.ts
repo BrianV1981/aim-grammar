@@ -153,4 +153,34 @@ describe('v1.9.8 Architectural Precision Overhaul (#111, #112, #113, #114)', () 
       expect(fixed, `Failed real-typo fix for: ${input}`).toBe(expected);
     }
   });
+
+  it('#137 (BUG-20 & BUG-22): 1-click spelling fix heals SAFE_BULK_FIX_RULES typos ("teh") and AnA guard preserves lowercase-initial vowel CamelCase brands', async () => {
+    // BUG-20: "teh" (ruleId: The, lintKind: Typo) must have safeForSpellingFix: true so 1-click red pill & Alt+Shift+S fix it alongside SpellCheck typos
+    const mixed = 'I shoudl fix teh bug int he code.';
+    const mixedIssues = await linter.lint(mixed, defaultOpts);
+    const tehIssue = mixedIssues.find((i) => i.problemText.toLowerCase() === 'teh');
+    expect(tehIssue, 'Expected "teh" to be flagged').toBeTruthy();
+    expect(tehIssue?.safeForSpellingFix).toBe(true);
+    expect(tehIssue?.safeForBulkFix).toBe(true);
+    expect(computeBulkFix(mixed, mixedIssues, 'spelling').fixedText).toBe(
+      'I should fix the bug in the code.',
+    );
+
+    const soloTeh = 'Fix teh bug.';
+    const soloIssues = await linter.lint(soloTeh, defaultOpts);
+    expect(computeBulkFix(soloTeh, soloIssues, 'spelling').fixedText).toBe('Fix the bug.');
+
+    // BUG-22: Lowercase-initial vowel CamelCase brands must not be corrupted by AnA
+    const brandCases = [
+      'Render a <span>tag</span> inside an iPhone viewport.',
+      'She brought an iPad and an eBook to the cafe.',
+      'Sync the note over an iCloud drive on an iMac.',
+    ];
+    for (const input of brandCases) {
+      const issues = await linter.lint(input, defaultOpts);
+      expect(computeBulkFix(input, issues, 'safe').fixedText, `Corrupted brand: ${input}`).toBe(
+        input,
+      );
+    }
+  });
 });

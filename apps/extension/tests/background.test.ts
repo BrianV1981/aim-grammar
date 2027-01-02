@@ -1373,4 +1373,40 @@ describe('background router security, Offline-Only, capabilities, and storage mu
     )) as { settings: { blockedDomains: string[] } };
     expect(res2.settings.blockedDomains).toContain('hostapp.example.test');
   });
+
+  it('#137 (BUG-23): CHECK_FOR_UPDATES is blocked with 0 B WAN during Exam-Safe Mode even when offlineOnly is false', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    try {
+      await handleExtensionRequest(
+        {
+          type: 'UPDATE_SETTINGS',
+          settings: {
+            offlineOnly: false,
+            examSafeMode: true,
+          },
+        },
+        DASHBOARD_SENDER,
+      );
+
+      const res = (await handleExtensionRequest(
+        { type: 'CHECK_FOR_UPDATES' },
+        DASHBOARD_SENDER,
+      )) as { offlineBlocked?: boolean; updateAvailable?: boolean; message?: string };
+
+      expect(res.offlineBlocked).toBe(true);
+      expect(res.updateAvailable).toBe(false);
+      expect(res.message).toMatch(/Exam-Safe Mode/i);
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      const receiptRes = (await handleExtensionRequest(
+        { type: 'GET_EXAM_RECEIPT' },
+        DASHBOARD_SENDER,
+      )) as {
+        receipt: { summary: { externalNetworkBytes: number } };
+      };
+      expect(receiptRes.receipt.summary.externalNetworkBytes).toBe(0);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

@@ -1659,7 +1659,7 @@ export async function handleExtensionRequest(
         '0.0.0';
       const checkedAt = Date.now();
 
-      if (settings.offlineOnly) {
+      if (settings.offlineOnly || settings.examSafeMode) {
         return {
           currentVersion,
           latestVersion: currentVersion,
@@ -1667,8 +1667,9 @@ export async function handleExtensionRequest(
           releaseUrl: GITHUB_RELEASES_PAGE,
           checkedAt,
           offlineBlocked: true,
-          message:
-            'Blocked by Offline-Only Privacy Kill Switch (0 B sent). Turn Offline-Only OFF temporarily to check GitHub Releases, or open Releases manually.',
+          message: settings.examSafeMode
+            ? 'Blocked by Academic Exam-Safe Mode (0 B sent). Turn Exam-Safe Mode OFF to check GitHub Releases, or open Releases manually.'
+            : 'Blocked by Offline-Only Privacy Kill Switch (0 B sent). Turn Offline-Only OFF temporarily to check GitHub Releases, or open Releases manually.',
         };
       }
 

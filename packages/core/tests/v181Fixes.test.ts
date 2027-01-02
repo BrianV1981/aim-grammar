@@ -151,4 +151,31 @@ describe('#84 v1.8.1 core fixes: contraction apostrophe+semicolon healing, HUD a
     expect(md).toContain('``hello `@\u200Btorvalds` world``');
     expect(md).toContain('```` ```fix``` @\u200Boctocat org/\u200Brepo#\u200B1 ````');
   });
+
+  it('#137 (BUG-25): formatIssueReportsMarkdown collapses newlines in suggestionsShown and note and omits control-char-only expectedFix', () => {
+    const md = formatIssueReportsMarkdown([
+      {
+        id: 'rep-gfm-2',
+        timestamp: 1735700000000,
+        version: '1.9.8',
+        hostname: 'example.com',
+        ruleId: 'SpellCheck',
+        lintKind: 'Spelling',
+        category: 'spelling',
+        problemText: 'teh',
+        span: { start: 0, end: 3 },
+        suggestionsShown: ['the\n\n### InjectedSugg @admin', 'ten\r\n## Heading2'],
+        contextSentence: 'Fix teh bug.',
+        expectedFix: '\x01\x02',
+        note: 'First line\n### InjectedNote @owner',
+      },
+    ]);
+    expect(md).not.toMatch(/^###\s+InjectedSugg/m);
+    expect(md).not.toMatch(/^##\s+Heading2/m);
+    expect(md).not.toMatch(/^###\s+InjectedNote/m);
+    expect(md).not.toContain('Expected Fix:');
+    expect(md).not.toContain('``');
+    expect(md).toContain('@\u200Badmin');
+    expect(md).toContain('@\u200Bowner');
+  });
 });

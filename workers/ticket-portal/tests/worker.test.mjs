@@ -255,3 +255,64 @@ test('POST /api/tickets verifies Turnstile, scrubs mentions, creates GitHub issu
   });
   assert.ok(md.includes('Zero-PII Typo Pack Contribution'));
 });
+
+test('#137 (BUG-24): collapses title/suggestions newlines and omits control-char-only fields instead of emitting empty backtick spans', async () => {
+  const cache = createMemoryCache();
+  let capturedGhBody = null;
+
+  const worker = createWorkerHandler({
+    cacheImpl: cache,
+    fetchImpl: async (url, init) => {
+      if (String(url).includes('siteverify')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            action: 'submit_ticket',
+            hostname: PORTAL_HOST,
+          }),
+          { status: 200 },
+        );
+      }
+      if (String(url) === 'https://api.github.com/repos/BrianV1981/aim-grammar/issues') {
+        capturedGhBody = JSON.parse(String(init?.body ?? '{}'));
+        return new Response(
+          JSON.stringify({
+            number: 1002,
+            html_url: 'https://github.com/BrianV1981/aim-grammar/issues/1002',
+          }),
+          { status: 201 },
+        );
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    },
+  });
+
+  assert.equal(formatInlineCodeSpan('\x01\x02'), '');
+
+  const res = await worker.fetch(
+    new Request(`${PORTAL_ORIGIN}/api/tickets`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.88' },
+      body: JSON.stringify({
+        category: 'false_positive',
+        version: '\x01\x02',
+        title: 'Line1\nLine2 @BrianV1981',
+        flaggedText: '\x01\x02',
+        suggestions: 'foo\n\n### InjectedSection @admin',
+        details: 'Repro details for control-char and newline hardening.',
+        'cf-turnstile-response': 'valid-token',
+      }),
+    }),
+    BASE_ENV,
+  );
+
+  assert.equal(res.status, 201);
+  assert.ok(!capturedGhBody.title.includes('\n'));
+  assert.ok(!capturedGhBody.title.includes('\r'));
+  assert.equal(capturedGhBody.title, '[Community] Line1 Line2 @\u200BBrianV1981');
+  assert.ok(!capturedGhBody.body.includes('Flagged Text:'));
+  assert.ok(!capturedGhBody.body.includes('Extension Version:'));
+  assert.ok(!capturedGhBody.body.includes('``'));
+  assert.ok(!/^###\s+InjectedSection/m.test(capturedGhBody.body));
+  assert.ok(capturedGhBody.body.includes('Suggestions Shown:** foo ### InjectedSection @\u200Badmin'));
+});

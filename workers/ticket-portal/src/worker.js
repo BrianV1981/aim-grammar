@@ -46,6 +46,7 @@ export function scrubGithubMentions(text) {
  */
 export function formatInlineCodeSpan(text, maxLen = 200) {
   const cleaned = scrubGithubMentions(text).replace(/[\r\n]+/g, ' ').trim().slice(0, maxLen);
+  if (!cleaned) return '';
   let maxRun = 0;
   for (const m of cleaned.matchAll(/`+/g)) {
     if (m[0].length > maxRun) maxRun = m[0].length;
@@ -196,23 +197,33 @@ export function buildGithubIssueMarkdown(payload) {
     `### AIM Grammar Community Ticket (${catLabel})`,
     '',
   ];
-  if (payload.version) {
-    lines.push(`- **Extension Version:** ${formatInlineCodeSpan(payload.version, 32)}`);
+  const safeVersion = payload.version ? formatInlineCodeSpan(payload.version, 32) : '';
+  if (safeVersion) {
+    lines.push(`- **Extension Version:** ${safeVersion}`);
   }
-  if (payload.flaggedText) {
-    lines.push(`- **Flagged Text:** ${formatInlineCodeSpan(payload.flaggedText, 200)}`);
+  const safeFlagged = payload.flaggedText ? formatInlineCodeSpan(payload.flaggedText, 200) : '';
+  if (safeFlagged) {
+    lines.push(`- **Flagged Text:** ${safeFlagged}`);
   }
-  if (payload.ruleId) {
-    lines.push(`- **Rule:** ${formatInlineCodeSpan(payload.ruleId, 80)}`);
+  const safeRule = payload.ruleId ? formatInlineCodeSpan(payload.ruleId, 80) : '';
+  if (safeRule) {
+    lines.push(`- **Rule:** ${safeRule}`);
   }
-  if (payload.expectedFix) {
-    lines.push(`- **Expected Fix:** ${formatInlineCodeSpan(payload.expectedFix, 200)}`);
+  const safeExpected = payload.expectedFix ? formatInlineCodeSpan(payload.expectedFix, 200) : '';
+  if (safeExpected) {
+    lines.push(`- **Expected Fix:** ${safeExpected}`);
   }
-  if (payload.suggestions) {
-    lines.push(`- **Suggestions Shown:** ${scrubGithubMentions(payload.suggestions).slice(0, 300)}`);
+  const safeSuggestions = payload.suggestions
+    ? scrubGithubMentions(payload.suggestions).replace(/[\r\n]+/g, ' ').trim().slice(0, 300)
+    : '';
+  if (safeSuggestions) {
+    lines.push(`- **Suggestions Shown:** ${safeSuggestions}`);
   }
-  if (payload.details) {
-    lines.push('', '#### Details', '', scrubGithubMentions(payload.details).slice(0, MAX_FIELD_CHARS));
+  const safeDetails = payload.details
+    ? scrubGithubMentions(payload.details).trim().slice(0, MAX_FIELD_CHARS)
+    : '';
+  if (safeDetails) {
+    lines.push('', '#### Details', '', safeDetails);
   }
   lines.push(
     '',
@@ -556,7 +567,9 @@ export function createWorkerHandler({ fetchImpl = fetch, cacheImpl } = {}) {
           return jsonResponse({ ok: false, error: 'Verification failed.' }, 403);
         }
 
-        const title = stripControlChars(String(data?.title ?? '')).trim();
+        const title = stripControlChars(String(data?.title ?? ''))
+          .replace(/[\r\n]+/g, ' ')
+          .trim();
         const details = stripControlChars(String(data?.details ?? '')).trim();
         const category = ALLOWED_CATEGORIES.has(data?.category) ? data.category : 'bug';
 
@@ -619,7 +632,10 @@ export function createWorkerHandler({ fetchImpl = fetch, cacheImpl } = {}) {
           );
         }
 
-        const safeTitle = scrubGithubMentions(`[Community] ${title}`).slice(0, 180);
+        const safeTitle = scrubGithubMentions(`[Community] ${title}`)
+          .replace(/[\r\n]+/g, ' ')
+          .trim()
+          .slice(0, 180);
         const markdownBody = buildGithubIssueMarkdown({
           category,
           version: String(data?.version ?? '').trim(),

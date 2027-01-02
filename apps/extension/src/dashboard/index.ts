@@ -1486,7 +1486,12 @@ function renderSettings(settings: UserSettings): void {
         ghBtn.textContent = 'GITHUB';
         ghBtn.title = 'Open pre-filled GitHub issue in a new tab (manual submit)';
         ghBtn.addEventListener('click', () => {
-          const issueTitle = `[Report] ${rep.ruleId}: "${rep.problemText}"${rep.expectedFix ? ` -> "${rep.expectedFix}"` : ''}`;
+          const issueTitle = `[Report] ${rep.ruleId}: "${rep.problemText}"${rep.expectedFix ? ` -> "${rep.expectedFix}"` : ''}`
+            .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+            .replace(/[\r\n]+/g, ' ')
+            .replace(/(^|[^A-Za-z0-9_])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/g, '$1@\u200B$2')
+            .replace(/\b([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)\b/g, '$1/\u200B$2#\u200B$3')
+            .trim();
           const issueBody = formatIssueReportsMarkdown([rep]);
           const url = `https://github.com/BrianV1981/aim-grammar/issues/new?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(issueBody)}`;
           window.open(url, '_blank', 'noopener,noreferrer');
@@ -2943,10 +2948,16 @@ async function init(): Promise<void> {
         showStickyToast('NO REPORTS TO OPEN');
         return;
       }
-      const title =
+      const rawTitle =
         reports.length === 1
           ? `[Report] ${reports[0].ruleId}: "${reports[0].problemText}"${reports[0].expectedFix ? ` -> "${reports[0].expectedFix}"` : ''}`
           : `[Report Batch] ${reports.length} AIM Grammar issue reports`;
+      const title = rawTitle
+        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/(^|[^A-Za-z0-9_])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/g, '$1@\u200B$2')
+        .replace(/\b([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)\b/g, '$1/\u200B$2#\u200B$3')
+        .trim();
       const fullMd =
         `${formatIssueReportsMarkdown(reports)}\n\n` +
         '> _Please review and remove any private text before clicking **Submit new issue**._';

@@ -184,8 +184,14 @@ export const SHADOW_STYLES = `
   border-bottom: 2px dashed var(--ag-secondary);
 }
 
-.ag-bar {
+.ag-bar-shell {
   position: fixed;
+  display: none;
+  pointer-events: none;
+}
+
+.ag-bar {
+  position: relative;
   pointer-events: auto;
   display: flex;
   align-items: center;

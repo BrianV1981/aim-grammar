@@ -206,4 +206,102 @@ describe('#61: Stealth HUD, Quiet Mode, Eyeball Hide Toggle & Compact-Form Auto-
     expect(dashHtml.match(/preview-eye-btn/g)?.length).toBe(1);
     expect(dashHtml).toContain('.preview-bar[data-density="badge"][data-anchor-side="right"] .preview-hover-ctrl');
   });
+
+  it('#137 (BUG-21 & BUG-26): isolates position:fixed on unzoomed .ag-bar-shell and scrubs @mentions/cross-repo refs/newlines in inline Open GitHub Ticket URLs', () => {
+    // BUG-21: .ag-bar-shell holds position:fixed (unzoomed), inner .ag-bar holds zoom without position:fixed
+    expect(SHADOW_STYLES).toMatch(/\.ag-bar-shell\s*\{[^}]*position:\s*fixed;/);
+    expect(SHADOW_STYLES).not.toMatch(/\.ag-bar\s*\{[^}]*position:\s*fixed;/);
+
+    const ta = document.createElement('textarea');
+    ta.value = 'Check teh line.';
+    vi.spyOn(ta, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 40, 420, 90));
+    document.body.appendChild(ta);
+
+    const issue: GrammarIssue = {
+      id: 'SpellCheck:6:9',
+      ruleId: 'SpellCheck',
+      lintKind: 'Spelling',
+      category: 'spelling',
+      severity: 'error',
+      span: { start: 6, end: 9 },
+      problemText: 'teh @torvalds',
+      message: 'Did you mean the?',
+      suggestions: [
+        { kind: 'replace', replacementText: 'the', label: 'the @octocat\n### BadHeading' },
+      ],
+      safeForSpellingFix: true,
+      safeForBulkFix: true,
+      lesson: buildGrammarLesson('SpellCheck', 'Spelling', 'Did you mean the?'),
+    };
+
+    const overlay = new ShadowOverlay({
+      ...makeCallbacks(vi.fn()),
+      onSaveIssueReport: vi.fn(async () => {}),
+    });
+
+    const scaledSettings = toContentScriptSettings(
+      mergeSettings({ ...DEFAULT_SETTINGS, hudScale: 75 }),
+    );
+    overlay.render(ta, [issue], scaledSettings, { overlayHidden: false });
+    const shadow = document.getElementById('aim-grammar-root')?.shadowRoot;
+    const shell = shadow?.querySelector('.ag-bar-shell') as HTMLDivElement;
+    const bar = shadow?.querySelector('.ag-bar') as HTMLDivElement;
+    expect(shell).toBeTruthy();
+    expect(shell.contains(bar)).toBe(true);
+    expect(shell.style.display).toBe('inline-flex');
+    expect(shell.style.top).toMatch(/px$/);
+    expect(bar.style.top).toBe('');
+    expect(bar.style.left).toBe('');
+    expect(bar.style.right).toBe('');
+    expect(bar.style.getPropertyValue('--ag-bar-scale')).toBe('0.75');
+
+    // BUG-26: Inline popover Open GitHub Ticket scrubs title, suggestions, and notes
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    try {
+      (
+        overlay as unknown as {
+          openPopover: (
+            issueArg: GrammarIssue,
+            rect: { top: number; left: number; width: number; height: number },
+            settingsArg: typeof scaledSettings,
+          ) => void;
+        }
+      ).openPopover(issue, { top: 50, left: 60, width: 40, height: 18 }, scaledSettings);
+
+      const reportBtn = shadow?.querySelector('.ag-learn-btn.report') as HTMLButtonElement;
+      expect(reportBtn).toBeTruthy();
+      reportBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+
+      const noteArea = shadow?.querySelector('.ag-report-box textarea') as HTMLTextAreaElement;
+      expect(noteArea).toBeTruthy();
+      noteArea.value = 'Check @BrianV1981 and foo/bar#99\n### InjectedHeading';
+      noteArea.dispatchEvent(new Event('input', { bubbles: true }));
+
+      const ghBtn = shadow?.querySelector('.ag-chip-github') as HTMLButtonElement;
+      expect(ghBtn).toBeTruthy();
+      ghBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+
+      expect(openSpy).toHaveBeenCalledTimes(1);
+      const openedUrl = String(openSpy.mock.calls[0][0]);
+      const parsed = new URL(openedUrl);
+      const titleParam = parsed.searchParams.get('title') ?? '';
+      const bodyParam = parsed.searchParams.get('body') ?? '';
+
+      expect(titleParam).not.toMatch(/@torvalds/);
+      expect(titleParam).toContain('@\u200Btorvalds');
+      expect(titleParam).not.toContain('\n');
+
+      expect(bodyParam).not.toMatch(/@BrianV1981/);
+      expect(bodyParam).not.toMatch(/@octocat/);
+      expect(bodyParam).not.toMatch(/\bfoo\/bar#99\b/);
+      expect(bodyParam).not.toMatch(/^###\s+BadHeading/m);
+      expect(bodyParam).not.toMatch(/^###\s+InjectedHeading/m);
+      expect(bodyParam).toContain('@\u200BBrianV1981');
+      expect(bodyParam).toContain('foo/\u200Bbar#\u200B99');
+    } finally {
+      openSpy.mockRestore();
+      ta.remove();
+      document.getElementById('aim-grammar-root')?.remove();
+    }
+  });
 });

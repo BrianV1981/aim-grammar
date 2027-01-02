@@ -70,6 +70,7 @@ export class ShadowOverlay {
   private shadow: ShadowRoot;
   private underlinesLayer: HTMLDivElement;
   private snapLayer: HTMLDivElement;
+  private barShellEl: HTMLDivElement;
   private barEl: HTMLDivElement;
   private restorePipEl: HTMLButtonElement;
   private popoverEl: HTMLDivElement;
@@ -127,9 +128,13 @@ export class ShadowOverlay {
     this.snapLayer = document.createElement('div');
     this.snapLayer.className = 'ag-snap-layer';
     this.snapLayer.style.display = 'none';
+    this.barShellEl = document.createElement('div');
+    this.barShellEl.className = 'ag-bar-shell';
+    this.barShellEl.style.display = 'none';
     this.barEl = document.createElement('div');
     this.barEl.className = 'ag-bar';
     this.barEl.style.display = 'none';
+    this.barShellEl.appendChild(this.barEl);
 
     this.restorePipEl = document.createElement('button');
     this.restorePipEl.type = 'button';
@@ -184,7 +189,7 @@ export class ShadowOverlay {
       style,
       this.underlinesLayer,
       this.snapLayer,
-      this.barEl,
+      this.barShellEl,
       this.restorePipEl,
       this.popoverEl,
       this.lookupEl,
@@ -290,6 +295,7 @@ export class ShadowOverlay {
 
   hideAll(): void {
     this.underlinesLayer.innerHTML = '';
+    this.barShellEl.style.display = 'none';
     this.barEl.style.display = 'none';
     this.restorePipEl.style.display = 'none';
     this.closePopover();
@@ -624,9 +630,9 @@ export class ShadowOverlay {
     const onMove = (ev: MouseEvent) => {
       const nextLeft = Math.max(8, Math.min(viewport.width - barRect.width - 8, ev.clientX - offsetX));
       const nextTop = Math.max(8, Math.min(viewport.height - barRect.height - 8, ev.clientY - offsetY));
-      this.barEl.style.right = 'auto';
-      this.barEl.style.left = `${nextLeft}px`;
-      this.barEl.style.top = `${nextTop}px`;
+      this.barShellEl.style.right = 'auto';
+      this.barShellEl.style.left = `${nextLeft}px`;
+      this.barShellEl.style.top = `${nextTop}px`;
       activeTarget = findNearestSnapTarget({ x: ev.clientX, y: ev.clientY }, targets);
       highlightTarget(activeTarget);
     };
@@ -638,9 +644,9 @@ export class ShadowOverlay {
       this.snapLayer.style.display = 'none';
       this.snapLayer.innerHTML = '';
       if (activeTarget) {
-        this.barEl.style.right = 'auto';
-        this.barEl.style.top = `${activeTarget.top}px`;
-        this.barEl.style.left = `${activeTarget.left}px`;
+        this.barShellEl.style.right = 'auto';
+        this.barShellEl.style.top = `${activeTarget.top}px`;
+        this.barShellEl.style.left = `${activeTarget.left}px`;
         this.callbacks.onChangeBarPosition?.(activeTarget.position);
       }
     };
@@ -664,6 +670,7 @@ export class ShadowOverlay {
     this.underlinesLayer.innerHTML = '';
     this.closePopover();
     this.closeAiMenu();
+    this.barShellEl.style.display = 'none';
     this.barEl.style.display = 'none';
     this.restorePipEl.style.display = 'none';
 
@@ -840,6 +847,7 @@ export class ShadowOverlay {
 
     // 0. Ephemeral Eyeball Quick-Hide Mode (Alt+Shift+H) — collapse into unobtrusive corner re-show pip
     if (options.overlayHidden) {
+      this.barShellEl.style.display = 'none';
       this.barEl.style.display = 'none';
       this.closePopover();
       this.closeLookup();
@@ -911,6 +919,7 @@ export class ShadowOverlay {
 
     // 2. Render Floating Action Pill
     if (!settings.showFloatingBadge) {
+      this.barShellEl.style.display = 'none';
       this.barEl.style.display = 'none';
       return;
     }
@@ -933,6 +942,7 @@ export class ShadowOverlay {
       !this.powerMenuOpen;
 
     if (quietCleanHide) {
+      this.barShellEl.style.display = 'none';
       this.barEl.style.display = 'none';
       return;
     }
@@ -1370,6 +1380,7 @@ export class ShadowOverlay {
     });
     this.barEl.appendChild(gearBtn);
 
+    this.barShellEl.style.display = 'inline-flex';
     this.barEl.style.display = 'flex';
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     const anchorCtx = resolveAnchorContext(editor, viewport);
@@ -1386,20 +1397,20 @@ export class ShadowOverlay {
           hasBottomObstruction: anchorCtx.hasBottomObstruction,
         },
       );
-      this.barEl.style.top = `${top}px`;
+      this.barShellEl.style.top = `${top}px`;
       const isLeftAligned =
         resolvedPlacement === 'above_left' ||
         resolvedPlacement === 'bottom_left' ||
         resolvedPlacement === 'corner_bl';
       this.barEl.setAttribute('data-anchor-side', isLeftAligned ? 'left' : 'right');
       if (isLeftAligned) {
-        this.barEl.style.left = `${left}px`;
-        this.barEl.style.right = 'auto';
+        this.barShellEl.style.left = `${left}px`;
+        this.barShellEl.style.right = 'auto';
         this.barEl.style.transformOrigin = 'left center';
       } else {
         const rightOffset = Math.max(8, viewport.width - (left + barRect.width));
-        this.barEl.style.right = `${rightOffset}px`;
-        this.barEl.style.left = 'auto';
+        this.barShellEl.style.right = `${rightOffset}px`;
+        this.barShellEl.style.left = 'auto';
         this.barEl.style.transformOrigin = 'right center';
       }
     }
@@ -1794,12 +1805,14 @@ export class ShadowOverlay {
       ghTicketBtn.addEventListener('mousedown', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const formatCodeSpan = (raw: string): string => {
-          const cleaned = raw
-            .replace(/[\r\n]+/g, ' ')
+        const scrubMentions = (raw: string): string =>
+          String(raw ?? '')
+            .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
             .replace(/(^|[^A-Za-z0-9_])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/g, '$1@\u200B$2')
-            .replace(/\b([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)\b/g, '$1/\u200B$2#\u200B$3')
-            .trim();
+            .replace(/\b([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)\b/g, '$1/\u200B$2#\u200B$3');
+        const formatCodeSpan = (raw: string): string => {
+          const cleaned = scrubMentions(raw).replace(/[\r\n]+/g, ' ').trim();
+          if (!cleaned) return '';
           let maxRun = 0;
           for (const m of cleaned.matchAll(/`+/g)) {
             if (m[0].length > maxRun) maxRun = m[0].length;
@@ -1809,16 +1822,28 @@ export class ShadowOverlay {
           return `${fence}${pad}${cleaned}${pad}${fence}`;
         };
         const exp = this.reportExpectedDraft.trim();
-        const note = this.reportNoteDraft.trim();
-        const title = `[Report] ${issue.ruleId}: "${issue.problemText}"${exp ? ` -> "${exp}"` : ''}`;
-        const sugg = issue.suggestions.map((s) => s.label).slice(0, 5).join(', ') || '(none)';
+        const note = scrubMentions(this.reportNoteDraft).replace(/[\r\n]+/g, ' ').trim();
+        const title = scrubMentions(
+          `[Report] ${issue.ruleId}: "${issue.problemText}"${exp ? ` -> "${exp}"` : ''}`,
+        )
+          .replace(/[\r\n]+/g, ' ')
+          .trim();
+        const sugg =
+          issue.suggestions
+            .map((s) => scrubMentions(s.label).replace(/[\r\n]+/g, ' ').trim())
+            .filter(Boolean)
+            .slice(0, 5)
+            .join(', ') || '(none)';
+        const flaggedSpan = formatCodeSpan(issue.problemText);
+        const ruleSpan = formatCodeSpan(issue.ruleId);
+        const expectedSpan = formatCodeSpan(exp);
         const bodyLines = [
           '### AIM Grammar Issue Report',
           '',
-          `- **Flagged Text:** ${formatCodeSpan(issue.problemText)}`,
-          `- **Rule:** ${formatCodeSpan(issue.ruleId)} (${issue.category})`,
+          ...(flaggedSpan ? [`- **Flagged Text:** ${flaggedSpan}`] : []),
+          ...(ruleSpan ? [`- **Rule:** ${ruleSpan} (${issue.category})`] : []),
           `- **Suggestions Shown:** ${sugg}`,
-          ...(exp ? [`- **Expected Fix:** ${formatCodeSpan(exp)}`] : []),
+          ...(expectedSpan ? [`- **Expected Fix:** ${expectedSpan}`] : []),
           ...(note ? [`- **Notes:** ${note}`] : []),
           '',
           '> _Please review this report and remove any private details before clicking **Submit new issue**._',

@@ -1386,7 +1386,7 @@ export class AimLinter {
               if (
                 SILENT_H_ROOT_RE.test(leadSegment) ||
                 isVowelSoundInitialism(leadSegment) ||
-                /^[AEIO][a-z]+[A-Z]/.test(leadSegment)
+                /^(?:[AEIO][a-z]+[A-Z]|[aeio][A-Z])/.test(leadSegment)
               ) {
                 continue;
               }
@@ -1511,9 +1511,11 @@ export class AimLinter {
 
           const message = lint.message();
           const isTrueSpelling = ruleId === 'SpellCheck' || lintKind === 'Spelling';
+          const isSafeSpellingTypo =
+            lintKind === 'Typo' && !isTrueSpelling && SAFE_BULK_FIX_RULES.has(ruleId);
           const isDemotedContextTypo =
             lintKind === 'Typo' && !isTrueSpelling && !SAFE_BULK_FIX_RULES.has(ruleId);
-          const isSpelling = isTrueSpelling;
+          const isSpelling = isTrueSpelling || isSafeSpellingTypo;
           const topReplacement = suggestions[0]?.replacementText ?? '';
 
           // Guard #120: Protect hyphenated compound participle halves ("ill-natured", "hard-hearted",
@@ -1661,7 +1663,7 @@ export class AimLinter {
             lesson,
           });
 
-          if (isSpelling && !isCasualStyleHold && !isLowConfidenceSplitWords) {
+          if (isTrueSpelling && !isCasualStyleHold && !isLowConfidenceSplitWords) {
             pendingSpellingIssueIndices.push(issueIdx);
           }
         }
