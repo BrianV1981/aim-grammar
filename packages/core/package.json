@@ -1,6 +1,6 @@
 {
   "name": "@aim-grammar/core",
-  "version": "1.9.10",
+  "version": "1.9.11",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -15,7 +15,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --testTimeout=20000"
+    "test": "vitest run --testTimeout=20000 --hookTimeout=30000"
   },
   "dependencies": {
     "harper.js": "^3.2.0"

@@ -76,6 +76,8 @@ const MASK_PATTERNS: RegExp[] = [
   /(?<=^|[\s([{"'])(?:'\d{2}s|\d{2,4}'s)\b/g,
   // Oversized unbroken tokens (base64 blobs, long hashes, JWTs, 512+ non-space chars) — prevents WASM capacity overflow (#100)
   /[^\s]{512,}/g,
+  // Scientific, clinical & throughput per-unit ratios (e.g., 290.22 g/mol, 5 mg/kg, 4.2 mmol/L, 100 IU/mL, 60 km/h, 8450 w/s, 112 tok/s) (#141)
+  /\b(?:\d+(?:[.,]\d+)?\s*)?(?:[µμu]?g|mg|kg|ng|pg|mmol|[µμu]mol|nmol|pmol|mol|mEq|IU|kcal|cal|mL|ml|dL|dl|L|cm|mm|km|m|ft|lb|oz|Hz|kHz|MHz|GHz|GB|MB|KB|GiB|MiB|KiB|B|tok|req|w)\/(?:mol|mmol|[µμu]mol|L|mL|ml|dL|dl|kg|g|mg|m2|m\^2|min|hr|h|s|sec|day|wk|yr)\b/g,
   // Numeric values with compact technical units (e.g., 0.4s, 44px, 500gb, 120ms, 5mL, 10mg)
   /\b\d+(?:\.\d+)?(?:ms|us|ns|s|kb|mb|gb|tb|px|rem|em|vh|vw|hz|khz|mhz|ghz|fps|ml|mg|mcg|kg|km|cm|mm|oz|lb|lbs|psi|gpm|mph|kph)\b/gi,
   // Standalone filenames with common code/archive/doc/media extensions (e.g., server.py, archive.tar.gz, report.docx) (#112)

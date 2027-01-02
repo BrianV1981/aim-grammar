@@ -1,6 +1,6 @@
 {
   "name": "aim-grammar-obsidian",
-  "version": "1.9.10",
+  "version": "1.9.11",
   "license": "Apache-2.0",
   "description": "Free, 100% offline AIM Grammar plugin for Obsidian powered by @aim-grammar/core (masks YAML frontmatter, [[wikilinks]], #tags, and fenced code).",
   "main": "dist/main.js",

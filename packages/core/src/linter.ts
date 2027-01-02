@@ -252,7 +252,9 @@ const HYPHEN_PREFIX_SAFELIST = new Set([
   'tele', 'thermo', 'thrombo', 'trans', 'tri', 'ultra', 'uni', 'uro', 'vaso',
 ]);
 const CLINICAL_SCIENTIFIC_SUFFIX_RE =
-  /(?:olone|oid|ae|ate|ite|ose|ase|mab|nib|pril|sartan|statin|olol|prazole|mycin|cillin|cycline)$/i;
+  /(?:olone|oid|ae|ate|ite|ose|ase|mab|nib|pril|sartan|statin|olol|prazole|mycin|cillin|cycline|itis|osis|otic|itic|emia|aemia|uria|pathy|lysis|ectomy|otomy|ostomy|plasty|scopy|megaly|penia|plegia|rrhea|spasm|stasis|enteral|bursal|bursally|tendinous|ophthalmia)$/i;
+const PRODUCTIVE_PREFIX_STEM_RE =
+  /^(?:un|non|re|pre|post|anti|intra|extra|hyper|hypo|auto|micro|macro|multi|semi|trans|peri|para|vaso|cardio|neuro)([a-z]{5,})$/;
 const SENTENCE_CAP_LITERARY_OR_CLAUSE_RE =
   /(?:[?!][)\]"'\u201d\u2019\u00bb]*|(?:[:;\u2014\u2013]|--)[)\]"'\u201d\u2019]*)\s+$/;
 const LEADING_ELLIPSIS_BEFORE_CAP_RE = /(?:\.{3}|\u2026)[ \t]*$/;
@@ -263,7 +265,7 @@ const LEGAL_TWO_LETTER_ONSETS = new Set([
 const EXPLICIT_VOWEL_SOUND_INITIALISMS = new Set([
   'HOA', 'LED', 'MIT', 'NIH', 'NEA', 'SLA',
 ]);
-const AMBIGUOUS_ARTICLE_ACRONYMS = new Set(['SQL', 'FAQ']);
+const AMBIGUOUS_ARTICLE_ACRONYMS = new Set(['SQL', 'FAQ', 'IV']);
 const PRONOUNCEABLE_H_ACRONYMS = new Set(['HUD', 'HIPAA', 'HEPA']);
 const SILENT_H_ROOT_RE =
   /^(?:honou?r(?:s|ed|ing|able|ably|ary|arium|ific)?|hour(?:s|ly|glass)?|heir(?:s|ess|esses|loom|looms|ship)?|honest(?:y|ly)?|herb(?:s|al|alist|alists|icide|icides|ivore|ivores|ivorous)?|homage(?:s)?|hors)$/i;
@@ -1002,8 +1004,14 @@ export const TECH_ACRONYM_SAFELIST = new Set([
   'b2b', 'b2c', 'crm', 'crms', 'sms', 'rclone', 'os', 'gh', 'wp', 'gb', 'mb', 'kb',
   'tb', 'px', 'qa', 'ack', 'mmo', 'mmos', 'qwen', 'deepseek', 'openai', 'anthropic',
   'github', 'tiktok', 'youtube',
-  // Chemistry / cleaning / clinical domain terms (#136)
+  // Chemistry / cleaning / clinical domain terms (#136, #141)
   'surfactant', 'surfactants',
+  'parenteral', 'parenterally', 'enteral', 'enterally',
+  'nephrotic', 'nephritic', 'arteritis', 'uveitis', 'ophthalmia',
+  'diuresis', 'proteinuria', 'erythematosus', 'circumoral', 'unsedated',
+  'intrabursal', 'intrabursally', 'intratendinous', 'intraarticular', 'intraarticularly',
+  'renin', 'angiotensin', 'hemisuccinate', 'methylprednisolone',
+  'antihypertensive', 'antihypertensives', 'epidemiologic',
   // UI / mobile / browser layout bar compounds (#139)
   'infobar', 'infobars', 'topbar', 'topbars', 'bottombar', 'bottombars',
   'statusbar', 'statusbars', 'menubar', 'menubars', 'titlebar', 'titlebars',
@@ -2506,6 +2514,7 @@ export class AimLinter {
                 }
                 const isSingleDroppedLetter =
                   rLower.length === pLower.length + 1 &&
+                  rLower !== `${pLower}s` &&
                   (() => {
                     let pi = 0;
                     let ri = 0;
@@ -2614,6 +2623,18 @@ export class AimLinter {
             const isOutOfCoreTarget = targetTier === 0 && (targetRank < 0 || targetRank > 15000);
             const hasClinicalSuffix =
               pLowerAll.length >= 6 && CLINICAL_SCIENTIFIC_SUFFIX_RE.test(pLowerAll);
+            const hyphenLeftMatch =
+              iss.span.start >= 3 && text[iss.span.start - 1] === '-'
+                ? /([A-Za-z]{2,16})-$/.exec(
+                    text.slice(Math.max(0, iss.span.start - 18), iss.span.start),
+                  )
+                : null;
+            const hasProtectedHyphenPrefix =
+              Boolean(hyphenLeftMatch) &&
+              HYPHEN_PREFIX_SAFELIST.has(hyphenLeftMatch![1].toLowerCase());
+            if (hasProtectedHyphenPrefix && (pLowerAll[0] !== rLower[0] || isOutOfCoreTarget)) {
+              return true;
+            }
 
             const isDoubleLetterSlip = (() => {
               if (Math.abs(pLowerAll.length - rLower.length) !== 1) return false;
@@ -2654,11 +2675,12 @@ export class AimLinter {
 
             // Single strictly-interior adjacent-key QWERTY substitution (same length, matching first &
             // last letter, non-ALL-CAPS, never rewriting British -our words to non--or targets like
-            // "parlour"->"parkour", 1 interior char diff, keyboardWeightedDistance <= 0.65): fixes real
-            // typos like "wwpt"->"wept", "ulcsr"->"ulcer", "prednisollne"->"prednisolone" while holding
-            // non-adjacent clinical swaps ("isotonic"->"isotopic", "hypertonic"->"hypersonic",
-            // "titrated"->"nitrated"), first-letter swaps ("gipsy"->"tipsy"), final-letter swaps,
-            // ALL-CAPS tokens, and British -our -> non--or collisions (#124, #134).
+            // "parlour"->"parkour" or clinical -otic <-> -itic like "nephrotic"->"nephritic", 1 interior
+            // char diff, keyboardWeightedDistance <= 0.65): fixes real typos like "wwpt"->"wept",
+            // "ulcsr"->"ulcer", "prednisollne"->"prednisolone" while holding non-adjacent clinical swaps
+            // ("isotonic"->"isotopic", "hypertonic"->"hypersonic", "titrated"->"nitrated",
+            // "arteritis"->"arthritis"), first-letter swaps ("gipsy"->"tipsy"), final-letter swaps,
+            // ALL-CAPS tokens, and British -our -> non--or collisions (#124, #134, #141).
             const isAllCapsToken =
               iss.problemText.length >= 2 &&
               iss.problemText === iss.problemText.toUpperCase() &&
@@ -2667,9 +2689,13 @@ export class AimLinter {
               pLowerAll.length >= 5 &&
               /our(?:s|ed|ing)?$/.test(pLowerAll) &&
               !/or(?:s|ed|ing)?$/.test(rLower);
+            const isOticIticSwap =
+              (pLowerAll.endsWith('otic') && rLower.endsWith('itic')) ||
+              (pLowerAll.endsWith('itic') && rLower.endsWith('otic'));
             const isInternalAdjacentKeySub =
               !isAllCapsToken &&
               !isBritishOurToNonOr &&
+              !isOticIticSwap &&
               pLowerAll.length >= 3 &&
               pLowerAll.length === rLower.length &&
               pLowerAll[0] === rLower[0] &&
@@ -2685,8 +2711,13 @@ export class AimLinter {
                 return diffs === 1 && keyboardWeightedDistance(pLowerAll, rLower) <= 0.65;
               })();
 
+            const isEerAgentNounCollapse =
+              /(?:eer|eers|eered|eering)$/.test(pLowerAll) &&
+              /(?:[^e]er|[^e]ers|[^e]ered|[^e]ering)$/.test(rLower);
             const isInternalSingleAdjacentInsertedLetter =
               !isAllCapsToken &&
+              !isEerAgentNounCollapse &&
+              (targetTier > 0 || targetRank >= 0) &&
               pLowerAll.length >= 4 &&
               pLowerAll.length === rLower.length + 1 &&
               pLowerAll[0] === rLower[0] &&
@@ -2721,7 +2752,7 @@ export class AimLinter {
 
             if (
               isPureTransposition ||
-              isDoubleLetterSlip ||
+              (!isOutOfCoreTarget && isDoubleLetterSlip) ||
               isInternalSingleDroppedLetter ||
               isInternalSingleAdjacentInsertedLetter ||
               isInternalAdjacentKeySub
@@ -2731,7 +2762,7 @@ export class AimLinter {
 
             if (
               hasClinicalSuffix &&
-              (keyboardWeightedDistance(pLowerAll, rLower) > 1.05 ||
+              (keyboardWeightedDistance(pLowerAll, rLower) >= 0.95 ||
                 pLowerAll.length !== rLower.length)
             ) {
               return true;
@@ -2743,13 +2774,23 @@ export class AimLinter {
         if (isRareOrClinicalTargetHold && !isDialectVariantDemote) {
           iss.severity = 'suggestion';
         }
-        const allowBulk =
+        let allowBulk =
           !isOptionalHyphen &&
           !isProperNounHold &&
           !isDialectVariantDemote &&
           !isRareOrClinicalTargetHold &&
           iss.suggestions.length > 0 &&
           sol.safeForBulk;
+        // Guard #141: Productive prefix + verified 5+ char base word ("un"+"sedated", "un"+"zoomed",
+        // "unchunked", "rehydrated", "prewarmed", "nonionic") must never be auto-rewritten into a
+        // shorter/same-length unrelated word ("unsedated"->"unseated", "unzoomed"->"unhooked"), while
+        // preserving genuine dropped-consonant fixes that lengthen the word ("recomend"->"recommend").
+        if (allowBulk && iss.ruleId === 'SpellCheck' && topRep.length <= iss.problemText.length) {
+          const prefMatch = PRODUCTIVE_PREFIX_STEM_RE.exec(pLowerAll);
+          if (prefMatch && (await this.inspectWordLocked(prefMatch[1])).valid) {
+            allowBulk = false;
+          }
+        }
         iss.safeForSpellingFix = allowBulk;
         iss.safeForBulkFix = allowBulk;
         if (!allowBulk && iss.severity === 'error') {

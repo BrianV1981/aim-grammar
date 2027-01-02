@@ -270,4 +270,44 @@ describe('v1.9.8 Architectural Precision Overhaul (#111, #112, #113, #114)', () 
     const amIssues = await linter.lint(amTypo, defaultOpts);
     expect(computeBulkFix(amTypo, amIssues, 'safe').fixedText).toBe('I am ready to ship.');
   });
+
+  it('#141: protects clinical/scientific morphology, SI slash-units, hyphen space-shifts, medical "an IV", transitive "effect", and singular "-s" proper nouns without regressing real typos', async () => {
+    const cleanSentences = [
+      'Typically, a dose of morphine that is approximately three times the previous daily parenteral morphine requirement is sufficient.',
+      'To induce a diuresis or remission of proteinuria in idiopathic nephrotic syndrome or that due to lupus erythematosus.',
+      'Sympathetic ophthalmia, temporal arteritis, uveitis and ocular inflammatory conditions unresponsive to topical corticosteroids.',
+      'Do not use intra-articularly, intrabursally, or for intratendinous administration for local effect in the presence of an acute infection.',
+      'This amount is likely to produce circumoral pallor, palpitations and nervousness in the unsedated and unzoomed patient.',
+      'Studies have not distinguished drugs affecting the renin-angiotensin system from other antihypertensive agents.',
+      'A single injection causes a marked decrease in the size of the cystic tumor and may effect disappearance or remission.',
+      'It has a molecular weight of 290.22 g/mol and a concentration of 4.5 mmol/L at 5 mg/kg.',
+      'The album was re-released on January 14, 2008, and pre-ordered on Friday.',
+      'One multicenter study with methylprednisolone hemisuccinate, an IV corticosteroid, showed clear results.',
+      'Starbuck stood beside the harpooneers on the quarter-deck.',
+    ];
+
+    for (const sentence of cleanSentences) {
+      const issues = await linter.lint(sentence, defaultOpts);
+      expect(
+        computeBulkFix(sentence, issues, 'safe').fixedText,
+        `Unexpected Fix Safe rewrite on: ${sentence}`,
+      ).toBe(sentence);
+      expect(
+        computeBulkFix(sentence, issues, 'spelling').fixedText,
+        `Unexpected Fix Spelling rewrite on: ${sentence}`,
+      ).toBe(sentence);
+    }
+
+    // Verify genuine typos across all 6 guarded subsystems still auto-fix cleanly
+    const mustStillFix: Array<[string, string]> = [
+      ['I recomend this restaurant tommorow.', 'I recommend this restaurant tomorrow.'],
+      ['He had a gastric ulcsr and we reworkied the chart.', 'He had a gastric ulcer and we reworked the chart.'],
+      ['The Coporate team nee dto ship.', 'The Corporate team need to ship.'],
+      ['Stress may effect your health.', 'Stress may affect your health.'],
+    ];
+    for (const [input, expected] of mustStillFix) {
+      const issues = await linter.lint(input, defaultOpts);
+      expect(computeBulkFix(input, issues, 'safe').fixedText).toBe(expected);
+    }
+  });
 });

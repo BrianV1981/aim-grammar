@@ -136,9 +136,13 @@ const CONTEXT_PATTERN_RULES: PatternRule[] = [
     regex:
       /\b(can|could|will|would|may|might|should|must|directly|negatively|positively|adversely|seriously|greatly)\s+(effect)\b/gi,
     guard: (match, fullText) => {
-      const after = fullText.slice(match.index + match[0].length, match.index + match[0].length + 24);
-      // Preserve idiomatic transitive verb "effect change / effect a change / effect reforms"
-      if (/^\s+(?:a\s+|the\s+|real\s+|lasting\s+|positive\s+|meaningful\s+)?(?:change|changes|reform|reforms|policy|policies|cure|settlement)\b/i.test(after)) {
+      const after = fullText.slice(match.index + match[0].length, match.index + match[0].length + 40);
+      // Preserve idiomatic transitive verb "effect change / effect a cure / effect disappearance / effect delivery" (#141)
+      if (
+        /^\s+(?:a\s+|an\s+|the\s+|any\s+|real\s+|lasting\s+|positive\s+|meaningful\s+|immediate\s+|complete\s+|prompt\s+|rapid\s+|substantial\s+|significant\s+)?(?:change|changes|reform|reforms|policy|policies|cure|cures|settlement|settlements|disappearance|remission|recovery|healing|closure|delivery|payment|payments|transfer|transfers|service|entry|exit|escape|release|removal|reduction|resolution|reconciliation|restitution|compliance|improvements|savings|repairs|transitions)\b/i.test(
+          after,
+        )
+      ) {
         return false;
       }
       return true;
@@ -1832,11 +1836,11 @@ export async function detectSpaceShiftWords(
     const right = match[2];
     regex.lastIndex = start + left.length + 1;
 
-    // Unicode & apostrophe boundary guard (#111): never slice inside accented words or contractions
-    // (stops "cinéma ce"->"cinémace", "réserver une"->"réserve rune", "I'ma call"->"I'mac all")
+    // Unicode, apostrophe & hyphen boundary guard (#111, #141): never slice inside accented words,
+    // contractions, or one half of a hyphenated compound ("re-released on" -> "re-release don")
     if (
-      (start > 0 && /[\p{L}'’]/u.test(originalText[start - 1])) ||
-      (end < originalText.length && /[\p{L}'’]/u.test(originalText[end]))
+      (start > 0 && /[\p{L}'’\-]/u.test(originalText[start - 1])) ||
+      (end < originalText.length && /[\p{L}'’\-]/u.test(originalText[end]))
     ) {
       continue;
     }
@@ -2090,10 +2094,10 @@ export async function detectAccidentalSplitWords(
     // Advance to the start of `right` so EVERY adjacent word pair (w0,w1), (w1,w2), (w2,w3)... is inspected
     regex.lastIndex = start + left.length + 1;
 
-    // Unicode & apostrophe boundary guard (#111): never join slices of accented words ("cinéma ce" -> "cinémace")
+    // Unicode, apostrophe & hyphen boundary guard (#111, #141): never join slices of accented or hyphenated words
     if (
-      (start > 0 && /[\p{L}'’]/u.test(originalText[start - 1])) ||
-      (end < originalText.length && /[\p{L}'’]/u.test(originalText[end]))
+      (start > 0 && /[\p{L}'’\-]/u.test(originalText[start - 1])) ||
+      (end < originalText.length && /[\p{L}'’\-]/u.test(originalText[end]))
     ) {
       continue;
     }
