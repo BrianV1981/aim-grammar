@@ -161,6 +161,7 @@ export const ADMIN_ONLY_REQUEST_TYPES = new Set<ExtensionRequest['type']>([
   'UPDATE_SETTINGS',
   'TOGGLE_SITE',
   'SET_SITE_REGISTER',
+  'SET_SITE_PROFILE',
   'REMOVE_FROM_DICTIONARY',
   'REMOVE_PERSONAL_REPLACEMENT',
   'IMPORT_PERSONAL_PROFILE',
@@ -333,7 +334,10 @@ async function loadActiveProfileLayersForHost(
   knownRuleIds?: ReadonlySet<string>,
 ): Promise<EnglishProfileLayer[]> {
   const active = resolveSiteEnglishProfile(hostname, settings);
-  const requiredIds = resolveRequiredProfileLayerIds(active);
+  const requiredIds = resolveRequiredProfileLayerIds({
+    ...active,
+    styleCartridges: settings.styleCartridges,
+  });
   if (requiredIds.length === 0) return [];
   const loaded = await Promise.all(
     requiredIds.map((id) => loadLazyProfileLayer(id, knownRuleIds)),
@@ -768,6 +772,23 @@ export async function handleExtensionRequest(
           nextRegs[host] = request.register;
         }
         return saveSettings({ ...current, siteRegisters: nextRegs });
+      });
+      await broadcastSettings(next);
+      return { settings: next, ledger: await loadLedger() };
+    }
+
+    case 'SET_SITE_PROFILE': {
+      const host = normalizeDomain(request.hostname);
+      const next = await withStorageLock(async () => {
+        const current = await loadSettings();
+        if (!host || isUnsafePrototypeKey(host)) return current;
+        const nextProfiles = { ...current.siteProfiles };
+        if (request.profile === 'default') {
+          if (Object.hasOwn(nextProfiles, host)) delete nextProfiles[host];
+        } else {
+          nextProfiles[host] = request.profile;
+        }
+        return saveSettings(mergeSettings({ ...current, siteProfiles: nextProfiles }));
       });
       await broadcastSettings(next);
       return { settings: next, ledger: await loadLedger() };

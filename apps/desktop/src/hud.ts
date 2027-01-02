@@ -52,6 +52,7 @@ export interface DesktopProfileSelection {
   dialect?: EnglishDialect;
   era?: EnglishEra;
   genres?: readonly EnglishGenre[];
+  styleCartridges?: readonly AimStyleCartridge[];
   profileLayers?: readonly EnglishProfileLayer[];
 }
 
@@ -68,6 +69,7 @@ export async function loadDesktopProfileLayers(
     dialect: profile.dialect ?? 'American',
     era: profile.era ?? 'modern',
     genres: profile.genres ?? [],
+    styleCartridges: profile.styleCartridges,
   });
   if (requiredIds.length === 0) return [];
 
@@ -193,7 +195,10 @@ export async function analyzeDesktopDraftAsync(
       await linter.setDialect(targetDialect);
       desktopActiveDialect = targetDialect;
     }
-    const profileLayers = await loadDesktopProfileLayers(profile, linter.getKnownRuleIds());
+    const profileLayers = await loadDesktopProfileLayers(
+      { ...profile, styleCartridges },
+      linter.getKnownRuleIds(),
+    );
     const issues = await linter.lint(text, {
       antiAiSlop: true,
       styleCartridges: styleCartridges.length > 0 ? [...styleCartridges] : undefined,

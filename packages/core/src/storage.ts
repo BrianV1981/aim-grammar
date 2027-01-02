@@ -1,5 +1,7 @@
 import { getDefaultProviderConfig, getEngineCapabilities, isLocalOnlyAIProvider } from './ai.js';
 import {
+  BUILTIN_ENGLISH_PROFILE_LAYER_IDS,
+  BUILTIN_ENGLISH_PROFILE_LAYER_ORDER,
   VALID_ENGLISH_ERAS,
   VALID_ENGLISH_PRESETS,
   inferEnglishProfilePreset,
@@ -9,6 +11,7 @@ import { getDefaultSystemOneConfig, isLocalOnlySystemOneProvider } from './syste
 import type {
   AIProviderType,
   AimStyleCartridge,
+  BuiltinEnglishProfileLayerId,
   CheckMode,
   ColorTheme,
   ColorThemeSpec,
@@ -337,6 +340,23 @@ function sanitizeCartridges(val: unknown): AimStyleCartridge[] {
               }))
               .filter((m) => m.trigger.length >= 2 && m.body.length > 0),
           }
+        : {}),
+      ...(Array.isArray(c.profileLayers)
+        ? (() => {
+            const validIds = new Set<BuiltinEnglishProfileLayerId>();
+            for (const id of c.profileLayers) {
+              if (typeof id === 'string' && BUILTIN_ENGLISH_PROFILE_LAYER_IDS.has(id)) {
+                validIds.add(id as BuiltinEnglishProfileLayerId);
+              }
+            }
+            return validIds.size > 0
+              ? {
+                  profileLayers: BUILTIN_ENGLISH_PROFILE_LAYER_ORDER.filter((id) =>
+                    validIds.has(id),
+                  ),
+                }
+              : {};
+          })()
         : {}),
     });
   }

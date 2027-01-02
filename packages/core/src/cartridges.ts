@@ -1,6 +1,11 @@
+import {
+  BUILTIN_ENGLISH_PROFILE_LAYER_IDS,
+  BUILTIN_ENGLISH_PROFILE_LAYER_ORDER,
+} from './profiles.js';
 import { matchLeadingCapitalization } from './reranker.js';
 import type {
   AimStyleCartridge,
+  BuiltinEnglishProfileLayerId,
   CartridgeMacroRule,
   GrammarIssue,
   SnippetEntry,
@@ -40,6 +45,26 @@ export function getCartridgeDictionaryWords(cartridges: readonly AimStyleCartrid
     }
   }
   return Array.from(out);
+}
+
+/**
+ * Extracts canonically ordered, built-in allowlisted English Profile layer IDs from enabled
+ * `.aim-pack.json` cartridges (`Q7.4` / `GRAM-033` — arbitrary URLs and unknown IDs ignored).
+ */
+export function getCartridgeProfileLayerIds(
+  cartridges: readonly AimStyleCartridge[] = [],
+): BuiltinEnglishProfileLayerId[] {
+  const active = new Set<BuiltinEnglishProfileLayerId>();
+  for (const pack of cartridges) {
+    if (!pack.enabled || !Array.isArray(pack.profileLayers)) continue;
+    for (const id of pack.profileLayers) {
+      if (typeof id === 'string' && BUILTIN_ENGLISH_PROFILE_LAYER_IDS.has(id)) {
+        active.add(id as BuiltinEnglishProfileLayerId);
+      }
+    }
+  }
+  if (active.size === 0) return [];
+  return BUILTIN_ENGLISH_PROFILE_LAYER_ORDER.filter((id) => active.has(id));
 }
 
 /**
@@ -284,6 +309,31 @@ export function parseStyleCartridgeJson(rawJson: string): AimStyleCartridge {
         .slice(0, 200)
     : [];
 
+  let profileLayers: BuiltinEnglishProfileLayerId[] | undefined;
+  if ((obj as Record<string, unknown>).profileLayers !== undefined) {
+    const rawLayers = (obj as Record<string, unknown>).profileLayers;
+    if (!Array.isArray(rawLayers) || rawLayers.length > BUILTIN_ENGLISH_PROFILE_LAYER_ORDER.length) {
+      throw new Error(
+        `Invalid .aim-pack.json "profileLayers": must be an array of at most ${BUILTIN_ENGLISH_PROFILE_LAYER_ORDER.length} built-in layer IDs.`,
+      );
+    }
+    const seen = new Set<BuiltinEnglishProfileLayerId>();
+    for (const item of rawLayers) {
+      if (typeof item !== 'string' || !BUILTIN_ENGLISH_PROFILE_LAYER_IDS.has(item)) {
+        throw new Error(
+          `Invalid .aim-pack.json "profileLayers" entry "${String(item)}": only built-in allowlisted layer IDs are permitted.`,
+        );
+      }
+      if (seen.has(item as BuiltinEnglishProfileLayerId)) {
+        throw new Error(`Duplicate .aim-pack.json "profileLayers" entry "${item}".`);
+      }
+      seen.add(item as BuiltinEnglishProfileLayerId);
+    }
+    if (seen.size > 0) {
+      profileLayers = BUILTIN_ENGLISH_PROFILE_LAYER_ORDER.filter((id) => seen.has(id));
+    }
+  }
+
   return {
     version: 1,
     id: (rawId || `pack-${Date.now()}`).slice(0, 64),
@@ -295,6 +345,7 @@ export function parseStyleCartridgeJson(rawJson: string): AimStyleCartridge {
     exactCasingTerms: cleanStrArr(obj.exactCasingTerms, 200),
     termReplacements,
     ...(macros.length > 0 ? { macros } : {}),
+    ...(profileLayers && profileLayers.length > 0 ? { profileLayers } : {}),
   };
 }
 
@@ -327,6 +378,7 @@ export function validateStyleCartridgeObject(input: unknown): {
     'exactCasingTerms',
     'termReplacements',
     'macros',
+    'profileLayers',
   ]);
   for (const k of Object.keys(obj)) {
     if (!allowedKeys.has(k)) errors.push(`Unexpected property: "${k}"`);
@@ -403,6 +455,30 @@ export function validateStyleCartridgeObject(input: unknown): {
         ) {
           errors.push('macros[].description must be a string <= 180 chars');
         }
+      }
+    }
+  }
+  if (obj.profileLayers !== undefined) {
+    if (
+      !Array.isArray(obj.profileLayers) ||
+      obj.profileLayers.length > BUILTIN_ENGLISH_PROFILE_LAYER_ORDER.length
+    ) {
+      errors.push(
+        `profileLayers must be an array (<= ${BUILTIN_ENGLISH_PROFILE_LAYER_ORDER.length} built-in layer IDs)`,
+      );
+    } else {
+      const seenLayers = new Set<string>();
+      for (const layerId of obj.profileLayers) {
+        if (typeof layerId !== 'string' || !BUILTIN_ENGLISH_PROFILE_LAYER_IDS.has(layerId)) {
+          errors.push(
+            `profileLayers entry "${String(layerId)}" is not an allowlisted built-in English Profile layer ID`,
+          );
+          continue;
+        }
+        if (seenLayers.has(layerId)) {
+          errors.push(`Duplicate profileLayers entry "${layerId}"`);
+        }
+        seenLayers.add(layerId);
       }
     }
   }

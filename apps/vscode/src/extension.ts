@@ -3,8 +3,13 @@ import { dirname, join } from 'node:path';
 import {
   AimLinter,
   REPO_STYLE_CARTRIDGE_FILENAMES,
+  VALID_ENGLISH_ERAS,
+  VALID_ENGLISH_PRESETS,
+  applyEnglishProfilePreset,
   computeBulkFix,
+  inferEnglishProfilePreset,
   mergeStyleCartridges,
+  normalizeEnglishGenres,
   parseEnglishProfileLayerJson,
   parseStyleCartridgeJson,
   resolveRequiredProfileLayerIds,
@@ -14,6 +19,7 @@ import {
   type EnglishEra,
   type EnglishGenre,
   type EnglishProfileLayer,
+  type EnglishProfilePresetId,
   type GrammarIssue,
   type LexiconPackId,
 } from '@aim-grammar/core';
@@ -87,13 +93,19 @@ const vsCodeProfileLayerCache = new Map<string, EnglishProfileLayer | null>();
  * Performs ZERO filesystem reads or `JSON.parse` calls on default `Modern US`.
  */
 export function loadVsCodeProfileLayers(
-  profile: { dialect: EnglishDialect; era?: EnglishEra; genres?: readonly EnglishGenre[] },
+  profile: {
+    dialect: EnglishDialect;
+    era?: EnglishEra;
+    genres?: readonly EnglishGenre[];
+    styleCartridges?: readonly AimStyleCartridge[];
+  },
   knownRuleIds?: ReadonlySet<string>,
 ): EnglishProfileLayer[] {
   const requiredIds = resolveRequiredProfileLayerIds({
     dialect: profile.dialect,
     era: profile.era ?? 'modern',
     genres: profile.genres ?? [],
+    styleCartridges: profile.styleCartridges,
   });
   if (requiredIds.length === 0) return [];
 
@@ -155,9 +167,55 @@ export function discoverRepoStyleCartridges(roots: readonly string[]): AimStyleC
   return mergeStyleCartridges(discovered);
 }
 
+export function resolveVsCodeEffectiveProfile(cfg: {
+  get: <T>(key: string, fallback: T) => T;
+}): {
+  dialect: EnglishDialect;
+  era: EnglishEra;
+  genres: EnglishGenre[];
+  preset: EnglishProfilePresetId;
+} {
+  const rawDialect = cfg.get<EnglishDialect>('dialect', 'American');
+  const rawEra = cfg.get<EnglishEra>('englishEra', 'modern');
+  const rawGenres = normalizeEnglishGenres(cfg.get<EnglishGenre[]>('englishGenres', []));
+  const rawPreset = cfg.get<EnglishProfilePresetId>('englishPreset', 'modern_us');
+
+  const era: EnglishEra = VALID_ENGLISH_ERAS.has(rawEra) ? rawEra : 'modern';
+  if (
+    VALID_ENGLISH_PRESETS.has(rawPreset) &&
+    rawPreset !== 'modern_us' &&
+    rawPreset !== 'custom' &&
+    era === 'modern' &&
+    rawGenres.length === 0
+  ) {
+    const applied = applyEnglishProfilePreset(
+      {
+        dialect: rawDialect,
+        englishEra: era,
+        englishGenres: rawGenres,
+        englishPreset: 'modern_us',
+      },
+      rawPreset,
+    );
+    return {
+      dialect: applied.dialect,
+      era: applied.englishEra,
+      genres: applied.englishGenres,
+      preset: applied.englishPreset,
+    };
+  }
+
+  return {
+    dialect: rawDialect,
+    era,
+    genres: rawGenres,
+    preset: inferEnglishProfilePreset(rawDialect, era, rawGenres),
+  };
+}
+
 export async function createVsCodeGrammarController(vscode: VsCodeLike) {
   const cfg = vscode.workspace.getConfiguration('aimGrammar');
-  let activeDialect = cfg.get<EnglishDialect>('dialect', 'American');
+  let activeDialect = resolveVsCodeEffectiveProfile(cfg).dialect;
   const linter = new AimLinter({ binary, dialect: activeDialect });
   await linter.setup();
 
@@ -187,20 +245,21 @@ export async function createVsCodeGrammarController(vscode: VsCodeLike) {
   async function lintDocument(doc: VsTextDocument): Promise<GrammarIssue[]> {
     if (!SUPPORTED_LANGUAGES.has(doc.languageId)) return [];
     const liveCfg = vscode.workspace.getConfiguration('aimGrammar');
-    const liveDialect = liveCfg.get<EnglishDialect>('dialect', activeDialect);
-    if (liveDialect !== activeDialect) {
-      await linter.setDialect(liveDialect);
-      activeDialect = liveDialect;
+    const resolvedProf = resolveVsCodeEffectiveProfile(liveCfg);
+    if (resolvedProf.dialect !== activeDialect) {
+      await linter.setDialect(resolvedProf.dialect);
+      activeDialect = resolvedProf.dialect;
     }
+    const styleCartridges = resolveWorkspaceCartridges(doc);
     const profileLayers = loadVsCodeProfileLayers(
       {
         dialect: activeDialect,
-        era: liveCfg.get<EnglishEra>('englishEra', 'modern'),
-        genres: liveCfg.get<EnglishGenre[]>('englishGenres', []),
+        era: resolvedProf.era,
+        genres: resolvedProf.genres,
+        styleCartridges,
       },
       linter.getKnownRuleIds(),
     );
-    const styleCartridges = resolveWorkspaceCartridges(doc);
     const issues = await linter.lint(doc.getText(), {
       language: doc.languageId === 'markdown' ? 'markdown' : 'plaintext',
       syntaxMasking: true,

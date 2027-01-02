@@ -1,12 +1,17 @@
 import {
   COLOR_THEMES,
+  applyEnglishProfilePreset,
+  dialectToBcp47,
   isDomainEnabled,
   isLocalOnlyAIProvider,
   isLocalOnlySystemOneProvider,
   normalizeDomain,
+  resolveSiteEnglishProfile,
   resolveSiteRegister,
   type ColorTheme,
+  type EnglishProfilePresetId,
   type MistakeLedger,
+  type SiteEnglishProfileOverride,
   type UserSettings,
   type WritingRegister,
 } from '@aim-grammar/core';
@@ -115,12 +120,23 @@ function render(settings: UserSettings, ledger: MistakeLedger): void {
 
   const siteRow = el<HTMLDivElement>('site-row');
   const regRow = el<HTMLDivElement>('register-row');
+  const siteProfileRow = el<HTMLDivElement>('site-profile-row');
+
+  const presetSelect = el<HTMLSelectElement>('select-english-preset');
+  presetSelect.value = settings.englishPreset;
+  const genreBadge =
+    settings.englishGenres.length > 0 ? ` + ${settings.englishGenres.join(', ')}` : '';
+  el<HTMLElement>('profile-preset-hint').textContent =
+    `${dialectToBcp47(settings.dialect)} · ${settings.englishEra}${genreBadge}`;
+
   if (!currentHost) {
     siteRow.style.display = 'none';
     regRow.style.display = 'none';
+    siteProfileRow.style.display = 'none';
   } else {
     siteRow.style.display = 'flex';
     regRow.style.display = 'flex';
+    siteProfileRow.style.display = 'flex';
     const enabledOnSite = isDomainEnabled(currentHost, settings);
     el<HTMLElement>('site-name').textContent = currentHost;
     el<HTMLElement>('site-status').textContent = enabledOnSite
@@ -134,6 +150,26 @@ function render(settings: UserSettings, ledger: MistakeLedger): void {
     el<HTMLElement>('register-hint').textContent = hasOverride
       ? `Custom: ${resolved.register}`
       : `Auto (${resolved.register})`;
+
+    const siteProf = resolveSiteEnglishProfile(currentHost, settings);
+    const siteProfSelect = el<HTMLSelectElement>('select-site-profile');
+    if (!siteProf.isSiteOverride) {
+      siteProfSelect.value = 'default';
+      el<HTMLElement>('site-profile-hint').textContent = 'Using global profile';
+    } else {
+      const gKey = siteProf.genres.join(',');
+      if (siteProf.era === '18th' && gKey === '') siteProfSelect.value = 'classic_18th';
+      else if (siteProf.era === '18th' && gKey === 'verse') siteProfSelect.value = 'classic_verse';
+      else if (siteProf.era === 'early_modern' && gKey === 'verse')
+        siteProfSelect.value = 'early_modern_verse';
+      else if (siteProf.era === 'modern' && gKey === 'dialect_fiction')
+        siteProfSelect.value = 'fiction';
+      else if (siteProf.era === 'modern' && gKey === 'technical')
+        siteProfSelect.value = 'technical';
+      else siteProfSelect.value = 'custom';
+      el<HTMLElement>('site-profile-hint').textContent =
+        `Site: ${siteProf.era}${siteProf.genres.length ? ` + ${siteProf.genres.join(', ')}` : ''}`;
+    }
   }
 
   el<HTMLElement>('stat-total').textContent = String(ledger.totalFixes);
@@ -232,6 +268,36 @@ async function init(): Promise<void> {
         type: 'SET_SITE_REGISTER',
         hostname: currentHost,
         register,
+      });
+      render(next.settings, next.ledger);
+    } catch {
+      if (currentSettings && currentLedger) render(currentSettings, currentLedger);
+    }
+  });
+
+  el<HTMLSelectElement>('select-english-preset').addEventListener('change', (e) => {
+    if (!currentSettings) return;
+    const preset = (e.target as HTMLSelectElement).value as EnglishProfilePresetId;
+    if (preset === 'custom') return;
+    const patch = applyEnglishProfilePreset(currentSettings, preset);
+    void applySettingsPatch(patch);
+  });
+
+  el<HTMLSelectElement>('select-site-profile').addEventListener('change', async (e) => {
+    if (!currentHost) return;
+    const choice = (e.target as HTMLSelectElement).value;
+    let profile: SiteEnglishProfileOverride | 'default' = 'default';
+    if (choice === 'classic_18th') profile = { era: '18th', genres: [] };
+    else if (choice === 'classic_verse') profile = { era: '18th', genres: ['verse'] };
+    else if (choice === 'early_modern_verse') profile = { era: 'early_modern', genres: ['verse'] };
+    else if (choice === 'fiction') profile = { era: 'modern', genres: ['dialect_fiction'] };
+    else if (choice === 'technical') profile = { era: 'modern', genres: ['technical'] };
+    else if (choice === 'custom') return;
+    try {
+      const next = await sendRuntimeMessage({
+        type: 'SET_SITE_PROFILE',
+        hostname: currentHost,
+        profile,
       });
       render(next.settings, next.ledger);
     } catch {

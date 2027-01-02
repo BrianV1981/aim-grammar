@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "layerId": "genre_verse",
+  "layerVersion": "1.0.0",
+  "axis": "genre",
+  "bcp47": null,
+  "era": null,
+  "genre": "verse",
+  "title": "Poetry, Verse & Dramatic Meter Tolerance Layer",
+  "protectWords": [
+    "'gainst",
+    "'mid",
+    "'midst",
+    "'mongst",
+    "'neath",
+    "'pon",
+    "'rt",
+    "'scape",
+    "'scaped",
+    "'st",
+    "'twere",
+    "'twill",
+    "'twixt",
+    "'twould",
+    "e'en",
+    "e'er",
+    "heav'n",
+    "ne'er",
+    "o'er",
+    "pow'r",
+    "se'nnight",
+    "sev'n",
+    "ta'en",
+    "th'",
+    "thro'",
+    "whate'er",
+    "whene'er",
+    "where'er",
+    "whoe'er"
+  ],
+  "demoteEdits": [
+    {
+      "kind": "replace",
+      "from": "for ever",
+      "to": "forever",
+      "rules": ["CompoundNouns", "SplitWords"],
+      "note": "Two-word 'for ever' preserves traditional poetic meter and scansion."
+    },
+    {
+      "kind": "replace",
+      "from": "every one",
+      "to": "everyone",
+      "rules": ["CompoundNouns", "SplitWords", "Everyone"],
+      "note": "Two-word 'every one' preserves poetic meter and distributive emphasis."
+    }
+  ],
+  "suppressRules": [
+    {
+      "ruleId": "SentenceCapitalization",
+      "when": "verse_line_break",
+      "action": "suppress",
+      "note": "Suppresses mid-sentence capitalization lints on poetic enjambment line breaks (<=68 chars without terminal punctuation)."
+    }
+  ],
+  "provenance": {
+    "sources": [
+      {
+        "name": "Standard Ebooks Proofread Poetry & Drama Corpus (derived elision/scansion tokens only)",
+        "snapshot": "2027-01",
+        "license": "CC0-1.0"
+      },
+      {
+        "name": "Harper Grammar Engine Rule Audit",
+        "snapshot": "1.4.0",
+        "license": "Apache-2.0"
+      }
+    ],
+    "build": {
+      "repo": "BrianV1981/aim-grammar-lab",
+      "script": "book-ingest/scripts/build-artifacts.mjs",
+      "labCommit": "44729bc",
+      "engineCommit": "4115701",
+      "thresholds": {
+        "minDistinctSources": 3,
+        "maxModernTypoCollision": 0
+      },
+      "candidateCount": 38,
+      "acceptedCount": 29,
+      "reviewedAt": "2027-01-02"
+    }
+  }
+}

@@ -2,9 +2,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import {
   AimLinter,
+  ENGLISH_PROFILE_PRESETS,
   REPO_STYLE_CARTRIDGE_FILENAMES,
+  VALID_ENGLISH_ERAS,
+  applyEnglishProfilePreset,
   computeBulkFix,
+  dialectToBcp47,
+  inferEnglishProfilePreset,
   mergeStyleCartridges,
+  normalizeEnglishGenres,
   parseEnglishProfileLayerJson,
   parseStyleCartridgeJson,
   resolveRequiredProfileLayerIds,
@@ -15,6 +21,7 @@ import {
   type EnglishEra,
   type EnglishGenre,
   type EnglishProfileLayer,
+  type EnglishProfilePresetId,
   type GrammarIssue,
   type LexiconPackId,
 } from '@aim-grammar/core';
@@ -30,13 +37,19 @@ const obsidianProfileCache = new Map<string, EnglishProfileLayer | null>();
  * Performs ZERO `JSON.parse` or validation calls on default `Modern US`.
  */
 export function loadObsidianProfileLayers(
-  profile: { dialect: EnglishDialect; era?: EnglishEra; genres?: readonly EnglishGenre[] },
+  profile: {
+    dialect: EnglishDialect;
+    era?: EnglishEra;
+    genres?: readonly EnglishGenre[];
+    styleCartridges?: readonly AimStyleCartridge[];
+  },
   knownRuleIds?: ReadonlySet<string>,
 ): EnglishProfileLayer[] {
   const requiredIds = resolveRequiredProfileLayerIds({
     dialect: profile.dialect,
     era: profile.era ?? 'modern',
     genres: profile.genres ?? [],
+    styleCartridges: profile.styleCartridges,
   });
   if (requiredIds.length === 0) return [];
 
@@ -89,6 +102,7 @@ export function loadObsidianProfileLayers(
 
 export interface ObsidianPluginConfig {
   dialect: EnglishDialect;
+  englishPreset?: EnglishProfilePresetId;
   englishEra?: EnglishEra;
   englishGenres?: EnglishGenre[];
   antiAiSlop: boolean;
@@ -100,8 +114,10 @@ export interface ObsidianPluginConfig {
 
 export class AimGrammarObsidianEngine {
   private readonly linter: AimLinter;
+  private activeDialect: EnglishDialect;
 
   constructor(private config: ObsidianPluginConfig) {
+    this.activeDialect = config.dialect;
     this.linter = new AimLinter({ binary, dialect: config.dialect });
   }
 
@@ -109,7 +125,71 @@ export class AimGrammarObsidianEngine {
     await this.linter.setup();
   }
 
+  getProfileState(): {
+    dialect: EnglishDialect;
+    englishEra: EnglishEra;
+    englishGenres: EnglishGenre[];
+    englishPreset: EnglishProfilePresetId;
+  } {
+    const englishEra =
+      this.config.englishEra && VALID_ENGLISH_ERAS.has(this.config.englishEra)
+        ? this.config.englishEra
+        : 'modern';
+    const englishGenres = normalizeEnglishGenres(this.config.englishGenres);
+    return {
+      dialect: this.config.dialect,
+      englishEra,
+      englishGenres,
+      englishPreset: inferEnglishProfilePreset(this.config.dialect, englishEra, englishGenres),
+    };
+  }
+
+  async setPreset(presetId: Exclude<EnglishProfilePresetId, 'custom'>): Promise<void> {
+    const current = this.getProfileState();
+    const next = applyEnglishProfilePreset(current, presetId);
+    await this.updateProfile({
+      dialect: next.dialect,
+      englishEra: next.englishEra,
+      englishGenres: next.englishGenres,
+    });
+  }
+
+  async updateProfile(patch: {
+    dialect?: EnglishDialect;
+    englishEra?: EnglishEra;
+    englishGenres?: EnglishGenre[];
+  }): Promise<void> {
+    const nextDialect = patch.dialect ?? this.config.dialect;
+    const nextEra =
+      patch.englishEra && VALID_ENGLISH_ERAS.has(patch.englishEra)
+        ? patch.englishEra
+        : (this.config.englishEra ?? 'modern');
+    const nextGenres =
+      patch.englishGenres !== undefined
+        ? normalizeEnglishGenres(patch.englishGenres)
+        : normalizeEnglishGenres(this.config.englishGenres);
+    this.config = {
+      ...this.config,
+      dialect: nextDialect,
+      englishEra: nextEra,
+      englishGenres: nextGenres,
+      englishPreset: inferEnglishProfilePreset(nextDialect, nextEra, nextGenres),
+    };
+    if (nextDialect !== this.activeDialect) {
+      await this.linter.setDialect(nextDialect);
+      this.activeDialect = nextDialect;
+    }
+  }
+
+  getConfig(): ObsidianPluginConfig {
+    return { ...this.config };
+  }
+
   async lintNote(markdown: string): Promise<GrammarIssue[]> {
+    if (this.config.dialect !== this.activeDialect) {
+      await this.linter.setDialect(this.config.dialect);
+      this.activeDialect = this.config.dialect;
+    }
     const profileLayers =
       this.config.profileLayers ??
       loadObsidianProfileLayers(
@@ -117,6 +197,7 @@ export class AimGrammarObsidianEngine {
           dialect: this.config.dialect,
           era: this.config.englishEra,
           genres: this.config.englishGenres,
+          styleCartridges: this.config.styleCartridges,
         },
         this.linter.getKnownRuleIds(),
       );
@@ -163,14 +244,19 @@ export interface ObsidianPluginHost {
   addCommand: (cmd: {
     id: string;
     name: string;
-    editorCallback: (editor: ObsidianEditorLike) => Promise<void> | void;
+    callback?: () => Promise<void> | void;
+    editorCallback?: (editor: ObsidianEditorLike) => Promise<void> | void;
   }) => void;
   addStatusBarItem: () => HTMLElement;
   loadData?: () => Promise<Partial<ObsidianPluginConfig> | null>;
+  saveData?: (data: ObsidianPluginConfig) => Promise<void>;
 }
 
 const DEFAULT_OBSIDIAN_CONFIG: ObsidianPluginConfig = {
   dialect: 'American',
+  englishPreset: 'modern_us',
+  englishEra: 'modern',
+  englishGenres: [],
   antiAiSlop: true,
   enabledLexiconPacks: ['internet_slang', 'dev_ai'],
   personalDictionary: [],
@@ -258,6 +344,20 @@ export async function registerObsidianGrammarPlugin(
       notify(`AIM Grammar found ${issues.length} issue${issues.length === 1 ? '' : 's'} (100% offline).`);
     },
   });
+
+  for (const preset of ENGLISH_PROFILE_PRESETS) {
+    plugin.addCommand({
+      id: `aim-grammar-preset-${preset.id.replace(/_/g, '-')}`,
+      name: `English Profile Preset: ${preset.label}`,
+      callback: async () => {
+        await engine.setPreset(preset.id);
+        await plugin.saveData?.(engine.getConfig());
+        const prof = engine.getProfileState();
+        statusEl.textContent = `AIM Grammar: ${dialectToBcp47(prof.dialect)} · ${prof.englishEra}`;
+        notify(`AIM Grammar profile set to "${preset.label}" (${dialectToBcp47(prof.dialect)}).`);
+      },
+    });
+  }
 
   return engine;
 }

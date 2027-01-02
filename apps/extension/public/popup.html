@@ -280,6 +280,43 @@
         <div class="row">
           <div>
             <span class="label-with-info">
+              <strong>English Profile</strong>
+              <span class="info-bubble align-left" tabindex="0" data-tip="Tolerance-only English Profiles adjust dialect, historical era, and genre tolerance without ever adding false rewrites. Customize individual axes in Settings.">?</span>
+            </span>
+            <div class="muted" id="profile-preset-hint">Modern US (Default)</div>
+          </div>
+          <select id="select-english-preset" style="width: 124px; height: 28px; font-size: 10.5px;">
+            <option value="modern_us">Modern US</option>
+            <option value="uk_writer">UK Writer</option>
+            <option value="classic_texts">Classic Texts</option>
+            <option value="fiction">Fiction</option>
+            <option value="technical">Technical</option>
+            <option value="custom" disabled>Custom</option>
+          </select>
+        </div>
+
+        <div class="row" id="site-profile-row" style="display: none;">
+          <div>
+            <span class="label-with-info">
+              <strong>Site Era / Genre</strong>
+              <span class="info-bubble align-left" tabindex="0" data-tip="Override historical era and genre tolerance strictly on this website (for example, Classic Texts + Verse on Project Gutenberg while Gmail stays Modern US).">?</span>
+            </span>
+            <div class="muted" id="site-profile-hint">Using global profile</div>
+          </div>
+          <select id="select-site-profile" style="width: 124px; height: 28px; font-size: 10.5px;">
+            <option value="default">Global Default</option>
+            <option value="classic_18th">Classic (18th c.)</option>
+            <option value="classic_verse">Classic + Verse</option>
+            <option value="early_modern_verse">Early Modern + Verse</option>
+            <option value="fiction">Fiction / Dialogue</option>
+            <option value="technical">Technical Prose</option>
+            <option value="custom" disabled>Custom Site</option>
+          </select>
+        </div>
+
+        <div class="row">
+          <div>
+            <span class="label-with-info">
               <strong>Offline-Only Privacy</strong>
               <span class="info-bubble align-left" tabindex="0" data-tip="Hard kill switch blocking all outbound cloud or server AI requests. Local Harper and cached Built-In Browser Neural models still work offline.">?</span>
             </span>

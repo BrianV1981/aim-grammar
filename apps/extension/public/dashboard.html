@@ -1886,20 +1886,46 @@
           <!-- TAB 3: DICTIONARY, SITES & RULES -->
           <section class="panel" id="tab-prefs">
             <div class="settings-group-card" data-setting-card="languageRules">
-              <div class="settings-group-title">LANGUAGE, DIALECT &amp; PARSING</div>
+              <div class="settings-group-title">ENGLISH PROFILES, DIALECT &amp; PARSING</div>
               <div class="grid-2">
                 <div style="display: flex; flex-direction: column; gap: 11px;">
                   <div class="field">
+                    <label for="pref-english-preset" class="label-with-info">
+                      <span>English Profile Preset</span>
+                      <span class="info-bubble align-left below" tabindex="0" data-tip="Tolerance-only presets adjust dialect, historical era, and genre tolerance without ever adding false rewrites. Editing Classic Texts keeps Verse off by default so hard-wrapped prose never skips capitalization.">?</span>
+                    </label>
+                    <select id="pref-english-preset">
+                      <option value="modern_us">Modern US (Default)</option>
+                      <option value="uk_writer">UK Writer (en-GB)</option>
+                      <option value="classic_texts">Editing Classic Texts (18th–19th c., verse off)</option>
+                      <option value="fiction">Fiction &amp; Dialogue</option>
+                      <option value="technical">Technical, Clinical &amp; Legal Prose</option>
+                      <option value="custom" disabled>Custom Profile</option>
+                    </select>
+                  </div>
+                  <div class="field">
                     <label for="pref-dialect" class="label-with-info">
                       <span>English Dialect</span>
-                      <span class="info-bubble align-left below" tabindex="0" data-tip="Selects spelling and regional conventions in Harper (for example, American 'color' vs. British 'colour').">?</span>
+                      <span class="info-bubble align-left below" tabindex="0" data-tip="Selects spelling and regional conventions in Harper (for example, American 'color' vs. British 'colour'). Non-US dialects demote valid American spellings to educational Tutor cards.">?</span>
                     </label>
                     <select id="pref-dialect">
-                      <option value="American">American English</option>
-                      <option value="British">British English</option>
-                      <option value="Canadian">Canadian English</option>
-                      <option value="Australian">Australian English</option>
-                      <option value="Indian">Indian English</option>
+                      <option value="American">American English (en-US)</option>
+                      <option value="British">British English (en-GB)</option>
+                      <option value="Canadian">Canadian English (en-CA)</option>
+                      <option value="Australian">Australian English (en-AU)</option>
+                      <option value="Indian">Indian English (en-IN)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pref-english-era" class="label-with-info">
+                      <span>Historical Era Tolerance</span>
+                      <span class="info-bubble align-left" tabindex="0" data-tip="Cumulative historical tolerance: older eras include newer eras beneath them (Early Modern includes 18th &amp; 19th century). Never adds edits or weakens modern typo fixes.">?</span>
+                    </label>
+                    <select id="pref-english-era">
+                      <option value="modern">Modern English (Default)</option>
+                      <option value="19th">19th Century (Victorian Literature)</option>
+                      <option value="18th">18th Century (includes 19th c.)</option>
+                      <option value="early_modern">Early Modern / Pre-1700 (cumulative)</option>
                     </select>
                   </div>
                   <div class="field">
@@ -1915,6 +1941,45 @@
                 </div>
 
                 <div style="display: flex; flex-direction: column; justify-content: center; gap: 6px;">
+                  <div class="setting-row">
+                    <div>
+                      <span class="label-with-info">
+                        <strong>Genre: Verse &amp; Poetry</strong>
+                        <span class="info-bubble align-left below" tabindex="0" data-tip="Protects poetic elisions ('o'er', 'ne'er', 'twixt) and suppresses mid-sentence capitalization lints on poetic enjambment line breaks.">?</span>
+                      </span>
+                      <div class="muted">Poetic elisions &amp; enjambment line-break tolerance</div>
+                    </div>
+                    <label class="toggle">
+                      <input type="checkbox" id="pref-genre-verse" />
+                      <span></span>
+                    </label>
+                  </div>
+                  <div class="setting-row">
+                    <div>
+                      <span class="label-with-info">
+                        <strong>Genre: Fiction &amp; Dialogue</strong>
+                        <span class="info-bubble align-left below" tabindex="0" data-tip="Protects phonetic dialogue ('wuz', 'yer', ''em', 'ain't') and preserves lowercase dialogue tags after quoted '?' or '!'.">?</span>
+                      </span>
+                      <div class="muted">Phonetic dialogue &amp; literary punctuation rhythm</div>
+                    </div>
+                    <label class="toggle">
+                      <input type="checkbox" id="pref-genre-fiction" />
+                      <span></span>
+                    </label>
+                  </div>
+                  <div class="setting-row">
+                    <div>
+                      <span class="label-with-info">
+                        <strong>Genre: Technical Prose</strong>
+                        <span class="info-bubble align-left below" tabindex="0" data-tip="Tolerance-only vocabulary guard for technical, clinical, scientific, and legal terminology (independent of Code-Switching tone rules and Style Cartridges).">?</span>
+                      </span>
+                      <div class="muted">Clinical, scientific, systems &amp; legal vocabulary</div>
+                    </div>
+                    <label class="toggle">
+                      <input type="checkbox" id="pref-genre-technical" />
+                      <span></span>
+                    </label>
+                  </div>
                   <div class="setting-row">
                     <div>
                       <span class="label-with-info">
@@ -1942,6 +2007,33 @@
                     </label>
                   </div>
                 </div>
+              </div>
+
+              <div style="margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--border-hairline); display: flex; flex-direction: column; gap: 8px;">
+                <div class="label-with-info">
+                  <strong style="font-size: 12px;">Per-Site Historical &amp; Genre Overrides</strong>
+                  <span class="info-bubble align-left" tabindex="0" data-tip="Pin specific websites (such as gutenberg.org, standardebooks.org, or wikisource.org) to historical eras or genres while keeping work email and chat on Modern US.">?</span>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 7px; align-items: center;">
+                  <input type="text" id="site-profile-host-input" placeholder="e.g. gutenberg.org" style="flex: 1 1 150px; min-width: 140px; height: 32px;" />
+                  <select id="site-profile-era-select" style="width: 156px; height: 32px;">
+                    <option value="modern">Modern Era</option>
+                    <option value="19th">19th Century</option>
+                    <option value="18th">18th Century</option>
+                    <option value="early_modern">Early Modern</option>
+                  </select>
+                  <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; cursor: pointer;">
+                    <input type="checkbox" id="site-profile-genre-verse" /> Verse
+                  </label>
+                  <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; cursor: pointer;">
+                    <input type="checkbox" id="site-profile-genre-fiction" /> Fiction
+                  </label>
+                  <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; cursor: pointer;">
+                    <input type="checkbox" id="site-profile-genre-technical" /> Technical
+                  </label>
+                  <button type="button" class="subbar-util-btn" id="btn-add-site-profile" style="height: 32px;">PIN SITE PROFILE</button>
+                </div>
+                <div id="site-profiles-list" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
               </div>
             </div>
 

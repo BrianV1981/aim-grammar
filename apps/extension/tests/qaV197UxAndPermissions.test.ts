@@ -241,7 +241,7 @@ describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs 
     const profilesDir = resolve(repoRoot, 'packages/core/profiles');
     if (existsSync(profilesDir)) {
       const profileFiles = readdirSync(profilesDir).filter((f) => f.endsWith('.json'));
-      expect(profileFiles.length).toBeGreaterThanOrEqual(3);
+      expect(profileFiles.length).toBeGreaterThanOrEqual(6);
       const workstationLeakRe = /(?:\/home\/|\/mnt\/c\/users\/|c:\\users\\|~\/)/i;
       for (const file of profileFiles) {
         const raw = readFileSync(resolve(profilesDir, file), 'utf8');
@@ -263,5 +263,85 @@ describe('v1.9.7 UX Clarity, Optional Host Permissions, VS Code Add-Word & Docs 
       scripts?: Record<string, string>;
     };
     expect(rootPkg.scripts?.test).toContain('node --test workers/ticket-portal/tests/worker.test.mjs');
+  });
+
+  it('#131 (Phase I.4): enforces 4-host English Profile UI & preset parity across Extension, VS Code, Obsidian, and Desktop HUD', async () => {
+    const dashHtml = readFileSync(resolve(repoRoot, 'apps/extension/public/dashboard.html'), 'utf8');
+    for (const id of [
+      'id="pref-english-preset"',
+      'id="pref-english-era"',
+      'id="pref-genre-verse"',
+      'id="pref-genre-fiction"',
+      'id="pref-genre-technical"',
+      'id="site-profile-host-input"',
+      'id="btn-add-site-profile"',
+    ]) {
+      expect(dashHtml).toContain(id);
+    }
+
+    const popupHtml = readFileSync(resolve(repoRoot, 'apps/extension/public/popup.html'), 'utf8');
+    expect(popupHtml).toContain('id="select-english-preset"');
+    expect(popupHtml).toContain('id="select-site-profile"');
+
+    const vscodePkg = JSON.parse(
+      readFileSync(resolve(repoRoot, 'apps/vscode/package.json'), 'utf8'),
+    ) as {
+      contributes?: { configuration?: { properties?: Record<string, unknown> } };
+    };
+    const vsProps = vscodePkg.contributes?.configuration?.properties ?? {};
+    expect(vsProps['aimGrammar.dialect']).toBeTruthy();
+    expect(vsProps['aimGrammar.englishPreset']).toBeTruthy();
+    expect(vsProps['aimGrammar.englishEra']).toBeTruthy();
+    expect(vsProps['aimGrammar.englishGenres']).toBeTruthy();
+
+    const desktopHtml = readFileSync(resolve(repoRoot, 'apps/desktop/src/index.html'), 'utf8');
+    for (const id of [
+      'id="hud-preset"',
+      'id="hud-dialect"',
+      'id="hud-era"',
+      'id="hud-genre-verse"',
+      'id="hud-genre-fiction"',
+      'id="hud-genre-technical"',
+    ]) {
+      expect(desktopHtml).toContain(id);
+    }
+
+    const { registerObsidianGrammarPlugin } = await import('../../obsidian/src/main.js');
+    const commands: string[] = [];
+    const obsEngine = await registerObsidianGrammarPlugin(
+      {
+        addCommand: (cmd) => {
+          commands.push(cmd.id);
+        },
+        addStatusBarItem: () =>
+          ({
+            className: '',
+            textContent: '',
+            classList: { add() {}, remove() {}, toggle() {} },
+          }) as unknown as HTMLElement,
+      },
+      () => {},
+    );
+    expect(commands).toContain('aim-grammar-preset-modern-us');
+    expect(commands).toContain('aim-grammar-preset-uk-writer');
+    expect(commands).toContain('aim-grammar-preset-classic-texts');
+    expect(commands).toContain('aim-grammar-preset-fiction');
+    expect(commands).toContain('aim-grammar-preset-technical');
+
+    await obsEngine.setPreset('fiction');
+    expect(obsEngine.getProfileState()).toEqual({
+      dialect: 'American',
+      englishEra: 'modern',
+      englishGenres: ['dialect_fiction'],
+      englishPreset: 'fiction',
+    });
+    const ficRes = await obsEngine.bulkFixNote(
+      '"Where wuz yer feller?" she asked \'em while we shoudl fix teh note.',
+      'safe',
+    );
+    expect(ficRes.fixedText).toBe(
+      '"Where wuz yer feller?" she asked \'em while we should fix the note.',
+    );
+    await obsEngine.dispose();
   });
 });

@@ -1563,6 +1563,69 @@ describe('background router security, Offline-Only, capabilities, and storage mu
       expect(caSmartRes.result.fixedText).toBe(
         'Voters in federal ridings parked in the parkade to admire the color while we should fix the sign.',
       );
+
+      // 4. Phase I.4 (#131): SET_SITE_PROFILE + cartridge profileLayers lazily load genre_dialect_fiction.json
+      const realFictionLayer = readFileSync(
+        resolve(process.cwd(), '../../packages/core/profiles/genre_dialect_fiction.json'),
+        'utf8',
+      );
+      fetchSpy.mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.endsWith('assets/profiles/genre_dialect_fiction.json')) {
+          return new Response(realFictionLayer, { status: 200 });
+        }
+        return new Response('Not found', { status: 404 });
+      });
+
+      await handleExtensionRequest(
+        {
+          type: 'UPDATE_SETTINGS',
+          settings: {
+            dialect: 'American',
+            englishEra: 'modern',
+            englishGenres: [],
+            siteProfiles: {},
+          },
+        },
+        DASHBOARD_SENDER,
+      );
+
+      const siteProfRes = (await handleExtensionRequest(
+        {
+          type: 'SET_SITE_PROFILE',
+          hostname: 'archiveofourown.org',
+          profile: { era: 'modern', genres: ['dialect_fiction'] },
+        },
+        DASHBOARD_SENDER,
+      )) as { settings: typeof DEFAULT_SETTINGS };
+      expect(siteProfRes.settings.siteProfiles['archiveofourown.org']).toEqual({
+        era: 'modern',
+        genres: ['dialect_fiction'],
+      });
+
+      // Prototype-pollution host must be rejected safely
+      const protoRes = (await handleExtensionRequest(
+        {
+          type: 'SET_SITE_PROFILE',
+          hostname: '__proto__',
+          profile: { era: '18th', genres: ['verse'] },
+        },
+        DASHBOARD_SENDER,
+      )) as { settings: typeof DEFAULT_SETTINGS };
+      expect(Object.hasOwn(protoRes.settings.siteProfiles, '__proto__')).toBe(false);
+
+      const ficText = '"Where wuz yer feller?" she asked \'em while we shoudl fix teh draft.';
+      const ficSmart = (await handleExtensionRequest(
+        {
+          type: 'SMART_FIX_CONTEXT',
+          text: ficText,
+          hostname: 'archiveofourown.org',
+        },
+        PAGE_SENDER,
+      )) as { result: { fixedText: string } };
+      expect(ficSmart.result.fixedText).toBe(
+        '"Where wuz yer feller?" she asked \'em while we should fix the draft.',
+      );
     } finally {
       fetchSpy.mockRestore();
     }

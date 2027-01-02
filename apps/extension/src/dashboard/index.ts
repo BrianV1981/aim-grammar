@@ -3,6 +3,7 @@ import {
   CURATED_STYLE_CARTRIDGES,
   LEXICON_PACKS,
   MULTILINGUAL_PACK_CATALOG,
+  applyEnglishProfilePreset,
   buildAnonymousTypoContribution,
   buildUserPluginCartridge,
   computeWeeklyWritingWrapped,
@@ -22,6 +23,9 @@ import {
   type CheckMode,
   type ColorTheme,
   type EnglishDialect,
+  type EnglishEra,
+  type EnglishGenre,
+  type EnglishProfilePresetId,
   type FloatingBarPosition,
   type HumanAuthorshipReceipt,
   type HudDensity,
@@ -129,8 +133,9 @@ const SETTINGS_CATALOG: readonly SettingSearchItem[] = [
   {
     id: 'languageRules',
     tab: 'prefs',
-    title: 'English Dialect & Syntax Masking',
-    keywords: 'dialect american british canadian australian indian masking code blocks urls handles',
+    title: 'English Profiles, Dialect, Historical Era & Syntax Masking',
+    keywords:
+      'english profiles preset dialect american british canadian australian indian era 19th 18th early modern shakespeare classic texts verse poetry fiction dialogue technical masking code blocks urls handles',
   },
   {
     id: 'multilingualPacks',
@@ -933,9 +938,63 @@ function renderSettings(settings: UserSettings): void {
   el<HTMLInputElement>('s1-escalate-s2').checked = s1.escalateToSystem2;
   syncSystemOneVisibility(s1.provider);
 
+  el<HTMLSelectElement>('pref-english-preset').value = settings.englishPreset;
   el<HTMLSelectElement>('pref-dialect').value = settings.dialect;
+  el<HTMLSelectElement>('pref-english-era').value = settings.englishEra;
+  const activeGenres = new Set(settings.englishGenres || []);
+  el<HTMLInputElement>('pref-genre-verse').checked = activeGenres.has('verse');
+  el<HTMLInputElement>('pref-genre-fiction').checked = activeGenres.has('dialect_fiction');
+  el<HTMLInputElement>('pref-genre-technical').checked = activeGenres.has('technical');
   el<HTMLSelectElement>('pref-mode').value = settings.mode;
   el<HTMLInputElement>('pref-masking').checked = settings.syntaxMasking;
+
+  const siteProfilesList = document.getElementById('site-profiles-list');
+  if (siteProfilesList) {
+    siteProfilesList.innerHTML = '';
+    const entries = Object.entries(settings.siteProfiles || {}).sort((a, b) =>
+      a[0].localeCompare(b[0]),
+    );
+    if (entries.length === 0) {
+      const empty = document.createElement('span');
+      empty.className = 'muted';
+      empty.style.fontSize = '11px';
+      empty.textContent = 'No per-site profile overrides configured.';
+      siteProfilesList.appendChild(empty);
+    } else {
+      for (const [domain, override] of entries) {
+        const chip = document.createElement('span');
+        chip.className = 'pill sky';
+        chip.style.display = 'inline-flex';
+        chip.style.alignItems = 'center';
+        chip.style.gap = '6px';
+        const genreSuffix =
+          override.genres && override.genres.length > 0 ? ` + ${override.genres.join(', ')}` : '';
+        chip.textContent = `${domain}: ${override.era}${genreSuffix}`;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = '✕';
+        delBtn.title = `Remove profile override for ${domain}`;
+        delBtn.style.cssText =
+          'border:none;background:transparent;color:inherit;cursor:pointer;padding:0 2px;font-weight:700;';
+        delBtn.addEventListener('click', async () => {
+          try {
+            const res = await sendRuntimeMessage({
+              type: 'SET_SITE_PROFILE',
+              hostname: domain,
+              profile: 'default',
+            });
+            stateSettings = res.settings;
+            renderSettings(stateSettings);
+            showStickyToast(`CLEARED SITE PROFILE: ${domain.toUpperCase()} ✓`);
+          } catch {
+            // ignore
+          }
+        });
+        chip.appendChild(delBtn);
+        siteProfilesList.appendChild(chip);
+      }
+    }
+  }
   el<HTMLInputElement>('pref-badge').checked = settings.showFloatingBadge;
   el<HTMLInputElement>('appearance-badge').checked = settings.showFloatingBadge;
   el<HTMLSelectElement>('appearance-bar-position').value = settings.floatingBarPosition;
@@ -2436,13 +2495,94 @@ async function init(): Promise<void> {
     }
   });
 
-  // Preferences
+  // Preferences — English Profiles, Dialect, Era & Genre Extras (#131)
+  el<HTMLSelectElement>('pref-english-preset').addEventListener('change', async (e) => {
+    if (!stateSettings) return;
+    const preset = (e.target as HTMLSelectElement).value as EnglishProfilePresetId;
+    if (preset === 'custom') return;
+    try {
+      const patch = applyEnglishProfilePreset(stateSettings, preset);
+      const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: patch });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(`PROFILE PRESET: ${preset.replace(/_/g, ' ').toUpperCase()} ✓`);
+    } catch {
+      // ignore
+    }
+  });
+
   el<HTMLSelectElement>('pref-dialect').addEventListener('change', async (e) => {
     try {
       const dialect = (e.target as HTMLSelectElement).value as EnglishDialect;
       const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { dialect } });
       stateSettings = res.settings;
+      renderSettings(stateSettings);
       showStickyToast(`DIALECT: ${dialect.toUpperCase()} ✓`);
+    } catch {
+      // ignore
+    }
+  });
+
+  el<HTMLSelectElement>('pref-english-era').addEventListener('change', async (e) => {
+    try {
+      const englishEra = (e.target as HTMLSelectElement).value as EnglishEra;
+      const res = await sendRuntimeMessage({ type: 'UPDATE_SETTINGS', settings: { englishEra } });
+      stateSettings = res.settings;
+      renderSettings(stateSettings);
+      showStickyToast(`ERA TOLERANCE: ${englishEra.replace(/_/g, ' ').toUpperCase()} ✓`);
+    } catch {
+      // ignore
+    }
+  });
+
+  const readSelectedDashboardGenres = (): EnglishGenre[] => {
+    const genres: EnglishGenre[] = [];
+    if (el<HTMLInputElement>('pref-genre-verse').checked) genres.push('verse');
+    if (el<HTMLInputElement>('pref-genre-fiction').checked) genres.push('dialect_fiction');
+    if (el<HTMLInputElement>('pref-genre-technical').checked) genres.push('technical');
+    return genres;
+  };
+
+  for (const genreInputId of ['pref-genre-verse', 'pref-genre-fiction', 'pref-genre-technical']) {
+    el<HTMLInputElement>(genreInputId).addEventListener('change', async () => {
+      try {
+        const englishGenres = readSelectedDashboardGenres();
+        const res = await sendRuntimeMessage({
+          type: 'UPDATE_SETTINGS',
+          settings: { englishGenres },
+        });
+        stateSettings = res.settings;
+        renderSettings(stateSettings);
+        showStickyToast(
+          englishGenres.length > 0
+            ? `GENRES: ${englishGenres.join(', ').toUpperCase()} ✓`
+            : 'GENRES: DEFAULT ✓',
+        );
+      } catch {
+        // ignore
+      }
+    });
+  }
+
+  el<HTMLButtonElement>('btn-add-site-profile').addEventListener('click', async () => {
+    const hostInput = el<HTMLInputElement>('site-profile-host-input');
+    const hostname = normalizeDomain(hostInput.value);
+    if (!hostname) return;
+    const era = el<HTMLSelectElement>('site-profile-era-select').value as EnglishEra;
+    const genres: EnglishGenre[] = [];
+    if (el<HTMLInputElement>('site-profile-genre-verse').checked) genres.push('verse');
+    if (el<HTMLInputElement>('site-profile-genre-fiction').checked) genres.push('dialect_fiction');
+    if (el<HTMLInputElement>('site-profile-genre-technical').checked) genres.push('technical');
+    try {
+      const res = await sendRuntimeMessage({
+        type: 'SET_SITE_PROFILE',
+        hostname,
+        profile: { era, genres },
+      });
+      stateSettings = res.settings;
+      hostInput.value = '';
+      renderSettings(stateSettings);
+      showStickyToast(`PINNED SITE PROFILE: ${hostname.toUpperCase()} ✓`);
     } catch {
       // ignore
     }

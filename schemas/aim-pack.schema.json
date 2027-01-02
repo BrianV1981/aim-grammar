@@ -129,6 +129,26 @@
         }
       },
       "description": "Optional lightweight zero-JS slash macros bundled with this plugin cartridge."
+    },
+    "profileLayers": {
+      "type": "array",
+      "maxItems": 9,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "dialect_en_gb",
+          "dialect_en_ca",
+          "dialect_en_au",
+          "era_19th",
+          "era_18th",
+          "era_early_modern",
+          "genre_verse",
+          "genre_dialect_fiction",
+          "genre_technical"
+        ]
+      },
+      "description": "Optional built-in allowlisted tolerance-only English Profile layer IDs activated while this cartridge is enabled."
     }
   }
 }

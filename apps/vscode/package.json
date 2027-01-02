@@ -61,7 +61,45 @@
             "Australian",
             "Indian"
           ],
-          "default": "American"
+          "default": "American",
+          "description": "Primary English regional dialect."
+        },
+        "aimGrammar.englishPreset": {
+          "type": "string",
+          "enum": [
+            "modern_us",
+            "uk_writer",
+            "classic_texts",
+            "fiction",
+            "technical",
+            "custom"
+          ],
+          "default": "modern_us",
+          "description": "1-click tolerance-only English Profile preset (Editing Classic Texts keeps verse off by default)."
+        },
+        "aimGrammar.englishEra": {
+          "type": "string",
+          "enum": [
+            "modern",
+            "19th",
+            "18th",
+            "early_modern"
+          ],
+          "default": "modern",
+          "description": "Cumulative historical English tolerance era (early_modern includes 18th and 19th)."
+        },
+        "aimGrammar.englishGenres": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "verse",
+              "dialect_fiction",
+              "technical"
+            ]
+          },
+          "default": [],
+          "description": "Optional additive genre tolerance layers (verse, dialect_fiction, technical)."
         },
         "aimGrammar.antiAiSlop": {
           "type": "boolean",

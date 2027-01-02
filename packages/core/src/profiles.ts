@@ -1,4 +1,6 @@
 import type {
+  AimStyleCartridge,
+  BuiltinEnglishProfileLayerId,
   EnglishBcp47,
   EnglishDialect,
   EnglishEra,
@@ -66,6 +68,22 @@ export const VALID_SUPPRESS_PREDICATES: ReadonlySet<ProfileSuppressPredicate> = 
   'verse_line_break',
   'discourse_marker_no_comma',
 ]);
+
+export const BUILTIN_ENGLISH_PROFILE_LAYER_ORDER: readonly BuiltinEnglishProfileLayerId[] = [
+  'dialect_en_gb',
+  'dialect_en_ca',
+  'dialect_en_au',
+  'era_19th',
+  'era_18th',
+  'era_early_modern',
+  'genre_verse',
+  'genre_dialect_fiction',
+  'genre_technical',
+] as const;
+
+export const BUILTIN_ENGLISH_PROFILE_LAYER_IDS: ReadonlySet<string> = new Set(
+  BUILTIN_ENGLISH_PROFILE_LAYER_ORDER,
+);
 
 const VALID_DEMOTE_KINDS: ReadonlySet<SuggestionActionKind> = new Set([
   'replace',
@@ -373,26 +391,51 @@ export function resolveRequiredProfileLayerIds(profile: {
   dialect: EnglishDialect;
   era: EnglishEra;
   genres?: readonly EnglishGenre[];
-}): string[] {
-  const ids: string[] = [];
+  styleCartridges?: readonly Pick<AimStyleCartridge, 'enabled' | 'profileLayers'>[];
+  extraLayerIds?: readonly string[];
+}): BuiltinEnglishProfileLayerId[] {
+  const active = new Set<BuiltinEnglishProfileLayerId>();
 
-  if (profile.dialect === 'British') ids.push('dialect_en_gb');
-  else if (profile.dialect === 'Canadian') ids.push('dialect_en_ca');
-  else if (profile.dialect === 'Australian') ids.push('dialect_en_au');
+  if (profile.dialect === 'British') active.add('dialect_en_gb');
+  else if (profile.dialect === 'Canadian') active.add('dialect_en_ca');
+  else if (profile.dialect === 'Australian') active.add('dialect_en_au');
 
   if (profile.era === '19th') {
-    ids.push('era_19th');
+    active.add('era_19th');
   } else if (profile.era === '18th') {
-    ids.push('era_19th', 'era_18th');
+    active.add('era_19th');
+    active.add('era_18th');
   } else if (profile.era === 'early_modern') {
-    ids.push('era_19th', 'era_18th', 'era_early_modern');
+    active.add('era_19th');
+    active.add('era_18th');
+    active.add('era_early_modern');
   }
 
   for (const g of normalizeEnglishGenres(profile.genres)) {
-    ids.push(`genre_${g}`);
+    active.add(`genre_${g}`);
   }
 
-  return ids;
+  if (profile.styleCartridges && profile.styleCartridges.length > 0) {
+    for (const pack of profile.styleCartridges) {
+      if (!pack.enabled || !Array.isArray(pack.profileLayers)) continue;
+      for (const id of pack.profileLayers) {
+        if (typeof id === 'string' && BUILTIN_ENGLISH_PROFILE_LAYER_IDS.has(id)) {
+          active.add(id as BuiltinEnglishProfileLayerId);
+        }
+      }
+    }
+  }
+
+  if (profile.extraLayerIds && profile.extraLayerIds.length > 0) {
+    for (const id of profile.extraLayerIds) {
+      if (typeof id === 'string' && BUILTIN_ENGLISH_PROFILE_LAYER_IDS.has(id)) {
+        active.add(id as BuiltinEnglishProfileLayerId);
+      }
+    }
+  }
+
+  if (active.size === 0) return [];
+  return BUILTIN_ENGLISH_PROFILE_LAYER_ORDER.filter((id) => active.has(id));
 }
 
 const LAYER_ID_RE = /^[a-z][a-z0-9_]{1,47}$/;

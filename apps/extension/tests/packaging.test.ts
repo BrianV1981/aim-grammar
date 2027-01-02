@@ -75,6 +75,9 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(chromeEntries).toContain('assets/profiles/dialect_en_gb.json');
     expect(chromeEntries).toContain('assets/profiles/dialect_en_ca.json');
     expect(chromeEntries).toContain('assets/profiles/dialect_en_au.json');
+    expect(chromeEntries).toContain('assets/profiles/genre_verse.json');
+    expect(chromeEntries).toContain('assets/profiles/genre_dialect_fiction.json');
+    expect(chromeEntries).toContain('assets/profiles/genre_technical.json');
 
     const chromeBuiltManifest = JSON.parse(
       readFileSync(resolve(repoRoot, 'apps/extension/dist/manifest.json'), 'utf8'),
@@ -93,6 +96,9 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(firefoxEntries).toContain('assets/profiles/dialect_en_gb.json');
     expect(firefoxEntries).toContain('assets/profiles/dialect_en_ca.json');
     expect(firefoxEntries).toContain('assets/profiles/dialect_en_au.json');
+    expect(firefoxEntries).toContain('assets/profiles/genre_verse.json');
+    expect(firefoxEntries).toContain('assets/profiles/genre_dialect_fiction.json');
+    expect(firefoxEntries).toContain('assets/profiles/genre_technical.json');
 
     // VS Code .vsix OPC structure (incl. lazy extension/assets/profiles/*.json)
     const vsixEntries = listZipEntries(artifacts.vscodeVsix);
@@ -103,6 +109,9 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(vsixEntries).toContain('extension/assets/profiles/dialect_en_gb.json');
     expect(vsixEntries).toContain('extension/assets/profiles/dialect_en_ca.json');
     expect(vsixEntries).toContain('extension/assets/profiles/dialect_en_au.json');
+    expect(vsixEntries).toContain('extension/assets/profiles/genre_verse.json');
+    expect(vsixEntries).toContain('extension/assets/profiles/genre_dialect_fiction.json');
+    expect(vsixEntries).toContain('extension/assets/profiles/genre_technical.json');
     expect(vsixEntries).toContain('extension/LICENSE');
     expect(vsixEntries).toContain('extension/NOTICE');
     expect(vsixEntries).toContain('extension/icon.png');
@@ -242,6 +251,9 @@ describe('Phase F (#47): Store & Release Packaging (Chrome .zip, Firefox .xpi, V
     expect(sourceEntries).toContain('packages/core/profiles/dialect_en_gb.json');
     expect(sourceEntries).toContain('packages/core/profiles/dialect_en_ca.json');
     expect(sourceEntries).toContain('packages/core/profiles/dialect_en_au.json');
+    expect(sourceEntries).toContain('packages/core/profiles/genre_verse.json');
+    expect(sourceEntries).toContain('packages/core/profiles/genre_dialect_fiction.json');
+    expect(sourceEntries).toContain('packages/core/profiles/genre_technical.json');
     expect(sourceEntries).toContain('apps/extension/public/manifest.json');
     expect(sourceEntries.some((e) => e.includes('node_modules/'))).toBe(false);
     expect(sourceEntries.some((e) => e.startsWith('apps/extension/dist/'))).toBe(false);

@@ -127,6 +127,27 @@ def main() -> int:
                 page.select_option("#hud-theme", theme)
                 assert page.locator("html").get_attribute("data-theme") == theme
 
+            # Verify Phase I.4 (#131) Desktop HUD 4-host English Profile preset & genre controls (0 B WAN)
+            page.select_option("#hud-preset", "uk_writer")
+            assert page.locator("#hud-dialect").input_value() == "British"
+            textarea.fill("We shoudl admire the color of the verandah.")
+            page.wait_for_function(
+                """() => {
+                    const chips = document.querySelectorAll('#hud-issues .issue-chip');
+                    return chips.length >= 1;
+                }""",
+                timeout=5000,
+            )
+            page.locator("#btn-fix-safe").click()
+            uk_fixed = textarea.input_value()
+            assert uk_fixed == "We should admire the color of the verandah.", (
+                f"Expected UK preset to fix typo while preserving US 'color' and UK 'verandah', got: {uk_fixed!r}"
+            )
+            page.locator("#hud-genre-verse").check()
+            assert page.locator("#hud-preset").input_value() == "custom"
+            page.select_option("#hud-preset", "modern_us")
+            assert page.locator("#hud-dialect").input_value() == "American"
+
             browser.close()
     finally:
         httpd.shutdown()

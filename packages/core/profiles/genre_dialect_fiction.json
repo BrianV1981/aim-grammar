@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "layerId": "genre_dialect_fiction",
+  "layerVersion": "1.0.0",
+  "axis": "genre",
+  "bcp47": null,
+  "era": null,
+  "genre": "dialect_fiction",
+  "title": "Fiction, Phonetic Dialogue & Literary Rhythm Tolerance Layer",
+  "protectWords": [
+    "'bout",
+    "'cause",
+    "'cept",
+    "'em",
+    "'fore",
+    "'fraid",
+    "'long",
+    "'most",
+    "'nough",
+    "'round",
+    "'spose",
+    "a'ready",
+    "ain't",
+    "cap'n",
+    "d'ye",
+    "d'you",
+    "dunno",
+    "feller",
+    "fellers",
+    "fergit",
+    "gimme",
+    "gits",
+    "gwine",
+    "hain't",
+    "hisself",
+    "how'd",
+    "howdy",
+    "innit",
+    "jes'",
+    "kinder",
+    "lawd",
+    "lemme",
+    "li'l",
+    "mebbe",
+    "meself",
+    "naw",
+    "nohow",
+    "nuthin",
+    "nuthin'",
+    "o'",
+    "ol'",
+    "oughta",
+    "outta",
+    "s'pose",
+    "shan't",
+    "somethin'",
+    "summat",
+    "t'other",
+    "warn't",
+    "whatcha",
+    "what'd",
+    "where'd",
+    "who'd",
+    "widout",
+    "wuz",
+    "y'all",
+    "y'know",
+    "ye'll",
+    "ye're",
+    "ye've",
+    "yer",
+    "yerself",
+    "yonder"
+  ],
+  "demoteEdits": [
+    {
+      "kind": "replace",
+      "from": "ain't",
+      "to": "isn't",
+      "rules": ["SpellCheck", "Cant"],
+      "note": "Preserves intentional colloquial 'ain't' inside fiction and dialogue."
+    }
+  ],
+  "suppressRules": [
+    {
+      "ruleId": "SentenceCapitalization",
+      "when": "dialogue_tag_after_quote",
+      "action": "suppress",
+      "note": "Preserves lowercase dialogue attributions following quoted '?' or '!'."
+    },
+    {
+      "ruleId": "SentenceCapitalization",
+      "when": "after_semicolon_or_colon",
+      "action": "suppress",
+      "note": "Preserves lowercase independent clauses after colons and semicolons in literary prose."
+    },
+    {
+      "ruleId": "DiscourseMarkers",
+      "when": "discourse_marker_no_comma",
+      "action": "demote",
+      "note": "Demotes comma insertion after literary discourse markers ('Thus', 'Therefore', 'Indeed', 'Meanwhile') to preserve narrative pacing."
+    }
+  ],
+  "provenance": {
+    "sources": [
+      {
+        "name": "Standard Ebooks Proofread Fiction & Dialogue Corpus (derived phonetic tokens only)",
+        "snapshot": "2027-01",
+        "license": "CC0-1.0"
+      },
+      {
+        "name": "Harper Grammar Engine Rule Audit",
+        "snapshot": "1.4.0",
+        "license": "Apache-2.0"
+      }
+    ],
+    "build": {
+      "repo": "BrianV1981/aim-grammar-lab",
+      "script": "book-ingest/scripts/build-artifacts.mjs",
+      "labCommit": "44729bc",
+      "engineCommit": "4115701",
+      "thresholds": {
+        "minDistinctSources": 3,
+        "maxModernTypoCollision": 0
+      },
+      "candidateCount": 74,
+      "acceptedCount": 63,
+      "reviewedAt": "2027-01-02"
+    }
+  }
+}

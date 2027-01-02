@@ -9,11 +9,19 @@ import {
   type DesktopHudAnalysis,
 } from './hud.js';
 import {
+  VALID_ENGLISH_ERAS,
+  applyEnglishProfilePreset,
   applySingleSuggestion,
+  inferEnglishProfilePreset,
   mergeStyleCartridges,
+  normalizeEnglishGenres,
   parseStyleCartridgeJson,
   type AimStyleCartridge,
   type BulkFixScope,
+  type EnglishDialect,
+  type EnglishEra,
+  type EnglishGenre,
+  type EnglishProfilePresetId,
   type GrammarIssue,
   type IssueSuggestion,
 } from '@aim-grammar/core';
@@ -65,6 +73,12 @@ function initHudApp(): void {
   const issuesEl = document.getElementById('hud-issues');
   const diffEl = document.getElementById('hud-diff');
   const themeSelect = document.getElementById('hud-theme') as HTMLSelectElement | null;
+  const presetSelect = document.getElementById('hud-preset') as HTMLSelectElement | null;
+  const dialectSelect = document.getElementById('hud-dialect') as HTMLSelectElement | null;
+  const eraSelect = document.getElementById('hud-era') as HTMLSelectElement | null;
+  const genreVerseInput = document.getElementById('hud-genre-verse') as HTMLInputElement | null;
+  const genreFictionInput = document.getElementById('hud-genre-fiction') as HTMLInputElement | null;
+  const genreTechInput = document.getElementById('hud-genre-technical') as HTMLInputElement | null;
   const restoreToggle = document.getElementById('chk-restore-clip') as HTMLInputElement | null;
   const btnFixSafe = document.getElementById('btn-fix-safe') as HTMLButtonElement | null;
   const btnFixTypos = document.getElementById('btn-fix-typos') as HTMLButtonElement | null;
@@ -91,6 +105,106 @@ function initHudApp(): void {
   }
   let latestAnalysis: DesktopHudAnalysis = analyzeDesktopDraft('', styleCartridges);
   let analyzeSeq = 0;
+
+  const VALID_DIALECTS_SET = new Set<EnglishDialect>([
+    'American',
+    'British',
+    'Canadian',
+    'Australian',
+    'Indian',
+  ]);
+  let profileState: {
+    dialect: EnglishDialect;
+    englishEra: EnglishEra;
+    englishGenres: EnglishGenre[];
+    englishPreset: EnglishProfilePresetId;
+  } = {
+    dialect: 'American',
+    englishEra: 'modern',
+    englishGenres: [],
+    englishPreset: 'modern_us',
+  };
+  try {
+    const rawProf = localStorage.getItem('aim-grammar-hud-profile');
+    if (rawProf) {
+      const p = JSON.parse(rawProf) as Partial<typeof profileState>;
+      const dialect: EnglishDialect =
+        p.dialect && VALID_DIALECTS_SET.has(p.dialect) ? p.dialect : 'American';
+      const englishEra: EnglishEra =
+        p.englishEra && VALID_ENGLISH_ERAS.has(p.englishEra) ? p.englishEra : 'modern';
+      const englishGenres = normalizeEnglishGenres(p.englishGenres);
+      profileState = {
+        dialect,
+        englishEra,
+        englishGenres,
+        englishPreset: inferEnglishProfilePreset(dialect, englishEra, englishGenres),
+      };
+    }
+  } catch {
+    // keep Modern US default
+  }
+
+  function syncProfileControls(): void {
+    profileState.englishPreset = inferEnglishProfilePreset(
+      profileState.dialect,
+      profileState.englishEra,
+      profileState.englishGenres,
+    );
+    if (presetSelect) presetSelect.value = profileState.englishPreset;
+    if (dialectSelect) dialectSelect.value = profileState.dialect;
+    if (eraSelect) eraSelect.value = profileState.englishEra;
+    const gSet = new Set(profileState.englishGenres);
+    if (genreVerseInput) genreVerseInput.checked = gSet.has('verse');
+    if (genreFictionInput) genreFictionInput.checked = gSet.has('dialect_fiction');
+    if (genreTechInput) genreTechInput.checked = gSet.has('technical');
+  }
+
+  function persistProfileAndAnalyze(): void {
+    syncProfileControls();
+    try {
+      localStorage.setItem('aim-grammar-hud-profile', JSON.stringify(profileState));
+    } catch {
+      // ignore storage errors
+    }
+    void runAnalysis();
+  }
+
+  syncProfileControls();
+
+  presetSelect?.addEventListener('change', () => {
+    const nextPreset = presetSelect.value as EnglishProfilePresetId;
+    if (nextPreset === 'custom') return;
+    profileState = applyEnglishProfilePreset(profileState, nextPreset);
+    persistProfileAndAnalyze();
+  });
+
+  dialectSelect?.addEventListener('change', () => {
+    const nextDialect = dialectSelect.value as EnglishDialect;
+    if (VALID_DIALECTS_SET.has(nextDialect)) {
+      profileState.dialect = nextDialect;
+      persistProfileAndAnalyze();
+    }
+  });
+
+  eraSelect?.addEventListener('change', () => {
+    const nextEra = eraSelect.value as EnglishEra;
+    if (VALID_ENGLISH_ERAS.has(nextEra)) {
+      profileState.englishEra = nextEra;
+      persistProfileAndAnalyze();
+    }
+  });
+
+  const onGenreChange = () => {
+    const genres: EnglishGenre[] = [];
+    if (genreVerseInput?.checked) genres.push('verse');
+    if (genreFictionInput?.checked) genres.push('dialect_fiction');
+    if (genreTechInput?.checked) genres.push('technical');
+    profileState.englishGenres = normalizeEnglishGenres(genres);
+    persistProfileAndAnalyze();
+  };
+  genreVerseInput?.addEventListener('change', onGenreChange);
+  genreFictionInput?.addEventListener('change', onGenreChange);
+  genreTechInput?.addEventListener('change', onGenreChange);
 
   // Persist & apply AIM-Connect V4 6-theme selection locally
   const savedTheme = (localStorage.getItem('aim-grammar-hud-theme') || 'emerald') as ThemeId;
@@ -186,7 +300,11 @@ function initHudApp(): void {
     // Instant synchronous pass (<5ms) first so UI responds on the very next frame
     renderAnalysis(analyzeDesktopDraft(text, styleCartridges));
     // Full Harper WASM + context + Anti-AI-Slop + Style Cartridges pass (<50ms warm)
-    const full = await analyzeDesktopDraftAsync(text, styleCartridges);
+    const full = await analyzeDesktopDraftAsync(text, styleCartridges, {
+      dialect: profileState.dialect,
+      era: profileState.englishEra,
+      genres: profileState.englishGenres,
+    });
     if (seq === analyzeSeq) {
       renderAnalysis(full);
     }

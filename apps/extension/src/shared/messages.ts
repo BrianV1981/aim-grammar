@@ -14,6 +14,7 @@ import type {
   PracticeDrillQuestion,
   RewritePreset,
   RewriteResult,
+  SiteEnglishProfileOverride,
   SiteLanguagePreference,
   SlangLookupResult,
   TutorExplanationResult,
@@ -36,6 +37,7 @@ export type ExtensionRequest =
   | { type: 'TOGGLE_SITE'; hostname: string }
   | { type: 'DISABLE_CURRENT_SITE'; hostname?: string }
   | { type: 'SET_SITE_REGISTER'; hostname: string; register: WritingRegister | 'auto' }
+  | { type: 'SET_SITE_PROFILE'; hostname: string; profile: SiteEnglishProfileOverride | 'default' }
   | { type: 'SET_SITE_LANGUAGE'; hostname: string; language: SiteLanguagePreference }
   | { type: 'SET_SITE_BAR_POSITION'; hostname: string; position: FloatingBarPosition | 'default' }
   | {
@@ -147,6 +149,7 @@ export interface ExtensionResponseMap {
   TOGGLE_SITE: StateResponse;
   DISABLE_CURRENT_SITE: ContentStateResponse;
   SET_SITE_REGISTER: StateResponse;
+  SET_SITE_PROFILE: StateResponse;
   SET_SITE_LANGUAGE: ContentStateResponse;
   SET_SITE_BAR_POSITION: ContentStateResponse;
   SAVE_ISSUE_REPORT: { report: IssueReportEntry; totalReports: number };

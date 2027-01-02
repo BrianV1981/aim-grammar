@@ -52,6 +52,17 @@ export interface CartridgeMacroRule {
   description?: string;
 }
 
+export type BuiltinEnglishProfileLayerId =
+  | 'dialect_en_gb'
+  | 'dialect_en_ca'
+  | 'dialect_en_au'
+  | 'era_19th'
+  | 'era_18th'
+  | 'era_early_modern'
+  | 'genre_verse'
+  | 'genre_dialect_fiction'
+  | 'genre_technical';
+
 export interface AimStyleCartridge {
   version: 1;
   id: string;
@@ -63,6 +74,7 @@ export interface AimStyleCartridge {
   exactCasingTerms: string[];
   termReplacements: CartridgeTermRule[];
   macros?: CartridgeMacroRule[];
+  profileLayers?: BuiltinEnglishProfileLayerId[];
 }
 
 export interface AnonymousTypoPair {

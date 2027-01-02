@@ -59,6 +59,17 @@
       background: var(--surface); color: var(--text); border: 1px solid var(--border);
       border-radius: 6px; padding: 2px 6px; font-size: 11px; font-family: ui-monospace, monospace;
     }
+    .profile-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);
+      background: var(--surface); font-family: ui-monospace, monospace; font-size: 10.5px;
+    }
+    .profile-lbl { color: var(--accent); font-weight: 700; letter-spacing: 0.05em; }
+    .genre-pill {
+      display: inline-flex; align-items: center; gap: 3px; cursor: pointer;
+      color: var(--muted); user-select: none;
+    }
+    .genre-pill input { margin: 0; cursor: pointer; }
     textarea {
       width: 100%; min-height: 112px; resize: vertical; border-radius: 9px;
       border: 1px solid rgba(255,255,255,0.14); background: var(--surface); color: var(--text);
@@ -117,6 +128,33 @@
         </select>
         <button id="btn-dismiss" title="Dismiss HUD & restore prior clipboard (Esc)">✕</button>
       </div>
+    </div>
+    <div class="profile-bar" aria-label="English Profile Controls">
+      <span class="profile-lbl">PROFILE</span>
+      <select id="hud-preset" aria-label="English Profile Preset">
+        <option value="modern_us">Modern US</option>
+        <option value="uk_writer">UK Writer</option>
+        <option value="classic_texts">Classic Texts</option>
+        <option value="fiction">Fiction</option>
+        <option value="technical">Technical</option>
+        <option value="custom" disabled>Custom</option>
+      </select>
+      <select id="hud-dialect" aria-label="English Dialect">
+        <option value="American">en-US</option>
+        <option value="British">en-GB</option>
+        <option value="Canadian">en-CA</option>
+        <option value="Australian">en-AU</option>
+        <option value="Indian">en-IN</option>
+      </select>
+      <select id="hud-era" aria-label="Historical Era Tolerance">
+        <option value="modern">Modern</option>
+        <option value="19th">19th c.</option>
+        <option value="18th">18th c.</option>
+        <option value="early_modern">Early Modern</option>
+      </select>
+      <label class="genre-pill"><input type="checkbox" id="hud-genre-verse" />Verse</label>
+      <label class="genre-pill"><input type="checkbox" id="hud-genre-fiction" />Fiction</label>
+      <label class="genre-pill"><input type="checkbox" id="hud-genre-technical" />Tech</label>
     </div>
     <div class="meta" id="hud-stats">Alt+Shift+G · 100% Local · 0 B WAN</div>
     <textarea id="hud-input" placeholder="Highlight text in any native app (Slack, Word, Discord, IDE), copy or press Alt+Shift+G…"></textarea>
